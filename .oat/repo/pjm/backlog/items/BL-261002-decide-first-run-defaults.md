@@ -14,7 +14,7 @@ labels:
   - docs-overhaul-followup
 assignee: null
 created: 2026-10-02T18:41:12.309Z
-updated: 2026-11-02T00:00:00.000Z
+updated: 2026-11-28T23:08:16.307Z
 associated_issues: []
 external_plans: []
 ---
@@ -42,6 +42,8 @@ project when this item was filed). F2 is from the defect list.
 
 Source: product defect list `.oat/projects/shared/docs-improvement-overhaul/references/product-defects-found.md` (docs-improvement-overhaul project, 2026-10-02), entry F1, F2.
 
+Planned in the freestyle project backlog-burndown, lane C3, with BL-261002-provide-a-complete-oat.
+
 ## Acceptance Criteria
 
 - A decision is recorded on the default project scope for repositories with
@@ -52,6 +54,8 @@ Source: product defect list `.oat/projects/shared/docs-improvement-overhaul/refe
   `apps/oat-docs/docs/workflows/projects/planning/starting-projects.md`
   (`:55-59` and `:161-162`) and `apps/oat-docs/docs/reference/what-oat-writes.md:139`
   describe it.
+- The local fallback applies only when the scope is implicit. An explicit `projects.defaultScope=synced` still errors without `origin`.
+- Core-only applies to the bare non-interactive `oat tools install` only. It does not apply to `oat init --setup` or to an explicit `--scope`.
 
 ## Operator decision (2026-11-02 triage)
 

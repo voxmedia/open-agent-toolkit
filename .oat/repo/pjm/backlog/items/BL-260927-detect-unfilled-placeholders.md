@@ -33,6 +33,8 @@ including inline-code slots (`packages/cli/src/commands/project/journal-check/ru
 `oat-project-pr-final` does not run the check, and the `state.md` body
 (`**Status:**`) is not compared with its frontmatter.
 
+Planned in the freestyle project backlog-burndown, lane S4, with BL-260927-give-gate-receipts-portable, BL-261002-gitignore-project-review, BL-261011-validate-skill-bumps-against, BL-260726-validate-cursor-pin-effort, BL-261108-simplify-m03-gate-convergence, BL-260908-remove-the-top-level-skill, BL-260909-re-source-the-surviving-codex, and BL-261102-let-pr-skills-fall-back.
+
 ## Acceptance Criteria
 
 - `oat-project-pr-final` runs `oat project journal check` before generating the PR body.

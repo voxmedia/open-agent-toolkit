@@ -8,7 +8,7 @@ scope_estimate: M
 labels: []
 assignee: null
 created: 2026-10-03T19:13:38.702Z
-updated: 2026-10-03T19:13:38.702Z
+updated: 2026-11-28T23:08:16.307Z
 associated_issues:
   - type: github
     ref: https://github.com/voxmedia/open-agent-toolkit/issues/349
@@ -23,15 +23,19 @@ Source: [GitHub #349](https://github.com/voxmedia/open-agent-toolkit/issues/349)
 
 Captured by the approved [2026-10-02 triage ledger](../../triage/2026-10-02-untriaged-issues.md). This item is ready for planning; implementation requires its normal plan approval.
 
+Planned in the freestyle project backlog-burndown, lane P3, with BL-260904-make-quick-the-default-oat and BL-260906-re-evaluate-universal-plan.
+
 ## Acceptance Criteria
 
-- Keep source task commits separate, save task outcomes durably as work proceeds, and batch tracking commits at phase/group boundaries.
-- Flush pending tracking before review/receive, PR publication, handoff, planned pause and closeout.
-- Define resume reconciliation from saved outcomes and commit identities; preserve audit history and exact-path commit protections.
-- No history rewrite or squash execution is authorized by triage.
-- Guarantee process/session-crash recovery in a retained worktree using source commits and saved outcomes.
-- Worktree-loss resilience is outside this item.
-- Transfer worker outcomes before cleanup; reconcile after unplanned interruption without duplicate or lost task rows.
+- `oat-project-implement` states one cadence: sequential phases commit the ledger before review and the receipt after; parallel phases batch after fan-in. The per-task wording is removed.
+- One flush rule at the existing transitions.
+- Ledger rows are transferred from a worker's worktree before that worktree is cleaned up.
+- On resume, a task with a source commit but no recorded outcome has its verification rerun and gets exactly one row. No new persistence mechanism.
+- Proof: one run interrupted after a source commit and before the final report resumes to exactly one row for that task, and a second resume leaves it at one.
+
+## Out of Scope
+
+2026-11-28 review. Squashing and resilience to a lost worktree are out of scope (#349).
 
 ## Source evidence
 

@@ -1,10 +1,10 @@
 ---
 id: BL-260711-add-activity-aware-gate
 title: 'Add activity-aware gate timeouts'
-status: open # open | in_progress | closed | wont_do
-priority: high # urgent | high | medium | low | none
-scope: feature # idea | task | feature | initiative
-scope_estimate: M # XS | S | M | L | XL | XXL
+status: open
+priority: high
+scope: feature
+scope_estimate: M
 labels: [gates, timeout, reliability, dispatch]
 assignee: null
 created: '2026-07-11T16:55:00Z'

@@ -36,6 +36,8 @@ because `git add` of an ignored path fails. Retros and the plan's `## Reviews`
 ledger keep working from the local files; synced projects already sync
 through their own refs (`project/sync/ref-sync.ts`).
 
+Planned in the freestyle project backlog-burndown, lane S4, with BL-260927-detect-unfilled-placeholders, BL-260927-give-gate-receipts-portable, BL-261011-validate-skill-bumps-against, BL-260726-validate-cursor-pin-effort, BL-261108-simplify-m03-gate-convergence, BL-260908-remove-the-top-level-skill, BL-260909-re-source-the-surviving-codex, and BL-261102-let-pr-skills-fall-back.
+
 ## Acceptance Criteria
 
 - `oat init` and the repository's own `.gitignore` and `localPaths` ignore

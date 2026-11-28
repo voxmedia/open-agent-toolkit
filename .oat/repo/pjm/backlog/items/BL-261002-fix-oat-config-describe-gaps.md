@@ -12,7 +12,7 @@ labels:
   - docs-overhaul-followup
 assignee: null
 created: 2026-10-02T18:41:03.872Z
-updated: 2026-10-31T21:08:00Z
+updated: 2026-11-28T23:08:16Z
 associated_issues: []
 external_plans: []
 ---
@@ -44,6 +44,8 @@ reproduction of D4). Evidence:
 
 Source: product defect list `.oat/projects/shared/docs-improvement-overhaul/references/product-defects-found.md` (docs-improvement-overhaul project, 2026-10-02), entry D3, D4.
 
+Planned in the freestyle project backlog-burndown, lane C2, with BL-261128-read-archive-settings-from.
+
 ## Acceptance Criteria
 
 - Every key `oat config set` accepts has a `config describe` entry, and each
@@ -55,3 +57,5 @@ Source: product defect list `.oat/projects/shared/docs-improvement-overhaul/refe
   user-level and a shared-level key.
 - `apps/oat-docs/docs/reference/configuration.md` and
   `apps/oat-docs/docs/reference/cli-reference.md` match the fixed behavior.
+- One table-driven check over writable keys covers the corrected catalog rows.
+- An implicit `unset` that would act on another layer fails and names the layer and the flag to use.
