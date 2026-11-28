@@ -123,8 +123,8 @@ continuing on a stale knowledge index, choosing an approach, the scope check
 (always shown in interactive runs), and the HiLL approval.
 
 **Next step:** Run `oat-project-design` for requirements confirmation and full
-design. If you want a standalone requirements review first, check
-[oat-project-spec's readiness requirement](#oat-project-spec) before invoking it.
+design. For a separate requirements review first, run
+[oat-project-spec](#oat-project-spec).
 
 ## oat-project-spec
 
@@ -142,28 +142,14 @@ Formalize the webhook delivery requirements and acceptance criteria before we de
 **Prerequisites:** Needs an active OAT project: yes. If none is active, the
 skill asks for a project name and sets it as the active project. The existing
 project's `discovery.md` must record `oat_status: complete` and
-`oat_ready_for: oat-project-spec`. Discovery content must include the chosen
-approach with rationale, constraints, measurable success criteria, and scope
-boundaries. Relevant repository knowledge provides additional context.
-
-Current behavior: standalone spec refuses any discovery completed the normal
-way. Discovery records `oat_ready_for: oat-project-design`, and spec requires
-`oat-project-spec`. There are two ways forward:
-
-1. **Recommended:** skip standalone spec and run `oat-project-design`, which
-   confirms requirements and writes `spec.md` for you.
-2. **If you need a separate requirements review:** re-mark discovery as ready
-   for spec, commit the change (with `oat project push` for a synced project),
-   and then invoke spec. This command sets `oat_ready_for` in `discovery.md`'s
-   frontmatter after validating the project:
-
-   ```bash
-   oat project complete-discovery <project-path> --ready-for oat-project-spec
-   ```
+set `oat_ready_for` to `oat-project-design` or `oat-project-spec`. Discovery
+content must include the chosen approach with rationale, constraints, measurable
+success criteria, and scope boundaries. Relevant repository knowledge provides
+additional context.
 
 **Example scenario:** Stakeholders need to agree on retention and delivery
-guarantees before you choose infrastructure. With discovery complete and
-re-marked as ready for spec, spec translates those outcomes into functional and
+guarantees before you choose infrastructure. Once discovery is complete, spec
+translates those outcomes into functional and
 non-functional requirements, priorities, and testable acceptance criteria.
 Choose it instead of design because the immediate decision is what the system
 must do, not how its components work.

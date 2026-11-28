@@ -5,7 +5,7 @@ disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash(git:*), Bash(oat project check-state:*), Bash(oat template:*), Glob, Grep, AskUserQuestion
 metadata:
-  version: 2.0.7
+  version: 2.0.8
 ---
 
 # Specification Phase
@@ -113,16 +113,12 @@ project; OAT writes no lifecycle `spec.md` for it. Agree its documents in
 
 ### Step 1: Check Discovery Complete
 
-```bash
-cat "$PROJECT_PATH/discovery.md" | head -10 | grep "oat_status:"
-```
-
-**Required frontmatter:**
+Read `"$PROJECT_PATH/discovery.md"` and check its frontmatter:
 
 - `oat_status: complete`
-- `oat_ready_for: oat-project-spec`
+- `oat_ready_for`: either `oat-project-design` or `oat-project-spec`
 
-**If not complete:** Block and ask user to finish discovery first.
+If either check fails, ask the user to finish discovery before continuing.
 
 ### Step 2: Read Discovery Document
 

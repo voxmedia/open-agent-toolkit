@@ -9545,6 +9545,26 @@ describe('freestyle mode skill contracts', () => {
     }
   });
 
+  it('accepts the discovery design handoff and the explicit spec handoff in standalone spec', async () => {
+    const discover = await readRepoFile(
+      '.agents/skills/oat-project-discover/SKILL.md',
+    );
+    const spec = await readRepoFile('.agents/skills/oat-project-spec/SKILL.md');
+    const discoveryTarget =
+      /oat project complete-discovery [^\n]+ --ready-for (\S+)/.exec(
+        discover,
+      )?.[1];
+    expect(discoveryTarget).toBe('oat-project-design');
+    const readiness = spec.slice(
+      spec.indexOf('### Step 1: Check Discovery Complete'),
+      spec.indexOf('### Step 2: Read Discovery Document'),
+    );
+    expect(readiness).toContain('- `oat_status: complete`');
+    expect(readiness).toContain(
+      `- \`oat_ready_for\`: either \`${discoveryTarget}\` or \`oat-project-spec\``,
+    );
+  });
+
   it('places each freestyle stop before the first step that writes or checks lifecycle artifacts', async () => {
     // A stop whose text exists but sits after a writing step does not stop
     // anything, so each stop must come before the named later markers.
