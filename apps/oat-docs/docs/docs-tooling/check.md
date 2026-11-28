@@ -70,9 +70,13 @@ not compared. Messages name the mismatch: a missing reader page or folder, a
 missing target, or an order difference with both orders. Missing optional
 Fumadocs metadata, metadata objects without `pages`, and absent MkDocs `nav`
 skip comparison. Present `pages` must be an array of strings. Implicit Fumadocs order is not
-compared. Nav-sync ownership retains its existing strict read-only freshness check. Generated inventories are separate: regenerate configured output
-and check its Git diff after the build. A build that rewrites the inventory does
-not prove the committed copy was fresh.
+compared. Nav-sync ownership retains its existing strict read-only freshness check.
+
+For a tracked generated manifest, run `oat docs generate-index --check` with
+the same paths and exclusions as generation. Run it before the build, since
+Fumadocs `prebuild` can rewrite the manifest. If the check reports drift,
+regenerate the manifest and commit it with the source changes. See
+[Generate a docs index](commands.md#oat-docs-generate-index).
 
 The framework starters provide `docs:check`; MkDocs `test` runs the checker too.
 Both build scripts run it before navigation/build. In OAT's workspace, from the
