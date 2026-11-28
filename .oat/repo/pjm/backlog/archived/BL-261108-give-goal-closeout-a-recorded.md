@@ -1,7 +1,7 @@
 ---
 id: BL-261108-give-goal-closeout-a-recorded
 title: Give goal closeout a recorded path for a squash-merged stale delivery
-status: open
+status: closed
 priority: high
 scope: feature
 scope_estimate: M
@@ -12,7 +12,7 @@ labels:
   - pr-progress
 assignee: null
 created: 2026-11-08T21:52:19.125Z
-updated: 2026-11-08T21:52:19.125Z
+updated: '2026-11-28T22:40:40Z'
 associated_issues: []
 external_plans: []
 ---

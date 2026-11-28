@@ -1,7 +1,7 @@
 ---
 id: BL-261102-quote-the-oat-project-pause
 title: Quote the oat project pause reason so YAML parses it intact
-status: open
+status: closed
 priority: medium
 scope: task
 scope_estimate: S
@@ -10,7 +10,7 @@ labels:
   - lifecycle
 assignee: null
 created: 2026-11-02T14:07:16.754Z
-updated: 2026-11-02T14:07:16.754Z
+updated: '2026-11-28T22:40:40Z'
 associated_issues: []
 external_plans: []
 ---

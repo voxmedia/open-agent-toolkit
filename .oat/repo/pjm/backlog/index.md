@@ -486,11 +486,9 @@
 | BL-260820-emit-source-qualified          | Emit source-qualified provenance envelopes for review and gate receipts                              | open   | high     | feature | M        |
 | BL-261002-enforce-remote-planning        | Enforce remote planning approval caps, storage scope, and binding locations                          | open   | high     | task    | M        |
 | BL-261002-gitignore-project-review       | Gitignore project review artifacts instead of committing them                                        | open   | high     | task    | M        |
-| BL-261108-give-goal-closeout-a-recorded  | Give goal closeout a recorded path for a squash-merged stale delivery                                | open   | high     | feature | M        |
 | BL-260906-harden-dispatch-launch         | Harden dispatch launch baselines and terminal reconciliation                                         | open   | high     | feature | M        |
 | BL-260906-re-evaluate-universal-plan     | Re-evaluate universal plan proof strategy and test-first guidance                                    | open   | high     | feature | L        |
 | BL-261024-roll-out-the-shipped-oat-docs  | Roll out the shipped OAT docs front door and approval policy to consumer repositories                | open   | high     | feature | M        |
-| BL-261108-stop-workflow-owned-commits    | Stop workflow-owned commits from staling goal delivery evidence                                      | open   | high     | task    | S        |
 | BL-260820-track-pr-closeout-evidence     | Track PR-closeout evidence freshness against the current head                                        | open   | high     | feature | L        |
 | BL-261002-warn-when-the-default-branch   | Warn when the default branch has changed planned paths since the branch base                         | open   | high     | feature | M        |
 | BL-260902-append-only-lifecycle-history  | Append-only lifecycle history after completion                                                       | open   | medium   | feature | M        |
@@ -521,7 +519,6 @@
 | BL-261003-persist-separate-review        | Persist separate review artifacts and validate plain-file ledger references                          | open   | medium   | bug     | M        |
 | BL-261002-port-the-complexity-review     | Port the complexity-review skill into an OAT pack                                                    | open   | medium   | task    | M        |
 | BL-261102-provide-a-supported-closeout   | Provide a supported closeout path for legacy-shaped projects                                         | open   | medium   | feature | M        |
-| BL-261102-quote-the-oat-project-pause    | Quote the oat project pause reason so YAML parses it intact                                          | open   | medium   | task    | S        |
 | BL-260830-cli-flag-help-p2-p3-cleanup    | Re-audit CLI grammar across current command tree                                                     | open   | medium   | task    | M        |
 | BL-261002-re-review-a-phase-only-after   | Re-review a phase only after Critical or High findings                                               | open   | medium   | feature | M        |
 | BL-261128-read-archive-settings-from     | Read archive settings from local and user config                                                     | open   | medium   | task    | M        |
@@ -552,7 +549,6 @@
 | BL-261102-let-pr-skills-fall-back        | Let PR skills fall back to origin/HEAD when git.defaultBranch is unset                               | open   | low      | task    | S        |
 | BL-261011-persist-pre-registration       | Persist pre-registration review staleness for goal milestones                                        | open   | low      | task    | S        |
 | BL-261030-decide-whether-a-no-op-sync    | Preserve the last content-writing CLI version on no-op sync                                          | open   | low      | task    | S        |
-| BL-261002-publish-an-owner-statement     | Publish an owner statement on project stability, support, and non-goals                              | open   | low      | task    | XS       |
 | BL-261011-re-project-oat-pr-status-from  | Re-project oat_pr_status from goal delivery observations at terminal closeout                        | open   | low      | task    | S        |
 | BL-260909-re-source-the-surviving-codex  | Re-source the surviving Codex provider claims and repair the dead provider-reference URLs            | open   | low      | task    | S        |
 | BL-261012-regenerate-the-archive-aware   | Regenerate the archive-aware PR body on a synced archive resume                                      | open   | low      | task    | S        |

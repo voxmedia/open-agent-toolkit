@@ -8,6 +8,10 @@
 
 ## Completed Items
 
+- 2026-11-28 — BL-261108-stop-workflow-owned-commits — Stop workflow-owned commits from staling goal delivery evidence — PR #417 kept goal delivery evidence fresh across review artifact and backlog bookkeeping commits.
+- 2026-11-28 — BL-261108-give-goal-closeout-a-recorded — Give goal closeout a recorded path for a squash-merged stale delivery — PR #417 shipped head-bound operator waivers for stale squash-merged goal deliveries and reports them in the closeout output.
+- 2026-11-28 — BL-261102-quote-the-oat-project-pause — Quote the oat project pause reason so YAML parses it intact — PR #433 quoted project pause reasons so YAML preserves the full text.
+- 2026-11-28 — BL-261002-publish-an-owner-statement — Publish an owner statement on project stability, support, and non-goals — PR #401 published the owner statement on OAT stability, support, and non-goals.
 - 2026-11-23 — BL-261002-wire-the-complexity-review — Wire the complexity review into the sibling gate-capable skills — Declined: no observed budget exhaustion in plan, import-plan, design, discover or lite justifies adding the complexity review to them.
 - 2026-11-23 — BL-260902-file-deferred-repository — File deferred repository follow-ups from a passing receive — Declined: a passing receive now fixes or rejects small findings, and defers only work that meets the deferral bar; automating follow-up filing would add the backlog volume the review-guidance change removes.
 - 2026-11-08 — BL-261104-goal-mode-exit-gate-resolve — Goal-mode exit gate: resolve state-selected final to the active milestone's phases — Delivered by review-gate-integrity m03 (PR #407, p15): a state-selected final resolves to the active goal milestone's phases.
