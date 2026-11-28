@@ -1,7 +1,6 @@
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { buildCommandContext, type CommandContext } from '@app/command-context';
-import { PROVIDER_CONFIG_REMEDIATION } from '@commands/shared/messages';
 import { withScopeOption } from '@commands/shared/scope-option';
 import {
   type MultiSelectChoice,
@@ -547,20 +546,20 @@ function logNonInteractiveMismatchGuidance(
       continue;
     }
 
-    const parts: string[] = [];
+    const parts = ['Provider config mismatch detected [project].'];
     if (detectedUnset.length > 0) {
-      parts.push(`unset: ${detectedUnset.join(', ')}`);
+      parts.push(
+        `Sync manages detected providers with no setting (${detectedUnset.join(', ')}).`,
+        'To disable one, run "oat providers set --scope project --disabled <provider>".',
+      );
     }
     if (detectedDisabled.length > 0) {
-      parts.push(`disabled: ${detectedDisabled.join(', ')}`);
+      parts.push(
+        `Detected disabled providers (${detectedDisabled.join(', ')}) remain inactive.`,
+      );
     }
 
-    context.logger.warn(
-      `Provider config mismatch detected [project] (${parts.join('; ')}).`,
-    );
-    if (!context.json) {
-      context.logger.info(PROVIDER_CONFIG_REMEDIATION);
-    }
+    context.logger.warn(parts.join(' '));
   }
 }
 

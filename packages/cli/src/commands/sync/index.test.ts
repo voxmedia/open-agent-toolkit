@@ -2227,20 +2227,23 @@ describe('createSyncCommand', () => {
           {
             activeAdapters: [createAdapter()],
             detectedUnset: ['claude'],
-            detectedDisabled: [],
+            detectedDisabled: ['cursor'],
           },
         ],
       });
 
-    await runSyncCommand(command, { globalArgs: ['--scope', 'project'] });
+    await runSyncCommand(command, {
+      globalArgs: ['--scope', 'project'],
+      commandArgs: ['--dry-run'],
+    });
 
     expect(saveSyncConfig).not.toHaveBeenCalled();
     expect(selectProvidersWithAbort).not.toHaveBeenCalled();
     expect(capture.warn).toContain(
-      'Provider config mismatch detected [project] (unset: claude).',
-    );
-    expect(capture.info).toContain(
-      'Run "oat providers set --scope project --enabled <providers> --disabled <providers>" to configure supported providers.',
+      'Provider config mismatch detected [project]. ' +
+        'Sync manages detected providers with no setting (claude). ' +
+        'To disable one, run "oat providers set --scope project --disabled <provider>". ' +
+        'Detected disabled providers (cursor) remain inactive.',
     );
   });
 

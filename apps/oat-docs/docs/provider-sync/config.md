@@ -160,10 +160,16 @@ per-tool files it generates from your `.agents/` canonical assets). Set it with
 | `false`         | Nobody uses that tool              | OAT stops creating, updating, or removing its files; existing views stay on disk  |
 | Unset (default) | You have not chosen yet            | Predictability: the provider is active only if its folder already exists          |
 
-Interactive `oat init` writes an explicit choice for each provider. While a
-disabled provider's folder still exists, a non-interactive `oat sync` warns
-about it on every run, and an interactive `oat sync --scope project` offers to
-re-enable it with that option already ticked. Untick it, or delete the folder.
+At project and user scope, sync manages an unset provider when it detects the
+provider's folder. A disabled provider stays inactive even if its folder exists.
+Non-interactive project sync, including dry runs, warns which detected providers
+it manages and which stay disabled. To opt out, run
+`oat providers set --scope project --disabled <provider>` for a repository or
+`oat providers set --scope user --disabled <provider>` for your home directory.
+
+Interactive `oat init` writes an explicit choice for each provider. Interactive
+`oat sync --scope project` offers to re-enable detected disabled providers with
+their options already selected. Clear an option to keep that provider disabled.
 
 - If your team uses only Claude Code, enable `claude` and disable the others.
 - If your team mixes Claude Code, Cursor, and Codex, enable those three and
