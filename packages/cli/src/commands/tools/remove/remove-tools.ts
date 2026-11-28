@@ -17,7 +17,10 @@ import {
   notRunProviderSyncOutcome,
   type PackLifecycleOutcome,
 } from '@commands/tools/shared/pack-lifecycle-outcome';
-import { PACK_MANIFEST } from '@commands/tools/shared/pack-manifest';
+import {
+  getPackDefinition,
+  PACK_MANIFEST,
+} from '@commands/tools/shared/pack-manifest';
 import { lifecycleProviderEvidence } from '@commands/tools/shared/pack-provider-evidence';
 import { resolveSharedOwnerRetentions } from '@commands/tools/shared/pack-reconcile';
 import type { ScanToolsOptions } from '@commands/tools/shared/scan-tools';
@@ -106,17 +109,6 @@ export interface RemoveResult {
   lifecycle?: PackLifecycleOutcome[];
 }
 
-function matchesTarget(tool: ToolInfo, target: RemoveTarget): boolean {
-  switch (target.kind) {
-    case 'name':
-      return tool.name === target.name;
-    case 'pack':
-      return tool.pack === target.pack;
-    case 'all':
-      return true;
-  }
-}
-
 async function removeTool(
   tool: ToolInfo,
   scopeRoot: string,
@@ -146,6 +138,7 @@ interface ManagedRemovalTarget {
 interface ScopeRemovalPlan {
   scope: ConcreteScope;
   scopeRoot: string;
+  packs: PackName[];
   matched: ToolInfo[];
   managedTargets: ManagedRemovalTarget[];
   retainedOwnerData: Array<{ path: string; reason: string }>;
@@ -165,10 +158,25 @@ interface ManagedPackRemovalPlan {
   presentPacks: PackName[];
 }
 
-export function selectedPacks(target: Exclude<RemoveTarget, { kind: 'name' }>) {
-  return target.kind === 'pack'
-    ? [target.pack]
-    : PACK_MANIFEST.map(({ name }) => name);
+function removalSelections(
+  target: Exclude<RemoveTarget, { kind: 'name' }>,
+  scopes: ConcreteScope[],
+): PackLifecycleOutcome['selection'][] {
+  const definitions =
+    target.kind === 'pack' ? [getPackDefinition(target.pack)] : PACK_MANIFEST;
+  const requested: PackLifecycleOutcome['selection']['requested'] =
+    scopes.includes('project') && scopes.includes('user') ? 'both' : scopes[0]!;
+  return definitions
+    .map(({ name, allowedScopes }) => ({
+      pack: name,
+      requested,
+      retainedRealizedScopes: [],
+      targetScopes:
+        target.kind === 'all'
+          ? scopes.filter((scope) => allowedScopes.includes(scope))
+          : scopes,
+    }))
+    .filter(({ targetScopes }) => targetScopes.length > 0);
 }
 
 function selectedManagedAssets(
@@ -329,7 +337,7 @@ export async function removeTools(
     for (const scope of scopes) {
       const scopeRoot = await deps.resolveScopeRoot(scope, cwd, home);
       const tools = await deps.scanTools({ scope, scopeRoot, assetsRoot });
-      const matched = tools.filter((tool) => matchesTarget(tool, target));
+      const matched = tools.filter((tool) => tool.name === target.name);
       for (const tool of matched) {
         await removeTool(tool, scopeRoot, dryRun, deps);
         removed.push({ name: tool.name, type: tool.type, scope: tool.scope });
@@ -345,16 +353,16 @@ export async function removeTools(
     };
   }
 
+  const selections = removalSelections(target, scopes);
   if (deps.reconcilePacks) {
-    const packs = selectedPacks(target);
     const requests: PackLifecycleRequest[] = [];
     const roots = new Map<ConcreteScope, string>();
     for (const scope of scopes) {
       const scopeRoot = await deps.resolveScopeRoot(scope, cwd, home);
       roots.set(scope, scopeRoot);
-      for (const pack of packs) {
-        const definition = PACK_MANIFEST.find(({ name }) => name === pack)!;
-        if (!definition.allowedScopes.includes(scope)) continue;
+      for (const { pack, targetScopes } of selections) {
+        if (!targetScopes.includes(scope)) continue;
+        if (!getPackDefinition(pack).allowedScopes.includes(scope)) continue;
         requests.push({
           pack,
           scope,
@@ -442,9 +450,14 @@ export async function removeTools(
   for (const scope of scopes) {
     const scopeRoot = await deps.resolveScopeRoot(scope, cwd, home);
     const tools = await deps.scanTools({ scope, scopeRoot, assetsRoot });
-    const matched = tools.filter((tool) => matchesTarget(tool, target));
+    const packs = selections
+      .filter(({ targetScopes }) => targetScopes.includes(scope))
+      .map(({ pack }) => pack);
+    const matched = tools.filter(({ pack }) =>
+      pack === 'custom' ? target.kind === 'all' : packs.includes(pack),
+    );
     const managedPlan = await planManagedPackRemoval(
-      selectedPacks(target),
+      packs,
       scope,
       scopeRoot,
       dryRun,
@@ -452,7 +465,7 @@ export async function removeTools(
     );
     const beforeInventories = deps.inventoryScopedPack
       ? await Promise.all(
-          selectedPacks(target).map((pack) =>
+          packs.map((pack) =>
             deps.inventoryScopedPack!({
               pack,
               scope,
@@ -463,7 +476,7 @@ export async function removeTools(
         )
       : [];
     const seedData = PACK_MANIFEST.filter(({ name }) =>
-      selectedPacks(target).includes(name),
+      packs.includes(name),
     ).flatMap(({ assets }) =>
       assets
         .filter(
@@ -479,6 +492,7 @@ export async function removeTools(
     plans.push({
       scope,
       scopeRoot,
+      packs,
       matched,
       managedTargets: managedPlan.targets,
       retainedOwnerData: [...managedPlan.retained, ...seedData],
@@ -509,7 +523,7 @@ export async function removeTools(
       })),
     );
     packOutcomes.push(
-      ...selectedPacks(target).map((pack) => ({
+      ...plan.packs.map((pack) => ({
         pack,
         scope: plan.scope,
         removed:
@@ -530,7 +544,7 @@ export async function removeTools(
     packOutcomes,
     notInstalled: [],
     lifecycle: removalLifecycleOutcomes(
-      selectedPacks(target),
+      target,
       scopes,
       packOutcomes,
       dryRun,
@@ -540,15 +554,16 @@ export async function removeTools(
 }
 
 export function removalLifecycleOutcomes(
-  packs: readonly PackName[],
-  scopes: readonly ConcreteScope[],
+  target: Exclude<RemoveTarget, { kind: 'name' }>,
+  requestedScopes: ConcreteScope[],
   outcomes: readonly PackRemovalOutcome[],
   dryRun: boolean,
   finalInventories: readonly ScopedPackInventory[],
   providerContexts: readonly ProviderScopeContext[] = [],
 ): PackLifecycleOutcome[] {
   if (finalInventories.length === 0) return [];
-  return packs.map((pack) => {
+  return removalSelections(target, requestedScopes).map((selection) => {
+    const { pack, targetScopes: scopes } = selection;
     const packInventories = finalInventories.filter(
       (inventory) => inventory.pack === pack,
     );
@@ -573,7 +588,7 @@ export function removalLifecycleOutcomes(
       ? scopes.filter((scope) =>
           finalEvidence.knownRealizedScopes.includes(scope),
         )
-      : [...scopes];
+      : scopes;
     const verified =
       inventoryVerified && (dryRun || remainingScopes.length === 0);
     const recovery = !inventoryVerified
@@ -592,13 +607,8 @@ export function removalLifecycleOutcomes(
     return {
       schemaVersion: 1,
       selection: {
-        pack,
-        requested:
-          scopes.includes('project') && scopes.includes('user')
-            ? 'both'
-            : scopes[0]!,
+        ...selection,
         retainedRealizedScopes: finalEvidence?.knownRealizedScopes ?? [],
-        targetScopes: scopes,
       },
       canonical: {
         status: removed && !dryRun ? 'applied' : 'unchanged',
@@ -625,21 +635,13 @@ export function removalLifecycleOutcomes(
 
 export function failedRemovalLifecycleOutcomes(
   target: Exclude<RemoveTarget, { kind: 'name' }>,
-  scopes: readonly ConcreteScope[],
+  scopes: ConcreteScope[],
   error: unknown,
 ): PackLifecycleOutcome[] {
   const message = error instanceof Error ? error.message : String(error);
-  return selectedPacks(target).map((pack) => ({
+  return removalSelections(target, scopes).map((selection) => ({
     schemaVersion: 1,
-    selection: {
-      pack,
-      requested:
-        scopes.includes('project') && scopes.includes('user')
-          ? 'both'
-          : scopes[0]!,
-      retainedRealizedScopes: [],
-      targetScopes: scopes,
-    },
+    selection,
     canonical: { status: 'failed', results: [] },
     sync: notRunProviderSyncOutcome(
       [],
@@ -653,7 +655,7 @@ export function failedRemovalLifecycleOutcomes(
 
 export function failedPostRemovalLifecycleOutcomes(
   target: Exclude<RemoveTarget, { kind: 'name' }>,
-  scopes: readonly ConcreteScope[],
+  scopes: ConcreteScope[],
   outcomes: readonly PackRemovalOutcome[],
   stage: 'intent-write' | 'final-inventory',
   failedPack: PackName,
@@ -661,7 +663,8 @@ export function failedPostRemovalLifecycleOutcomes(
   error: unknown,
 ): PackLifecycleOutcome[] {
   const detail = error instanceof Error ? error.message : String(error);
-  return selectedPacks(target).map((pack) => {
+  return removalSelections(target, scopes).map((selection) => {
+    const { pack, targetScopes } = selection;
     const canonicalApplied = outcomes.some(
       (outcome) => outcome.pack === pack && outcome.removed,
     );
@@ -674,15 +677,7 @@ export function failedPostRemovalLifecycleOutcomes(
       : `No canonical removal was observed for ${pack}; final state remains unverified`;
     return {
       schemaVersion: 1,
-      selection: {
-        pack,
-        requested:
-          scopes.includes('project') && scopes.includes('user')
-            ? 'both'
-            : scopes[0]!,
-        retainedRealizedScopes: [],
-        targetScopes: scopes,
-      },
+      selection,
       canonical: {
         status: canonicalApplied ? 'applied' : 'unchanged',
         results: [],
@@ -693,7 +688,7 @@ export function failedPostRemovalLifecycleOutcomes(
       ),
       finalEvidence: null,
       status: 'failed',
-      recovery: scopes.map((scope) => ({
+      recovery: targetScopes.map((scope) => ({
         code: 'final-inventory-unverified',
         message: `${canonicalSummary} because ${stageLabel} for ${failedPack} at ${failedScope} scope: ${detail}. Rerun oat tools remove --pack ${pack} --scope ${scope}`,
       })),

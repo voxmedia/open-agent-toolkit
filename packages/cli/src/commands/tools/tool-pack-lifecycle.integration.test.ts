@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import {
   lstat,
   mkdir,
@@ -135,6 +136,7 @@ async function readIntent(
 }
 
 interface RunCliOptions {
+  stdout?: string[];
   /**
    * Exit code for the provider-sync subprocess. `oat tools install`, `remove`,
    * and `migrate` all re-enter the CLI out of process through
@@ -176,8 +178,12 @@ async function runCli(
     process.exitCode = undefined;
     process.env.HOME = home;
     process.argv[1] = syncStub;
-    (process.stdout.write as unknown as (chunk: unknown) => boolean) = () =>
-      true;
+    (process.stdout.write as unknown as (chunk: unknown) => boolean) = (
+      chunk,
+    ) => {
+      options.stdout?.push(String(chunk));
+      return true;
+    };
     (process.stderr.write as unknown as (chunk: unknown) => boolean) = () =>
       true;
     await program.parseAsync(['--cwd', cwd, ...args], { from: 'user' });
@@ -208,6 +214,81 @@ async function removeViaCli(
     '--no-sync',
   ]);
 }
+
+describe('tools remove command', () => {
+  it.each(['project', 'default'] as const)(
+    'previews and removes only allowed pack placements at %s scope',
+    async (scope) => {
+      const roots = await createRoots();
+      execFileSync('git', ['init', '-q'], { cwd: roots.project });
+      await run('ideas', 'project', roots, 'install');
+      await run('core', 'user', roots, 'install');
+      const args = [
+        '--json',
+        'tools',
+        'remove',
+        '--all',
+        '--no-sync',
+        ...(scope === 'project' ? ['--scope', 'project'] : []),
+      ];
+      const preview: string[] = [];
+      expect(
+        await runCli(roots.project, roots.user, [...args, '--dry-run'], {
+          stdout: preview,
+        }),
+        preview.join(''),
+      ).toBe(0);
+      expect(await readIntent('ideas', 'project', roots)).toBe(true);
+      expect(await readIntent('core', 'user', roots)).toBe(true);
+
+      const applied: string[] = [];
+      expect(
+        await runCli(roots.project, roots.user, args, { stdout: applied }),
+        applied.join(''),
+      ).toBe(0);
+      expect(JSON.parse(applied.join('')).result.packOutcomes).toEqual(
+        JSON.parse(preview.join('')).result.packOutcomes,
+      );
+      expect(JSON.parse(applied.join('')).lifecycle).not.toContainEqual(
+        expect.objectContaining({
+          selection: expect.objectContaining({
+            pack: 'core',
+            targetScopes: expect.arrayContaining(['project']),
+          }),
+        }),
+      );
+      expect((await inventoryAt('ideas', 'project', roots)).completeness).toBe(
+        'absent',
+      );
+      expect((await inventoryAt('core', 'user', roots)).completeness).toBe(
+        scope === 'project' ? 'complete' : 'absent',
+      );
+    },
+  );
+
+  it('keeps a living consumer lease and clears it when the consumer is removed', async () => {
+    const roots = await createRoots();
+    execFileSync('git', ['init', '-q'], { cwd: roots.project });
+    await run('research', 'project', roots, 'install');
+    expect(await removeViaCli('utility', 'project', roots)).toBe(0);
+    const leasedStatus: string[] = [];
+    await runCli(roots.project, roots.user, ['status', '--scope', 'project'], {
+      stdout: leasedStatus,
+    });
+    expect(leasedStatus.join('')).toContain(
+      'utility: project (absent, 10 missing)',
+    );
+
+    await run('research', 'project', roots, 'install');
+    expect(await removeViaCli('research', 'project', roots)).toBe(0);
+    expect(await removeViaCli('utility', 'project', roots)).toBe(0);
+    const removedStatus: string[] = [];
+    await runCli(roots.project, roots.user, ['status', '--scope', 'project'], {
+      stdout: removedStatus,
+    });
+    expect(removedStatus.join('')).not.toContain('utility: project (absent');
+  });
+});
 
 describe('tool pack lifecycle acceptance matrix', () => {
   describe.each(PACK_NAMES)('%s', (pack) => {

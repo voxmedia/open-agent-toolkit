@@ -68,11 +68,9 @@ The `core` pack can only live under your home directory:
 - `oat tools install core --scope project` exits 1 with a message that core is
   user-scope only and writes nothing. Run `oat tools install core` (or add
   `--scope user`) to install it.
-- `oat tools remove --all --scope project` fails with
-  `Pack core does not allow project scope`, and so does
-  `oat tools remove --all` with no `--scope`. Remove the project copies one
-  pack at a time with `oat tools remove --pack <pack> --scope project`, and
-  remove the home-directory copies with `oat tools remove --all --scope user`.
+- `oat tools remove --all --scope project` skips `core`. To include
+  `core`, run `oat tools remove --all --scope user` or omit `--scope` to
+  remove packs from both scopes.
 
 The requested scope decides where a pack's assets land. `core` never lands in
 the repository, and an install with no `--scope` keeps an installed pack where
@@ -861,7 +859,7 @@ Purpose:
 Key behavior:
 
 - Accepts a tool name, `--pack <pack>`, or `--all` (mutually exclusive)
-- `--all` covers every pack, including `core`, so it works only with `--scope user`. `oat tools remove --all --scope project`, and `oat tools remove --all` with no `--scope`, fail with `Pack core does not allow project scope`; remove project-scope packs one at a time with `--pack <pack> --scope project`
+- `--all` removes each pack from the requested scopes it supports. Project scope skips the user-only `core` pack. Omitting `--scope` includes both scopes
 - Removal is planned from the release manifest, so it deletes **only** assets OAT manages for that pack and scope
 - Retained by design: project-scope repository template overrides, mutable seed files (`.oat/ideas/…`, `.oat/projects-root`, project `.gitkeep` files), and shared scripts still owned by another installed pack. Retained owner data is reported rather than silently skipped
 - Already-missing files are not an error
@@ -873,9 +871,8 @@ Key behavior:
   intent was eligible to be cleared; `removed: false` is a no-op and preserves
   intent.
 - Removal-triggered sync prunes exactly the canonical provider views for the removed paths in that scope, leaving other scopes and packs untouched
-- Removing a root pack releases its `requiredBy` leases. A dependency asset is
-  retained while its owning pack has direct intent or another pack still
-  requires that asset
+- Removing a pack releases the dependency leases it holds at that scope.
+  Status still reports missing dependencies that an installed pack requires
 - Dry-run mode with `--dry-run`; auto-sync after mutations by default
 - Use `--no-sync` to skip auto-sync
 

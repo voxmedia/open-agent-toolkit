@@ -28,6 +28,7 @@ oat config describe
 Additional useful entry points:
 
 - `oat tools install`
+- `oat tools remove --all --scope project --dry-run` - preview removal of all project-scope packs
 - `oat instructions validate`
 - `oat instructions sync --dry-run`
 - `oat docs init --app-name my-docs`
