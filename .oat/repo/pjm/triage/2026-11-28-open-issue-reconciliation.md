@@ -28,7 +28,7 @@ updated: 2026-11-28
 
 - Source: https://github.com/voxmedia/open-agent-toolkit/issues/194 (OPEN, labels `bug`, `tracked-in-backlog`, native status unset).
 - Claim: Settle the exact received event and stop stale rows from blocking a later passing review.
-- Verification: **Already fixed.** PR #403 binds provide/receive to one exact event and lets a later event supersede an older `received` row with the same scope, type and invocation class when the later reviewed head is the same or a descendant. The settled-round defect is resolved.
+- Verification: **Already fixed.** PR #403 binds provide/receive to one exact event and lets a later row that records a review supersede an older `received` row with the same scope, type and invocation class when the later reviewed head is the same or a descendant. The settled-round defect is resolved.
 - Confidence: high on the shipped or declined scope.
 - Evidence: `.agents/skills/oat-project-review-provide/SKILL.md:1675`, `packages/cli/src/commands/review/__tests__/ancestry-wiring.test.ts:241`. [PR #403](https://github.com/voxmedia/open-agent-toolkit/pull/403).
 - Existing coverage: `BL-260820-bind-each-gate-review` — Bind each gate review disposition to its exact received ledger event (`closed`, `.oat/repo/pjm/backlog/archived/BL-260820-bind-each-gate-review.md:2`).
@@ -40,7 +40,7 @@ updated: 2026-11-28
 
 **Closing comment gist**
 
-> PR #403 binds provide/receive to one exact event and lets a later event supersede an older `received` row with the same scope, type and invocation class when the later reviewed head is the same or a descendant. The settled-round defect is resolved. [PR #403](https://github.com/voxmedia/open-agent-toolkit/pull/403).
+> PR #403 binds provide/receive to one exact event and lets a later row that records a review supersede an older `received` row with the same scope, type and invocation class when the later reviewed head is the same or a descendant. The settled-round defect is resolved. [PR #403](https://github.com/voxmedia/open-agent-toolkit/pull/403).
 
 ### GH-197 — `oat gate review` can terminate with no envelope, no artifact, and no cause
 
@@ -400,7 +400,7 @@ updated: 2026-11-28
 
 **Link comment gist**
 
-> Tracked by [BL-260927-give-gate-receipts-portable](https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-260927-give-gate-receipts-portable.md) (Ship the gate-receipts ignore rule from oat init and make gate receipt paths repository-relative). The writer contention and recovery work shipped in PRs #275 and #356. Still open: shipping the ignore rule, repository-relative paths in project-log receipts, and recovery of existing receipts.
+> Tracked by [BL-260927-give-gate-receipts-portable](https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-260927-give-gate-receipts-portable.md) (Ship the gate-receipts ignore rule from oat init and make gate receipt paths repository-relative). The writer contention and recovery work shipped in PRs #275 and #356. Still open: shipping the ignore rule, repository-relative paths in project-log receipts, while preserving recovery of older absolute-path receipts after the switch.
 
 ### GH-323 — Tool guidance should reflect where packs are installed, and the CLI should report pack locations from a repo root
 
@@ -436,7 +436,7 @@ updated: 2026-11-28
 
 **Link comment gist**
 
-> The remaining work is tracked by [BL-260818-distinguish-operator-directed](https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-260818-distinguish-operator-directed.md) (Design the budget-exhausted decision point for reviews and gates), which replaces the archived standalone item. PR #351 shipped the Quick prompt approval and PR #407 shipped convergence marks. Still open: a structured decision to proceed after a blocking gate is exhausted, and the later gates and reviews that read it.
+> The remaining work is tracked by [BL-260818-distinguish-operator-directed](https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-260818-distinguish-operator-directed.md) (Design the budget-exhausted decision point for reviews and gates review-cycle cap), which replaces the archived standalone item. PR #351 shipped the Quick prompt approval and PR #407 shipped convergence marks. Still open: a structured decision to proceed after a blocking gate is exhausted, and the later gates and reviews that read it.
 
 ### GH-328 — Detect stale artifact prose and unfilled placeholders at PR-final and completion
 
@@ -692,7 +692,7 @@ updated: 2026-11-28
 
 **Link comment gist**
 
-> Tracked by [BL-261128-read-archive-settings-from](https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-261128-read-archive-settings-from.md) (Read archive settings from local and user config). Both archive runners read shared config only, and the local and user config layers drop these keys. One correction to the report: `oat config set` currently rejects the `archive.*` keys at local and user scope, so the item covers the setter as well as the readers.
+> Tracked by [BL-261128-read-archive-settings-from](https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-261128-read-archive-settings-from.md) (Read archive settings from local and user config). Both archive runners read `archive.*` settings only from shared config, and the local and user config layers drop these keys. One correction to the report: `oat config set` currently rejects the `archive.*` keys at local and user scope, so the item covers the setter as well as the readers.
 
 ## Open concerns
 
