@@ -50,5 +50,6 @@ skill should change; (3) adjustments adopted for later waves, stated as rules;
 (4) a graduated-entries ledger (backlog IDs / upstream refs / closed-with-evidence
 / open-with-owner).
 
-Roll-up ordering (critical): `summary.md` `## Workflow Observations` and any
-repo-level ledger updates happen BEFORE `oat-project-complete` archives this file.
+Write the synthesis under the sibling heading `## Wave Synthesis` in
+`summary.md` and update any repo-level ledger before `oat-project-complete`
+archives this file.

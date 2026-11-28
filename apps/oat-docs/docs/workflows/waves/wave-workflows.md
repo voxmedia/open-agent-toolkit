@@ -195,7 +195,8 @@ verified task commits and review dispositions in isolated worktrees. Serialized
 fan-in is followed by integration gates, so individual lane passes are not
 presented as proof the integrated tree passes.
 
-Closeout writes end-of-run synthesis before archive work. Autonomous execution
+Closeout writes the end-of-run synthesis under `## Wave Synthesis` in
+`summary.md` before archive work. Autonomous execution
 can defer a wrapper's archive tail to program close only with an explicit
 ledger disposition, and only when the companion refuses for a deferrable
 reason (the opt-in is off, the PR precondition is unmet, or a completion
