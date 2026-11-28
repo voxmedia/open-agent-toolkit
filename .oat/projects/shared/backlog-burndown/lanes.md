@@ -8,33 +8,13 @@ update ID. Filed lane reports are in `lane-reports/`.
 
 ## Active
 
-### l01
-
-- state: turn-finished
-- dispatch: d01 reported
-- next: Opus and Astra review of ccdc7caf1...3c77c855f
-- owner: orchestrator
-- task: 31b72665-0b73-468b-bd9c-422cfa22834f
-- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-99f7abca-d075cdb0b1fa739c
-- placement: own-worktree
-- branch: fix/backlog-burndown
-- base: ccdc7caf18d59605c2e93021dcec5118ceddf999
-- head: 3c77c855fc00e22dd78b2a8bba6ab679da2ba8b2
-- review_round: 1
-- report: lane-reports/l01-d01.md
-- wake: delegate completion
-- provider: codex_codex_proxy
-- model: gpt-6.2-sol
-- effort: high
-- last_observed: 2026-11-28T23:51:34Z
-
 ### l02
 
-- state: turn-finished
-- dispatch: d01 reported
-- next: Astra review in (6 findings); await Opus review, then d02 fixes
+- state: dispatched
+- dispatch: d02 open
+- next: await d02 fix report, then one confirmation review
 - owner: orchestrator
-- task: 4eb70195-9aa6-4c2c-be80-4e23946e2799
+- task: e6871cd5-e7c8-4250-984a-d80f1d8269ab
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-520d5368-956bec84a67d525f
 - placement: own-worktree
 - branch: fix/layered-archive-config
@@ -46,7 +26,7 @@ update ID. Filed lane reports are in `lane-reports/`.
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-28T23:55:59Z
+- last_observed: 2026-11-28T23:59:11Z
 
 ### l03
 
@@ -118,7 +98,7 @@ update ID. Filed lane reports are in `lane-reports/`.
 
 ## Closed
 
-_None._
+- l01 · merged · 2026-11-28T23:58:57Z · branch fix/backlog-burndown · head 3c77c855fc00e22dd78b2a8bba6ab679da2ba8b2 · report lane-reports/l01-d01.md
 
 ## History
 
@@ -137,3 +117,5 @@ _None._
 - u013 · 2026-11-28T23:55:57Z · l03 d02 · d02 opened; next: await d02 fix report, then one confirmation review; state turn-finished → dispatched
 - u014 · 2026-11-28T23:55:58Z · l06 d01 · steer: report the scope and path the CLI returns in oat-project-new confirmation
 - u015 · 2026-11-28T23:55:59Z · l02 d01 · next: Astra review in (6 findings); await Opus review, then d02 fixes
+- u016 · 2026-11-28T23:58:57Z · l01 d01 · next cleared; state turn-finished → merged; closed
+- u017 · 2026-11-28T23:59:11Z · l02 d02 · d02 opened; next: await d02 fix report, then one confirmation review; state turn-finished → dispatched
