@@ -258,20 +258,23 @@ issue's accepted scope and criteria to decide when to start.
 3. **Start the project.** Verify the effective project target and who can read
    its records before copying the issue URL, title, criteria, or evidence.
    Quick Start can resume an unrelated active project, so check
-   `oat config get activeProject` and select the intended context first. It can
-   also push synced discovery while planning. Choose local scope or a summary
-   appropriate for the remote audience if the issue contains restricted
-   information. Ask the agent to use [Quick Start or the project mode that fits
+   `oat config get activeProject` and select the intended context first. If the
+   user chooses to pause the active project, use `oat-project-clear-active`
+   before starting. Quick Start can push synced discovery while planning.
+   Choose local scope or a summary appropriate for the remote audience if the
+   issue contains restricted information. Ask the agent to use
+   [Quick Start or the project mode that fits
    the work](../choose-workflow.md), with the issue reference and criteria in
    the project records.
 4. **Close with delivery evidence.** For partial delivery or work awaiting
    verification, use a plain issue reference and check that the PR and commits
    have no closing keyword or Development link to the issue. For complete
-   delivery, verify the acceptance criteria and the repository's auto-close
-   setting. After merging the fixing PR into the default branch, read back the
-   issue state. If it remains open, close it only with authorization and cite
-   the merged fixing PR.
+   delivery, verify the acceptance criteria before linking the fixing PR.
+   Check the repository's auto-close setting and read back the issue state
+   after the PR merges into the default branch. If the issue remains open,
+   close it only with authorization and cite the merged fixing PR. See
    [GitHub PR linking](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
+   and [auto-close settings](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/managing-auto-closing-issues).
 
 This workflow takes the issue reference into the project plan. Use intake
 when you also need a local backlog record and a remote binding.

@@ -83,13 +83,17 @@ Treat these as disposition labels:
 The `question` label is not a completed disposition. Type labels such as `bug`,
 `enhancement`, and `documentation` do not mean an issue has been triaged.
 
-For issue-only work, check the latest approved triage row for the issue and its
-post-merge receipt. Skip a verified disposition in the default scope even when
-the GitHub planning status is unset. Report an approved action awaiting merge
-or application as pending and use the existing triage PR. Surface a label
-without a matching approved row, a label removed after verified application,
-or a conflicting later disposition for review. Explicit issue and all-open
-scopes can still inspect those issues.
+When filtering the default scope, check issue-only rows under
+`.oat/repo/pjm/triage/` on `origin/main` and in open triage PRs. Compare the
+latest approved row, its post-merge receipt, and the live label.
+
+- Skip a verified disposition even when the GitHub planning status is unset.
+- Report an approved action awaiting merge or application as pending.
+  Continue through the existing triage PR when it is eligible to resume.
+- Surface a label without a matching approved row, a label removed after
+  verified application, or a conflicting later disposition for review.
+
+Explicit issue and all-open scopes can still inspect those issues.
 
 If the requested population is ambiguous and a reasonable default would change
 which issues are included, ask the user. Otherwise state the inferred scope and
