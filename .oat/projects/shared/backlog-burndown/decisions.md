@@ -60,6 +60,25 @@ Source: `designs/l08-plan-approval.md`; the orchestrator's choice after a
 complexity pass, not yet confirmed by the owner. It differs from the backlog
 item's wording ("only then mark the plan complete and ready").
 
+### dr06 · Gate receipts get the ignore rule now; relative paths are deferred
+
+2026-11-28. Once `oat init` ships the ignore rule, receipts are not committed,
+so the machine paths inside them no longer leak. Relative paths would also
+weaken the different-worktree refusal that DR-260907 requires. Reintroduce if
+receipts need to move between checkouts.
+Source: `designs/l13-final-pr-checks.md`; the orchestrator's choice, not yet
+confirmed by the owner. It narrows a criterion the owner kept at triage of
+issue 312.
+
+### dr07 · The gate convergence cleanup leaves the amendment inference alone
+
+2026-11-28. Removing it either drops goal plan rerun marks, which narrows an
+approved outcome, or needs a new dispatch stamp. Neither is a pure deletion,
+so the choice stays with the owner in the backlog item. The lane ships the
+parts that change no behavior.
+Source: `designs/l15-gate-routing-cleanup.md`; the orchestrator's choice, not
+yet confirmed by the owner.
+
 ## Superseded
 
 _None yet._

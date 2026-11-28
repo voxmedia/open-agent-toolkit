@@ -1,0 +1,28 @@
+# Design: l16, skill version alias removal and sourced provider claims
+
+Delivers BL-260908-remove-the-top-level-skill and BL-260909-re-source-the-surviving-codex (issue #277). They share the skill-authoring skill and its template. Stretch lane; starts after l01 merges, which edits the same frontmatter module. Line references are from `fb39f1a6f`.
+
+## Contract
+
+- **Outcome:** a skill that declares its version only at the top level no longer resolves a version (decision DR-260908, whose release condition is met); the authoring guidance stops stating provider facts that current public sources contradict.
+- **Hard constraints:** agent roles keep the top-level field (DR-260908). Conflicting declarations are still reported.
+- **Minimum proof:** an alias-only skill resolves no version and gets one clear error naming the fix; a role with a top-level version still resolves; each corrected claim cites a source fetched during the lane, with its date.
+
+## Approach
+
+**Alias removal.** The shared reader (`packages/cli/src/commands/shared/frontmatter.ts`) stops returning the top-level value for skills. Role callers ask for the role behavior explicitly. The structural and bump validators report one migration error for an alias-only skill. The bundled standalone reader in `oat-explainer-kit` matches. Record the release evidence in the backlog item's archive note. Docs and authoring text: `contributing/skills.md`, `create-agnostic-skill`, `create-oat-skill` and their templates.
+
+**Provider claims.** In `.agents/docs/skills-guide.md`, `.agents/docs/provider-reference.md` and the skill template, correct or delete the claims the evidence review found contradicted: the Codex name limit, "explicit invocation only", the Claude description budget figures, and the legacy provider URLs that now redirect. Each kept claim gets its source and fetch date. Fetch each source during the lane; do not rely on the evidence file's summary of it.
+
+Skill bumps: create-agnostic-skill, create-oat-skill, oat-explainer-kit, oat-agent-instructions-analyze.
+
+## Not doing
+
+- Consolidating version readers: the five-reader premise is stale.
+- The infinity-key parity mismatch between the two readers.
+- Migrating agent roles to `metadata.version`.
+- A full audit of every Codex statement in the guide, or a standing link checker.
+
+## Complexity pass
+
+Partially compliant as filed, compliant as edited. The alias removal is a scheduled deletion whose condition is met. Three criteria were cut: reader consolidation (stale), infinity parity (separate defect, no report of harm) and role migration (the decision keeps roles as they are). The claims item is limited to statements found false.

@@ -34,17 +34,17 @@ These lanes edit the same planning skills, so each starts from the previous one'
 
 l11 follows l08 because the router sends people to quick by default, and quick needs its approval step first.
 
-## Wave 4: stretch, run in parallel
+## Wave 4: stretch
 
-Each lane ships only if its design survives the complexity pass. These items have not been complexity-reviewed yet.
+Each lane ships only if its design survives the complexity pass and design review. Order follows the files they share with other lanes.
 
-| Lane     | Delivers                                        | Backlog items                                                                                                     |
-| -------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| l12 [S4] | Final-PR checks and review artifacts            | BL-260927-detect-unfilled-placeholders, BL-261002-gitignore-project-review, BL-260927-give-gate-receipts-portable |
-| l13 [S4] | Skill bump check on stacked pull requests       | BL-261011-validate-skill-bumps-against                                                                            |
-| l14 [S4] | Cursor effort validation                        | BL-260726-validate-cursor-pin-effort                                                                              |
-| l15 [S4] | Simpler gate convergence                        | BL-261108-simplify-m03-gate-convergence                                                                           |
-| l16 [S4] | Small cleanups, after an evidence check on each | BL-260908-remove-the-top-level-skill, BL-260909-re-source-the-surviving-codex, BL-261102-let-pr-skills-fall-back  |
+| Lane     | Delivers                                                    | Backlog items                                                                                                                                                               | Starts after |
+| -------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| l12 [S4] | Project review files stay local                             | BL-261002-gitignore-project-review                                                                                                                                          | wave 1       |
+| l13 [S4] | Final pull request checks, base branch, receipt ignore rule | BL-260927-detect-unfilled-placeholders, BL-261011-validate-skill-bumps-against, BL-261102-let-pr-skills-fall-back, BL-260927-give-gate-receipts-portable (ignore rule only) | l12          |
+| l14 [S4] | Cursor effort validation                                    | BL-260726-validate-cursor-pin-effort                                                                                                                                        | any time     |
+| l15 [S4] | Simpler gate routing text and tests                         | BL-261108-simplify-m03-gate-convergence (the parts that change no behavior)                                                                                                 | wave 3       |
+| l16 [S4] | Skill version alias removal and sourced provider claims     | BL-260908-remove-the-top-level-skill, BL-260909-re-source-the-surviving-codex                                                                                               | l01          |
 
 ## Not in this project
 
