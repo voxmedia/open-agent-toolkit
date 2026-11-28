@@ -24,17 +24,23 @@ update ID. Filed lane reports are in `lane-reports/`.
 
 ### l02
 
-- state: dispatched
-- dispatch: d01 open
-- next: await report, then Opus and Astra review
+- state: turn-finished
+- dispatch: d01 reported
+- next: Opus and Astra review of ccdc7caf1...a72315d2c
 - owner: orchestrator
 - task: 4eb70195-9aa6-4c2c-be80-4e23946e2799
+- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-520d5368-956bec84a67d525f
+- placement: own-worktree
+- branch: fix/layered-archive-config
 - base: ccdc7caf18d59605c2e93021dcec5118ceddf999
+- head: a72315d2c0648a106da11aa4aca9de8681868c2f
+- review_round: 1
+- report: lane-reports/l02-d01.md
 - wake: delegate completion
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-28T23:20:16Z
+- last_observed: 2026-11-28T23:44:47Z
 
 ### l03
 
@@ -98,3 +104,4 @@ _None._
 - u006 · 2026-11-28T23:40:30Z · l05 d01 · created; d01 opened; next: await report, then Opus and Astra review; owner: orchestrator; base: a5c7759ec; wake: delegate completion; provider: codex_codex_proxy; model: gpt-6.2-sol; effort: high; state dispatched
 - u007 · 2026-11-28T23:40:32Z · l04 d01 · next: await Opus and Astra review round 1; review_round: 1
 - u008 · 2026-11-28T23:43:18Z · l04 d02 · d02 opened; next: await d02 fix report, then one confirmation review; state turn-finished → dispatched
+- u009 · 2026-11-28T23:44:47Z · l02 d01 · d01 reported (lane-reports/l02-d01.md); next: Opus and Astra review of ccdc7caf1...a72315d2c; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-520d5368-956bec84a67d525f; branch: fix/layered-archive-config; head: a72315d2c0648a106da11aa4aca9de8681868c2f; review_round: 1; placement: own-worktree; state dispatched → turn-finished
