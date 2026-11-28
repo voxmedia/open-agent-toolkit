@@ -8226,20 +8226,24 @@ describe('validateOatSkills', () => {
     }
   });
 
-  it('grants oat-docs-analyze only the read-only nav sync check', async () => {
+  it('grants oat-docs-analyze the read-only nav sync and manifest checks', async () => {
     const docsAnalyze = await readRepoFile(
       '.agents/skills/oat-docs-analyze/SKILL.md',
     );
     const frontmatter = getFrontmatterForTest(docsAnalyze);
 
-    // The grant is a prefix match, so `--check` comes first: a plain
-    // `oat docs nav sync`, which writes meta.json, stays ungranted.
+    // The grants are prefix matches, so `--check` comes first and the writing
+    // forms stay ungranted.
     expect(docsAnalyze).toContain(
       'oat docs nav sync --check --target-dir <docs-app-dir>',
     );
     expect(frontmatter).toContain('Bash(oat docs nav sync --check:*)');
+    expect(docsAnalyze).toContain(
+      'oat docs generate-index --check --docs-dir <docs-source-dir> --output <manifest-path> --json',
+    );
+    expect(frontmatter).toContain('Bash(oat docs generate-index --check:*)');
     expect(frontmatter).not.toMatch(
-      /Bash\(oat(?: docs(?: nav(?: sync)?)?)?:\*\)|Bash\(\*\)|Bash,|Bash$/m,
+      /Bash\(oat(?: docs(?: nav(?: sync)?| generate-index)?)?:\*\)|Bash\(\*\)|Bash,|Bash$/m,
     );
   });
 

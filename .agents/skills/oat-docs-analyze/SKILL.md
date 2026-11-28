@@ -4,9 +4,9 @@ description: Run when you need to evaluate documentation structure, navigation, 
 argument-hint: '[target] [--ia] [--ia-guidance <path|url>]'
 disable-model-invocation: true
 user-invocable: true
-allowed-tools: Read, Write, Bash(git:*), Bash(oat config:*), Bash(oat docs nav sync --check:*), Bash(oat docs check:*), Bash(oat docs literals:*), Bash(pnpm:*), Bash(bash:*), Bash(jq:*), Bash(node:*), Bash(command -v:*), Bash(sed:*), Bash(npm root -g:*), Bash(test:*), Bash(oat --version), Bash(mkdir:*), Bash(date:*), Bash(echo:*), Bash(cd:*), Bash(pwd:*), Glob, Grep, AskUserQuestion, Task
+allowed-tools: Read, Write, Bash(git:*), Bash(oat config:*), Bash(oat docs nav sync --check:*), Bash(oat docs generate-index --check:*), Bash(oat docs check:*), Bash(oat docs literals:*), Bash(pnpm:*), Bash(bash:*), Bash(jq:*), Bash(node:*), Bash(command -v:*), Bash(sed:*), Bash(npm root -g:*), Bash(test:*), Bash(oat --version), Bash(mkdir:*), Bash(date:*), Bash(echo:*), Bash(cd:*), Bash(pwd:*), Glob, Grep, AskUserQuestion, Task
 metadata:
-  version: '1.9.2'
+  version: '1.9.3'
 ---
 
 # Docs Analysis
@@ -348,9 +348,22 @@ declared audience, route and concrete reader impact. This rule overrides Low
 organization polish; do not upgrade purely cosmetic differences.
 
 For framework apps read `documentation.navOwner` independently of IA. Missing
-means **undeclared**: issue `ask_user` to choose `nav-sync` or `hand-authored`,
-and run only read-only membership/order comparisons. Never assume nav sync owns
-existing navigation. Markdown ignores navOwner and never runs nav sync.
+means **undeclared**. If a Fumadocs app's own guidance says its `meta.json` files
+come from nav sync, run this strict, read-only comparison against the resolved app
+root:
+
+```bash
+oat docs nav sync --check --target-dir <docs-app-dir>
+```
+
+When the guidance and a passing comparison both support nav-sync ownership,
+cite both and recommend `oat config set documentation.navOwner nav-sync` with
+`approval: explicit`. Include it in an applicable `record-ia` action if one is
+already proposed. Otherwise use a `manual` config recommendation. If evidence
+is missing or the comparison fails, keep `ask_user` to
+choose `nav-sync` or `hand-authored`. Use membership/order for ordinary
+undeclared navigation findings. Leave ownership and navigation files untouched
+during analysis. Markdown ignores navOwner and never runs nav sync.
 
 ### Step 4: Verify Substantive Claims Against Repo Sources
 
@@ -557,21 +570,34 @@ validators; portable success does not establish coverage or claim accuracy. Revi
 narrow reason-bearing exceptions from actual config, never invent blanket
 suppressions or automatic navigation ownership.
 
-If a generated root index or manifest exists:
+For a generated root index or manifest found in the inventory or expected by
+local configuration or guidance:
 
-1. Compare generated entries with the authored `## Contents` graph. Current
+1. For output produced by `oat docs generate-index`, check freshness with the
+   repo's generator CLI and the same paths and exclusions it uses. For example:
+
+   ```bash
+   oat docs generate-index --check --docs-dir <docs-source-dir> --output <manifest-path> --json
+   ```
+
+   Retain the result: `ok` is current, `drift` is stale or missing. If the CLI
+   lacks `--check` or cannot complete the comparison, report freshness as
+   unverified and continue the structural comparison. Analysis never runs the
+   writing form.
+
+2. Compare generated entries with the authored `## Contents` graph. Current
    manifests link relative to the manifest file (an app-root manifest links
    `docs/<page>.md`); links relative to the docs directory instead mean an older
    CLI wrote it, so cite the CLI that regenerates it rather than content drift.
-2. Flag generated output that is missing, ignored/local-only when local guidance
+3. Flag generated output that is missing, ignored/local-only when local guidance
    expects a tracked artifact, stale, ordered differently from authored maps, or
    unclear because generator semantics are undocumented.
-3. Flag generated entries that are not reachable from authored maps as either
+4. Flag generated entries that are not reachable from authored maps as either
    authored-source contract drift or generator-semantics uncertainty, depending
    on the evidence.
-4. Cite exact generated paths, authored source paths, package scripts, config
+5. Cite exact generated paths, authored source paths, package scripts, config
    files, and representative links for each finding.
-5. Prefer source-of-truth fixes over generated-file edits.
+6. Prefer source-of-truth fixes over generated-file edits.
 
 For a Fumadocs app with recorded `navOwner: nav-sync`, compare generated
 `docs/**/meta.json` with authored `## Contents`:

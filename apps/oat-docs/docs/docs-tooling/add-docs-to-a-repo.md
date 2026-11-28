@@ -337,6 +337,30 @@ MkDocs/Material scaffolding is **legacy**; its existing Python pins remain uncha
 
 Current framework starters run `docs:check` before build and MkDocs `test` runs the same checker. Bootstrap presents concrete CI edits after inspecting config: checker, actual framework build, then regeneration and Git diff of a configured generated Markdown inventory. It preserves existing workflow content and writes only the approved diff. Use full-history checkout/fetch for diagram comparisons. Markdown gets checker-only wiring unless an external manifest was separately configured. See [Check Documentation](check.md) for diagnostics and repair.
 
+## Declare navigation ownership in an older Fumadocs app
+
+Fumadocs apps scaffolded before OAT 0.3.31 may use nav sync without declaring
+`documentation.navOwner`. Check the app's `AGENTS.md` or contributor guide for
+a statement that nav sync generates its `meta.json` files. Then run this
+read-only comparison from the repository root, substituting the app directory:
+
+```bash
+oat docs nav sync --check --target-dir apps/my-docs
+```
+
+If the local guidance and a passing check agree, `oat-docs-analyze` recommends
+declaring nav-sync ownership. After approving that owner for the configured
+docs app, record it in shared repository config:
+
+```bash
+oat config set documentation.navOwner nav-sync
+```
+
+If either piece of evidence is missing, review how the app maintains its
+sidebar before choosing an owner. If the app hand-maintains navigation, declare
+`hand-authored` to keep the membership-and-order checks and protect the sidebar
+from regeneration.
+
 ## Fumadocs install-root compatibility
 
 Current Fumadocs needs exact `mdast-util-to-markdown: 2.1.2` to avoid the upstream bold/italic handler recursion in 2.2.0. CLI init creates a small `pnpm-workspace.yaml` only for a new independent app that is its own installation root. A real workspace member gets no local boundary: bootstrap presents the exact root YAML override for approval, preserving package globs, unrelated settings and conflicting pins. Declined/skipped edits remain manual and build verification stays pending. `--no-root-patch` controls root build scripts only.

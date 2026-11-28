@@ -33,7 +33,7 @@ Do not copy private guidance contents or persist an IA decision from this report
 - Config mirror: {preset, decision, tracks/principles, verification; agrees/conflicts}
 - Missing IA / conflicting authority: {ask_user recommendation ID or none}
 - Sidebar owner: {nav-sync / hand-authored / undeclared; Markdown: ignored}
-- Undeclared framework owner: {ask_user recommendation ID or none}
+- Undeclared framework owner: {explicit nav-sync recommendation ID with local guidance and passing check evidence, ask_user recommendation ID, or none}
 
 | Declared reader/track                                    | Landing route and section reachability | Placement/coverage evidence               | Reader impact                                                  | Severity              |
 | -------------------------------------------------------- | -------------------------------------- | ----------------------------------------- | -------------------------------------------------------------- | --------------------- |
