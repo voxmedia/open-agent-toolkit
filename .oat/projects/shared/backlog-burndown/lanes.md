@@ -52,17 +52,22 @@ update ID. Filed lane reports are in `lane-reports/`.
 
 ### l04
 
-- state: dispatched
-- dispatch: d01 open
-- next: await report, then Opus and Astra review
+- state: turn-finished
+- dispatch: d01 reported
+- next: Opus and Astra review of ccdc7caf1...93221c7c7
 - owner: orchestrator
 - task: e561b43b-206c-4765-a891-a48202cd74be
+- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-66c672f5-ab5430e846875b01
+- placement: own-worktree
+- branch: fix/version-only-sync-writes
 - base: ccdc7caf18d59605c2e93021dcec5118ceddf999
+- head: 93221c7c71f757cb193339691011af4270dc513f
+- report: lane-reports/l04-d01.md
 - wake: delegate completion
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-28T23:20:16Z
+- last_observed: 2026-11-28T23:37:51Z
 
 ## Closed
 
@@ -74,3 +79,4 @@ _None._
 - u002 · 2026-11-28T23:20:16Z · l02 d01 · created; d01 opened; next: await report, then Opus and Astra review; owner: orchestrator; base: ccdc7caf18d59605c2e93021dcec5118ceddf999; wake: delegate completion; provider: codex_codex_proxy; model: gpt-6.2-sol; effort: high; state dispatched
 - u003 · 2026-11-28T23:20:16Z · l03 d01 · created; d01 opened; next: await report, then Opus and Astra review; owner: orchestrator; base: ccdc7caf18d59605c2e93021dcec5118ceddf999; wake: delegate completion; provider: codex_codex_proxy; model: gpt-6.2-sol; effort: high; state dispatched
 - u004 · 2026-11-28T23:20:16Z · l04 d01 · created; d01 opened; next: await report, then Opus and Astra review; owner: orchestrator; base: ccdc7caf18d59605c2e93021dcec5118ceddf999; wake: delegate completion; provider: codex_codex_proxy; model: gpt-6.2-sol; effort: high; state dispatched
+- u005 · 2026-11-28T23:37:51Z · l04 d01 · d01 reported (lane-reports/l04-d01.md); next: Opus and Astra review of ccdc7caf1...93221c7c7; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-66c672f5-ab5430e846875b01; branch: fix/version-only-sync-writes; head: 93221c7c71f757cb193339691011af4270dc513f; placement: own-worktree; state dispatched → turn-finished
