@@ -333,7 +333,12 @@ describe('freestyle orchestrator branch and linked projects guidance (p05)', () 
           refreshDashboard: false,
           setActive: false,
         },
-        { resolveDefaultScope: async () => 'shared' },
+        {
+          resolveDefaultScope: async () => ({
+            scope: 'shared',
+            source: 'shared',
+          }),
+        },
       );
       return join(root, result.projectPath);
     }

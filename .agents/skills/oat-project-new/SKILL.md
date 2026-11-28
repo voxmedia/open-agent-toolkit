@@ -6,7 +6,7 @@ disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.4.6
+  version: 1.4.7
 ---
 
 # New OAT Project
@@ -79,7 +79,7 @@ start from their entry skills (`oat-project-quick-start`, `oat-project-lite`,
 
 Optional flags:
 
-- `--scope shared|local|synced` (omitting it uses `projects.defaultScope`, whose default is `synced`)
+- `--scope shared|local|synced`. When omitted, use `projects.defaultScope`. The built-in `synced` default falls back to `local` with a notice when the repository has no `origin`.
 - `--force` (non-destructive; only fills missing files/dirs, does not overwrite)
 - `--no-set-active`
 - `--no-dashboard`

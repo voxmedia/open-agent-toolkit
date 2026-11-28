@@ -42,7 +42,7 @@ Skills ship in packs that you install with the CLI. Pack skills run inside your 
 | core               | Setup diagnostics and the bundled docs                      |
 
 - **Packs install per repository or for your user account.** The core pack is user-only.
-- **Tracked projects sync to your `origin` remote by default.** Choose local storage to keep project records on this machine.
+- **Tracked projects sync to your `origin` remote by default.** In a repository without `origin`, the built-in default keeps the new project on this machine.
 
 [Tool Packs](https://voxmedia.github.io/open-agent-toolkit/getting-started/tool-packs) covers each pack and the install options.
 

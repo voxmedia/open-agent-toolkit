@@ -60,6 +60,10 @@ Framework starters expose `docs:check` and run it before build; MkDocs `test` is
 
 ## Freestyle setup and records
 
+`oat project new` uses local scope in repositories without `origin` when
+using the built-in scope default. Selecting synced scope through a flag,
+configuration, or the environment requires `origin`.
+
 `oat project new <name> --mode freestyle` commits the scaffold in shared scope
 unless `--no-commit` is passed. Synced creation publishes its initial ref and
 writes its pointer, committing the pointer on the code branch unless

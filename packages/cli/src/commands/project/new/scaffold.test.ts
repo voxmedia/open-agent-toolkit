@@ -78,7 +78,9 @@ function scaffoldProject(
       home: join(options.repoRoot, '.test-home'),
       ...options,
     },
-    { resolveDefaultScope: async () => 'shared' },
+    {
+      resolveDefaultScope: async () => ({ scope: 'shared', source: 'shared' }),
+    },
   );
 }
 
@@ -3250,7 +3252,12 @@ describe('freestyle guidance files at the bundle tier', () => {
         refreshDashboard: false,
         setActive: false,
       },
-      { resolveDefaultScope: async () => 'shared' },
+      {
+        resolveDefaultScope: async () => ({
+          scope: 'shared',
+          source: 'shared',
+        }),
+      },
     );
 
     expect(result.createdFiles).toEqual(FREESTYLE_SCAFFOLD_FILES);
@@ -3362,7 +3369,12 @@ describe('freestyle guidance files at the bundle tier', () => {
           refreshDashboard: false,
           setActive: false,
         },
-        { resolveDefaultScope: async () => 'shared' },
+        {
+          resolveDefaultScope: async () => ({
+            scope: 'shared',
+            source: 'shared',
+          }),
+        },
       );
 
       const projectRoot = join(repoRoot, result.projectPath);

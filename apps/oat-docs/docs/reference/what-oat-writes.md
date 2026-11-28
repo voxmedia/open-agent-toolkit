@@ -144,9 +144,10 @@ records the active project, and `.oat/state.md`, a generated dashboard. A
 synced project also adds Git's own `.git/worktrees/<name>` and a local
 `refs/oat/projects/<name>` ref.
 
-Without an `origin` remote, the default command exits with
-`Synced project creation requires a configured origin remote. Configure origin or use --scope local.`
-and writes nothing. To make another scope the default, run
+Without an `origin` remote, the built-in `synced` default falls back to
+`local` and prints a notice. An explicit `--scope synced` or a configured
+or environment default of `synced` requires `origin`. To set a repository
+default, run
 `oat config set projects.defaultScope shared` (or `local`), which edits the
 tracked `.oat/config.json`.
 
