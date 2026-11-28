@@ -1472,13 +1472,14 @@ description: React components
     });
   });
 
-  it('refreshes a stale manifest oatVersion without changing entry sync metadata', async () => {
+  it('upgrades a stale V1 manifest on disk with an empty plan', async () => {
     const root = await mkdtemp(join(tmpdir(), 'oat-execute-plan-'));
     tempDirs.push(root);
     const manifestPath = join(root, '.oat', 'sync', 'manifest.json');
     const lastSynced = '2026-06-24T20:00:00.000Z';
-    const manifest = {
-      ...createEmptyManifest(),
+    const legacyManifest = {
+      version: 1,
+      lastUpdated: lastSynced,
       oatVersion: '0.0.1',
       entries: [
         {
@@ -1494,15 +1495,22 @@ description: React components
       ],
     };
 
+    await mkdir(dirname(manifestPath), { recursive: true });
+    await writeFile(manifestPath, JSON.stringify(legacyManifest));
     const result = await executeSyncPlan(
       createPlan([]),
-      manifest,
+      await loadManifest(manifestPath),
       manifestPath,
     );
-    const updated = await loadManifest(manifestPath);
+    const updated = JSON.parse(await readFile(manifestPath, 'utf8'));
 
-    expect(result).toMatchObject({ applied: 0, failed: 0, skipped: 0 });
-    expect(updated.oatVersion).toBe(OAT_VERSION);
+    expect(result).toMatchObject({
+      applied: 0,
+      failed: 0,
+      skipped: 0,
+      manifestWritten: true,
+    });
+    expect(updated).toMatchObject({ version: 2, oatVersion: OAT_VERSION });
     expect(updated.entries[0]).toMatchObject({
       contentHash: 'deadbeef',
       lastSynced,

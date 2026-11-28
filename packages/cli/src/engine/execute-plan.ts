@@ -66,6 +66,7 @@ export interface CollectionOperationResult {
 }
 
 export type CollectionSyncResult = SyncResult & {
+  manifestWritten: boolean;
   collectionResults: CollectionOperationResult[];
 };
 
@@ -1018,10 +1019,10 @@ export async function executeSyncPlan(
   );
   const successfulNoOperationApply =
     operations.length === 0 && !collectionTransaction.attempted;
-  if (
+  const shouldSaveManifest =
     (entryApplySucceeded || successfulNoOperationApply) &&
-    !(await isManifestVersionOnlyWrite(manifestPath, nextManifest))
-  ) {
+    !(await isManifestVersionOnlyWrite(manifestPath, nextManifest));
+  if (shouldSaveManifest) {
     await saveManifest(manifestPath, nextManifest);
   }
   const collectionApplied = collectionTransaction.results.filter(
@@ -1046,6 +1047,7 @@ export async function executeSyncPlan(
       operationResults.filter(({ status }) => status === 'current').length +
       collectionSkipped,
     operations: operationResults,
+    manifestWritten: shouldSaveManifest || collectionTransaction.persisted,
     collectionResults: collectionTransaction.results,
   };
 }

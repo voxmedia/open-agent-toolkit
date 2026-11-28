@@ -4,10 +4,11 @@ import {
   readFile,
   readdir,
   rm,
+  symlink,
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import type { CommandContext, GlobalOptions } from '@app/command-context';
 import {
@@ -529,6 +530,40 @@ async function runSyncCommand(
   await program.parseAsync([...globalArgs, 'sync', ...commandArgs], {
     from: 'user',
   });
+}
+
+async function runDiskSync(
+  project: string,
+  json = false,
+): Promise<LoggerCapture> {
+  const capture = createLoggerCapture();
+  const command = createSyncCommand({
+    buildCommandContext: () => ({
+      scope: 'project',
+      dryRun: false,
+      verbose: false,
+      json,
+      cwd: project,
+      home: project,
+      interactive: false,
+      logger: capture.logger,
+    }),
+    resolveScopeRoot: async () => project,
+  });
+  await runSyncCommand(command, {
+    globalArgs: ['--scope', 'project', ...(json ? ['--json'] : [])],
+  });
+  return capture;
+}
+
+async function seedClaudeSkill(project: string): Promise<void> {
+  const skill = join(project, '.agents', 'skills', 'skill-one');
+  await mkdir(skill, { recursive: true });
+  await writeFile(
+    join(skill, 'SKILL.md'),
+    '---\nname: skill-one\ndescription: A sync fixture.\n---\n',
+  );
+  await mkdir(join(project, '.claude', 'skills'), { recursive: true });
 }
 
 describe('createSyncCommand', () => {
@@ -1580,36 +1615,10 @@ describe('createSyncCommand', () => {
   it('apply no-op: keeps a version-skewed manifest byte-identical', async () => {
     const project = await mkdtemp(join(tmpdir(), 'oat-sync-version-skew-'));
     try {
-      const skills = join(project, '.agents', 'skills', 'skill-one');
       const manifestPath = join(project, '.oat', 'sync', 'manifest.json');
-      await mkdir(skills, { recursive: true });
-      await writeFile(
-        join(skills, 'SKILL.md'),
-        '---\nname: skill-one\ndescription: A sync fixture.\n---\n',
-      );
-      await mkdir(join(project, '.claude'));
+      await seedClaudeSkill(project);
 
-      const capture = createLoggerCapture();
-      const run = async (json = false): Promise<void> => {
-        const command = createSyncCommand({
-          buildCommandContext: () => ({
-            scope: 'project',
-            dryRun: false,
-            verbose: false,
-            json,
-            cwd: project,
-            home: project,
-            interactive: false,
-            logger: capture.logger,
-          }),
-          resolveScopeRoot: async () => project,
-        });
-        await runSyncCommand(command, {
-          globalArgs: ['--scope', 'project', ...(json ? ['--json'] : [])],
-        });
-      };
-
-      await run();
+      await runDiskSync(project);
       const initial = await readFile(manifestPath, 'utf8');
       const stale = initial.replace(
         `"oatVersion": "${OAT_VERSION}"`,
@@ -1618,17 +1627,17 @@ describe('createSyncCommand', () => {
       expect(stale).not.toBe(initial);
       await writeFile(manifestPath, stale);
 
-      await run();
+      const capture = await runDiskSync(project);
 
       expect(await readFile(manifestPath, 'utf8')).toBe(stale);
       expect(capture.warn).toContain(versionSkewWarning('0.0.1'));
       expect(capture.info).toContain('\nNo changes required.');
       expect(process.exitCode).toBe(0);
 
-      await run(true);
+      const jsonCapture = await runDiskSync(project, true);
 
       expect(await readFile(manifestPath, 'utf8')).toBe(stale);
-      expect(capture.jsonPayloads).toEqual([
+      expect(jsonCapture.jsonPayloads).toEqual([
         expect.objectContaining({
           dryRun: false,
           summary: expect.objectContaining({ plannedOperations: 0 }),
@@ -1646,6 +1655,89 @@ describe('createSyncCommand', () => {
       await rm(project, { recursive: true, force: true });
     }
   });
+
+  it.each([
+    ['upgrading a V1 manifest with an empty plan', 1],
+    ['recording ownership of an existing provider link', 2],
+  ])(
+    'reports a manifest write after %s',
+    async (_description, schemaVersion) => {
+      const project = await mkdtemp(join(tmpdir(), 'oat-sync-manifest-write-'));
+      try {
+        const manifestPath = join(project, '.oat', 'sync', 'manifest.json');
+        await mkdir(dirname(manifestPath), { recursive: true });
+        const legacy = createManifest({ oatVersion: '0.0.1' });
+        const stored =
+          schemaVersion === 1
+            ? legacy
+            : { ...legacy, version: 2, collections: [] };
+        if (schemaVersion === 2) {
+          await seedClaudeSkill(project);
+          await symlink(
+            '../../.agents/skills/skill-one',
+            join(project, '.claude', 'skills', 'skill-one'),
+          );
+        }
+
+        await writeFile(manifestPath, JSON.stringify(stored));
+        const capture = await runDiskSync(project);
+
+        const expectedEntries =
+          schemaVersion === 1
+            ? []
+            : [
+                expect.objectContaining({
+                  provider: 'claude',
+                  canonicalPath: '.agents/skills/skill-one',
+                  providerPath: '.claude/skills/skill-one',
+                }),
+              ];
+        const persisted = {
+          version: 2,
+          oatVersion: OAT_VERSION,
+          entries: expectedEntries,
+        };
+        expect(JSON.parse(await readFile(manifestPath, 'utf8'))).toMatchObject(
+          persisted,
+        );
+        expect(capture.info.join('\n')).not.toContain('No changes required.');
+        expect(
+          capture.info.filter((line) => line === '\nManifest written.'),
+        ).toHaveLength(1);
+
+        await writeFile(manifestPath, JSON.stringify(stored));
+        const jsonCapture = await runDiskSync(project, true);
+
+        expect(JSON.parse(await readFile(manifestPath, 'utf8'))).toMatchObject(
+          persisted,
+        );
+        expect(jsonCapture.info).toEqual([]);
+        expect(jsonCapture.jsonPayloads).toEqual([
+          expect.objectContaining({
+            dryRun: false,
+            summary: expect.objectContaining({
+              plannedOperations: 0,
+              applied: 0,
+              failed: 0,
+              skipped: schemaVersion === 1 ? 0 : 2,
+            }),
+            versionSkew: [
+              {
+                scope: 'project',
+                producingVersion: '0.0.1',
+                invokingVersion: OAT_VERSION,
+              },
+            ],
+          }),
+        ]);
+        expect(JSON.stringify(jsonCapture.jsonPayloads)).not.toContain(
+          'No changes required.',
+        );
+      } finally {
+        await rm(project, { recursive: true, force: true });
+      }
+    },
+  );
 
   it('apply: never describes a failed run as a no-op, even with zero planned operations', async () => {
     // A rejected collection counts as a failure but is not a planned operation
@@ -1672,7 +1764,7 @@ describe('createSyncCommand', () => {
     expect(process.exitCode).toBe(1);
   });
 
-  it('apply true no-op: keeps the plan body sentence when nothing was restamped', async () => {
+  it('apply true no-op: reports a single no-change summary', async () => {
     const { capture, command } = createHarness({
       loadedManifests: [createManifest({ oatVersion: OAT_VERSION })],
       plans: [createEmptyPlan()],
@@ -1685,7 +1777,10 @@ describe('createSyncCommand', () => {
     });
 
     const output = capture.info.join('\n');
-    expect(output).toContain('Sync plan (applied)\nNo changes required.');
+    expect(output).toContain('Sync plan (applied)');
+    expect(
+      output.split('\n').filter((line) => line === 'No changes required.'),
+    ).toHaveLength(1);
   });
 
   it('apply: warns once about version skew before the sync plan executes', async () => {
@@ -2219,33 +2314,36 @@ describe('createSyncCommand', () => {
     });
   }
 
-  it('warns in non-interactive mode and does not mutate config on mismatches', async () => {
-    const { command, saveSyncConfig, capture, selectProvidersWithAbort } =
-      createHarness({
-        interactive: false,
-        configAwareResults: [
-          {
-            activeAdapters: [createAdapter()],
-            detectedUnset: ['claude'],
-            detectedDisabled: ['cursor'],
-          },
-        ],
+  it.each(['apply', 'dry-run'])(
+    '%s warns in non-interactive mode and does not mutate config on mismatches',
+    async (mode) => {
+      const { command, saveSyncConfig, capture, selectProvidersWithAbort } =
+        createHarness({
+          interactive: false,
+          configAwareResults: [
+            {
+              activeAdapters: [createAdapter()],
+              detectedUnset: ['claude'],
+              detectedDisabled: ['cursor'],
+            },
+          ],
+        });
+
+      await runSyncCommand(command, {
+        globalArgs: ['--scope', 'project'],
+        commandArgs: mode === 'dry-run' ? ['--dry-run'] : [],
       });
 
-    await runSyncCommand(command, {
-      globalArgs: ['--scope', 'project'],
-      commandArgs: ['--dry-run'],
-    });
-
-    expect(saveSyncConfig).not.toHaveBeenCalled();
-    expect(selectProvidersWithAbort).not.toHaveBeenCalled();
-    expect(capture.warn).toContain(
-      'Provider config mismatch detected [project]. ' +
-        'Sync manages detected providers with no setting (claude). ' +
-        'To disable one, run "oat providers set --scope project --disabled <provider>". ' +
-        'Detected disabled providers (cursor) remain inactive.',
-    );
-  });
+      expect(saveSyncConfig).not.toHaveBeenCalled();
+      expect(selectProvidersWithAbort).not.toHaveBeenCalled();
+      expect(capture.warn).toContain(
+        'Provider config mismatch detected [project]. ' +
+          'Sync manages detected providers with no setting (claude). ' +
+          'To disable one, run "oat providers set --scope project --disabled <provider>". ' +
+          'Detected disabled providers (cursor) remain inactive.',
+      );
+    },
+  );
 
   it('outputs JSON plan when --json set', async () => {
     const { capture, command } = createHarness({

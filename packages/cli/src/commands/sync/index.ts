@@ -284,9 +284,8 @@ async function maybeResolveProviderMismatches(
 /**
  * Derive the advisory version-skew diagnostic for a loaded scope manifest.
  *
- * `runSyncApply` keys its manifest restamp off the presence of this diagnostic,
- * so a restamp can never destroy the provenance evidence without the advisory
- * having been emitted first.
+ * Version skew prompts `runSyncApply` to check for changes to the stored
+ * manifest even when the provider plan is empty.
  *
  * The comparison itself is `detectManifestVersionRestamp`, shared with every
  * other command that saves a manifest: plain string inequality on identity,

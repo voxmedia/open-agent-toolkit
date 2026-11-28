@@ -273,36 +273,39 @@ function coreHumanStatus(
   }
 }
 
-function formatNoOperationMessage(contentRestamps: number): string {
+function formatNoOperationMessage(
+  contentRestamps: number,
+  manifestWritten: boolean,
+): string {
   if (contentRestamps > 0) {
     return `Manifest content hash restamped for ${contentRestamps} ${
       contentRestamps === 1 ? 'entry' : 'entries'
     }; no content changes required.`;
   }
-  return 'No changes required.';
+  return manifestWritten ? 'Manifest written.' : 'No changes required.';
 }
 
-/** The sentence `formatSyncPlan` appends to its heading for an empty plan. */
-const EMPTY_PLAN_SUFFIX = '\nNo changes required.';
+function formatEmptyAppliedPlan(
+  plan: SyncPlan,
+  dependencies: SyncCommandDependencies,
+): string {
+  // The run reports one summary after all scopes.
+  return dependencies
+    .formatSyncPlan(plan, true)
+    .replace(/\nNo changes required\.$/, '');
+}
 
 function formatCoreResults(
   plan: SyncPlan,
   evidence: CoreApplyEvidence | undefined,
   dependencies: SyncCommandDependencies,
-  runFailed: boolean,
 ): string {
   const operations = [...plan.entries, ...plan.removals];
   if (operations.length === 0) {
     if ((plan.collections?.length ?? 0) > 0) {
       return 'Core results\nNo per-entry operations.';
     }
-    const planOutput = dependencies.formatSyncPlan(plan, true);
-    if (!runFailed || !planOutput.endsWith(EMPTY_PLAN_SUFFIX)) {
-      return planOutput;
-    }
-    // An empty scope in a partly failed run must not claim no changes were
-    // required. Strip the formatter's known sentence and keep the heading.
-    return planOutput.slice(0, -EMPTY_PLAN_SUFFIX.length);
+    return formatEmptyAppliedPlan(plan, dependencies);
   }
 
   const resultsByIdentity = new Map(
@@ -340,18 +343,15 @@ function formatAppliedOutput(
   scopePlans: ScopeSyncPlan[],
   coreApplyEvidence: readonly CoreApplyEvidence[],
   dependencies: SyncCommandDependencies,
-  // True when any scope failed. Also a whole-run state: an empty scope beside
-  // a failed one must not claim that no changes were required.
-  runFailed: boolean,
 ): string {
   if (scopePlans.length === 0) {
-    return dependencies.formatSyncPlan(
+    return formatEmptyAppliedPlan(
       {
         scope: 'project',
         entries: [],
         removals: [],
       },
-      true,
+      dependencies,
     );
   }
 
@@ -361,7 +361,6 @@ function formatAppliedOutput(
         scopePlan.plan,
         coreApplyEvidence.find((evidence) => evidence.plan === scopePlan.plan),
         dependencies,
-        runFailed,
       );
       const collectionOutput = formatCollectionLifecycle(
         buildCollectionLifecycle(
@@ -420,6 +419,7 @@ export async function runSyncApply(
   let coreApplied = 0;
   let coreFailed = 0;
   let coreSkipped = 0;
+  let manifestWritten = false;
   const operationResults: SyncOperationResult[] = [];
   const coreApplyEvidence: CoreApplyEvidence[] = [];
   const extensionOperationResults: Array<
@@ -459,6 +459,7 @@ export async function runSyncApply(
       coreApplied += result.applied;
       coreFailed += result.failed;
       coreSkipped += result.skipped;
+      manifestWritten ||= result.manifestWritten === true;
       const normalizedResults = normalizeOperationResults(
         scopePlan.plan,
         result,
@@ -571,12 +572,7 @@ export async function runSyncApply(
   } else {
     const contentRestamps = countContentRestamps(scopePlans);
     context.logger.info(
-      formatAppliedOutput(
-        scopePlans,
-        coreApplyEvidence,
-        dependencies,
-        summary.failed > 0,
-      ),
+      formatAppliedOutput(scopePlans, coreApplyEvidence, dependencies),
     );
     if (summary.failed > 0) {
       context.logger.warn('\nSync completed with partial failures.');
@@ -589,7 +585,9 @@ export async function runSyncApply(
         );
       }
     } else if (summary.plannedOperations === 0) {
-      context.logger.info(`\n${formatNoOperationMessage(contentRestamps)}`);
+      context.logger.info(
+        `\n${formatNoOperationMessage(contentRestamps, manifestWritten)}`,
+      );
     } else {
       context.logger.success('\nSync applied successfully.');
     }
