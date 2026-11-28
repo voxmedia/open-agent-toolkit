@@ -47,6 +47,19 @@ never receive. The router skill becomes the copy that ships, and `AGENTS.md`
 points to it instead of keeping a second copy.
 Source: the user.
 
+### dr05 · Plan approval is asked and checked where implementation starts
+
+2026-11-28. The first design held back the ready flag until approval, as brief
+and goal do. Design review showed that every reader of the flag would then
+need work: two resume states, two routing surfaces, the wave handoff and the
+plan skill's commit order. Asking at the implement skill's start guard gives
+the same record and the same guarantee with one check. Quick and spec-driven
+therefore ask at implementation start, while brief and goal ask when planning
+ends.
+Source: `designs/l08-plan-approval.md`; the orchestrator's choice after a
+complexity pass, not yet confirmed by the owner. It differs from the backlog
+item's wording ("only then mark the plan complete and ready").
+
 ## Superseded
 
 _None yet._

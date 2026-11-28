@@ -28,6 +28,9 @@ One bullet per item, each with its date and source (a dispatch ID such as
 - Regenerate provider views with the branch build (`pnpm build`, then `node packages/cli/dist/index.js sync --scope project`), not the released CLI. (2026-11-28, root `AGENTS.md`)
 - `pnpm run check:skill-bumps` and `pnpm release:check-versions` compare against `origin/main`; a lane branch fails them until the orchestrator's version bump is merged in. (2026-11-28, the orchestrator)
 
+- Commit messages are linted, merge commits included: a `merge:` prefix is rejected. Use a conventional type such as `chore(scope): merge ...`, and finish a stopped merge with `git commit -m`. (2026-11-28, the orchestrator)
+- A hand-edited Markdown table cell that contains an escaped pipe inside a code span can be split into extra cells by the formatter. Check such rows after formatting. (2026-11-28, pull request 438)
+
 ## Context
 
 <!-- Other facts that are still true and not obvious from the code or the documents. -->
