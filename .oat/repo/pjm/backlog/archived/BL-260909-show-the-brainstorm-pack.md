@@ -2,7 +2,7 @@
 id: BL-260909-show-the-brainstorm-pack
 title: Show the brainstorm pack in the oat-doctor dashboard example and pack
   enumeration
-status: open
+status: wont_do
 priority: low
 scope: task
 scope_estimate: XS
@@ -12,7 +12,7 @@ labels:
   - wave-7-followup
 assignee: null
 created: 2026-09-09T08:35:39.236Z
-updated: 2026-10-31T21:08:00Z
+updated: '2026-11-28T22:40:57Z'
 associated_issues: []
 external_plans: []
 ---
@@ -33,3 +33,7 @@ and the unstated pack-level status rule.
 - The dashboard example lists every bundled pack including `brainstorm`.
 - The pack-level status derivation rule is stated once in the skill.
 - `metadata.version` bumped; pins re-pointed.
+
+## Closure
+
+Closed as won't do in the 2026-11-28 backlog review (owner decision). Reason: an example refresh; enumeration is already dynamic (PR #300).

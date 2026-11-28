@@ -1,7 +1,7 @@
 ---
 id: BL-260908-align-the-provider-view-json
 title: Align the provider-view JSON, evidence states, and docs with the human row
-status: open
+status: wont_do
 priority: low
 scope: task
 scope_estimate: XS
@@ -11,7 +11,7 @@ labels:
   - wave-6-followup
 assignee: null
 created: 2026-09-08T06:58:17.586Z
-updated: 2026-09-08T17:36:27.000Z
+updated: '2026-11-28T22:40:56Z'
 associated_issues: []
 external_plans: []
 ---
@@ -26,3 +26,7 @@ Wave-6 final review round 2 polish on the p05/p06 provider-view diagnostic (`oat
 - [ ] An escaping tracked path reports a distinct `versionEvidence` state (`not-read`) or omits the field; never `absent`
 - [ ] A conflicting `metadata.version` / `version` pair present in the canonical file is named as the canonical file's conflict in the detail
 - [ ] `manifest-and-drift.md`'s redaction sentence matches `BARE_ABSOLUTE_PATH`'s actual delimiter exclusions
+
+## Closure
+
+Closed as won't do in the 2026-11-28 backlog review (owner decision). Reason: review polish; no adopter incident.

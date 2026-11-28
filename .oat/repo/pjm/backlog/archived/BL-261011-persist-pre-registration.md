@@ -1,7 +1,7 @@
 ---
 id: BL-261011-persist-pre-registration
 title: Persist pre-registration review staleness for goal milestones
-status: open
+status: wont_do
 priority: low
 scope: task
 scope_estimate: S
@@ -11,7 +11,7 @@ labels:
   - goal
 assignee: null
 created: 2026-10-11T16:27:32.866Z
-updated: 2026-10-11T16:27:32.866Z
+updated: '2026-11-28T22:40:54Z'
 associated_issues: []
 external_plans: []
 ---
@@ -24,3 +24,7 @@ Deferred from the p11 review (implementer concern a, accepted design gap). When 
 
 - A stale pre-registration integrated review routes from pr-progress to oat-project-review-provide without visiting review-receive
 - A router test covers the persisted marker and the existing goal routes stay unchanged
+
+## Closure
+
+Closed as won't do in the 2026-11-28 backlog review (owner decision). Reason: saves one routing hop.

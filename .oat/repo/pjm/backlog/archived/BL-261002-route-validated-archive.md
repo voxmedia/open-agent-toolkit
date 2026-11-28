@@ -2,7 +2,7 @@
 id: BL-261002-route-validated-archive
 title: Route validated archive receipts from oat-project-complete-auto to the
   interactive resume tail
-status: open
+status: wont_do
 priority: medium
 scope: task
 scope_estimate: M
@@ -12,7 +12,7 @@ labels:
   - workflow-integrity
 assignee: null
 created: 2026-10-02T23:29:11.448Z
-updated: 2026-10-02T23:29:11.448Z
+updated: '2026-11-28T22:40:52Z'
 associated_issues: []
 external_plans: []
 ---
@@ -32,3 +32,7 @@ Found by the backlog-wave-4 p05 gate (M1) and the wave 4 final review (M1). oat-
   `oat-project-complete` next owner are unchanged.
 - A contract or composed test covers archive-then-push-failure recovery, and
   `oat-wave-execute` step 8 no longer stops at a boundary for that case.
+
+## Closure
+
+Closed as won't do in the 2026-11-28 backlog review (owner decision). Reason: one finding; interactive resume already exists.

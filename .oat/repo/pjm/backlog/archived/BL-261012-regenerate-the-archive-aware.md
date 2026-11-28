@@ -1,7 +1,7 @@
 ---
 id: BL-261012-regenerate-the-archive-aware
 title: Regenerate the archive-aware PR body on a synced archive resume
-status: open
+status: wont_do
 priority: low
 scope: task
 scope_estimate: S
@@ -9,7 +9,7 @@ labels:
   - artifact-cleanup
 assignee: null
 created: 2026-10-12T14:30:42.193Z
-updated: 2026-10-31T21:08:00Z
+updated: '2026-11-28T22:40:55Z'
 associated_issues: []
 external_plans: []
 ---
@@ -27,3 +27,7 @@ Since artifact-cleanup p04-t21, oat-project-complete carries the archive-aware P
 - Step 11.5 syncs the regenerated body on that resume.
 - A scripted control or test covers the resumed path, and the skill's
   `metadata.version` is bumped.
+
+## Closure
+
+Closed as won't do in the 2026-11-28 backlog review (owner decision). Reason: a manual fallback exists; one recovery gap.

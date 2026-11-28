@@ -1,7 +1,7 @@
 ---
 id: BL-261002-verify-local-scope-lifecycle
 title: Verify local-scope lifecycle commits and empty HiLL phase defaults
-status: open
+status: wont_do
 priority: medium
 scope: task
 scope_estimate: S
@@ -12,7 +12,7 @@ labels:
   - docs-overhaul-followup
 assignee: null
 created: 2026-10-02T18:41:10.877Z
-updated: 2026-10-02T18:41:10.877Z
+updated: '2026-11-28T22:40:53Z'
 associated_issues: []
 external_plans: []
 ---
@@ -48,3 +48,7 @@ Source: product defect list `.oat/projects/shared/docs-improvement-overhaul/refe
 - If E16 is confirmed: the template's default and autonomy's reading of an
   empty list agree with the documented default, with a test.
 - If either is refuted, close that part with the evidence.
+
+## Closure
+
+Closed as won't do in the 2026-11-28 backlog review (owner decision). Reason: two unverified suspicions; no incident.

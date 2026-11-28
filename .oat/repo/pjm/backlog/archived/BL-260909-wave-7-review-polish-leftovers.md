@@ -1,7 +1,7 @@
 ---
 id: BL-260909-wave-7-review-polish-leftovers
 title: Wave-7 review polish leftovers
-status: open
+status: wont_do
 priority: low
 scope: task
 scope_estimate: S
@@ -10,7 +10,7 @@ labels:
   - wave-7-followup
 assignee: null
 created: 2026-09-09T08:35:47.659Z
-updated: 2026-11-02T00:00:00.000Z
+updated: '2026-11-28T22:40:57Z'
 associated_issues: []
 external_plans: []
 ---
@@ -37,3 +37,7 @@ Wave-7 p17 (`2026-09-08-harden-the-external-plan-readiness-contract.md`) review 
 - `findSection` uses the comment-aware scanner; a comment-hidden fence no longer hides later headings (red-then-green witness).
 - The block scanner runs once per document for `linkDefinitions`.
 - CRLF handling is either normalized or documented as LF-only with a control.
+
+## Closure
+
+Closed as won't do in the 2026-11-28 backlog review (owner decision). Reason: a grab bag of review findings that falls under the fix-now-or-drop rule.

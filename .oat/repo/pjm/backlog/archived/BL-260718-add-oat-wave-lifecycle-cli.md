@@ -1,7 +1,7 @@
 ---
 id: BL-260718-add-oat-wave-lifecycle-cli
 title: Add oat wave lifecycle CLI command family
-status: open
+status: wont_do
 priority: high
 scope: feature
 scope_estimate: L
@@ -12,7 +12,7 @@ labels:
   - deferred
 assignee: null
 created: 2026-07-18T17:31:55.949Z
-updated: 2026-11-01T16:05:00Z
+updated: '2026-11-28T22:40:49Z'
 associated_issues: []
 external_plans: []
 ---
@@ -52,3 +52,7 @@ CLI would have caught.
   successful group setup, invalid inputs, partial failure, and rerun; the wave
   skills switch to it only after parity is shown, and the bash script retires
   only after migration verification passes.
+
+## Closure
+
+Closed as won't do in the 2026-11-28 backlog review (owner decision). Reason: no recorded drift defect, and the item's own trigger has not fired.

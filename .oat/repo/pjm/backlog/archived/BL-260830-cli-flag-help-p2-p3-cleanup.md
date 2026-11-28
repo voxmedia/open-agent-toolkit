@@ -1,7 +1,7 @@
 ---
 id: BL-260830-cli-flag-help-p2-p3-cleanup
 title: Re-audit CLI grammar across current command tree
-status: open
+status: wont_do
 priority: medium
 scope: task
 scope_estimate: M
@@ -13,7 +13,7 @@ labels:
   - legacy-promoted
 assignee: null
 created: 2026-08-30T22:30:43.912Z
-updated: 2026-11-01T16:05:00Z
+updated: '2026-11-28T22:40:50Z'
 associated_issues: []
 external_plans: []
 ---
@@ -41,3 +41,7 @@ and each confirmed defect becomes its own backlog item.
   documented instead.
 - The audit report is recorded and this item closes when the follow-up items
   exist.
+
+## Closure
+
+Closed as won't do in the 2026-11-28 backlog review (owner decision). Reason: an audit whose output would be more backlog items; no reported user problem.

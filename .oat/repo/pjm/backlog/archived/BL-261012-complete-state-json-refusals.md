@@ -1,7 +1,7 @@
 ---
 id: BL-261012-complete-state-json-refusals
 title: complete-state --json refusals carry structured reason codes
-status: open
+status: wont_do
 priority: low
 scope: task
 scope_estimate: S
@@ -10,7 +10,7 @@ labels:
   - cli
 assignee: null
 created: 2026-10-12T04:48:59.287Z
-updated: 2026-10-12T04:48:59.287Z
+updated: '2026-11-28T22:40:54Z'
 associated_issues: []
 external_plans: []
 ---
@@ -24,3 +24,7 @@ Observed in the artifact-cleanup p04-t01 lifecycle probes. oat project journal c
 - oat project complete-state --json refusals include a structured reasons array with code, path, line and owner for journal and closeout refusals
 - The text output and the refusal-writes-nothing behavior are unchanged
 - A test asserts the structured codes for one journal refusal and one goal closeout refusal
+
+## Closure
+
+Closed as won't do in the 2026-11-28 backlog review (owner decision). Reason: a single probe; no consumer need shown.

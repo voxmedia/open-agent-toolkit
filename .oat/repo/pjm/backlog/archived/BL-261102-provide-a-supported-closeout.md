@@ -1,7 +1,7 @@
 ---
 id: BL-261102-provide-a-supported-closeout
 title: Provide a supported closeout path for legacy-shaped projects
-status: open
+status: wont_do
 priority: medium
 scope: feature
 scope_estimate: M
@@ -10,7 +10,7 @@ labels:
   - closeout
 assignee: null
 created: 2026-11-02T14:07:17.028Z
-updated: 2026-11-02T00:00:00.000Z
+updated: '2026-11-28T22:40:55Z'
 associated_issues: []
 external_plans: []
 ---
@@ -40,3 +40,7 @@ Deferred idea from artifact-cleanup discovery. Legacy journals (task tables, che
 - A converter writes the canonical-slot journal for a legacy journal to a separate working-copy file and never modifies the source, an archive or a sealed log
 - The converted output of a real legacy journal (captured fixture with provenance) passes oat project journal check at review, or reports every gap it could not convert
 - Tables and checklists are still never accepted as completion evidence by the validator
+
+## Closure
+
+Closed as won't do in the 2026-11-28 backlog review (owner decision). Reason: legacy-shaped projects are a finite, shrinking set, and four were already archived by hand.

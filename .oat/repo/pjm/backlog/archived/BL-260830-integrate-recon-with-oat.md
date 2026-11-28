@@ -1,7 +1,7 @@
 ---
 id: BL-260830-integrate-recon-with-oat
 title: Integrate recon with OAT discovery and quick start
-status: open
+status: wont_do
 priority: medium
 scope: feature
 scope_estimate: M
@@ -12,7 +12,7 @@ labels:
   - integration
 assignee: null
 created: 2026-08-30T23:13:16.914Z
-updated: 2026-11-01T16:05:00Z
+updated: '2026-11-28T22:40:51Z'
 associated_issues: []
 external_plans: []
 ---
@@ -45,3 +45,7 @@ the knowledge-index-optional policy in BL-260830-make-documentation-aware.
 - Pause, commit, synced-project and resume guarantees hold when recon is
   declined, unavailable, interrupted, partial or complete; focused tests and
   docs cover opt-in, decline, capability failure and partial-packet downgrade.
+
+## Closure
+
+Closed as won't do in the 2026-11-28 backlog review (owner decision). Reason: no incident; its blocker was closed for lack of demand.
