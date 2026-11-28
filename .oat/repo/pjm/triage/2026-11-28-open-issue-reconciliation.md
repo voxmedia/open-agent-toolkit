@@ -68,11 +68,15 @@ updated: 2026-11-28
 - Confidence: high on the baseline source and backlog scope.
 - Evidence: `.agents/skills/oat-project-review-receive/SKILL.md:1003`.
 - Existing coverage: `BL-260818-distinguish-operator-directed` — Design the budget-exhausted decision point for reviews and gates review-cycle cap (`open`, `.oat/repo/pjm/backlog/items/BL-260818-distinguish-operator-directed.md:2`).
-- Proposed GitHub action: Keep `tracked-in-backlog`. Add or remove no labels. Keep native status `Backlog`. No comment. Keep OPEN.
+- Proposed GitHub action: Keep `tracked-in-backlog`. Add or remove no labels. Keep native status `Backlog`. Post the link comment below. Keep OPEN.
 - Backlog action: Add #200 to `associated_issues`, remove the stale convergence note because #407 shipped it, and name severity, closing artifact and visible unused grants. See #207 and #327.
 - Priority and size rationale: Retain medium / task / L. Grant recording, consumption and completion span review and gate paths.
-- Approval: approved by owner 2026-11-28 (consolidated ledger)
+- Approval: approved by owner 2026-11-28 (consolidated ledger; link comment added and approved by owner the same day)
 - Post-merge result: pending
+
+**Link comment gist**
+
+> Tracked by [BL-260818-distinguish-operator-directed](https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-260818-distinguish-operator-directed.md) (Design the budget-exhausted decision point for reviews and gates review-cycle cap). Its acceptance criteria now carry this issue's asks: extra cycles are bounded and scoped to named findings, the grant records the severity of the findings it covers and the artifact that closes it, and unused grants stay visible. Today the receive step records an override decision in prose only.
 
 ### GH-201 — Track verified-head freshness through PR closeout
 
@@ -82,11 +86,15 @@ updated: 2026-11-28
 - Confidence: high on the baseline source and backlog scope.
 - Evidence: `.oat/repo/reference/project-summaries/20261109-review-gate-integrity-goal.md:153`.
 - Existing coverage: `BL-260820-track-pr-closeout-evidence` — Track PR-closeout evidence freshness against the current head (`open`, `.oat/repo/pjm/backlog/items/BL-260820-track-pr-closeout-evidence.md:2`).
-- Proposed GitHub action: Keep `tracked-in-backlog`. Add or remove no labels. Keep native status `Backlog`. No comment. Keep OPEN.
+- Proposed GitHub action: Keep `tracked-in-backlog`. Add or remove no labels. Keep native status `Backlog`. Post the link comment below. Keep OPEN.
 - Backlog action: Add #201 to `associated_issues`.
 - Priority and size rationale: Retain high / feature / L. Closeout can rely on stale evidence. Independent checks and resume cross several workflows.
-- Approval: approved by owner 2026-11-28 (consolidated ledger)
+- Approval: approved by owner 2026-11-28 (consolidated ledger; link comment added and approved by owner the same day)
 - Post-merge result: pending
+
+**Link comment gist**
+
+> Tracked by [BL-260820-track-pr-closeout-evidence](https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-260820-track-pr-closeout-evidence.md) (Track PR-closeout evidence freshness against the current head). PRs #164, #403 and #417 shipped narrower freshness checks, and PR #409 deferred general closeout freshness outside goal projects. The item covers binding closeout evidence to the current head and resuming selectively. Its criteria do not yet list this issue's separate CI, bot, review-thread and approval states, or disagreement between terminal artifacts.
 
 ### GH-202 — Expose structured provenance for lifecycle review gates
 
@@ -96,11 +104,15 @@ updated: 2026-11-28
 - Confidence: high on the baseline source and backlog scope.
 - Evidence: `packages/cli/src/commands/gate/index.ts:3031`.
 - Existing coverage: `BL-260820-emit-source-qualified` — Emit source-qualified provenance envelopes for review and gate receipts (`open`, `.oat/repo/pjm/backlog/items/BL-260820-emit-source-qualified.md:2`).
-- Proposed GitHub action: Keep `tracked-in-backlog`. Add or remove no labels. Keep native status `Backlog`. No comment. Keep OPEN.
+- Proposed GitHub action: Keep `tracked-in-backlog`. Add or remove no labels. Keep native status `Backlog`. Post the link comment below. Keep OPEN.
 - Backlog action: Add #202 to `associated_issues`.
 - Priority and size rationale: Retain high / feature / M. Verification claims need traceable provenance across multiple producers.
-- Approval: approved by owner 2026-11-28 (consolidated ledger)
+- Approval: approved by owner 2026-11-28 (consolidated ledger; link comment added and approved by owner the same day)
 - Post-merge result: pending
+
+**Link comment gist**
+
+> Tracked by [BL-260820-emit-source-qualified](https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-260820-emit-source-qualified.md) (Emit source-qualified provenance envelopes for review and gate receipts). PR #403 added the reviewed head and target evidence to gate results. Still open: one shared, versioned receipt schema. The item's criteria do not yet list every field this issue asks for, such as the source of each identity, an identity recorded as unavailable, remote bot reviews and the threshold.
 
 ### GH-205 — Make discovery's knowledge-index requirement configurable and documentation-aware
 
