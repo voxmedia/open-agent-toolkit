@@ -159,6 +159,8 @@ export interface OatArchiveConfig {
   awsRegion?: string;
 }
 
+export type OatArchiveSettings = Omit<OatArchiveConfig, 'wrapUpExportPath'>;
+
 export type OatExplainerStyle =
   | 'clean-neutral'
   | 'business-corporate'
@@ -1480,6 +1482,7 @@ export interface OatConfig {
 
 export interface OatLocalConfig {
   version: number;
+  archive?: OatArchiveSettings;
   activeProject?: string | null;
   lastPausedProject?: string | null;
   activeIdea?: string | null;
@@ -1489,6 +1492,7 @@ export interface OatLocalConfig {
 
 export interface UserConfig {
   version: number;
+  archive?: OatArchiveSettings;
   documentation?: Pick<OatDocumentationConfig, 'guidance'>;
   activeIdea?: string | null;
   updateNotifications?: boolean;
@@ -1752,6 +1756,46 @@ function warnWrongType(
   );
 }
 
+function normalizeArchiveConfig(
+  value: unknown,
+  scope: 'shared' | 'local' | 'user',
+): OatArchiveConfig | undefined {
+  if (!isRecord(value)) return undefined;
+  const archive: OatArchiveConfig = {};
+  if (typeof value.s3Uri === 'string' && value.s3Uri.trim()) {
+    archive.s3Uri = value.s3Uri.trim().replace(/\/+$/, '');
+  }
+  if (typeof value.s3SyncOnComplete === 'boolean') {
+    archive.s3SyncOnComplete = value.s3SyncOnComplete;
+  }
+  if (
+    typeof value.summaryExportPath === 'string' &&
+    value.summaryExportPath.trim()
+  ) {
+    archive.summaryExportPath = normalizeToPosixPath(
+      value.summaryExportPath.trim().replace(/\/+$/, ''),
+    );
+  }
+  if (
+    scope === 'shared' &&
+    typeof value.wrapUpExportPath === 'string' &&
+    value.wrapUpExportPath.trim()
+  ) {
+    archive.wrapUpExportPath = normalizeToPosixPath(
+      value.wrapUpExportPath.trim().replace(/\/+$/, ''),
+    );
+  }
+  const awsProfile = trimNonEmptyString(value.awsProfile);
+  if (awsProfile !== undefined) {
+    archive.awsProfile = awsProfile;
+  }
+  const awsRegion = trimNonEmptyString(value.awsRegion);
+  if (awsRegion !== undefined) {
+    archive.awsRegion = awsRegion;
+  }
+  return Object.keys(archive).length > 0 ? archive : undefined;
+}
+
 function normalizeOatConfig(
   parsed: unknown,
   configPath = '.oat/config.json',
@@ -1825,44 +1869,9 @@ function normalizeOatConfig(
     }
   }
 
-  if (isRecord(parsed.archive)) {
-    const archive: OatArchiveConfig = {};
-    if (
-      typeof parsed.archive.s3Uri === 'string' &&
-      parsed.archive.s3Uri.trim()
-    ) {
-      archive.s3Uri = parsed.archive.s3Uri.trim().replace(/\/+$/, '');
-    }
-    if (typeof parsed.archive.s3SyncOnComplete === 'boolean') {
-      archive.s3SyncOnComplete = parsed.archive.s3SyncOnComplete;
-    }
-    if (
-      typeof parsed.archive.summaryExportPath === 'string' &&
-      parsed.archive.summaryExportPath.trim()
-    ) {
-      archive.summaryExportPath = normalizeToPosixPath(
-        parsed.archive.summaryExportPath.trim().replace(/\/+$/, ''),
-      );
-    }
-    if (
-      typeof parsed.archive.wrapUpExportPath === 'string' &&
-      parsed.archive.wrapUpExportPath.trim()
-    ) {
-      archive.wrapUpExportPath = normalizeToPosixPath(
-        parsed.archive.wrapUpExportPath.trim().replace(/\/+$/, ''),
-      );
-    }
-    const awsProfile = trimNonEmptyString(parsed.archive.awsProfile);
-    if (awsProfile !== undefined) {
-      archive.awsProfile = awsProfile;
-    }
-    const awsRegion = trimNonEmptyString(parsed.archive.awsRegion);
-    if (awsRegion !== undefined) {
-      archive.awsRegion = awsRegion;
-    }
-    if (Object.keys(archive).length > 0) {
-      next.archive = archive;
-    }
+  const archive = normalizeArchiveConfig(parsed.archive, 'shared');
+  if (archive) {
+    next.archive = archive;
   }
 
   const explainers = normalizeExplainersConfig(parsed.explainers, 'shared');
@@ -2025,6 +2034,11 @@ function normalizeOatLocalConfig(
       typeof parsed.activeIdea === 'string' && parsed.activeIdea.trim()
         ? parsed.activeIdea.trim()
         : null;
+  }
+
+  const archive = normalizeArchiveConfig(parsed.archive, 'local');
+  if (archive) {
+    next.archive = archive;
   }
 
   const explainers = normalizeExplainersConfig(parsed.explainers, 'local');
@@ -2536,6 +2550,7 @@ function getUserConfigPath(userConfigDir: string): string {
 
 const USER_CONFIG_OWNED_KEYS = new Set([
   'version',
+  'archive',
   'activeIdea',
   'updateNotifications',
   'tools',
@@ -2675,6 +2690,11 @@ function normalizeUserConfig(parsed: unknown, configPath: string): UserConfig {
   const tools = normalizeToolsConfig(parsed.tools);
   if (tools) {
     next.tools = tools;
+  }
+
+  const archive = normalizeArchiveConfig(parsed.archive, 'user');
+  if (archive) {
+    next.archive = archive;
   }
 
   const explainers = normalizeExplainersConfig(parsed.explainers, 'user');

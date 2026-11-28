@@ -10,6 +10,7 @@ import {
   readUserConfig,
   type ExecTarget,
   type GateConfig,
+  type OatArchiveSettings,
   type OatConfig,
   type OatLocalConfig,
   type UserConfig,
@@ -254,6 +255,33 @@ export async function resolveEffectiveConfig(
     local,
     user,
     resolved,
+  };
+}
+
+/** Resolve each archive setting independently, so partial overrides inherit other fields. */
+export async function resolveArchiveSettings(
+  repoRoot: string,
+  userConfigDir: string,
+  env: NodeJS.ProcessEnv,
+  overrides: Partial<ResolveEffectiveConfigDependencies>,
+): Promise<OatArchiveSettings> {
+  const { resolved } = await resolveEffectiveConfig(
+    repoRoot,
+    userConfigDir,
+    env,
+    overrides,
+  );
+  function getString(key: keyof OatArchiveSettings): string | undefined {
+    const value = resolved[`archive.${key}`]?.value;
+    return typeof value === 'string' ? value : undefined;
+  }
+
+  return {
+    s3Uri: getString('s3Uri'),
+    s3SyncOnComplete: resolved['archive.s3SyncOnComplete']?.value === true,
+    summaryExportPath: getString('summaryExportPath'),
+    awsProfile: getString('awsProfile'),
+    awsRegion: getString('awsRegion'),
   };
 }
 

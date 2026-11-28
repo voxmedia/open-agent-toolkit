@@ -175,16 +175,20 @@ inherit/default, and unresolved behavior; use `oat providers codex materialize`
 or `oat sync --scope project` to create materialized Codex roles from explicit
 model+effort targets.
 
-Archive lifecycle settings live here as shared repo config:
+Archive completion and sync read these five keys from local, shared, and user
+config. Each key resolves independently in that order. `oat config set` and
+`oat config unset` target shared config by default. Pass `--local` or `--user`
+to target one of those layers.
 
 - `archive.s3Uri`
 - `archive.s3SyncOnComplete`
 - `archive.summaryExportPath`
-- `archive.wrapUpExportPath`
 - `archive.awsProfile`
 - `archive.awsRegion`
 
-`archive.awsProfile` and `archive.awsRegion` are forwarded as `AWS_PROFILE` / `AWS_REGION` env vars into every `aws` spawn that runs during `oat-project-complete` and `oat repo archive sync`, and they override any values already set in the parent shell — the repo's archive-scoped declaration wins so users don't have to remember to unset `AWS_PROFILE` per shell. The per-invocation `oat repo archive sync --profile <profile>` and `--region <region>` flags then override the config for a single run, giving precedence `flag > config > shell env`. When neither flag nor config is set, the parent shell's `AWS_PROFILE` / `AWS_REGION` pass through unchanged. Raw access keys (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`) remain a shell-environment concern — there is no config plumbing for them.
+The wrap-up destination `archive.wrapUpExportPath` belongs in shared config.
+
+`archive.awsProfile` and `archive.awsRegion` are forwarded as `AWS_PROFILE` / `AWS_REGION` env vars into every `aws` spawn that runs during `oat-project-complete` and `oat repo archive sync`, and they override values already set in the parent shell. The per-invocation `oat repo archive sync --profile <profile>` and `--region <region>` flags then override the config for a single run, giving precedence `flag > config > shell env`. When neither flag nor config is set, the parent shell's `AWS_PROFILE` / `AWS_REGION` pass through unchanged. Raw access keys (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`) remain a shell-environment concern — there is no config plumbing for them.
 
 Project-scope tool-pack intent also lives here as shared repo config:
 

@@ -22,8 +22,8 @@ For the deep file-by-file reference, see:
 | Surface                   | File                      | Typical contents                                                                                                                                                        | Primary CLI surface                                  |
 | ------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | Shared repo config        | `.oat/config.json`        | Repo-wide non-sync settings such as `projects.root`, `git.defaultBranch`, `documentation.*`, `instructions.*`, `archive.*`, `tools.*`, and shared `workflow.*` defaults | `oat config get/set/unset/list/describe`, `oat gate` |
-| Repo-local config         | `.oat/config.local.json`  | Per-developer state for this checkout, such as `activeProject`, `lastPausedProject`, repo-local `activeIdea`, and local `workflow.*` overrides                          | `oat config get/set/unset/list/describe`, `oat gate` |
-| User config               | `~/.oat/config.json`      | User-level state such as global `activeIdea` fallback and personal `workflow.*` defaults                                                                                | `oat config get/set/unset/describe`, `oat gate`      |
+| Repo-local config         | `.oat/config.local.json`  | Per-developer state for this checkout, such as `activeProject`, `lastPausedProject`, repo-local `activeIdea`, and local workflow and archive overrides                  | `oat config get/set/unset/list/describe`, `oat gate` |
+| User config               | `~/.oat/config.json`      | User-level state such as global `activeIdea` fallback and personal workflow and archive defaults                                                                        | `oat config get/set/unset/describe`, `oat gate`      |
 | Project sync config       | `.oat/sync/config.json`   | Provider enablement, sync strategy, and repo-level known stray settings                                                                                                 | `oat providers set`, `oat config describe`           |
 | User provider sync config | `~/.oat/sync/config.json` | User sync strategy and personal known provider strays                                                                                                                   | Provider-sync commands, `oat config describe`        |
 
@@ -366,14 +366,20 @@ must be integer milliseconds from `1,000` through `14,400,000`.
 }
 ```
 
+Archive settings resolve per key in this order: repo-local
+(`.oat/config.local.json`), shared (`.oat/config.json`), then user
+(`~/.oat/config.json`). Archive writes default to shared. Use `--local` for a
+private checkout or `--user` for a personal fallback across repositories.
+Set the wrap-up destination with `archive.wrapUpExportPath` in shared config.
+
 Archive example:
 
 ```bash
-oat config set archive.s3Uri s3://example-bucket/oat-archive
+oat config set archive.s3Uri s3://example-bucket/oat-archive --user
 oat config set archive.s3SyncOnComplete true
 oat config set archive.summaryExportPath .oat/repo/reference/project-summaries
 oat config set archive.wrapUpExportPath .oat/repo/reference/wrap-ups
-oat config set archive.awsProfile work-sso
+oat config set archive.awsProfile work-sso --local
 oat config set archive.awsRegion us-east-1
 ```
 
@@ -391,12 +397,12 @@ With those values configured:
 Profile and region resolve with the following precedence per `aws` invocation, highest first:
 
 1. CLI flag passed to `oat repo archive sync` (`--profile <profile>`, `--region <region>`)
-2. The repo's shared `archive.awsProfile` / `archive.awsRegion` config
+2. The effective `archive.awsProfile` / `archive.awsRegion` value (local, then shared, then user)
 3. The parent shell's existing `AWS_PROFILE` / `AWS_REGION` env vars
 
 If none of the three are present for a given var, OAT does not inject it — the AWS CLI's own resolution chain takes over.
 
-`archive.awsProfile` is treated as deliberate, OAT-archive-scoped intent: if the repo declares the identity it wants to archive under, that value wins over whatever profile happens to be in the calling shell. Use `--profile` for one-off overrides; clear `archive.awsProfile` (set it to an empty string) to fall back to shell `AWS_PROFILE`.
+Use `--profile` for one-off overrides. To use shell `AWS_PROFILE`, clear `archive.awsProfile` from the layers that define it.
 
 The `oat repo archive sync` flags only override for that single invocation:
 
@@ -404,7 +410,7 @@ The `oat repo archive sync` flags only override for that single invocation:
 oat repo archive sync --profile work-sso --region us-east-1
 ```
 
-`oat-project-complete` does not accept per-invocation flags. Set the shared config (or your shell env) ahead of time if completion needs a specific profile.
+`oat-project-complete` does not accept per-invocation flags. Set the archive config (or your shell environment) ahead of time if completion needs a specific profile.
 
 Raw access keys (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and friends) remain a shell-environment concern. OAT does not expose config keys for them — set them in your shell before running `oat-project-complete` or `oat repo archive sync` and they are inherited by the spawned `aws` process unchanged.
 
@@ -930,7 +936,7 @@ adoption for new configurations.
 > project chose for itself in its `state.md`. Leave the policy keys unset when
 > each project should choose its own policy.
 
-Default (no flag) targets `.oat/config.local.json` for workflow keys. Pass at most one of `--user`, `--shared`, or `--local`. Structural keys (`projects.root`, `worktrees.root`, `git.*`, `documentation.*`, `instructions.*`, `archive.*`, `tools.*`) are still shared-only regardless of flag, except `documentation.guidance`, which also supports `--user`.
+Default (no flag) targets `.oat/config.local.json` for workflow keys. Pass at most one of `--user`, `--shared`, or `--local`. Structural keys (`projects.root`, `worktrees.root`, `git.*`, `documentation.*`, `instructions.*`, `archive.wrapUpExportPath`, `tools.*`) are shared-only, except `documentation.guidance`, which also supports `--user`. The five project archive keys support all three layers and default to shared writes.
 
 ### Choosing the right surface (personal vs per-repo)
 
@@ -952,7 +958,7 @@ Other preferences **depend on per-repo configuration** to be safe. These should 
 - `workflow.archiveOnComplete` — correctness depends on the repo's `archive.s3Uri` / `archive.s3SyncOnComplete` being configured. A user-level `true` would try to archive in repos that aren't set up for it.
 - `workflow.postImplementSequence` — correctness depends on `documentation.requireForProjectCompletion`. Setting `pr` at user level would foot-gun you in any repo that requires docs, because completion would later block on the docs gate while the PR is already open.
 - `workflow.createPrOnComplete` — this key is almost always redundant with `postImplementSequence`-driven flows. When it's meaningful, its correctness depends on the same per-repo docs and PR gates. Prefer shared scope, or omit it entirely and rely on `postImplementSequence: pr` or `docs-pr` to handle PR creation at the end of implement.
-- `workflow.autonomousComplete` — authorizes unattended completion, which archives with the repo's `workflow.archiveOnComplete` and `archive.*` settings. It reads and reports `workflow.createPrOnComplete` without treating it as publication authority. A durable (shared or synced) merged project needs existing explicit task authority covering its separate bookkeeping PR preparation and publication; without it the companion refuses before writes. With it the completion skill creates or reuses the follow-up, keeping the original identity and body. Tracked open projects still update their existing PR. This opt-in grants no new publication authority. A user-level `true` would authorize autonomous completion in every repo, including ones whose archive settings were never chosen for it. Set it with `--shared` (or `--local` for one checkout) in each repo whose completion settings you have reviewed.
+- `workflow.autonomousComplete` — authorizes unattended completion, which archives with the effective `workflow.archiveOnComplete` and project archive settings. It reads and reports `workflow.createPrOnComplete` without treating it as publication authority. A durable (shared or synced) merged project needs existing explicit task authority covering its separate bookkeeping PR preparation and publication; without it the companion refuses before writes. With it the completion skill creates or reuses the follow-up, keeping the original identity and body. Tracked open projects still update their existing PR. This opt-in grants no new publication authority. A user-level `true` would authorize autonomous completion in every repo, including ones whose archive settings were never chosen for it. Set it with `--shared` (or `--local` for one checkout) in each repo whose completion settings you have reviewed.
 
 **Cross-repo foot-gun example:** If you set `workflow.createPrOnComplete: true --user`, it applies to every repo you work on. In a repo with `documentation.requireForProjectCompletion: true` and `postImplementSequence: pr` (no docs step), running `oat-project-complete` would try to auto-create a PR, then immediately hit the docs gate and block you — leaving you with an open PR and a stuck completion. Your user-level preference silently asserted something that only holds in a specific shared-config shape.
 

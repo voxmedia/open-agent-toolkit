@@ -41,6 +41,7 @@ import {
   isValidGateTimeoutMs,
   isValidProjectLogDigestBound,
   type InstructionSyncStrategy,
+  type OatArchiveConfig,
   type OatConfig,
   type OatConfigRead,
   type OatLocalConfig,
@@ -133,15 +134,12 @@ type PjmRemoteConfigKey =
   | `pjm.remote.policy.providers.${OatPjmRemoteProvider}.authority.default`
   | `pjm.remote.policy.providers.${OatPjmRemoteProvider}.authority.operations.${OatPjmRemoteOperationClass}`;
 
+type ArchiveConfigKey = `archive.${keyof OatArchiveConfig}`;
+
 type ConfigKey =
   | 'activeIdea'
   | 'activeProject'
-  | 'archive.awsProfile'
-  | 'archive.awsRegion'
-  | 'archive.s3SyncOnComplete'
-  | 'archive.s3Uri'
-  | 'archive.summaryExportPath'
-  | 'archive.wrapUpExportPath'
+  | ArchiveConfigKey
   | 'autoReviewAtCheckpoints'
   | 'lastPausedProject'
   | 'documentation.check'
@@ -668,39 +666,42 @@ const CONFIG_CATALOG: ConfigCatalogEntry[] = [
   },
   {
     key: 'archive.s3Uri',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
+    group: 'Project Archive (local > shared > user)',
+    file: '.oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+    scope: 'local, shared, or user',
     type: 'string',
     defaultValue: 'unset',
     mutability: 'read/write',
-    owningCommand: 'oat config set archive.s3Uri <value>',
+    owningCommand:
+      'oat config set archive.s3Uri <value> [--local|--shared|--user]',
     description:
-      'Base S3 URI used for repo-scoped archived project sync and completion uploads.',
+      'Base S3 URI used for repo-scoped archived project sync and completion uploads. Resolution: local > shared > user.',
   },
   {
     key: 'archive.s3SyncOnComplete',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
+    group: 'Project Archive (local > shared > user)',
+    file: '.oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+    scope: 'local, shared, or user',
     type: 'boolean',
     defaultValue: 'false',
     mutability: 'read/write',
-    owningCommand: 'oat config set archive.s3SyncOnComplete <true|false>',
+    owningCommand:
+      'oat config set archive.s3SyncOnComplete <true|false> [--local|--shared|--user]',
     description:
-      'Enables completion-time S3 sync after the local archive succeeds.',
+      'Enables completion-time S3 sync after the local archive succeeds. Resolution: local > shared > user.',
   },
   {
     key: 'archive.summaryExportPath',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
+    group: 'Project Archive (local > shared > user)',
+    file: '.oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+    scope: 'local, shared, or user',
     type: 'string',
     defaultValue: 'unset',
     mutability: 'read/write',
-    owningCommand: 'oat config set archive.summaryExportPath <value>',
+    owningCommand:
+      'oat config set archive.summaryExportPath <value> [--local|--shared|--user]',
     description:
-      'Repository-relative directory where completion copies project summaries for durable tracked reference.',
+      'Repository-relative directory where completion copies project summaries for durable tracked reference. Resolution: local > shared > user.',
   },
   {
     key: 'archive.wrapUpExportPath',
@@ -716,27 +717,29 @@ const CONFIG_CATALOG: ConfigCatalogEntry[] = [
   },
   {
     key: 'archive.awsProfile',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
+    group: 'Project Archive (local > shared > user)',
+    file: '.oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+    scope: 'local, shared, or user',
     type: 'string',
     defaultValue: 'unset',
     mutability: 'read/write',
-    owningCommand: 'oat config set archive.awsProfile <value>',
+    owningCommand:
+      'oat config set archive.awsProfile <value> [--local|--shared|--user]',
     description:
-      'AWS named profile forwarded as AWS_PROFILE to every `aws` invocation made by the archive S3 sync (completion + `oat repo archive sync`). Precedence: per-invocation flag > this config value > existing shell env.',
+      'AWS named profile forwarded as AWS_PROFILE to every `aws` invocation made by the archive S3 sync (completion + `oat repo archive sync`). Precedence: per-invocation flag > this config value > existing shell env. Config resolution: local > shared > user.',
   },
   {
     key: 'archive.awsRegion',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
+    group: 'Project Archive (local > shared > user)',
+    file: '.oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+    scope: 'local, shared, or user',
     type: 'string',
     defaultValue: 'unset',
     mutability: 'read/write',
-    owningCommand: 'oat config set archive.awsRegion <value>',
+    owningCommand:
+      'oat config set archive.awsRegion <value> [--local|--shared|--user]',
     description:
-      'AWS region forwarded as AWS_REGION to every `aws` invocation made by the archive S3 sync (completion + `oat repo archive sync`). Precedence: per-invocation flag > this config value > existing shell env.',
+      'AWS region forwarded as AWS_REGION to every `aws` invocation made by the archive S3 sync (completion + `oat repo archive sync`). Precedence: per-invocation flag > this config value > existing shell env. Config resolution: local > shared > user.',
   },
   ...TOOL_PACK_CONFIG_KEYS.map((key) => ({
     key,
@@ -1614,6 +1617,10 @@ function isStateKey(key: ConfigKey): boolean {
   );
 }
 
+function isArchiveConfigKey(key: ConfigKey): key is ArchiveConfigKey {
+  return key.startsWith('archive.');
+}
+
 function isStructuralKey(key: ConfigKey): boolean {
   return (
     key === 'projects.root' ||
@@ -1622,7 +1629,7 @@ function isStructuralKey(key: ConfigKey): boolean {
     key === 'git.defaultBranch' ||
     key.startsWith('documentation.') ||
     key.startsWith('instructions.') ||
-    key.startsWith('archive.') ||
+    key === 'archive.wrapUpExportPath' ||
     key.startsWith('tools.')
   );
 }
@@ -1677,7 +1684,7 @@ function validateSurfaceForKey(key: ConfigKey, surface: ConfigSurface): void {
   if (isStructuralKey(key)) {
     if (surface !== 'shared') {
       throw new Error(
-        `Cannot set structural key '${key}' at '${surface}' scope. Structural keys (projects.root, worktrees.root, git.*, documentation.*, instructions.*, archive.*, tools.*) can only be set at shared scope (.oat/config.json).`,
+        `Cannot set structural key '${key}' at '${surface}' scope. Structural keys (projects.root, worktrees.root, git.*, documentation.*, instructions.*, archive.wrapUpExportPath, tools.*) can only be set at shared scope (.oat/config.json).`,
       );
     }
     return;
@@ -1714,10 +1721,10 @@ function validateSurfaceForKey(key: ConfigKey, surface: ConfigSurface): void {
     );
   }
 
-  // Workflow keys accept any non-auto surface.
+  // Workflow and project archive settings accept all three surfaces.
 }
 
-function defaultSurfaceForKey(key: ConfigKey): ConfigSurface {
+function defaultSurfaceForKey(key: ConfigKey): Exclude<ConfigSurface, 'auto'> {
   if (key === 'updateNotifications') {
     return 'user';
   }
@@ -2481,7 +2488,7 @@ async function setConfigValue(
 ): Promise<ConfigValue> {
   validateSurfaceForKey(key, surface);
 
-  const effectiveSurface: ConfigSurface =
+  const effectiveSurface =
     surface === 'auto' ? defaultSurfaceForKey(key) : surface;
 
   if (
@@ -2770,6 +2777,42 @@ async function setConfigValue(
     return { key, value: defaultScope, source: 'shared' };
   }
 
+  if (isArchiveConfigKey(key)) {
+    const field = key.slice('archive.'.length) as keyof OatArchiveConfig;
+    const trimmed = rawValue.trim();
+    const value =
+      field === 's3SyncOnComplete'
+        ? trimmed.toLowerCase() === 'true'
+        : field === 'summaryExportPath' || field === 'wrapUpExportPath'
+          ? normalizeSharedRoot(trimmed)
+          : field === 's3Uri'
+            ? trimmed.replace(/\/+$/, '')
+            : trimmed || undefined;
+
+    function withArchive<T extends { archive?: OatArchiveConfig }>(
+      config: T,
+    ): T {
+      return { ...config, archive: { ...config.archive, [field]: value } };
+    }
+
+    if (effectiveSurface === 'local') {
+      const config = await dependencies.readOatLocalConfig(repoRoot);
+      await dependencies.writeOatLocalConfig(repoRoot, withArchive(config));
+    } else if (effectiveSurface === 'user') {
+      const config = await dependencies.readUserConfig(userConfigDir);
+      await dependencies.writeUserConfig(userConfigDir, withArchive(config));
+    } else {
+      const config = await dependencies.readOatConfig(repoRoot);
+      await dependencies.writeOatConfig(repoRoot, withArchive(config));
+    }
+
+    return {
+      key,
+      value: formatResolvedValue(value),
+      source: effectiveSurface,
+    };
+  }
+
   // `documentation.excludes` is the one shared key whose own validation error
   // names `oat config set` as the repair, so it reads leniently: a strict read
   // would reject the very value the operator is trying to replace.
@@ -2859,46 +2902,6 @@ async function setConfigValue(
           : ((doc[
               key.replace('documentation.', '') as keyof typeof doc
             ] as string) ?? null);
-
-    return {
-      key,
-      value: resultValue,
-      source: 'shared',
-    };
-  }
-
-  if (key.startsWith('archive.')) {
-    const archive = { ...config.archive };
-
-    if (key === 'archive.s3Uri') {
-      archive.s3Uri = rawValue.trim().replace(/\/+$/, '');
-    } else if (key === 'archive.s3SyncOnComplete') {
-      archive.s3SyncOnComplete = rawValue.trim().toLowerCase() === 'true';
-    } else if (key === 'archive.summaryExportPath') {
-      archive.summaryExportPath = normalizeSharedRoot(rawValue);
-    } else if (key === 'archive.wrapUpExportPath') {
-      archive.wrapUpExportPath = normalizeSharedRoot(rawValue);
-    } else if (key === 'archive.awsProfile' || key === 'archive.awsRegion') {
-      const subKey = key.slice('archive.'.length) as 'awsProfile' | 'awsRegion';
-      const trimmed = rawValue.trim();
-      if (trimmed === '') {
-        delete archive[subKey];
-      } else {
-        archive[subKey] = trimmed;
-      }
-    }
-
-    await dependencies.writeOatConfig(repoRoot, {
-      ...config,
-      archive,
-    });
-
-    const resultValue =
-      key === 'archive.s3SyncOnComplete'
-        ? String(archive.s3SyncOnComplete ?? false)
-        : ((archive[
-            key.replace('archive.', '') as keyof typeof archive
-          ] as string) ?? null);
 
     return {
       key,
@@ -3105,7 +3108,7 @@ function configPathForKey(key: ConfigKey): string[] {
     key.startsWith('explainers.') ||
     key.startsWith('documentation.') ||
     key.startsWith('instructions.') ||
-    key.startsWith('archive.') ||
+    isArchiveConfigKey(key) ||
     isPjmRemoteConfigKey(key)
   ) {
     return key.split('.');
@@ -3207,10 +3210,8 @@ async function unsetConfigValue(
     );
   }
 
-  const effectiveSurface: Exclude<ConfigSurface, 'auto'> =
-    surface === 'auto'
-      ? (defaultSurfaceForKey(key) as Exclude<ConfigSurface, 'auto'>)
-      : surface;
+  const effectiveSurface =
+    surface === 'auto' ? defaultSurfaceForKey(key) : surface;
   const path = configPathForKey(key);
 
   // Targeted strict barrier.

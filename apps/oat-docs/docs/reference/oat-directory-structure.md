@@ -92,7 +92,7 @@ trade-off.
 | Path                     | Purpose                                             | Notes                                                                                                                                                    |
 | ------------------------ | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.oat/config.json`       | Shared repo runtime config for non-sync settings    | Includes `worktrees.root`, `projects.root`, `git.defaultBranch`, `archive.*`, `documentation.*`, `instructions.*`, and `pjm.remote.*`                    |
-| `.oat/config.local.json` | Local per-developer runtime state                   | Gitignored; includes `activeProject`, `lastPausedProject`, `activeIdea`                                                                                  |
+| `.oat/config.local.json` | Local per-developer runtime state                   | Gitignored. Includes `activeProject`, `lastPausedProject`, `activeIdea`, and checkout-specific archive overrides                                         |
 | `.oat/state.md`          | Generated repo state dashboard                      | Gitignored; rebuilt with `oat state refresh` from config, project artifacts, and knowledge metadata                                                      |
 | `.oat/projects/`         | OAT project artifacts                               | `shared`, `synced`, `local`, and lifecycle `archived` locations                                                                                          |
 | `.oat/ideas/`            | Project-level ideas store                           | Often gitignored                                                                                                                                         |
@@ -189,7 +189,12 @@ Current schema keys:
 
 `documentation.*` keys are managed via `oat config get/set` and are set automatically by `oat docs init`, including `documentation.index`, which `oat docs generate-index` also updates for the Fumadocs manifest transition.
 The `git.defaultBranch` key is auto-detected during `oat init` and can be overridden via `oat config set git.defaultBranch <branch>`.
-Archive settings are managed via `oat config get/set`, and `oat config describe archive.s3Uri` (or the other archive keys) shows the lifecycle and ownership details from the CLI.
+The five project archive keys resolve per key from `.oat/config.local.json`,
+`.oat/config.json`, then `~/.oat/config.json`. Use `oat config set` with
+`--local` for a private checkout or `--user` for a personal fallback. With no
+flag, writes go to shared config. The wrap-up destination
+`archive.wrapUpExportPath` belongs in shared config. Run
+`oat config describe archive.s3Uri` to see the storage and setter details.
 Workflow gate objects are structured config and are managed with `oat gate`, not the scalar `oat config set` surface. See [Workflow Gates](../workflows/advanced/workflow-gates.md).
 
 Example:

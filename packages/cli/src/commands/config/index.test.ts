@@ -1073,8 +1073,10 @@ describe('oat config', () => {
     await runCommand(command, ['describe', 'archive.s3Uri']);
 
     expect(capture.info[0]).toContain('Key: archive.s3Uri');
-    expect(capture.info[0]).toContain('Scope: shared repo');
-    expect(capture.info[0]).toContain('File: .oat/config.json');
+    expect(capture.info[0]).toContain('Scope: local, shared, or user');
+    expect(capture.info[0]).toContain(
+      'File: .oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+    );
     expect(capture.info[0]).toContain('Type: string');
     expect(capture.info[0]).toContain('Default: unset');
     expect(capture.info[0]).toContain(
@@ -1095,8 +1097,8 @@ describe('oat config', () => {
       entries: [
         expect.objectContaining({
           key: 'archive.s3Uri',
-          file: '.oat/config.json',
-          scope: 'shared repo',
+          file: '.oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+          scope: 'local, shared, or user',
         }),
       ],
     });
@@ -6057,8 +6059,10 @@ describe('oat config', () => {
       await runCommand(command, ['describe', 'archive.awsProfile']);
 
       expect(capture.info[0]).toContain('Key: archive.awsProfile');
-      expect(capture.info[0]).toContain('Scope: shared repo');
-      expect(capture.info[0]).toContain('File: .oat/config.json');
+      expect(capture.info[0]).toContain('Scope: local, shared, or user');
+      expect(capture.info[0]).toContain(
+        'File: .oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+      );
       expect(capture.info[0]).toContain(
         'Owning command: oat config set archive.awsProfile <value>',
       );
@@ -6079,8 +6083,8 @@ describe('oat config', () => {
         entries: [
           expect.objectContaining({
             key: 'archive.awsProfile',
-            file: '.oat/config.json',
-            scope: 'shared repo',
+            file: '.oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+            scope: 'local, shared, or user',
             description: expect.stringContaining(
               archiveAwsPrecedenceDescription,
             ),
@@ -6097,8 +6101,10 @@ describe('oat config', () => {
       await runCommand(command, ['describe', 'archive.awsRegion']);
 
       expect(capture.info[0]).toContain('Key: archive.awsRegion');
-      expect(capture.info[0]).toContain('Scope: shared repo');
-      expect(capture.info[0]).toContain('File: .oat/config.json');
+      expect(capture.info[0]).toContain('Scope: local, shared, or user');
+      expect(capture.info[0]).toContain(
+        'File: .oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+      );
       expect(capture.info[0]).toContain(
         'Owning command: oat config set archive.awsRegion <value>',
       );
@@ -6659,6 +6665,56 @@ describe('oat config', () => {
           value: 'true',
           source: 'default',
         });
+      },
+    );
+
+    it('removes the final archive key from user config without restoring it', async () => {
+      const cwd = await createRepoRoot();
+      const home = await createHome();
+      const key = 'archive.s3Uri';
+      const set = createHarness({ cwd, home });
+      await runCommand(set.command, ['set', key, 's3://user-bucket', '--user']);
+      expect(process.exitCode).toBe(0);
+
+      const bare = createHarness({ cwd, home });
+      await runCommand(bare.command, ['unset', key], ['--json']);
+      expect(process.exitCode).toBe(1);
+      expect(bare.capture.jsonPayloads[0]).toMatchObject({
+        status: 'error',
+        message: expect.stringContaining(`oat config unset ${key} --user`),
+      });
+
+      const named = createHarness({ cwd, home });
+      await runCommand(named.command, ['unset', key, '--user'], ['--json']);
+      expect(process.exitCode).toBe(0);
+      expect(named.capture.jsonPayloads[0]).toMatchObject({ removed: true });
+
+      const stored: unknown = JSON.parse(
+        await readFile(join(home, '.oat', 'config.json'), 'utf8'),
+      );
+      expect(stored).not.toHaveProperty('archive');
+      const cleared = createHarness({ cwd, home });
+      await runCommand(cleared.command, ['get', key], ['--json']);
+      expect(cleared.capture.jsonPayloads[0]).toMatchObject({
+        source: 'default',
+        value: null,
+      });
+    });
+
+    it.each(['--local', '--user'])(
+      'keeps archive.wrapUpExportPath shared-only at %s',
+      async (flag) => {
+        const cwd = await createRepoRoot();
+        const home = await createHome();
+        for (const args of [
+          ['set', 'archive.wrapUpExportPath', 'wrap-ups', flag],
+          ['unset', 'archive.wrapUpExportPath', flag],
+        ]) {
+          const { command, capture } = createHarness({ cwd, home });
+          await runCommand(command, args);
+          expect(process.exitCode).toBe(1);
+          expect(capture.error[0]).toContain('shared scope');
+        }
       },
     );
 
