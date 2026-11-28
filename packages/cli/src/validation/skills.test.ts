@@ -2226,7 +2226,7 @@ describe('validateOatSkills', () => {
       },
       {
         skillName: 'oat-project-design',
-        version: '2.3.13',
+        version: '2.3.14',
         finalizedHeading:
           '### Step 6: User-Review Gate (commit-first ordering)',
         gateHeading: '### Step 7: Gate Execution',
@@ -2236,7 +2236,7 @@ describe('validateOatSkills', () => {
       },
       {
         skillName: 'oat-project-plan',
-        version: '1.4.24',
+        version: '1.4.25',
         finalizedHeading: '### Step 12.5: Run Plan Artifact Review Loop',
         gateHeading: '### Gate Execution',
         completionHeading: '### Step 13: Mark Plan Complete',
@@ -6623,7 +6623,7 @@ describe('validateOatSkills', () => {
   it('tracks the p04 planning skill contract versions', async () => {
     const expectedVersions = [
       ['oat-project-plan-writing', '1.2.45'],
-      ['oat-project-plan', '1.4.24'],
+      ['oat-project-plan', '1.4.25'],
       ['oat-project-quick-start', '2.3.30'],
       ['oat-project-import-plan', '1.4.26'],
       ['oat-project-lite', '1.1.18'],
@@ -7727,7 +7727,7 @@ describe('validateOatSkills', () => {
     expect(
       readDeclaredVersion(skillContent),
       'oat-project-design selective-mode contract version must stay explicit',
-    ).toBe('2.3.13');
+    ).toBe('2.3.14');
     expect(
       skillContent,
       'Step 4a heading must remain present for selective review-pass flow',
@@ -9614,6 +9614,40 @@ describe('freestyle mode skill contracts', () => {
       expect(JSON.parse(stdout)).toEqual({ ok: true });
     } finally {
       await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('takes project paths and the scaffold scope from the CLI', async () => {
+    const scaffold = await readRepoFile(
+      '.agents/skills/oat-project-new/SKILL.md',
+    );
+    expect(scaffold).toContain(
+      "Use the CLI's reported `Project path` and `Scope` in the summary.",
+    );
+    const confirmation = scaffold.slice(
+      scaffold.indexOf('### Step 3: Confirm + Next Step'),
+      scaffold.indexOf('## Success Criteria'),
+    );
+    expect(confirmation).toContain('Scope reported by the scaffold command');
+    expect(confirmation).not.toContain('projects.defaultScope');
+    expect(scaffold).not.toContain('.oat/projects/shared');
+
+    for (const skill of ['spec', 'design', 'plan', 'promote-spec-driven']) {
+      const content = await readRepoFile(
+        `.agents/skills/oat-project-${skill}/SKILL.md`,
+      );
+      const resolve = content.slice(
+        content.indexOf('### Step 0: Resolve Active Project'),
+        content.indexOf(
+          '### Step 1:',
+          content.indexOf('### Step 0: Resolve Active Project'),
+        ),
+      );
+      expect(resolve, skill).toContain('oat project list --json');
+      expect(resolve, skill).toContain(
+        "Use the selected entry's `path` as `PROJECT_PATH`",
+      );
+      expect(resolve, skill).not.toContain('.oat/projects/shared');
     }
   });
 

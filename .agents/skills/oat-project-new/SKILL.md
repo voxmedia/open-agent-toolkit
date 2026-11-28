@@ -6,7 +6,7 @@ disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.4.6
+  version: 1.4.7
 ---
 
 # New OAT Project
@@ -52,15 +52,6 @@ Once the dirty list has been presented, do not advance past this gate without
 an explicit choice. The step 2 manifest-only auto-commit is not a choice point:
 it reports and continues on its own, and this guard does not apply to it.
 
-### Step 0.5: Resolve Projects Root
-
-Resolve `{PROJECTS_ROOT}` (same order as other OAT skills):
-
-```bash
-PROJECTS_ROOT="${OAT_PROJECTS_ROOT:-$(oat config get projects.root 2>/dev/null || echo \".oat/projects/shared\")}"
-PROJECTS_ROOT="${PROJECTS_ROOT%/}"
-```
-
 ### Step 1: Get Project Name
 
 If not provided in `$ARGUMENTS`, ask the user for `{project-name}` (slug format: alphanumeric/dash/underscore only).
@@ -72,6 +63,9 @@ Use the CLI scaffolder:
 ```bash
 oat project new "{project-name}" --mode spec-driven [--scope shared|local|synced]
 ```
+
+Use the CLI's reported `Project path` and `Scope` in the summary. Use that path
+as `PROJECT_PATH` for verification.
 
 This skill scaffolds spec-driven projects only. Quick, lite, brief, goal, and freestyle projects
 start from their entry skills (`oat-project-quick-start`, `oat-project-lite`,
@@ -88,8 +82,8 @@ Optional flags:
 
 Confirm to the user:
 
-- Project path created under the resolved scope root (`.oat/projects/synced/` by default)
-- Project scope: `{shared|local|synced}` (`projects.defaultScope` when `--scope` was omitted)
+- Project path reported by the scaffold command: `$PROJECT_PATH`
+- Scope reported by the scaffold command
 - Active project set in local config: `.oat/config.local.json` (`activeProject`)
 - Repo State Dashboard refreshed locally: `.oat/state.md` (if enabled; generated and normally gitignored)
 
@@ -99,7 +93,7 @@ Then explicitly instruct the user to run discovery next:
 
 ## Success Criteria
 
-- ✅ `{PROJECTS_ROOT}/{project-name}/` exists
+- ✅ `$PROJECT_PATH` exists
 - ✅ Standard artifacts exist in the project dir (copied from the resolved templates; `oat template resolve <name>` reports each one's tier)
 - ✅ `activeProject` in `.oat/config.local.json` points at the project path
 - ✅ `.oat/state.md` is refreshed locally unless disabled; it is not staged or committed.
