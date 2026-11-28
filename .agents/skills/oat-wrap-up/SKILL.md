@@ -400,7 +400,7 @@ so I can review before committing it.
 
 **"Shipped via OAT projects" is empty or "Other merged PRs" contains PRs that clearly correspond to included summaries (false negative):**
 
-- Step 7 reads the summary body for a pull request line or URL. It matches `#<n>`, `github.com/.../pull/<n>`, or a bare number beside "PR", "merged", or "ships in".
+- Step 7 reads the summary body for a pull request line or URL. It matches `#<n>`, `github.com/.../pull/<n>`, or a bare number beside "PR", "merged", or "ships in". The summary template does not include pull request numbers, so in a repository that does not cite them in its summaries the cross-reference often finds no matches and every merged PR lands in "Other merged PRs".
 - **Workaround (author-time):** add a pull request line or a short "Associated PRs" section to the summary and cite each PR there.
 - **Workaround options (report-time)**: manually re-read the generated report; move PRs from "Other merged PRs" into "Shipped via OAT projects" by hand if the correspondence is obvious (matching keywords in the PR title and the summary's What Was Implemented section). The skill is designed to produce an editable draft, not a final release note.
 - This is a v1 limitation. Future versions may add a looser heuristic (e.g., title-keyword matching, commit-to-project mapping via `git log`) to close the gap.
