@@ -322,6 +322,17 @@ interface ConfigCommandDependencies {
 
 type ConfigSurface = 'auto' | 'shared' | 'local' | 'user';
 
+const TOOL_PACK_CONFIG_KEYS = [
+  'tools.brainstorm',
+  'tools.core',
+  'tools.docs',
+  'tools.ideas',
+  'tools.project-management',
+  'tools.research',
+  'tools.utility',
+  'tools.workflows',
+] as const satisfies readonly ConfigKey[];
+
 const KEY_ORDER: ConfigKey[] = [
   'activeIdea',
   'activeProject',
@@ -354,14 +365,7 @@ const KEY_ORDER: ConfigKey[] = [
   'projects.root',
   'projects.defaultScope',
   ...PJM_REMOTE_CONFIG_KEYS,
-  'tools.brainstorm',
-  'tools.core',
-  'tools.docs',
-  'tools.ideas',
-  'tools.project-management',
-  'tools.research',
-  'tools.utility',
-  'tools.workflows',
+  ...TOOL_PACK_CONFIG_KEYS,
   'updateNotifications',
   'workflow.hillCheckpointDefault',
   'workflow.archiveOnComplete',
@@ -401,6 +405,8 @@ const PJM_REMOTE_CONFIG_CATALOG: ConfigCatalogEntry[] =
     const storage = key === 'pjm.remote.storage.state';
     const authority = key.includes('.authority.');
     const description = key.endsWith('.description');
+    const providerDescription =
+      description && key.startsWith('pjm.remote.policy.providers.');
     const type = schemaVersion
       ? 'literal 1'
       : storage
@@ -422,16 +428,21 @@ const PJM_REMOTE_CONFIG_CATALOG: ConfigCatalogEntry[] =
           ? 'local'
           : authority
             ? 'read-only'
-            : description
-              ? 'none'
-              : 'unset',
+            : providerDescription
+              ? 'inherit pjm.remote.policy.description'
+              : description
+                ? 'none'
+                : 'unset',
       mutability: aggregate || schemaVersion ? 'read-only' : 'read/write',
       owningCommand:
         aggregate || schemaVersion
           ? 'individual child keys'
-          : `oat config set ${key} <value> --shared`,
-      description:
-        'Repository-owned remote storage or mutation policy; host execution is discovered live and cannot broaden it.',
+          : storage
+            ? 'oat config set pjm.remote.storage.state local --shared'
+            : `oat config set ${key} <value> --shared`,
+      description: storage
+        ? 'Use oat pjm remote storage shared to preview the switch to shared storage and apply it with approval.'
+        : 'Repository-owned remote storage or mutation policy; host execution is discovered live and cannot broaden it.',
     };
   });
 
@@ -727,94 +738,18 @@ const CONFIG_CATALOG: ConfigCatalogEntry[] = [
     description:
       'AWS region forwarded as AWS_REGION to every `aws` invocation made by the archive S3 sync (completion + `oat repo archive sync`). Precedence: per-invocation flag > this config value > existing shell env.',
   },
-  {
-    key: 'tools.brainstorm',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
+  ...TOOL_PACK_CONFIG_KEYS.map((key) => ({
+    key,
+    group: 'Tool Pack Intent (shared or user)',
+    file: '.oat/config.json | ~/.oat/config.json',
+    scope: 'shared or user',
     type: 'boolean',
     defaultValue: 'false',
     mutability: 'read/write',
-    owningCommand: 'oat tools install / oat tools update',
-    description: 'Whether the brainstorm tool pack is installed.',
-  },
-  {
-    key: 'tools.core',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
-    type: 'boolean',
-    defaultValue: 'false',
-    mutability: 'read/write',
-    owningCommand: 'oat tools install / oat tools update',
-    description: 'Whether the core tool pack is installed.',
-  },
-  {
-    key: 'tools.docs',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
-    type: 'boolean',
-    defaultValue: 'false',
-    mutability: 'read/write',
-    owningCommand: 'oat tools install / oat tools update',
-    description: 'Whether the docs tool pack is installed.',
-  },
-  {
-    key: 'tools.ideas',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
-    type: 'boolean',
-    defaultValue: 'false',
-    mutability: 'read/write',
-    owningCommand: 'oat tools install / oat tools update',
-    description: 'Whether the ideas tool pack is installed.',
-  },
-  {
-    key: 'tools.project-management',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
-    type: 'boolean',
-    defaultValue: 'false',
-    mutability: 'read/write',
-    owningCommand: 'oat tools install / oat tools update',
-    description: 'Whether the project-management tool pack is installed.',
-  },
-  {
-    key: 'tools.research',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
-    type: 'boolean',
-    defaultValue: 'false',
-    mutability: 'read/write',
-    owningCommand: 'oat tools install / oat tools update',
-    description: 'Whether the research tool pack is installed.',
-  },
-  {
-    key: 'tools.utility',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
-    type: 'boolean',
-    defaultValue: 'false',
-    mutability: 'read/write',
-    owningCommand: 'oat tools install / oat tools update',
-    description: 'Whether the utility tool pack is installed.',
-  },
-  {
-    key: 'tools.workflows',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
-    type: 'boolean',
-    defaultValue: 'false',
-    mutability: 'read/write',
-    owningCommand: 'oat tools install / oat tools update',
-    description: 'Whether the workflows tool pack is installed.',
-  },
+    owningCommand: `oat config set ${key} true --shared`,
+    description:
+      'Recorded installation intent. Use oat tools install or oat tools update to manage pack files at the chosen scope.',
+  })),
   {
     key: 'explainers.defaults.style',
     group: 'Explainer Defaults (3-layer: local > shared > user)',
@@ -1262,6 +1197,42 @@ const CONFIG_CATALOG: ConfigCatalogEntry[] = [
       'Explicit Claude ceiling value (advanced/manual). Wins over any preset. Maximum Claude model tier OAT may select for provider-native subagent dispatch. Resolution: local > shared > user > default.',
   },
   {
+    key: 'workflow.dispatchCeiling.providers.<provider>',
+    group: 'Workflow Preferences (3-layer: local > shared > user)',
+    file: '.oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+    scope: 'workflow',
+    type: 'string',
+    defaultValue: 'unset',
+    mutability: 'read/write',
+    owningCommand:
+      'oat config set workflow.dispatchCeiling.providers.<provider> <value>',
+    description:
+      'Legacy bare target for a provider whose name has no dots. Use a tier key to set a target for a provider name containing dots. Resolution: local > shared > user > default.',
+  },
+  {
+    key: 'workflow.dispatchCeiling.providers.<provider>.<tier>',
+    group: 'Workflow Preferences (3-layer: local > shared > user)',
+    file: '.oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+    scope: 'workflow',
+    type: 'string',
+    defaultValue: 'unset',
+    mutability: 'read/write',
+    owningCommand:
+      'oat config set workflow.dispatchCeiling.providers.<provider>.<tier> <value>',
+    description: `Target for one provider ladder cell. The final segment is one of ${DISPATCH_MATRIX_TIERS.join(', ')}. The provider name may contain dots. Resolution: local > shared > user > default.`,
+  },
+  ...(['code', 'artifact'] as const).map((reviewType) => ({
+    key: `workflow.gateTimeouts.${reviewType}`,
+    group: 'Workflow Preferences (3-layer: local > shared > user)',
+    file: '.oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+    scope: 'workflow',
+    type: `integer (${MIN_GATE_TIMEOUT_MS}–${MAX_GATE_TIMEOUT_MS} ms)`,
+    defaultValue: 'unset',
+    mutability: 'read/write',
+    owningCommand: `oat config set workflow.gateTimeouts.${reviewType} <milliseconds>`,
+    description: `Default gate review timeout for ${reviewType} reviews. Resolution: local > shared > user > default.`,
+  })),
+  {
     key: 'sync.defaultStrategy',
     group: 'Sync/Provider (.oat/sync/config.json)',
     file: '.oat/sync/config.json',
@@ -1269,7 +1240,7 @@ const CONFIG_CATALOG: ConfigCatalogEntry[] = [
     type: 'auto | symlink | copy',
     defaultValue: 'auto',
     mutability: 'read/write',
-    owningCommand: 'oat providers set --scope project',
+    owningCommand: 'Edit .oat/sync/config.json',
     description:
       'Default sync strategy used when a provider does not override its own strategy.',
   },
@@ -1316,7 +1287,7 @@ const CONFIG_CATALOG: ConfigCatalogEntry[] = [
     type: 'auto | symlink | copy',
     defaultValue: 'auto',
     mutability: 'read/write',
-    owningCommand: 'oat providers set --scope user',
+    owningCommand: 'Edit ~/.oat/sync/config.json',
     description:
       'Default user-scope sync strategy used when a provider does not override its own strategy.',
   },
@@ -4339,9 +4310,18 @@ async function runDescribe(
   context: CommandContext,
 ): Promise<void> {
   try {
-    const entries = keyArg
+    let entries = keyArg
       ? CONFIG_CATALOG.filter((entry) => matchesCatalogKey(entry.key, keyArg))
       : CONFIG_CATALOG;
+    if (
+      keyArg &&
+      entries.length === 0 &&
+      isDispatchCeilingProviderKey(keyArg)
+    ) {
+      const { tier } = parseDispatchCeilingProviderConfigKey(keyArg);
+      const pattern = `${DISPATCH_CEILING_PROVIDER_KEY_PREFIX}<provider>${tier ? '.<tier>' : ''}`;
+      entries = CONFIG_CATALOG.filter((entry) => entry.key === pattern);
+    }
 
     if (entries.length === 0) {
       throw new Error(`Unknown config key: ${keyArg}`);

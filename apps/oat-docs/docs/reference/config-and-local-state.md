@@ -164,6 +164,10 @@ oat config set updateNotifications false --user
 
 The preference defaults to `true`; run the same command with `true` to re-enable it. Cached check and notice timestamps live in `~/.oat/update-check.json`, separate from the user-authored preference in `~/.oat/config.json`.
 
+Use `oat config describe workflow.dispatchCeiling.providers.cursor.economy`
+to inspect one provider ladder cell. The tier is the final segment, so a
+provider name can contain dots.
+
 Dispatch policy keys are part of this surface, but provider-specific generation
 still belongs to provider commands. Use `oat config describe
 workflow.dispatchPolicy.policy` to inspect capped managed, managed uncapped,

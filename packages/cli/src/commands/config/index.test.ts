@@ -61,6 +61,7 @@ function createHarness(options: HarnessOptions): {
     resolveProjectRoot: vi.fn(async () => options.cwd),
     resolveAssetsRoot: vi.fn(async () => '/tmp/assets'),
     readFile: vi.fn(async (path: string) => {
+      if (!path.startsWith('/tmp/assets/')) return readFile(path, 'utf8');
       const content = assetFiles[path];
       if (content === undefined) {
         throw new Error(`ENOENT: no such file or directory, open '${path}'`);
@@ -1326,6 +1327,193 @@ describe('oat config', () => {
     expect(capture.info[0]).toContain('File: ~/.oat/sync/config.json');
     expect(capture.info[0]).toContain('Scope: user sync');
     expect(process.exitCode).toBe(0);
+  });
+
+  it('describes each settable key with a working setter', async () => {
+    const cwd = await createRepoRoot();
+    const home = join(cwd, 'home');
+    const validateMatrixCell = async () => 'valid' as const;
+    const list = createHarness({ cwd, home });
+    await runCommand(list.command, ['list'], ['--json']);
+    expect(process.exitCode).toBe(0);
+    const { values } = list.capture.jsonPayloads[0] as {
+      values: { key: string }[];
+    };
+    const readOnly = [
+      'pjm.remote',
+      'pjm.remote.policy',
+      'pjm.remote.schemaVersion',
+    ];
+    const samples: Record<string, string> = {
+      activeIdea: '.oat/ideas/demo.md',
+      activeProject: '.oat/projects/shared/demo',
+      lastPausedProject: '.oat/projects/shared/demo',
+      'archive.s3Uri': 's3://example-bucket/archive',
+      'archive.summaryExportPath': 'summaries',
+      'archive.wrapUpExportPath': 'wrap-ups',
+      'archive.awsProfile': 'example-profile',
+      'archive.awsRegion': 'us-east-1',
+      'documentation.check': '{}',
+      'documentation.ia':
+        '{"preset":"flat-small","decision":"decisions/example.md"}',
+      'documentation.navOwner': 'nav-sync',
+      'documentation.root': 'docs',
+      'documentation.tooling': 'markdown',
+      'documentation.config': 'docs/config.json',
+      'documentation.index': 'docs/index.md',
+      'documentation.guidance': 'docs/guidance.md',
+      'documentation.nonReaderPaths': 'drafts/**',
+      'documentation.excludes': 'internal/**',
+      'explainers.defaults.style': 'clean-neutral',
+      'explainers.defaults.palette': 'neutral',
+      'explainers.defaults.themeBundlePath': 'themes/oat.json',
+      'explainers.defaults.visualProfile': 'default',
+      'git.defaultBranch': 'main',
+      'instructions.claude.shims': 'pointer',
+      'instructions.claude.excludes': 'vendor',
+      'projects.defaultScope': 'shared',
+      'projects.root': '.oat/projects',
+      'pjm.remote.storage.state': 'local',
+      'workflow.hillCheckpointDefault': 'every',
+      'workflow.postImplementSequence': 'wait',
+      'workflow.retro.filing.repo': 'issues',
+      'workflow.retro.filing.upstream': 'none',
+      'workflow.retro.apply': 'ask',
+      'workflow.retro.upstreamRepo': 'example/oat',
+      'workflow.reviewExecutionModel': 'inline',
+      'workflow.projectLogLedgerPath': 'observations.md',
+      'workflow.projectLogDigest.maxEntries': '12',
+      'workflow.projectLogDigest.maxLines': '60',
+      'workflow.designMode': 'draft',
+      'workflow.dispatchPolicy.mode': 'inherit',
+      'workflow.dispatchPolicy.policy': 'balanced',
+      'workflow.dispatchCeiling.preset': 'balanced',
+      'workflow.dispatchCeiling.providers.claude': 'sonnet',
+      'workflow.dispatchCeiling.providers.codex': 'high',
+      'workflow.dispatchCeiling.providers.cursor': 'composer-2.5',
+      'workflow.dispatchCeiling.providers.acme.cloud.economy': 'example-model',
+      'workflow.dispatchCeiling.providers.cursor.balanced': 'composer-2.5',
+      'workflow.dispatchCeiling.providers.cursor.high': 'composer-2.5',
+      'workflow.dispatchCeiling.providers.cursor.frontier': 'composer-2.5',
+      'workflow.explainers.projectExplainer': 'ask',
+      'workflow.explainers.projectRecap': 'ask',
+      'workflow.gateTimeouts.code': '120000',
+      'workflow.gateTimeouts.artifact': '120000',
+      'worktrees.root': '.worktrees',
+    };
+
+    const keys = [
+      ...values.map(({ key }) => key).filter((key) => !readOnly.includes(key)),
+      ...Object.keys(samples).filter(
+        (key) => !values.some((entry) => entry.key === key),
+      ),
+    ];
+    for (const key of keys) {
+      const describeHarness = createHarness({ cwd, home });
+      await runCommand(describeHarness.command, ['describe', key], ['--json']);
+      expect(describeHarness.capture.jsonPayloads[0], key).toMatchObject({
+        status: 'ok',
+        entries: expect.arrayContaining([
+          expect.objectContaining({ owningCommand: expect.any(String) }),
+        ]),
+      });
+      const { entries } = describeHarness.capture.jsonPayloads[0] as {
+        entries: { key: string; owningCommand: string }[];
+      };
+      for (const entry of entries) {
+        const [binary, group, command, describedKey, value] =
+          entry.owningCommand.split(' ');
+        expect([binary, group, command, describedKey], key).toEqual([
+          'oat',
+          'config',
+          'set',
+          entry.key,
+        ]);
+        const sample =
+          samples[key] ??
+          (key.includes('.authority.')
+            ? 'read-only'
+            : key.endsWith('.description')
+              ? 'none'
+              : 'true');
+        expect(value, key).toBeDefined();
+        const args = [
+          'set',
+          key,
+          value && !value.includes('<') ? value : sample,
+        ];
+        const scope = entry.owningCommand.match(/ --(?:shared|user|local)$/);
+        if (scope) args.push(scope[0].trim());
+        const set = createHarness({ cwd, home, validateMatrixCell });
+        await runCommand(set.command, args, ['--json']);
+        expect(
+          set.capture.jsonPayloads[0],
+          `${key}: ${JSON.stringify(set.capture.jsonPayloads[0])}`,
+        ).toMatchObject({
+          status: 'ok',
+          key,
+        });
+      }
+    }
+  });
+
+  it.each([
+    [
+      'sync.defaultStrategy',
+      ['Edit .oat/sync/config.json', 'Edit ~/.oat/sync/config.json'],
+    ],
+    [
+      'workflow.dispatchCeiling.providers.cursor',
+      ['providers.<provider> <value>'],
+    ],
+    [
+      'workflow.dispatchCeiling.providers.acme.cloud.economy',
+      [
+        'providers.<provider>.<tier> <value>',
+        'economy, balanced, high, frontier',
+        'may contain dots',
+      ],
+    ],
+    [
+      'tools.docs',
+      ['File: .oat/config.json | ~/.oat/config.json', 'oat tools install'],
+    ],
+    [
+      'pjm.remote.storage.state',
+      [
+        'oat config set pjm.remote.storage.state local --shared',
+        'oat pjm remote storage shared',
+        'approval',
+      ],
+    ],
+    [
+      'pjm.remote.policy.providers.github.description',
+      ['Default: inherit pjm.remote.policy.description'],
+    ],
+  ])(
+    'describes the actual scope, grammar, or ownership of %s',
+    async (key, details) => {
+      const { command, capture } = createHarness({
+        cwd: await createRepoRoot(),
+      });
+      await runCommand(command, ['describe', key]);
+      expect(process.exitCode).toBe(0);
+      for (const detail of details) expect(capture.info[0]).toContain(detail);
+    },
+  );
+
+  it.each([
+    'workflow.dispatchCeiling.recommendationVersion',
+    'workflow.dispatchCeiling.providers.acme.cloud',
+    'workflow.dispatchCeiling.providers.acme..economy',
+  ])('rejects %s in describe and set', async (key) => {
+    const cwd = await createRepoRoot();
+    const describeHarness = createHarness({ cwd });
+    await runCommand(describeHarness.command, ['describe', key]);
+    expect(process.exitCode).toBe(1);
+    const set = createHarness({ cwd });
+    await runCommand(set.command, ['set', key, 'example-value']);
+    expect(process.exitCode).toBe(1);
   });
 
   it('describe returns exit code 1 for unknown keys', async () => {

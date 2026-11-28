@@ -789,9 +789,9 @@ Workflow preference keys live under the `workflow.*` namespace:
 - `workflow.dispatchPolicy.mode` — `managed` or `inherit`. `managed` means OAT selects model/effort controls from `workflow.dispatchPolicy.policy`; `inherit` means OAT leaves controls to host/provider defaults.
 - `workflow.dispatchPolicy.policy` — `economy`, `balanced`, `high`, `frontier`, or `uncapped`. `economy` through `frontier` are capped managed policies; `uncapped` keeps OAT-managed preferred selection without provider caps. It is distinct from `workflow.dispatchPolicy.mode=inherit`, which leaves controls to the host/provider.
 - `workflow.dispatchCeiling.preset` — legacy compatibility alias (`balanced`, `maximum`, or `cost-conscious`) for capped managed policy setup.
-- `workflow.dispatchCeiling.providers.<provider>` — dispatch matrix provider column or legacy bare provider target.
-- `workflow.dispatchCeiling.providers.<provider>.<tier>` — one matrix cell for `economy`, `balanced`, `high`, or `frontier`.
-- `workflow.dispatchCeiling.recommendationVersion` — bundle version last written by adoption; not an effective-ladder parity indicator.
+- `workflow.dispatchCeiling.providers.<provider>` — dispatch matrix provider column or legacy bare provider target. Use the bare key with `oat config set` for provider names with no dots.
+- `workflow.dispatchCeiling.providers.<provider>.<tier>` — one matrix cell for `economy`, `balanced`, `high`, or `frontier`. The provider name before the tier can contain dots.
+- `workflow.dispatchCeiling.recommendationVersion` — bundle version last written by adoption. Inspect it in the config file or with `oat config dump`. Use the effective ladder itself to check which targets will run.
 - `workflow.gates.skills` / `workflow.gates.execTargets` — structured per-skill final gate commands and exec-target registry. Use `oat gate set`, `oat gate target set`, `oat gate review`, and `oat gate cross-provider-exec`; do not use `oat config set` for these objects.
 - `workflow.gateTimeouts.code` / `workflow.gateTimeouts.artifact` — validated default gate-review budgets in milliseconds. Both resolve through `local > shared > user`.
 
@@ -1022,14 +1022,15 @@ Examples:
 
 ```bash
 oat config describe sync.defaultStrategy
-oat config describe sync.providers.<name>.enabled
+oat config describe sync.providers.claude.enabled
 oat providers set --scope project --enabled claude,codex
 ```
 
 Use:
 
 - `oat config describe ...` to understand sync keys
-- `oat providers set ...` to mutate sync/provider settings
+- `oat providers set ...` to enable or disable providers
+- Edit `defaultStrategy` in `.oat/sync/config.json` or `~/.oat/sync/config.json` to change the default for that scope
 
 Known provider strays follow sync ownership: repo-wide `knownStrays` entries
 live in `.oat/sync/config.json`, while personal entries live in
