@@ -1,12 +1,11 @@
 ---
 name: oat-project-promote-spec-driven
 description: Use when a quick or imported project now needs Spec-Driven lifecycle rigor. Backfills missing discovery, spec, and design artifacts in place.
-argument-hint: '[--project <name>]'
 disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.2.7
+  version: 1.2.8
 ---
 
 # Promote Project To Spec-Driven Lifecycle

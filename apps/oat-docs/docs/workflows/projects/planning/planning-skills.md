@@ -316,10 +316,8 @@ Use promotion when an existing quick or imported project needs more lifecycle
 rigor. Promotion works in place and preserves the plan and implementation
 history. It is not a project reset or a fresh discovery run.
 
-**Invocation:** Make the intended project active first (for example with
-`oat-project-open`), then invoke the skill without a project-selector flag. The
-skill's argument hint lists `--project`, but the skill currently ignores it and
-always acts on the active project.
+**Invocation:** Make the intended project active with `oat-project-open`,
+then invoke the skill to promote that project.
 
 ```text
 /oat-project-promote-spec-driven

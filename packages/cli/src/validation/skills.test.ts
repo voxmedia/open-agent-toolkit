@@ -9565,6 +9565,13 @@ describe('freestyle mode skill contracts', () => {
     );
   });
 
+  it('advertises no project selector for active-project promotion', async () => {
+    const promote = await readRepoFile(
+      '.agents/skills/oat-project-promote-spec-driven/SKILL.md',
+    );
+    expect(getFrontmatterBlock(promote)).not.toMatch(/^argument-hint:/m);
+  });
+
   it('places each freestyle stop before the first step that writes or checks lifecycle artifacts', async () => {
     // A stop whose text exists but sits after a writing step does not stop
     // anything, so each stop must come before the named later markers.
