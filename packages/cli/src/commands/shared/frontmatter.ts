@@ -24,42 +24,8 @@ export const PROJECT_STATE_PHASES = [
   'decomposition',
 ] as const;
 
-export const PROJECT_STATE_FRONTMATTER_FIELDS = [
-  'oat_kind',
-  'oat_parent',
-  'oat_siblings',
-  'oat_depends_on',
-  'oat_children',
-  'oat_inherited_context_revalidated',
-  'oat_phase',
-  'oat_phase_status',
-  'oat_status',
-  'oat_workflow_mode',
-  'oat_lifecycle',
-  'oat_current_task',
-  'oat_last_commit',
-  'oat_blockers',
-  'oat_hill_checkpoints',
-  'oat_hill_completed',
-  'oat_parallel_execution',
-  'oat_implement_exit_gate',
-  'oat_quick_start_gate',
-  'oat_skill_gate_overrides',
-  'oat_pr_status',
-  'oat_pr_url',
-  'oat_project_created',
-  'oat_project_completed',
-  'oat_project_state_updated',
-  'oat_docs_updated',
-  'oat_generated',
-  'oat_template',
-  'oat_template_name',
-] as const;
-
 export type ProjectStateKind = (typeof PROJECT_STATE_KINDS)[number];
 export type ProjectStatePhase = (typeof PROJECT_STATE_PHASES)[number];
-export type ProjectStateFrontmatterField =
-  (typeof PROJECT_STATE_FRONTMATTER_FIELDS)[number];
 
 export function isProjectStateKind(value: string): value is ProjectStateKind {
   return PROJECT_STATE_KINDS.includes(value as ProjectStateKind);
@@ -67,14 +33,6 @@ export function isProjectStateKind(value: string): value is ProjectStateKind {
 
 export function isProjectStatePhase(value: string): value is ProjectStatePhase {
   return PROJECT_STATE_PHASES.includes(value as ProjectStatePhase);
-}
-
-export function isProjectStateFrontmatterField(
-  value: string,
-): value is ProjectStateFrontmatterField {
-  return PROJECT_STATE_FRONTMATTER_FIELDS.includes(
-    value as ProjectStateFrontmatterField,
-  );
 }
 
 const hasOwnProperty = Object.prototype.hasOwnProperty;

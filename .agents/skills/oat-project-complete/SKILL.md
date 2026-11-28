@@ -5,7 +5,7 @@ disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash, AskUserQuestion
 metadata:
-  version: 1.7.22
+  version: 1.7.23
 ---
 
 # Complete Project
@@ -934,6 +934,7 @@ IFS=$'\t' read -r PERSISTED_RECAP_DECISION PERSISTED_RECAP_SOURCE \
 
 RECAP_TERMINAL_EVIDENCE_ARGS=()
 if [[ "$PERSISTED_RECAP_SOURCE" == "failed_attempt" ]]; then
+  RECAP_TERMINAL_EVIDENCE_ARGS+=(--project-root "$PROJECT_PATH")
   while IFS= read -r -d '' RECAP_EVIDENCE_ARG; do
     RECAP_TERMINAL_EVIDENCE_ARGS+=("$RECAP_EVIDENCE_ARG")
   done < <(node -e '
@@ -977,10 +978,9 @@ before continuing. Never silently skip a failed attempt.
 
 Before any lifecycle mutation, invoke `"$RECAP_TERMINAL_GUARD"` with the
 persisted intent. For `generate`, pass the selected package's canonical
-`manifest.json`; for `skip`, pass `--project-root "$PROJECT_PATH"`, the
-recorded source, and `"${RECAP_TERMINAL_EVIDENCE_ARGS[@]}"`. This passes only
-the failed-attempt proof path already validated and canonicalized by the
-executable consumer.
+`manifest.json`. For `skip`, pass the recorded source, and
+`"${RECAP_TERMINAL_EVIDENCE_ARGS[@]}"`. The array contains the project root
+and the consumer's validated canonical proof path only for a failed attempt.
 The outcome vocabulary is `built`, `built-needs-review`, `failed`, and
 `incomplete`: only the first two satisfy generation. Missing packages do not
 satisfy generation.

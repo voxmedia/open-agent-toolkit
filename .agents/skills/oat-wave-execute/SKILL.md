@@ -6,7 +6,7 @@ disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Edit, Bash, Grep, Glob, Task
 metadata:
-  version: 1.9.10
+  version: 1.9.11
 ---
 
 # Execute a Wave of External Plans
@@ -399,10 +399,10 @@ archive anything first.
    `merge gate = local DoD only`. The CI-introducing wave's first green run
    certifies the cumulative merged tree and MUST be recorded as closure of that
    waiver; do not re-run earlier gates retroactively (Orc W1–W2 evidence).
-2. **End-of-run synthesis in `orchestration-log.md`, then roll it up into
-   `summary.md`** (this is the "before any archive step" gate): convention
-   verdicts with evidence, adjustments-as-rules for later waves, graduated-entries
-   ledger, rolled into `summary.md` `## Workflow Observations`.
+2. **End-of-run synthesis before any archive step.** Record convention
+   verdicts with evidence, adjustments for later waves, and the graduated-entries
+   ledger in `orchestration-log.md`. Write the synthesis under the sibling
+   heading `## Wave Synthesis` in `summary.md`.
 3. **Serialized backlog archival** — run `oat backlog archive --json` for
    each item with its real outcome summary. Union and deduplicate all returned
    `affectedPaths`, including tracked old item deletions, new destinations,

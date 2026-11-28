@@ -379,8 +379,8 @@ describe('help output snapshots', () => {
         --context <text>          Initial context body text
         --decision <text>         Initial decision body text
         --consequences <text>     Initial consequences body text
-        --created-at <timestamp>  Creation timestamp seed for reproducible ID
-                                  generation
+        --created-at <timestamp>  Creation timestamp (the UTC calendar date
+                                  determines the ID and record date)
         -h, --help                display help for command
 
       Global Options:

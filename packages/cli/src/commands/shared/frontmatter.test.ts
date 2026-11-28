@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import YAML from 'yaml';
 
 import {
-  isProjectStateFrontmatterField,
   isProjectStateKind,
   isProjectStatePhase,
   getAgentVersion,
@@ -457,42 +456,7 @@ describe('frontmatter', () => {
   });
 
   describe('project state recognition', () => {
-    const implementExitGateFixtures = [
-      {
-        name: 'pending',
-        frontmatter: `oat_implement_exit_gate:
-  status: pending
-  disposition: null`,
-      },
-      {
-        name: 'allowed',
-        frontmatter: `oat_implement_exit_gate:
-  status: allowed
-  disposition: passed`,
-      },
-      {
-        name: 'blocked',
-        frontmatter: `oat_implement_exit_gate:
-  status: blocked
-  disposition: null`,
-      },
-      {
-        name: 'stale',
-        frontmatter: `oat_implement_exit_gate:
-  status: stale
-  disposition: passed`,
-      },
-    ];
-
-    it('recognizes the coordination kind field and values', () => {
-      expect(isProjectStateFrontmatterField('oat_kind')).toBe(true);
-      expect(isProjectStateFrontmatterField('oat_parent')).toBe(true);
-      expect(isProjectStateFrontmatterField('oat_siblings')).toBe(true);
-      expect(isProjectStateFrontmatterField('oat_depends_on')).toBe(true);
-      expect(isProjectStateFrontmatterField('oat_children')).toBe(true);
-      expect(
-        isProjectStateFrontmatterField('oat_inherited_context_revalidated'),
-      ).toBe(true);
+    it('recognizes project state kind values', () => {
       expect(isProjectStateKind('implementation')).toBe(true);
       expect(isProjectStateKind('coordination')).toBe(true);
       expect(isProjectStateKind('other')).toBe(false);
@@ -503,59 +467,6 @@ describe('frontmatter', () => {
       expect(isProjectStatePhase('discovery')).toBe(true);
       expect(isProjectStatePhase('unknown')).toBe(false);
     });
-
-    it.each(implementExitGateFixtures)(
-      'recognizes and preserves $name implementation exit-gate state',
-      ({ frontmatter }) => {
-        const parsed = YAML.parse(frontmatter) as Record<string, unknown>;
-        const preserved = Object.fromEntries(
-          Object.entries(parsed).filter(([field]) =>
-            isProjectStateFrontmatterField(field),
-          ),
-        );
-
-        expect(isProjectStateFrontmatterField('oat_implement_exit_gate')).toBe(
-          true,
-        );
-        expect(preserved).toEqual(parsed);
-      },
-    );
-
-    it.each([
-      {
-        name: 'allowed',
-        frontmatter: `oat_quick_start_gate:
-  status: allowed
-  disposition: prompt_approved
-  config_fingerprint: sha256:abc
-  reviewed_head: 0123456789abcdef0123456789abcdef01234567
-  decided_at: '2026-10-02T15:20:00Z'`,
-      },
-      {
-        name: 'blocked',
-        frontmatter: `oat_quick_start_gate:
-  status: blocked
-  disposition: null
-  config_fingerprint: sha256:abc
-  reviewed_head: 0123456789abcdef0123456789abcdef01234567
-  decided_at: '2026-10-02T15:20:00Z'`,
-      },
-    ])(
-      'recognizes and preserves $name quick-start gate approval state',
-      ({ frontmatter }) => {
-        const parsed = YAML.parse(frontmatter) as Record<string, unknown>;
-        const preserved = Object.fromEntries(
-          Object.entries(parsed).filter(([field]) =>
-            isProjectStateFrontmatterField(field),
-          ),
-        );
-
-        expect(isProjectStateFrontmatterField('oat_quick_start_gate')).toBe(
-          true,
-        );
-        expect(preserved).toEqual(parsed);
-      },
-    );
 
     describe('parseSkillGateOverrides', () => {
       const STATE_PATH = '.oat/projects/shared/demo/state.md';
@@ -704,23 +615,13 @@ describe('frontmatter', () => {
         );
       });
 
-      it('round-trips through the preserved project-state field list', () => {
+      it('parses the override map alongside a project phase', () => {
         const frontmatter = [
           'oat_phase: implement',
           'oat_skill_gate_overrides:',
           '  oat-project-implement: disabled',
         ].join('\n');
-        const parsed = YAML.parse(frontmatter) as Record<string, unknown>;
-        const preserved = Object.fromEntries(
-          Object.entries(parsed).filter(([field]) =>
-            isProjectStateFrontmatterField(field),
-          ),
-        );
 
-        expect(isProjectStateFrontmatterField('oat_skill_gate_overrides')).toBe(
-          true,
-        );
-        expect(preserved).toEqual(parsed);
         expect(
           parseSkillGateOverrides(frontmatter, STATE_PATH).overrides,
         ).toEqual({ 'oat-project-implement': 'disabled' });
@@ -739,21 +640,6 @@ describe('frontmatter', () => {
         ).toEqual({ 'oat-project-implement': 'disabled' });
         expect(YAML.parse(frontmatter)).toHaveProperty('associated_issues');
       });
-    });
-
-    it('preserves legacy project state without adding an exit-gate field', () => {
-      const parsed = YAML.parse('oat_phase: implement') as Record<
-        string,
-        unknown
-      >;
-      const preserved = Object.fromEntries(
-        Object.entries(parsed).filter(([field]) =>
-          isProjectStateFrontmatterField(field),
-        ),
-      );
-
-      expect(preserved).toEqual(parsed);
-      expect(preserved).not.toHaveProperty('oat_implement_exit_gate');
     });
   });
 });

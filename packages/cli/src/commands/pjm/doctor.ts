@@ -165,10 +165,9 @@ function containsTemplateFrontmatter(content: string): boolean {
 const BACKLOG_ITEMS_DIRECTORY = 'pjm/backlog/items';
 const BACKLOG_ARCHIVED_DIRECTORY = 'pjm/backlog/archived';
 const BACKLOG_COMPLETED_FILE = 'pjm/backlog/completed.md';
-// Best-effort backlog id scan: `BL-YYMMDD-slug` (legacy lowercase `bl-`
-// matched case-insensitively). The six-digit requirement keeps the literal
-// `BL-YYMMDD-slug` format placeholder in `completed.md` from matching.
-const BACKLOG_ID_PATTERN = /\bbl-\d{6}-[a-z0-9][a-z0-9-]*/gi;
+// The ID field of a dated completed-log row, including legacy lowercase IDs.
+const COMPLETED_ROW_ID_PATTERN =
+  /^- \d{4}-\d{2}-\d{2} — (bl-\d{6}-[a-z0-9][a-z0-9-]*) — /gim;
 
 interface BacklogItemRecord {
   directory: 'items' | 'archived';
@@ -208,9 +207,10 @@ async function collectBacklogItems(
   return records;
 }
 
-/** Best-effort scan of completed-log content for backlog item ids. */
 function extractCompletedIds(content: string): string[] {
-  return [...content.matchAll(BACKLOG_ID_PATTERN)].map((match) => match[0]!);
+  return [...content.matchAll(COMPLETED_ROW_ID_PATTERN)].map(
+    (match) => match[1]!,
+  );
 }
 
 function checkStatus(missing: string[]): 'pass' | 'fail' {

@@ -5209,7 +5209,7 @@ describe('validateOatSkills', () => {
       ['oat-project-implement', '2.3.33'],
       ['oat-project-pr-final', '1.6.22'],
       ['oat-project-pr-progress', '1.3.12'],
-      ['oat-project-complete', '1.7.22'],
+      ['oat-project-complete', '1.7.23'],
       ['oat-project-next', '1.1.10'],
     ] as const;
 
@@ -8220,7 +8220,7 @@ describe('validateOatSkills', () => {
     expect(wrapUp).toContain('oat template resolve summary --json');
     // The bundle tier reports `path: null`; `--output` copies its content.
     expect(wrapUp).toMatch(/oat template resolve summary --output /);
-    expect(readDeclaredVersion(wrapUp)).toBe('1.0.4');
+    expect(readDeclaredVersion(wrapUp)).toBe('1.0.5');
     for (const content of [wrapUp, reportTemplate]) {
       expect(content).not.toContain('.oat/templates/summary.md');
     }
