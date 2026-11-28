@@ -1092,12 +1092,12 @@ work. These high-value orphans should be placed:
 
 ### Risks
 
-| Risk                                                                  | Mitigation                                                                                       |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Skill-prose lanes collide on pinned contract tests and shared skills. | One lane per shared skill per wave; run the skill contract vitest suite on every skill-prose PR. |
-| ReviewPlan PR #190 keeps aging and blocks review redesign decisions.  | Decide its fate (finish or close) before Wave 3 starts.                                          |
-| Partial items get re-planned from stale text.                         | Narrow the 18 partial items in Wave 0 before anyone picks them up.                               |
-| Consumer rollout shipped after owner authorization.                   | The stale-index check and navigation ownership are in C5.                                        |
+| Risk                                                                           | Mitigation                                                                                                                     |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| Skill-prose lanes collide on pinned contract tests and shared skills.          | One lane per shared skill per wave; run the skill contract vitest suite on every skill-prose PR.                               |
+| ReviewPlan PR #190 keeps aging and blocks review redesign decisions.           | Decide its fate (finish or close) before Wave 3 starts.                                                                        |
+| Partial items get re-planned from stale text.                                  | Narrow the 18 partial items in Wave 0 before anyone picks them up.                                                             |
+| Consumer rollout stalls on owner authorization (resolved 2026-11-28: shipped). | Ship the separable generator and check fixes first (Wave 5a and 5b). The stale-index check and navigation ownership are in C5. |
 
 ### Quick wins to tackle immediately
 
@@ -1128,4 +1128,4 @@ The freestyle project `backlog-burndown` covers these lanes. S4 is stretch work.
 
 **Deferred.** [BL-261012-archive-metadata-reads-map — Archive metadata reads map EACCES to a missing file](../items/BL-261012-archive-metadata-reads-map.md) stays open. No permission error has been reported, and the masked error cannot clear the directory or delete the source. Revisit when an archive run reports a changed or missing marker for a file that exists, or leaves a partial copy.
 
-**Open outside the run.** [BL-260818-distinguish-operator-directed — Design the budget-exhausted decision point for reviews and gates review-cycle cap](../items/BL-260818-distinguish-operator-directed.md) and [BL-261002-enforce-remote-planning — Enforce remote planning approval caps, storage scope, and binding locations](../items/BL-261002-enforce-remote-planning.md) stay open.
+**Open outside the run.** [BL-260818-distinguish-operator-directed — Design the budget-exhausted decision point for reviews and gates review-cycle cap](../items/BL-260818-distinguish-operator-directed.md) and [BL-261002-enforce-remote-planning — Enforce remote planning approval caps, storage scope, and binding locations](../items/BL-261002-enforce-remote-planning.md) stay open, as does every other open item, including [BL-261128-close-the-remaining-docs-skill — Close the remaining docs skill workflow gaps from the rollout](../items/BL-261128-close-the-remaining-docs-skill.md).

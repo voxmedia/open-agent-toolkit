@@ -32,16 +32,18 @@
 - 2026-10-25: the nineteen docs-rollout follow-ups (`BL-261025-*`) are
   consolidated into three items:
   [BL-261025-tighten-oat-docs-check-rules — Tighten oat docs check rules and diagnostics](items/BL-261025-tighten-oat-docs-check-rules.md),
-  [BL-261025-make-oat-docs-generators — Make OAT docs generators and writers predictable](items/BL-261025-make-oat-docs-generators.md)
+  [BL-261025-make-oat-docs-generators — Add a stale-index check to oat docs generate-index](items/BL-261025-make-oat-docs-generators.md)
   and
   [BL-261025-close-docs-skill-workflow-gaps — Close docs skill workflow gaps found in the consumer rollout](items/BL-261025-close-docs-skill-workflow-gaps.md)
   (high: pre-0.3.31 nav-sync adoption). The sources are archived as `wont_do`
-  with a disposition note; their criteria carry over verbatim.
+  with a disposition note; their criteria carried over verbatim. On 2026-11-28 the generator and workflow items
+  were narrowed to one slice each, and the remaining workflow groups moved to
+  [BL-261128-close-the-remaining-docs-skill — Close the remaining docs skill workflow gaps from the rollout](items/BL-261128-close-the-remaining-docs-skill.md).
 
 - 2026-10-24: #367's merged phase PRs deliver the OAT docs front door,
   approval classes and offline drift. [BL-260911-make-docs-bootstrap-a-front — Make docs bootstrap a front door for existing docs and support the docs-directory convention](archived/BL-260911-make-docs-bootstrap-a-front.md)
   is transfer-qualified closed, superseding the 2026-10-01 open-work note below.
-  All external AC2/5/6 obligations remain open in
+  All external AC2/5/6 obligations transferred to the item below, which was archived as shipped on 2026-11-28:
   [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](archived/BL-261024-roll-out-the-shipped-oat-docs.md).
   The two docs-contract/stale-path items are archived with E12/E13 and inherited
   seeded-regression evidence; no consumer acceptance or publication is claimed.
