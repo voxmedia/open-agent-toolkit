@@ -794,7 +794,9 @@ Purpose:
 
 Key behavior:
 
-- Same pack selection and install flow as `oat init tools`
+- A non-interactive `oat tools install` with no pack name and no `--scope`
+  installs only `core`. Pass `--scope all` to select all packs and let OAT use
+  its per-pack placement defaults
 - Pack-oriented install subcommands: `core`, `docs`, `ideas`, `workflows`, `utility`, `project-management`, `research`, `brainstorm`
 - Interactive installs show each pack's current install location in the picker so already-installed packs are visible before you submit
 - Installing is **additive**: choosing a scope for a pack never removes it from another scope. A pack installed at user scope plus a project install ends up at `project + user`, not moved
@@ -1275,9 +1277,10 @@ repository so every clone gets it.
 | Exploratory capture                                        | `ideas` and/or `brainstorm`                     |
 | File-backed backlog, roadmap, decisions, tracker bindings  | `project-management`, then explicitly adopt PJM |
 
-The interactive picker selects every pack except `project-management`; a
-non-interactive install includes all eight. To install only one pack, name it:
-for example, `oat tools install research --scope user` installs just the
+The interactive picker selects every pack except `project-management`.
+Without a terminal, a bare `oat tools install` selects only `core`, and
+`oat tools install --scope all` selects all eight packs. To install a specific
+pack, name it. For example, `oat tools install research --scope user` installs the
 `research` pack (plus the two `utility` dispatch skills it depends on). The
 `brainstorm` pack is labeled "always-on" because, at its default user scope,
 its skill is available in every repository you open. It does not start on its

@@ -27,7 +27,7 @@ oat config describe
 
 Additional useful entry points:
 
-- `oat tools install`
+- `oat tools install` - open the pack picker in a terminal or install only `core` non-interactively
 - `oat tools remove --all --scope project --dry-run` - preview removal of all project-scope packs
 - `oat instructions validate`
 - `oat instructions sync --dry-run`

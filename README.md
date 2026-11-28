@@ -68,7 +68,7 @@ oat tools install workflows --scope project   # then run /oat-project-quick-star
 oat tools install docs --scope project        # then run /oat-docs-bootstrap
 ```
 
-Use `--scope user` instead to install a pack for all your repositories. [CLI Bootstrap](https://voxmedia.github.io/open-agent-toolkit/getting-started/bootstrap) covers the rest of setup.
+Use `--scope user` instead to install a pack for all your repositories. In scripts, `oat tools install` without a pack name or scope installs only `core`. [CLI Bootstrap](https://voxmedia.github.io/open-agent-toolkit/getting-started/bootstrap) covers the rest of setup.
 
 ## Go Deeper
 
