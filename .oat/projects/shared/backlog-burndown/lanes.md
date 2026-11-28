@@ -44,17 +44,23 @@ update ID. Filed lane reports are in `lane-reports/`.
 
 ### l03
 
-- state: dispatched
-- dispatch: d01 open
-- next: await report, then Opus and Astra review
+- state: turn-finished
+- dispatch: d01 reported
+- next: Opus and Astra review of ccdc7caf1...a34679a21
 - owner: orchestrator
 - task: afcd0d2f-99cd-4a30-b0cb-2c068ca01c8b
+- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-d1f10909-a897953279aab4d3
+- placement: own-worktree
+- branch: feat/backlog-burndown-tools
 - base: ccdc7caf18d59605c2e93021dcec5118ceddf999
+- head: a34679a21970135b8f43a1713d02ffd73d5f7cd0
+- review_round: 1
+- report: lane-reports/l03-d01.md
 - wake: delegate completion
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-28T23:20:16Z
+- last_observed: 2026-11-28T23:45:24Z
 
 ### l04
 
@@ -105,3 +111,4 @@ _None._
 - u007 · 2026-11-28T23:40:32Z · l04 d01 · next: await Opus and Astra review round 1; review_round: 1
 - u008 · 2026-11-28T23:43:18Z · l04 d02 · d02 opened; next: await d02 fix report, then one confirmation review; state turn-finished → dispatched
 - u009 · 2026-11-28T23:44:47Z · l02 d01 · d01 reported (lane-reports/l02-d01.md); next: Opus and Astra review of ccdc7caf1...a72315d2c; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-520d5368-956bec84a67d525f; branch: fix/layered-archive-config; head: a72315d2c0648a106da11aa4aca9de8681868c2f; review_round: 1; placement: own-worktree; state dispatched → turn-finished
+- u010 · 2026-11-28T23:45:24Z · l03 d01 · d01 reported (lane-reports/l03-d01.md); next: Opus and Astra review of ccdc7caf1...a34679a21; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-d1f10909-a897953279aab4d3; branch: feat/backlog-burndown-tools; head: a34679a21970135b8f43a1713d02ffd73d5f7cd0; review_round: 1; placement: own-worktree; state dispatched → turn-finished
