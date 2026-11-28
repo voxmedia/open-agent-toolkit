@@ -400,6 +400,9 @@ For each requirement (FR/NFR):
 
 This creates traceability: Requirement → Tasks → Implementation
 
+Record whether you changed `spec.md` in this step as `SPEC_CHANGED=true` or
+`SPEC_CHANGED=false`. Carry that value through Step 15 and any commit retry.
+
 ### Step 10.1: Keep Reviews Table Rows
 
 Load the current `oat-project-plan-writing/SKILL.md` and follow its review table preservation rules:
@@ -799,6 +802,9 @@ Total: {N} tasks
 Ready for implementation" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
   PROJECT_OUTPUT_PATHS=("$PROJECT_PATH/plan.md" "$PROJECT_PATH/state.md")
+  if [ "$SPEC_CHANGED" = true ]; then
+    PROJECT_OUTPUT_PATHS+=("$PROJECT_PATH/spec.md")
+  fi
   OWNED_COMMIT_PATHS=("${PROJECT_OUTPUT_PATHS[@]}")
   oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-plan:2" --message "docs: complete implementation plan for {project-name}
 

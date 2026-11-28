@@ -298,8 +298,9 @@ and may launch a separate reviewer agent when the current model is unknown or
 below the reviewer tier. It applies unambiguous Critical and High fixes to
 `plan.md`. It runs any configured exit gate and passes an eligible result to
 `oat-project-review-receive`. It then marks the plan complete and commits
-`plan.md` and `state.md` (an `oat project push` to `origin` in synced scope). If
-you chose a project explainer, it generates one after the commit. It does not
+`plan.md`, `state.md`, and `spec.md` if planning changed the requirement index.
+In synced scope it publishes those artifacts with `oat project push` to
+`origin`. If you chose a project explainer, it generates one after the commit. It does not
 write `implementation.md`. It asks before: resuming, viewing, or overwriting an
 existing plan; generating a project explainer (once); accepting the phase
 breakdown; declaring parallel phase groups; adopting a dispatch ladder into

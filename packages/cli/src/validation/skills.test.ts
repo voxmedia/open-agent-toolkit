@@ -9651,6 +9651,28 @@ describe('freestyle mode skill contracts', () => {
     }
   });
 
+  it('includes spec in the exact-path plan commit only when planning changed it', async () => {
+    const plan = await readRepoFile('.agents/skills/oat-project-plan/SKILL.md');
+    const requirementIndex = plan.slice(
+      plan.indexOf('### Step 10: Update Requirement Index'),
+      plan.indexOf('### Step 10.1:'),
+    );
+    expect(requirementIndex).toContain(
+      'whether you changed `spec.md` in this step as `SPEC_CHANGED=true`',
+    );
+    const commit = plan.slice(
+      plan.indexOf('### Step 15: Commit Plan'),
+      plan.indexOf('### Step 15.5:'),
+    );
+    expect(commit).toContain(
+      'PROJECT_OUTPUT_PATHS=("$PROJECT_PATH/plan.md" "$PROJECT_PATH/state.md")',
+    );
+    expect(commit).toMatch(
+      /if \[ "\$SPEC_CHANGED" = true \]; then\s+PROJECT_OUTPUT_PATHS\+=\("\$PROJECT_PATH\/spec\.md"\)\s+fi\s+OWNED_COMMIT_PATHS=\("\$\{PROJECT_OUTPUT_PATHS\[@\]\}"\)/,
+    );
+    expect(commit).toContain('-- "${OWNED_COMMIT_PATHS[@]}" || exit 1');
+  });
+
   it('places each freestyle stop before the first step that writes or checks lifecycle artifacts', async () => {
     // A stop whose text exists but sits after a writing step does not stop
     // anything, so each stop must come before the named later markers.
