@@ -8,8 +8,10 @@ scope_estimate: M # XS | S | M | L | XL | XXL
 labels: [gates, timeout, reliability, dispatch]
 assignee: null
 created: '2026-07-11T16:55:00Z'
-updated: 2026-11-02T00:00:00.000Z
-associated_issues: []
+updated: 2026-11-28T00:00:00.000Z
+associated_issues:
+  - type: github
+    ref: https://github.com/voxmedia/open-agent-toolkit/issues/197
 ---
 
 ## Description

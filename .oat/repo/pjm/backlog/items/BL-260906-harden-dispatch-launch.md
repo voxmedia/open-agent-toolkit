@@ -13,8 +13,12 @@ labels:
   - retro
 assignee: null
 created: 2026-09-06T05:27:39.903Z
-updated: 2026-11-02T00:00:00.000Z
-associated_issues: []
+updated: 2026-11-28T00:00:00.000Z
+associated_issues:
+  - type: github
+    ref: https://github.com/voxmedia/open-agent-toolkit/issues/265
+  - type: github
+    ref: https://github.com/voxmedia/open-agent-toolkit/issues/266
 external_plans:
   - .oat/repo/reference/external-plans/2026-09-08-calculate-dispatch-baselines-after-journaling.md
 ---
@@ -55,3 +59,4 @@ Two lanes, one per issue, planned separately: #265 (calculate execution baseline
   `prefix-journal.json`). Re-plan as a decision on where the git seam may live
   before dispatching again.
 - 2026-11-02 (triage): kept as one item rather than split. #265 needs a decision on where the git seam may live before it is re-planned; #266 needs the outcome matrix.
+- 2026-11-28 (reconciliation): PR #288 removed the per-dispatch file write. PR #336 made the recorder validate and render only. PR #365 detects unresolved dispatch rows at completion. The accepted #265 regression and audit criteria and the remaining #266 terminal reconciliation criteria stay open.

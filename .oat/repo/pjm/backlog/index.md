@@ -524,6 +524,7 @@
 | BL-261102-quote-the-oat-project-pause    | Quote the oat project pause reason so YAML parses it intact                                          | open   | medium   | task    | S        |
 | BL-260830-cli-flag-help-p2-p3-cleanup    | Re-audit CLI grammar across current command tree                                                     | open   | medium   | task    | M        |
 | BL-261002-re-review-a-phase-only-after   | Re-review a phase only after Critical or High findings                                               | open   | medium   | feature | M        |
+| BL-261128-read-archive-settings-from     | Read archive settings from local and user config                                                     | open   | medium   | task    | M        |
 | BL-261003-reconcile-oat-tracking-commit  | Reconcile OAT tracking commit cadence with resumable phase/group batching                            | open   | medium   | bug     | M        |
 | BL-261109-recover-invalid-review         | Recover invalid review artifacts under bounded autonomous authority                                  | open   | medium   | feature | M        |
 | BL-260908-remove-the-top-level-skill     | Remove the top-level skill version read after the alias error has been quiet                         | open   | medium   | task    | S        |
@@ -544,13 +545,13 @@
 | BL-261012-archive-metadata-reads-map     | Archive metadata reads map EACCES to a missing file                                                  | open   | low      | task    | XS       |
 | BL-260908-date-decision-record-ids       | Date decision-record IDs in local time or document UTC                                               | open   | low      | task    | XS       |
 | BL-261002-decide-a-supported-permission  | Decide a supported permission setup for unattended cross-runtime review                              | open   | low      | idea    | M        |
-| BL-261030-decide-whether-a-no-op-sync    | Decide whether a no-op sync should restamp the manifest oatVersion                                   | open   | low      | task    | S        |
 | BL-261108-derive-first-release-versions  | Derive first-release versions in the project summary from tags                                       | open   | low      | task    | S        |
 | BL-261120-evaluate-project-links         | Evaluate project links for goal and milestone modes                                                  | open   | low      | task    | S        |
 | BL-261002-fix-brainstorm-and-pjm         | Fix brainstorm and PJM template contract gaps for lite mode and archive-dated                        | open   | low      | task    | S        |
 | BL-260906-give-project-state-frontmatter | Give PROJECT_STATE_FRONTMATTER_FIELDS a production consumer or delete it                             | open   | low      | task    | S        |
 | BL-261102-let-pr-skills-fall-back        | Let PR skills fall back to origin/HEAD when git.defaultBranch is unset                               | open   | low      | task    | S        |
 | BL-261011-persist-pre-registration       | Persist pre-registration review staleness for goal milestones                                        | open   | low      | task    | S        |
+| BL-261030-decide-whether-a-no-op-sync    | Preserve the last content-writing CLI version on no-op sync                                          | open   | low      | task    | S        |
 | BL-261002-publish-an-owner-statement     | Publish an owner statement on project stability, support, and non-goals                              | open   | low      | task    | XS       |
 | BL-261011-re-project-oat-pr-status-from  | Re-project oat_pr_status from goal delivery observations at terminal closeout                        | open   | low      | task    | S        |
 | BL-260909-re-source-the-surviving-codex  | Re-source the surviving Codex provider claims and repair the dead provider-reference URLs            | open   | low      | task    | S        |
