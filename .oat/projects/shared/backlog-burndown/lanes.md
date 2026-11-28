@@ -32,7 +32,7 @@ update ID. Filed lane reports are in `lane-reports/`.
 
 - state: turn-finished
 - dispatch: d01 reported
-- next: Opus and Astra review of ccdc7caf1...a72315d2c
+- next: Astra review in (6 findings); await Opus review, then d02 fixes
 - owner: orchestrator
 - task: 4eb70195-9aa6-4c2c-be80-4e23946e2799
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-520d5368-956bec84a67d525f
@@ -46,15 +46,15 @@ update ID. Filed lane reports are in `lane-reports/`.
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-28T23:44:47Z
+- last_observed: 2026-11-28T23:55:59Z
 
 ### l03
 
-- state: turn-finished
-- dispatch: d01 reported
-- next: Opus and Astra review of ccdc7caf1...a34679a21
+- state: dispatched
+- dispatch: d02 open
+- next: await d02 fix report, then one confirmation review
 - owner: orchestrator
-- task: afcd0d2f-99cd-4a30-b0cb-2c068ca01c8b
+- task: 0d2ff625-0f5d-4557-9f54-ae81644b00e4
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-d1f10909-a897953279aab4d3
 - placement: own-worktree
 - branch: feat/backlog-burndown-tools
@@ -66,7 +66,7 @@ update ID. Filed lane reports are in `lane-reports/`.
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-28T23:45:24Z
+- last_observed: 2026-11-28T23:55:57Z
 
 ### l04
 
@@ -114,7 +114,7 @@ update ID. Filed lane reports are in `lane-reports/`.
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-28T23:46:15Z
+- last_observed: 2026-11-28T23:55:58Z
 
 ## Closed
 
@@ -134,3 +134,6 @@ _None._
 - u010 · 2026-11-28T23:45:24Z · l03 d01 · d01 reported (lane-reports/l03-d01.md); next: Opus and Astra review of ccdc7caf1...a34679a21; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-d1f10909-a897953279aab4d3; branch: feat/backlog-burndown-tools; head: a34679a21970135b8f43a1713d02ffd73d5f7cd0; review_round: 1; placement: own-worktree; state dispatched → turn-finished
 - u011 · 2026-11-28T23:46:15Z · l06 d01 · created; d01 opened; next: await report, then Opus and Astra review; owner: orchestrator; base: 4cae31b5fb92ffae8a6313cfdd2bef3d4b67c097; wake: delegate completion; provider: codex_codex_proxy; model: gpt-6.2-sol; effort: high; state dispatched
 - u012 · 2026-11-28T23:51:34Z · l01 d01 · d01 reported (lane-reports/l01-d01.md); next: Opus and Astra review of ccdc7caf1...3c77c855f; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-99f7abca-d075cdb0b1fa739c; branch: fix/backlog-burndown; head: 3c77c855fc00e22dd78b2a8bba6ab679da2ba8b2; review_round: 1; placement: own-worktree; state dispatched → turn-finished
+- u013 · 2026-11-28T23:55:57Z · l03 d02 · d02 opened; next: await d02 fix report, then one confirmation review; state turn-finished → dispatched
+- u014 · 2026-11-28T23:55:58Z · l06 d01 · steer: report the scope and path the CLI returns in oat-project-new confirmation
+- u015 · 2026-11-28T23:55:59Z · l02 d01 · next: Astra review in (6 findings); await Opus review, then d02 fixes
