@@ -1197,6 +1197,7 @@ function renderBriefDiscovery(
       'Constraints',
       findBriefSection(sections, (t) => t.startsWith('constraints')),
     ],
+    ['Out of Scope', findBriefSection(sections, (t) => t === 'out of scope')],
     [
       'Open Questions',
       findBriefSection(sections, (t) => t === 'known unknowns'),

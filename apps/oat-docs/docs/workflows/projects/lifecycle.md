@@ -602,7 +602,8 @@ pending or provisional phases stay taskless. The command lists the phases that
 still need tasks in `oat_promotion_pending_phases`, and quick plan readiness
 stays false until `oat-project-quick-start` authors them. The brief's
 sections are rendered into `discovery.md` and the original is archived to
-`references/brief-archive.md`.
+`references/brief-archive.md`. A standalone Out of Scope section stays separate
+from Constraints in discovery.
 
 Promotion writes nothing and refuses with a categorical reason when
 `references/brief-archive.md` already exists (`brief-archive-exists`), a
