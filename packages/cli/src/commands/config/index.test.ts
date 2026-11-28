@@ -6616,6 +6616,52 @@ describe('oat config', () => {
       expect(capture.error[0]).toContain('documentation.root');
     });
 
+    it.each(['user', 'shared'])(
+      'bare unset refuses when only %s config holds the key',
+      async (layer) => {
+        const cwd = await createRepoRoot();
+        const home = await createHome();
+        const key = 'workflow.autoArtifactReview.plan';
+        const flag = `--${layer}`;
+        const set = createHarness({ cwd, home });
+        await runCommand(set.command, ['set', key, 'false', flag]);
+        expect(process.exitCode).toBe(0);
+
+        const bare = createHarness({ cwd, home });
+        await runCommand(bare.command, ['unset', key]);
+        const bareExitCode = process.exitCode;
+
+        const retained = createHarness({ cwd, home });
+        await runCommand(retained.command, ['get', key], ['--json']);
+        const effective = retained.capture.jsonPayloads[0];
+        expect(effective).toMatchObject({ value: 'false', source: layer });
+        expect({
+          exitCode: bareExitCode,
+          output: [...bare.capture.info, ...bare.capture.error],
+          effective,
+        }).toMatchObject({
+          exitCode: 1,
+          output: [expect.stringContaining(`oat config unset ${key} ${flag}`)],
+          effective: { value: 'false', source: layer },
+        });
+
+        const named = createHarness({ cwd, home });
+        await runCommand(named.command, ['unset', key, flag], ['--json']);
+        expect(process.exitCode).toBe(0);
+        expect(named.capture.jsonPayloads[0]).toMatchObject({
+          removed: true,
+          source: layer,
+        });
+
+        const cleared = createHarness({ cwd, home });
+        await runCommand(cleared.command, ['get', key], ['--json']);
+        expect(cleared.capture.jsonPayloads[0]).toMatchObject({
+          value: 'true',
+          source: 'default',
+        });
+      },
+    );
+
     it('unset of an absent key reports already-unset with exit 0', async () => {
       const root = await createRepoRoot();
       const { command, capture } = createHarness({ cwd: root });

@@ -3232,15 +3232,18 @@ async function unsetConfigValue(
   // `writeUserConfig`, every one of which re-normalizes. A malformed value on
   // the targeted surface that is NOT the key being removed is therefore still
   // refused, on the rewrite rather than on a pre-read.
-  if (effectiveSurface !== 'shared') {
-    await dependencies.readOatConfig(repoRoot);
-  }
-  if (effectiveSurface !== 'local') {
-    await dependencies.readOatLocalConfig(repoRoot);
-  }
-  if (effectiveSurface !== 'user') {
-    await dependencies.readUserConfig(userConfigDir);
-  }
+  const shared =
+    effectiveSurface === 'shared'
+      ? undefined
+      : await dependencies.readOatConfig(repoRoot);
+  const local =
+    effectiveSurface === 'local'
+      ? undefined
+      : await dependencies.readOatLocalConfig(repoRoot);
+  const user =
+    effectiveSurface === 'user'
+      ? undefined
+      : await dependencies.readUserConfig(userConfigDir);
 
   // The one branch that gets no re-normalization on the way out: the
   // `pjm.remote` raw-write path in `removeFromSurface` persists through
@@ -3280,6 +3283,23 @@ async function unsetConfigValue(
     warn(
       `${key} was removed from ${effectiveSurface} config, but an environment variable override still supplies its effective value.`,
     );
+  }
+
+  if (surface === 'auto' && !removed) {
+    const otherLayers = [
+      ['local', local],
+      ['shared', shared],
+      ['user', user],
+    ] as const;
+    const storedLayer = otherLayers.find(
+      ([, config]) =>
+        isRecord(config) && removeConfigPath(config, path).removed,
+    )?.[0];
+    if (storedLayer) {
+      throw new Error(
+        `Cannot unset '${key}' from ${effectiveSurface} config. It is set in ${storedLayer} config. To remove it, run: oat config unset ${key} --${storedLayer}`,
+      );
+    }
   }
 
   return { key, removed, source: effectiveSurface };
