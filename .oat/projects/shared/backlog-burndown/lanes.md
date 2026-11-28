@@ -10,17 +10,23 @@ update ID. Filed lane reports are in `lane-reports/`.
 
 ### l01
 
-- state: dispatched
-- dispatch: d01 open
-- next: await report, then Opus and Astra review
+- state: turn-finished
+- dispatch: d01 reported
+- next: Opus and Astra review of ccdc7caf1...3c77c855f
 - owner: orchestrator
 - task: 31b72665-0b73-468b-bd9c-422cfa22834f
+- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-99f7abca-d075cdb0b1fa739c
+- placement: own-worktree
+- branch: fix/backlog-burndown
 - base: ccdc7caf18d59605c2e93021dcec5118ceddf999
+- head: 3c77c855fc00e22dd78b2a8bba6ab679da2ba8b2
+- review_round: 1
+- report: lane-reports/l01-d01.md
 - wake: delegate completion
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-28T23:20:15Z
+- last_observed: 2026-11-28T23:51:34Z
 
 ### l02
 
@@ -127,3 +133,4 @@ _None._
 - u009 · 2026-11-28T23:44:47Z · l02 d01 · d01 reported (lane-reports/l02-d01.md); next: Opus and Astra review of ccdc7caf1...a72315d2c; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-520d5368-956bec84a67d525f; branch: fix/layered-archive-config; head: a72315d2c0648a106da11aa4aca9de8681868c2f; review_round: 1; placement: own-worktree; state dispatched → turn-finished
 - u010 · 2026-11-28T23:45:24Z · l03 d01 · d01 reported (lane-reports/l03-d01.md); next: Opus and Astra review of ccdc7caf1...a34679a21; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-d1f10909-a897953279aab4d3; branch: feat/backlog-burndown-tools; head: a34679a21970135b8f43a1713d02ffd73d5f7cd0; review_round: 1; placement: own-worktree; state dispatched → turn-finished
 - u011 · 2026-11-28T23:46:15Z · l06 d01 · created; d01 opened; next: await report, then Opus and Astra review; owner: orchestrator; base: 4cae31b5fb92ffae8a6313cfdd2bef3d4b67c097; wake: delegate completion; provider: codex_codex_proxy; model: gpt-6.2-sol; effort: high; state dispatched
+- u012 · 2026-11-28T23:51:34Z · l01 d01 · d01 reported (lane-reports/l01-d01.md); next: Opus and Astra review of ccdc7caf1...3c77c855f; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-99f7abca-d075cdb0b1fa739c; branch: fix/backlog-burndown; head: 3c77c855fc00e22dd78b2a8bba6ab679da2ba8b2; review_round: 1; placement: own-worktree; state dispatched → turn-finished
