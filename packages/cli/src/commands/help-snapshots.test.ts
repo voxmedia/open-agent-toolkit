@@ -1102,6 +1102,41 @@ describe('help output snapshots', () => {
     `);
   });
 
+  it('docs generate-index --help matches snapshot', () => {
+    const program = createRegisteredProgram();
+    const help = getCommandByPath(program, [
+      'docs',
+      'generate-index',
+    ]).helpInformation();
+    expect(help).toMatchInlineSnapshot(`
+      "Usage: oat docs generate-index [options]
+
+      Generate a docs index from markdown files
+
+      Options:
+        --check            Write nothing; exit 1 if the index is stale or missing
+        --docs-dir <path>  Documentation source directory, resolved from the CWD
+                           (default: literal \`<documentation.root>\` for Markdown;
+                           otherwise \`<documentation.root>/docs\` when that directory
+                           exists, or \`<documentation.root>\`)
+        --output <path>    Output file path, resolved from the CWD (required outside
+                           the content root for Markdown; otherwise default:
+                           \`<documentation.root>/index.md\`)
+        --exclude <glob>   Exclude matching paths, relative to the docs directory
+                           (\`*\` within a segment, \`**\` across segments, trailing \`/\`
+                           for directories only). Repeatable, and additive to
+                           \`documentation.excludes\`
+        -h, --help         display help for command
+
+      Global Options:
+        -V, --version      output the version number
+        --json             Output a single JSON document
+        --verbose          Enable verbose debug output
+        --cwd <path>       Override working directory
+      "
+    `);
+  });
+
   it('docs init --help matches snapshot', () => {
     const program = createRegisteredProgram();
     const help = getCommandByPath(program, ['docs', 'init']).helpInformation();

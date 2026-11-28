@@ -49,6 +49,7 @@ const REFUSAL_EXIT_CODE = 1;
 const CONFIGURATION_EXIT_CODE = 2;
 
 interface IndexGenerateOptions {
+  check?: boolean;
   docsDir?: string;
   output?: string;
   /** Accumulated `--exclude` values, in the order they were supplied. */
@@ -548,6 +549,7 @@ async function assertOutputIsSafe(
   resolved: ResolvedIndexGeneratePaths,
   canonical: CanonicalIndexGeneratePaths,
   deps: IndexGenerateFileDependencies,
+  check: boolean,
 ): Promise<void> {
   const { docsDir, outputPath, outputIsExplicit } = resolved;
 
@@ -608,7 +610,7 @@ async function assertOutputIsSafe(
     );
   }
 
-  if (outputIsExplicit) {
+  if (check || outputIsExplicit) {
     return;
   }
 
@@ -683,10 +685,10 @@ async function runIndexGenerate(
   context: CommandContext,
   options: IndexGenerateOptions,
   deps: IndexGenerateFileDependencies,
-): Promise<void> {
+): Promise<number> {
   const resolved = await resolveIndexGeneratePaths(context, options, deps);
   const canonical = await canonicalizeIndexGeneratePaths(resolved, deps);
-  await assertOutputIsSafe(resolved, canonical, deps);
+  await assertOutputIsSafe(resolved, canonical, deps, options.check === true);
 
   const { config, docsDir, outputPath, repoRoot } = resolved;
 
@@ -714,6 +716,26 @@ async function runIndexGenerate(
     resolved.config.documentation?.tooling,
   );
 
+  if (options.check) {
+    const existing = await deps.readFileIfPresent(outputPath);
+    const current = existing === content;
+    if (context.json) {
+      context.logger.json({
+        status: current ? 'ok' : 'drift',
+        check: true,
+        outputPath,
+      });
+    } else if (current) {
+      context.logger.info(`Generated docs index is current: ${outputPath}`);
+    } else {
+      const state = existing === null ? 'missing' : 'stale';
+      context.logger.error(
+        `Generated docs index is ${state}: ${outputPath}. Rerun without --check to regenerate.`,
+      );
+    }
+    return current ? 0 : 1;
+  }
+
   await deps.writeFile(outputPath, content, 'utf8');
 
   if (indexPath !== null && config.documentation?.index !== indexPath) {
@@ -737,7 +759,7 @@ async function runIndexGenerate(
       excludes: resolved.excludes,
       outputPath,
     });
-    return;
+    return 0;
   }
 
   context.logger.info(
@@ -764,6 +786,7 @@ async function runIndexGenerate(
         : `No pages were indexed: ${docsDir} contained no indexable pages.`,
     );
   }
+  return 0;
 }
 
 async function runIndexGenerateCommand(
@@ -772,8 +795,11 @@ async function runIndexGenerateCommand(
   dependencies: IndexGenerateDependencies,
 ): Promise<void> {
   try {
-    await runIndexGenerate(context, options, dependencies.fileDeps);
-    process.exitCode = 0;
+    process.exitCode = await runIndexGenerate(
+      context,
+      options,
+      dependencies.fileDeps,
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (context.json) {
@@ -795,6 +821,7 @@ export function createDocsGenerateIndexCommand(
 
   return new Command('generate-index')
     .description('Generate a docs index from markdown files')
+    .option('--check', 'Write nothing; exit 1 if the index is stale or missing')
     .addOption(
       new Option(
         '--docs-dir <path>',
