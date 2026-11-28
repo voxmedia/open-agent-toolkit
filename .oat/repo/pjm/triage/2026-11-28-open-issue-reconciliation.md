@@ -1,10 +1,10 @@
 ---
 oat_triage_record: true
 schema_version: 1
-status: approved
+status: pr_open
 scope: all 41 open GitHub issues (full reconciliation of issue state against backlog and shipped work)
 baseline_sha: 07ba834dc517617bc6e1cac03b5182c0e61fa113
-triage_pr: null
+triage_pr: https://github.com/voxmedia/open-agent-toolkit/pull/437
 created: 2026-11-28
 updated: 2026-11-28
 ---
@@ -704,4 +704,8 @@ updated: 2026-11-28
 
 ## Resume instructions
 
-Add the copyable post-merge resume instruction when the triage PR number is bound.
+After merging PR #437, invoke:
+
+```text
+/triage-oat-issues resume post-merge PR #437
+```
