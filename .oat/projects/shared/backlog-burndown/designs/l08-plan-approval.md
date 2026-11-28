@@ -1,38 +1,50 @@
 # Design: l08, recorded plan approval
 
-Delivers BL-261002-add-an-explicit-plan-approval. Starts from l07's merge. Line references are from `311be3a6f`.
+Delivers BL-261002-add-an-explicit-plan-approval. Starts from l07's merge. This is the second design; the first is summarized under Design history.
 
 ## Contract
 
-- **Outcome:** a quick or spec-driven plan is approved by a person, or by a recorded autonomous actor, before implementation starts.
-- **Hard constraints:** approval is an assurance-bearing contract, so it needs a negative control that fails on today's code (root `AGENTS.md`, Definition of Done).
+- **Outcome:** a quick or spec-driven plan is approved by a person, or by an authorized autonomous run, before implementation starts.
+- **Hard constraints:** approval is an assurance-bearing contract, so it needs a negative control that fails on today's code (root `AGENTS.md`, Definition of Done). Only `OAT_AUTONOMOUS=1` authorizes an autonomous approval (`.agents/docs/autonomy-contract.md`).
 - **Acceptance:** a reviewed, unapproved plan cannot reach implementation, including on a rerun and on direct entry to the implement skill.
-- **Minimum proof:** the same ready, review-passed, unapproved plan that is admitted today is refused; an approved one is admitted; in both modes.
+- **Minimum proof:** the same ready, review-passed, unapproved plan that is admitted today is refused; adding only the approval line admits it; in quick and spec-driven modes.
 
 ## Approach
 
-Reuse what the brief and goal skills already do: a dated approval line in `plan.md` naming the actor and the reviewed commit, written before the plan is marked ready.
+Approval is asked and checked in one place: where implementation starts. "Ready" keeps its current meaning (reviewed, gate resolved), so nothing that reads it changes.
 
-1. **Authoring.** After artifact review, `oat-project-quick-start` and `oat-project-plan` ask the user to approve or revise. On approval they write the line, then mark the plan complete and ready. An unattended run writes the line with an autonomous actor, as brief does.
-2. **Resume.** Both skills, on finding a reviewed plan with no approval line, go straight to that prompt.
-3. **Implementation start.** The implement skill's start guard requires the line. A ready plan without one is sent to the approval prompt. This is also how a project that was ready before this change qualifies: one prompt, no migration.
-4. **Routing.** No surface becomes approval-aware. If `oat-project-next`, `oat-project-progress` or the control-plane router recommends implementation for a plan that is reviewed but not yet ready, that one condition is changed to require the ready flag the other surfaces already use.
-5. **Docs.** `workflows/approvals-and-automation.md` and the two planning pages.
+1. **The guard.** Step 1 of `oat-project-implement/references/plan-and-resume.md` gains an executable block, scoped to quick and spec-driven projects, that looks for a dated approval line in `plan.md` (the form brief and goal already write: date, actor, reviewed commit). The existing skill tests extract and run such blocks, so the check is machine-tested.
+2. **The prompt.** When the line is missing, the implement skill shows the plan's summary and asks the user to approve or revise. Approve: it writes the line, naming the current commit of the already-committed plan, commits it, and continues. Revise: it stops and sends the user back to the authoring skill.
+3. **Without a person.** Under `OAT_AUTONOMOUS=1` the line is written with an autonomous actor, as one mapped decision in the autonomy contract and its inventory test. Any other non-interactive run stops and reports that the plan awaits approval.
+4. **Every way in.** `oat-project-quick-start`'s ready branch and `oat-wave-execute` both reach implementation through this skill, so both meet the guard. Wave execution writes the line itself before handing off, naming the wave run as the actor, because the wave program was approved up front. The implement smoke preset gains the line.
+5. **Handoff text.** `oat-project-quick-start` and `oat-project-plan` end by saying the plan is reviewed and that approval is asked when implementation starts.
+6. **Docs.** `workflows/approvals-and-automation.md`, including its diagram and both rendered images, which say today that nothing records approval; and the two planning pages.
 
-Where the check runs: if the start guard already calls a command that reads `plan.md`, the line check goes there and the negative control is a unit test. If the guard is skill text only, the pinned sentences are the contract and the negative control is a scripted walk-through recorded in the lane report.
+Skill bumps: implement, quick-start, plan, wave-execute, and each skill that links the autonomy contract.
 
 ## Proof
 
-- Negative control: fixture plans (quick and spec-driven) that are ready and review-passed with no approval line are admitted before the change and refused after it, for the stated reason.
-- Positive control: the same plans with the line are admitted.
-- Resume: a reviewed, unapproved plan resumes at the approval prompt in both authoring skills (pinned contract text).
+- Negative control: fixture plans (quick and spec-driven) that are ready and review-passed with no approval line run through the extracted guard block. Before the change they are admitted; after it they are refused for the approval reason.
+- Positive control: the same fixtures plus the line are admitted.
+- A non-interactive run without `OAT_AUTONOMOUS=1` stops awaiting approval; with it, the line is written and names an autonomous actor.
 
 ## Not doing
 
-- A new `state.md` key, a parser change, or approval awareness in the router.
+- Holding back the ready flag until approval. See Design history.
+- A new `state.md` key, a parser change, or any routing change in `oat-project-next`, `oat-project-progress` or the control-plane router.
 - An opt-out setting.
-- Invalidating approval when the plan is edited later. The line records what was approved; nothing has shown a need to re-ask.
+- Invalidating approval when the plan is edited later.
+
+## Design history
+
+The first design followed brief and goal: the authoring skills would ask for approval and only then mark the plan ready, with an approval-only resume in each and the same line checked at the implement guard. Review by GPT 6.2 Astra on 2026-11-28 found it sound only with seven changes, three of them blocking. Because "ready" would change meaning, every reader of it needed work: resume states around the configured exit gate in two skills, the spec-driven route in `oat-project-next` and the control-plane router, the wave handoff, the smoke preset and the commit ordering in the plan skill.
 
 ## Complexity pass
 
-Not compliant as filed, compliant as edited. The item's state field, parser and router changes are replaced by the approval line that brief and goal already use. The second-model challenge showed that gating on the ready flag alone leaves two holes: the guard would still admit a ready plan with no approval, and neither authoring skill could resume at the prompt. Steps 2 and 3 close them.
+Run again after that review. The acceptance needs one thing: no implementation without a recorded approval. Checking and asking at the single point where implementation starts meets it without changing what "ready" means, which removes the resume states, the routing changes and the commit reordering. What remains from the review is kept because each has a source: a machine-tested guard (the assurance rule), the autonomy mapping (the autonomy contract), the wave handoff and smoke preset (real callers that would otherwise stop), and truthful docs.
+
+Cost of the simpler design: quick and spec-driven ask for approval at implementation start, while brief and goal ask at the end of planning. The record and the guarantee are the same.
+
+## Design review
+
+Second design: pending review.

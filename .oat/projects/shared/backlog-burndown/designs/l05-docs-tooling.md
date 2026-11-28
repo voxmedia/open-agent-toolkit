@@ -37,3 +37,12 @@ Skill bump: `oat-docs-analyze`.
 ## Complexity pass
 
 Deletion-rule compliant for the two slices. Reconnaissance showed the CLI already warns about an undeclared owner and analyze already asks, so the ownership slice shrank to one skill branch and one docs section. About ten local consumer repositories have an undeclared Fumadocs app, which is the evidence for keeping it.
+
+## Design review
+
+Reviewed by GPT 6.2 Astra on 2026-11-28: sound with changes. All four points accepted.
+
+1. **Order in the gate (blocking).** The docs build's `prebuild` step rewrites the manifest, so a check that runs after `pnpm build:docs` passes on a stale committed copy. Run the check before the docs build, in `.github/workflows/ci.yml` and in the Definition of Done list, and prove that a stale committed manifest fails in that order.
+2. **Exit code.** The outer command sets exit 0 after every normal return. Return the comparison result to it, and assert `status: drift` in the missing-file test, so a pass cannot come from an older CLI rejecting the flag.
+3. **Analyze skill.** It needs the tool grant for `oat docs generate-index --check` and uses its existing explicit app target for the navigation probe. A failed strict comparison leaves the ownership choice open; only local guidance plus a passing comparison supports the recommendation.
+4. **Bootstrap sentence.** The passage in `add-docs-to-a-repo.md` that describes what bootstrap proposes stays, because bootstrap's consumer recipe is unchanged. The new flag and the ownership upgrade are documented separately.

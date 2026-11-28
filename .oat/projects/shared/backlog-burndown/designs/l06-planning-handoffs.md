@@ -36,3 +36,11 @@ Skill bumps: spec, promote-spec-driven, split, new, design, plan. Docs: the spli
 ## Complexity pass
 
 Deletion-rule compliant. Six observed contradictions, fixed in six skills instead of the eight the item named, with no CLI change. The split fix keeps the normalization step after the second-model challenge showed that raw conversation data is not a valid plan document.
+
+## Design review
+
+Reviewed by GPT 6.2 Astra on 2026-11-28: sound with changes. All three points accepted.
+
+1. **Split proof.** The documented split document passes the real reader today, and the conversation form fails it, so a valid example and unchanged caller tests prove nothing about the handoff. Pin the split skill's conversation-input branch, including how it gets a missing parent name or child list, and validate the example taken from that skill text.
+2. **Docs.** `planning-skills.md` also tells users to re-mark and commit discovery before a standalone spec, and says planning commits only `plan.md` and `state.md`. Remove the workaround and describe the conditional `spec.md` commit.
+3. **Paths.** Creation uses the path `oat project new` returns. For an existing project, spec and design resolve the path and check for freestyle mode before changing the active project; `oat project open` would change the pointer first and break a pinned ordering.
