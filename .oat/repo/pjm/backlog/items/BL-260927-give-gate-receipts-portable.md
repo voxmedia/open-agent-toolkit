@@ -11,10 +11,8 @@ labels:
   - portability
 assignee: null
 created: 2026-09-27T03:35:37.500Z
-updated: 2026-11-02T00:00:00.000Z
+updated: 2026-11-28T00:00:00.000Z
 associated_issues:
-  - type: github
-    ref: https://github.com/voxmedia/open-agent-toolkit/issues/307
   - type: github
     ref: https://github.com/voxmedia/open-agent-toolkit/issues/312
 external_plans: []

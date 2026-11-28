@@ -12,8 +12,10 @@ labels:
   - wave-7-followup
 assignee: null
 created: 2026-09-09T09:25:12.329Z
-updated: 2026-09-09T09:25:12.329Z
-associated_issues: []
+updated: 2026-11-28T00:00:00.000Z
+associated_issues:
+  - type: github
+    ref: https://github.com/voxmedia/open-agent-toolkit/issues/277
 external_plans: []
 ---
 
