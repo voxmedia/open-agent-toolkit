@@ -8220,7 +8220,7 @@ describe('validateOatSkills', () => {
     expect(wrapUp).toContain('oat template resolve summary --json');
     // The bundle tier reports `path: null`; `--output` copies its content.
     expect(wrapUp).toMatch(/oat template resolve summary --output /);
-    expect(readDeclaredVersion(wrapUp)).toBe('1.0.4');
+    expect(readDeclaredVersion(wrapUp)).toBe('1.0.5');
     for (const content of [wrapUp, reportTemplate]) {
       expect(content).not.toContain('.oat/templates/summary.md');
     }
