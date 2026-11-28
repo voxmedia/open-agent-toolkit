@@ -25,7 +25,7 @@ The `provenance` rule in `oat docs check` produces many false positives in consu
 - The `.oat/` and home-path patterns run on every source line, including fenced code examples and legitimate config references such as `.oat/config.json`.
 - `documentation.check.exceptions` match a path and rule only (`checker.ts`), so allowing one documented home path turns off `.oat/`, backlog-reference and link-escape detection for the whole file. The message suggests a reason-bearing exception that cannot target one line or one pattern.
 
-Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repositories; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](../items/BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
+Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repositories; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
 
 ## Acceptance Criteria
 

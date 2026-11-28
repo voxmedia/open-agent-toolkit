@@ -25,7 +25,7 @@ navigation that may render wrongly, and leave config shape hard to read or
 validate. This item consolidates seven follow-ups filed on 2026-10-25 from the
 OAT docs tooling 0.3.31 pilot and 0.3.32 read-only conformance runs on consumer
 repositories, as follow-ups to
-[BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](BL-261024-roll-out-the-shipped-oat-docs.md)
+[BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](../archived/BL-261024-roll-out-the-shipped-oat-docs.md)
 and issue #367. The archived source records keep their original wording:
 
 - [BL-261025-add-a-check-or-stdout-mode — Add a check or stdout mode to oat docs generate-index](../archived/BL-261025-add-a-check-or-stdout-mode.md) (medium, S)

@@ -23,7 +23,7 @@ external_plans: []
 findings at the wrong place. This item consolidates four follow-ups filed on
 2026-10-25 from read-only conformance runs of OAT docs tooling 0.3.32 on
 consumer repositories, as follow-ups to
-[BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](BL-261024-roll-out-the-shipped-oat-docs.md)
+[BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](../archived/BL-261024-roll-out-the-shipped-oat-docs.md)
 and issue #367. The archived source records keep their original wording:
 
 - [BL-261025-narrow-the-oat-docs-check — Narrow the oat docs check provenance rule and allow line or pattern exceptions](../archived/BL-261025-narrow-the-oat-docs-check.md) (medium, S)

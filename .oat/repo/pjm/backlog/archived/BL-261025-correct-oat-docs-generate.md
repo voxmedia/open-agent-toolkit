@@ -27,7 +27,7 @@ external_plans: []
 
 Output-relative links that defeat `/tmp` freshness diffs are tracked in [BL-261025-add-a-check-or-stdout-mode — Add a check or stdout mode to oat docs generate-index](../archived/BL-261025-add-a-check-or-stdout-mode.md).
 
-Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repositories; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](../items/BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
+Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repositories; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
 
 ## Acceptance Criteria
 

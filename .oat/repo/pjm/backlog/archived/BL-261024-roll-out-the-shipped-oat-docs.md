@@ -2,7 +2,7 @@
 id: BL-261024-roll-out-the-shipped-oat-docs
 title: Roll out the shipped OAT docs front door and approval policy to consumer
   repositories
-status: open
+status: closed
 priority: high
 scope: feature
 scope_estimate: M
@@ -11,7 +11,7 @@ labels:
   - consumer-rollout
 assignee: null
 created: 2026-10-24T18:59:55.490Z
-updated: 2026-11-02T00:00:00.000Z
+updated: '2026-11-28T22:46:29Z'
 associated_issues: []
 external_plans: []
 ---
@@ -114,10 +114,10 @@ consumer repositories added fifteen more. All nineteen were consolidated on
 2026-10-25 into three items whose checklists keep every source acceptance
 criterion (the archived source records keep their original wording):
 
-- [BL-261025-tighten-oat-docs-check-rules — Tighten oat docs check rules and diagnostics](BL-261025-tighten-oat-docs-check-rules.md)
-- [BL-261025-make-oat-docs-generators — Make OAT docs generators and writers predictable](BL-261025-make-oat-docs-generators.md)
+- [BL-261025-tighten-oat-docs-check-rules — Tighten oat docs check rules and diagnostics](../items/BL-261025-tighten-oat-docs-check-rules.md)
+- [BL-261025-make-oat-docs-generators — Make OAT docs generators and writers predictable](../items/BL-261025-make-oat-docs-generators.md)
   (includes the pilot's generate-index check or stdout mode)
-- [BL-261025-close-docs-skill-workflow-gaps — Close docs skill workflow gaps found in the consumer rollout](BL-261025-close-docs-skill-workflow-gaps.md)
+- [BL-261025-close-docs-skill-workflow-gaps — Close docs skill workflow gaps found in the consumer rollout](../items/BL-261025-close-docs-skill-workflow-gaps.md)
   (includes the pilot's analyze tracking, analyze IA candidates and pre-0.3.31
   nav-sync adoption follow-ups)
 

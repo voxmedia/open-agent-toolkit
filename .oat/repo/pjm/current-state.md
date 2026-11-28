@@ -185,7 +185,7 @@ copying their content here. -->
   Update 2026-10-24: [BL-260911-make-docs-bootstrap-a-front — Make docs bootstrap a front door for existing docs and support the docs-directory convention](backlog/archived/BL-260911-make-docs-bootstrap-a-front.md)
   is transfer-qualified closed after OAT capability delivery in #367's merged
   phase PRs. All unperformed external acceptance remains open in
-  [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](backlog/items/BL-261024-roll-out-the-shipped-oat-docs.md).
+  [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](backlog/archived/BL-261024-roll-out-the-shipped-oat-docs.md).
   No consumer acceptance or publication is claimed.
 
 - CLI `0.3.11` (`backlog-wave-3`, branch `wave/2026-09-30-backlog-wave-3`)

@@ -25,7 +25,7 @@ adopters with missing upgrade paths, incomplete CI, silent failures and manual
 follow-up work. This item consolidates eight follow-ups filed on 2026-10-25 from
 the OAT docs tooling 0.3.31 pilot and 0.3.32 read-only conformance runs on
 consumer repositories, as follow-ups to
-[BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](BL-261024-roll-out-the-shipped-oat-docs.md)
+[BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](../archived/BL-261024-roll-out-the-shipped-oat-docs.md)
 and issue #367. The archived source records keep their original wording:
 
 - [BL-261025-add-an-adoption-path-for-pre-0 — Add an adoption path for pre-0.3.31 Fumadocs apps whose guidance assumes nav sync](../archived/BL-261025-add-an-adoption-path-for-pre-0.md) (**high**, M)

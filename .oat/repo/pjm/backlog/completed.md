@@ -8,6 +8,7 @@
 
 ## Completed Items
 
+- 2026-11-28 — BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories — The last consumer adopted its Markdown docs config and limited unattended docs automation to default-approval recommendations (consumer PR merged 2026-11-03). Not exercised: the framework drift check (no framework consumer was selected), interactive tooling approval, and an observed live unattended run (the policy is covered by a config test).
 - 2026-11-28 — BL-261108-stop-workflow-owned-commits — Stop workflow-owned commits from staling goal delivery evidence — PR #417 kept goal delivery evidence fresh across review artifact and backlog bookkeeping commits.
 - 2026-11-28 — BL-261108-give-goal-closeout-a-recorded — Give goal closeout a recorded path for a squash-merged stale delivery — PR #417 shipped head-bound operator waivers for stale squash-merged goal deliveries and reports them in the closeout output.
 - 2026-11-28 — BL-261102-quote-the-oat-project-pause — Quote the oat project pause reason so YAML parses it intact — PR #433 quoted project pause reasons so YAML preserves the full text.

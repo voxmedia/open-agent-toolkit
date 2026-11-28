@@ -42,7 +42,7 @@
   approval classes and offline drift. [BL-260911-make-docs-bootstrap-a-front — Make docs bootstrap a front door for existing docs and support the docs-directory convention](archived/BL-260911-make-docs-bootstrap-a-front.md)
   is transfer-qualified closed, superseding the 2026-10-01 open-work note below.
   All external AC2/5/6 obligations remain open in
-  [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](items/BL-261024-roll-out-the-shipped-oat-docs.md).
+  [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](archived/BL-261024-roll-out-the-shipped-oat-docs.md).
   The two docs-contract/stale-path items are archived with E12/E13 and inherited
   seeded-regression evidence; no consumer acceptance or publication is claimed.
 
@@ -487,7 +487,6 @@
 | BL-261002-gitignore-project-review       | Gitignore project review artifacts instead of committing them                                    | open   | high     | task    | M        |
 | BL-260906-harden-dispatch-launch         | Harden dispatch launch baselines and terminal reconciliation                                     | open   | high     | feature | M        |
 | BL-260906-re-evaluate-universal-plan     | Re-evaluate universal plan proof strategy and test-first guidance                                | open   | high     | feature | L        |
-| BL-261024-roll-out-the-shipped-oat-docs  | Roll out the shipped OAT docs front door and approval policy to consumer repositories            | open   | high     | feature | M        |
 | BL-260820-track-pr-closeout-evidence     | Track PR-closeout evidence freshness against the current head                                    | open   | high     | feature | L        |
 | BL-261002-warn-when-the-default-branch   | Warn when the default branch has changed planned paths since the branch base                     | open   | high     | feature | M        |
 | BL-260902-append-only-lifecycle-history  | Append-only lifecycle history after completion                                                   | open   | medium   | feature | M        |

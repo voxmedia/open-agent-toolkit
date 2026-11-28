@@ -21,7 +21,7 @@ external_plans: []
 
 oat-docs-apply's IA-record step tells agents to link the decision record and the contributing/AGENTS IA section both ways. With Markdown tooling the contributing page is a reader page, so a link into `.oat/` triggers link-escape and provenance warnings from `oat docs check`.
 
-Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repositories; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](../items/BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
+Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repositories; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
 
 ## Acceptance Criteria
 
