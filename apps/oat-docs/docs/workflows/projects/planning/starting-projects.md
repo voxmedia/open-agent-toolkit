@@ -641,8 +641,9 @@ Use split after a discovery or brainstorm has confirmed several coordinated
 projects. The parent records their relationship. It does not become another
 implementation project.
 
-**Invocation:** Provide a persisted split-plan JSON file, not just child names.
-The skill passes that file to the split orchestrator.
+**Invocation:** Confirm a split during discovery or brainstorm to hand the
+conversation to the skill. You can also invoke it with a saved split-plan JSON
+file.
 
 ```text
 /oat-project-split --plan-file ./split-plan.json
@@ -654,16 +655,14 @@ The corresponding terminal command is:
 oat project split run --plan-file ./split-plan.json
 ```
 
-**Prerequisites:** No active project is needed. You need a saved split-plan
-file (a `SplitPlanDocument`) and a confirmed split trigger. An explicit
-multi-project declaration, a confirmed discovery recommendation, or the
-brainstorm split destination can supply the trigger. Detected recommendations in
-non-interactive execution must fail fast, not silently choose a split.
+**Prerequisites:** An explicit multi-project declaration, a confirmed discovery
+recommendation, or the brainstorm split destination can supply the trigger. You
+can split without an active project. A detected recommendation in
+non-interactive execution stops and calls for interactive confirmation.
 
-A split confirmed during discovery or brainstorm does not produce this file.
-Those skills hand split an in-conversation payload, and split currently accepts
-only a saved file, so the file must be saved before split can run. You (or your
-agent) write it as JSON with this shape:
+For a conversation handoff, the skill asks for any missing parent slug or
+child list and writes the `SplitPlanDocument` that the CLI reads. For direct
+terminal use, save the JSON file yourself in this shape:
 
 ```json
 {
@@ -693,7 +692,7 @@ agent) write it as JSON with this shape:
 
 `origin` is one of `declared`, `detected-mid-stream`, `detected-convergence`,
 or `brainstorm-picker`. `foundationChild` and `integrationSketch` are optional
-fields of `plan`. Check the file before running split:
+fields of `plan`. To check a plan for a new parent before running split:
 
 ```bash
 oat project split validate-plan --plan-file ./split-plan.json
@@ -701,12 +700,10 @@ oat project split validate-plan --plan-file ./split-plan.json
 
 **Example scenario:** Discovery identifies a billing-service migration and an
 independent reporting redesign. You confirm that each needs its own project
-while keeping their integration context. Discovery's split offer does not save a
-plan file, so you (or your agent) write the parent, children, and ordering to
-`split-plan.json` in the shape above. Check it with
-`oat project split validate-plan --plan-file ./split-plan.json`, then invoke
-split with that file. Split creates a coordination parent, seeds the children in
-order, and activates the initial child.
+while keeping their integration context. The split skill records the parent,
+children, and ordering in a JSON file and passes it to the CLI. Split creates a
+coordination parent, seeds the quick projects in order, and activates the
+initial child.
 
 **Expected output:** The parent has `oat_kind: coordination`, ordered child
 links, `references/split-plan.json`, and complete decomposition status. It has
@@ -721,8 +718,8 @@ project is active). In synced scope it pushes each project to `origin`; in
 shared and local scope it does not commit. It writes the parent's `state.md`,
 `discovery.md`, and `references/split-plan.json`, removes the parent's
 executable phase files, seeds each child, makes the initial child active, and
-refreshes `.oat/state.md`. It asks for the plan file path when you give none,
-and asks before resuming a partially completed split.
+refreshes `.oat/state.md`. It asks for any missing parent or child details in a
+conversation handoff and asks before resuming a partially completed split.
 
 **Next step:** Revalidate the active child's inherited context through its
 discovery path. Children are quick projects, so resume the active child with

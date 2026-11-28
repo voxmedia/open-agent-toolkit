@@ -9572,6 +9572,51 @@ describe('freestyle mode skill contracts', () => {
     expect(getFrontmatterBlock(promote)).not.toMatch(/^argument-hint:/m);
   });
 
+  it('normalizes the split conversation handoff to a document accepted by the CLI reader', async () => {
+    const split = await readRepoFile(
+      '.agents/skills/oat-project-split/SKILL.md',
+    );
+    const input = split.slice(
+      split.indexOf('### Step 1: Resolve Split Plan'),
+      split.indexOf('### Step 2: Run Split Orchestrator'),
+    );
+    expect(input).toContain(
+      'normalize the confirmed in-conversation `SplitPayload`',
+    );
+    expect(input).toContain('active discovery project when no path was');
+    expect(input).toContain('Ask for the parent slug if it is still missing.');
+    expect(input).toContain('ask the user to confirm the child projects.');
+    expect(input).toContain(
+      'Save the resulting JSON to a scratch file and pass that path to Step 2.',
+    );
+    expect(split).toContain('oat project split run --plan-file "{plan-file}"');
+    expect(split).toContain('scaffolds each child as a quick project');
+
+    const example = /```json\n([\s\S]+?)\n```/.exec(input)?.[1];
+    if (!example) throw new Error('Split skill has no plan document example');
+    const root = await mkdtemp(join(tmpdir(), 'oat-split-example-'));
+    try {
+      const planFile = join(root, 'split-plan.json');
+      await writeFile(planFile, example);
+      const { stdout } = await execFileAsync(
+        process.execPath,
+        [
+          join(process.cwd(), 'dist', 'index.js'),
+          '--json',
+          'project',
+          'split',
+          'validate-plan',
+          '--plan-file',
+          planFile,
+        ],
+        { env: { ...process.env, OAT_PROJECTS_ROOT: root } },
+      );
+      expect(JSON.parse(stdout)).toEqual({ ok: true });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it('places each freestyle stop before the first step that writes or checks lifecycle artifacts', async () => {
     // A stop whose text exists but sits after a writing step does not stop
     // anything, so each stop must come before the named later markers.

@@ -98,8 +98,8 @@ design for the next phase.
 approaches, decisions, constraints, success criteria, and exclusions. Deferred
 ideas and open questions stay visible. The skill also evaluates whether the
 scope is one cohesive project or needs a confirmed split. If you confirm a
-split, `oat-project-split` still needs a saved split-plan JSON file. Discovery
-does not write one. See [oat-project-split](starting-projects.md#oat-project-split).
+split, `oat-project-split` turns the discovery handoff into the saved JSON
+document that the CLI needs. See [oat-project-split](starting-projects.md#oat-project-split).
 
 By default, discovery is a HiLL checkpoint: the skill stops and asks you to
 approve discovery before it continues. If you do not approve yet, discovery
