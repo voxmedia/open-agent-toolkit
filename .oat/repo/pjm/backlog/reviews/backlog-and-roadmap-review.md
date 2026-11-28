@@ -692,7 +692,7 @@ gate-finding classes into implementer briefs) consumes the exhaustion contract.
 Where review files live and how gates report.
 
 ```text
-verify-local-scope-lifecycle - -▶ gitignore-project-review ◀─▶ persist-separate-review ─▶ list-pending-required-reviews
+gitignore-project-review ◀─▶ persist-separate-review ─▶ list-pending-required-reviews
 offer-a-strict-gate-reviewer   give-gate-receipts-portable ─▶ report-gate-project-log
 ```
 
