@@ -5209,7 +5209,7 @@ describe('validateOatSkills', () => {
       ['oat-project-implement', '2.3.33'],
       ['oat-project-pr-final', '1.6.22'],
       ['oat-project-pr-progress', '1.3.12'],
-      ['oat-project-complete', '1.7.22'],
+      ['oat-project-complete', '1.7.23'],
       ['oat-project-next', '1.1.10'],
     ] as const;
 
