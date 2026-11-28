@@ -21,6 +21,8 @@ external_plans: []
 
 oat sync restamps .oat/sync/manifest.json oatVersion on a successful zero-operation sync, so worktree setup under a newer CLI leaves a version-only manifest diff. The restamp is documented and pinned by tests, and a same-version no-op writes identical bytes, so the churn is CLI-version skew. Deciding what oatVersion means comes before any change. No storage migration is approved. Source: GitHub #360; triage record .oat/repo/pjm/triage/2026-10-30-untriaged-issues.md.
 
+Decided on 2026-11-28: a manifest write that would change only the recorded CLI version is skipped. The criteria below record the rule.
+
 Planned in the freestyle project backlog-burndown, lane C4, with BL-261002-decide-whether-an-existing.
 
 ## Acceptance Criteria

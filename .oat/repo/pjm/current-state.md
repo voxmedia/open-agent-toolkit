@@ -464,8 +464,8 @@ copying their content here. -->
   revision tasks across revisions p-rev1 through p-rev9, independent reviews,
   and the configured cross-family exit gate passed. Discovery and quick-start
   integration (`BL-260830-integrate-recon-with-oat`) was closed as won’t do on
-  2026-11-28. Broader analysis and research integration remains tracked in
-  `BL-260830-integrate-recon-across`.
+  2026-11-28. Broader analysis and research integration
+  (`BL-260830-integrate-recon-across`) was closed as won’t do on 2026-11-02.
 - CLI `0.2.55` (recon receipt-chain removal, 2026-09-04) removes the
   prepared/approved/accepted/completed dispatch receipts, catalog recheck, and
   typed stage topology from the recon packet contract and reverts the

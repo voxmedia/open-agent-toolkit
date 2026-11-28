@@ -27,7 +27,7 @@ operator decision on which mode, if any, should be the default now that brief
 and goal exist; the criteria below assume quick and must be revisited if that
 decision differs.
 
-2026-11-28 review. The owner widened the scope: `oat-project-new` becomes a router, a new `oat-project-spec-driven` skill takes over its current job, and the entry skills become model-invocable. A configuration key for a personal default mode was considered and dropped the same day.
+2026-11-28 review. The owner widened the scope: `oat-project-new` becomes a router, a new `oat-project-spec-driven` skill takes over its current job, and the entry skills become model-invocable. A configuration key for a personal default mode was considered and dropped the same day. The rename sweep and migration path described above are dropped too: mode ids keep their names. The criteria below replaced the earlier ones on 2026-11-28.
 
 Planned in the freestyle project backlog-burndown, lane P3, with BL-260906-re-evaluate-universal-plan and BL-261003-reconcile-oat-tracking-commit.
 
@@ -49,4 +49,4 @@ Planned in the freestyle project backlog-burndown, lane P3, with BL-260906-re-ev
 
 ## Operator decision (2026-11-02 triage)
 
-Decided: quick is the default mode; spec-driven is the explicit escalation. The acceptance criteria above stand as written.
+Decided: quick is the default mode; spec-driven is the explicit escalation. The acceptance criteria as they stood on 2026-11-02 were kept that day; they were replaced on 2026-11-28 (see the Description).
