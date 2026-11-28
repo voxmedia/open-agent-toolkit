@@ -2,7 +2,7 @@
 id: DR-260826-derive-the-sync-apply-restamp
 title: Derive the sync apply restamp from the version-skew diagnostic
 date: 2026-08-26
-status: accepted
+status: superseded
 legacy_id: null
 ---
 
@@ -19,3 +19,7 @@ Key the apply-path manifest restamp off scopePlan.versionSkew !== undefined rath
 ## Consequences
 
 The restamp condition is bit-exact with the previous behaviour for reachable inputs while the advisory and restamp share one source of truth; the existing invalid-oatVersion validation error is preserved; making versionSkew non-optional remains deferred (p01-r2-m1).
+
+## Superseded
+
+[DR-261128-preserve-manifest-producer](DR-261128-preserve-manifest-producer.md) makes version skew diagnostic only and preserves manifests when only the CLI version would change.
