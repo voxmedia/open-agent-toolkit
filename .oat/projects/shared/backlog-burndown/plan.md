@@ -1,0 +1,55 @@
+# Plan: backlog-burndown
+
+The lanes, the backlog items each one delivers, and their order. Each item's acceptance criteria, in `.oat/repo/pjm/backlog/items/`, are the approved scope. Lane state is in `lanes.md`; each lane's design is in `designs/`.
+
+The code in brackets is the lane code written into the backlog items.
+
+## Wave 1: independent fixes, run in parallel
+
+| Lane     | Delivers                                            | Backlog items                                                                                                                                                                                                                                                                                                                        |
+| -------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| l01 [C1] | One-sitting batch                                   | BL-260906-give-project-state-frontmatter, BL-261102-align-oat-project-complete, BL-261012-oat-wave-execute-writes-into, BL-261012-wrap-up-pr-cross-reference, BL-261011-route-a-standalone-out, BL-260908-date-decision-record-ids, BL-261002-fix-brainstorm-and-pjm, plus the `oat pjm doctor` false-positive fix (no backlog item) |
+| l02 [C2] | Config describe, unset and layered archive settings | BL-261002-fix-oat-config-describe-gaps, BL-261128-read-archive-settings-from                                                                                                                                                                                                                                                         |
+| l03 [C3] | Tool removal and first-run defaults                 | BL-261002-provide-a-complete-oat, BL-261002-decide-first-run-defaults                                                                                                                                                                                                                                                                |
+| l04 [C4] | Sync manifest writes and detection warning          | BL-261030-decide-whether-a-no-op-sync, BL-261002-decide-whether-an-existing                                                                                                                                                                                                                                                          |
+| l05 [C5] | Docs index check and navigation ownership           | BL-261025-make-oat-docs-generators, BL-261025-close-docs-skill-workflow-gaps                                                                                                                                                                                                                                                         |
+
+## Wave 2: planning skills, first pass, one lane after another
+
+These lanes edit the same planning skills, so each starts from the previous one's merge. The first may start while wave 1 runs.
+
+| Lane     | Delivers                            | Backlog item                            |
+| -------- | ----------------------------------- | --------------------------------------- |
+| l06 [P2] | Planning skill handoff fixes        | BL-261002-fix-project-planning-skill    |
+| l07 [P2] | Knowledge index optional by default | BL-260830-make-documentation-aware      |
+| l08 [P2] | Recorded plan approval              | BL-261002-add-an-explicit-plan-approval |
+
+## Wave 3: planning skills, second pass, one lane after another
+
+| Lane     | Delivers                                               | Backlog item                            |
+| -------- | ------------------------------------------------------ | --------------------------------------- |
+| l09 [P3] | Proportionate proof in every mode                      | BL-260906-re-evaluate-universal-plan    |
+| l10 [P3] | Tracking commit cadence                                | BL-261003-reconcile-oat-tracking-commit |
+| l11 [P3] | Quick as the default and `oat-project-new` as a router | BL-260904-make-quick-the-default-oat    |
+
+l11 follows l08 because the router sends people to quick by default, and quick needs its approval step first.
+
+## Wave 4: stretch, run in parallel
+
+Each lane ships only if its design survives the complexity pass. These items have not been complexity-reviewed yet.
+
+| Lane     | Delivers                                        | Backlog items                                                                                                     |
+| -------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| l12 [S4] | Final-PR checks and review artifacts            | BL-260927-detect-unfilled-placeholders, BL-261002-gitignore-project-review, BL-260927-give-gate-receipts-portable |
+| l13 [S4] | Skill bump check on stacked pull requests       | BL-261011-validate-skill-bumps-against                                                                            |
+| l14 [S4] | Cursor effort validation                        | BL-260726-validate-cursor-pin-effort                                                                              |
+| l15 [S4] | Simpler gate convergence                        | BL-261108-simplify-m03-gate-convergence                                                                           |
+| l16 [S4] | Small cleanups, after an evidence check on each | BL-260908-remove-the-top-level-skill, BL-260909-re-source-the-surviving-codex, BL-261102-let-pr-skills-fall-back  |
+
+## Not in this project
+
+BL-260818-distinguish-operator-directed and BL-261002-enforce-remote-planning stay open. BL-261012-archive-metadata-reads-map is deferred with a trigger recorded in the item.
+
+## Release
+
+One lockstep bump of the five public packages on the integration branch, strictly above `main` at handoff. One version bump per changed skill or agent role in the final diff.
