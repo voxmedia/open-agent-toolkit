@@ -28,7 +28,7 @@ updated: 2026-11-28
 
 - Source: https://github.com/voxmedia/open-agent-toolkit/issues/194 (OPEN, labels `bug`, `tracked-in-backlog`, native status unset).
 - Claim: Settle the exact received event and stop stale rows from blocking a later passing review.
-- Verification: **Already fixed.** PR #403 binds provide/receive to one exact event and supersedes older matching events when the later reviewed head is the same or a descendant. The settled-round defect is resolved.
+- Verification: **Already fixed.** PR #403 binds provide/receive to one exact event and lets a later event supersede an older `received` row with the same scope, type and invocation class when the later reviewed head is the same or a descendant. The settled-round defect is resolved.
 - Confidence: high on the shipped or declined scope.
 - Evidence: `.agents/skills/oat-project-review-provide/SKILL.md:1675`, `packages/cli/src/commands/review/__tests__/ancestry-wiring.test.ts:241`. [PR #403](https://github.com/voxmedia/open-agent-toolkit/pull/403).
 - Existing coverage: `BL-260820-bind-each-gate-review` — Bind each gate review disposition to its exact received ledger event (`closed`, `.oat/repo/pjm/backlog/archived/BL-260820-bind-each-gate-review.md:2`).
@@ -40,7 +40,7 @@ updated: 2026-11-28
 
 **Closing comment gist**
 
-> PR #403 binds provide/receive to one exact event and supersedes older matching events when the later reviewed head is the same or a descendant. The settled-round defect is resolved. [PR #403](https://github.com/voxmedia/open-agent-toolkit/pull/403).
+> PR #403 binds provide/receive to one exact event and lets a later event supersede an older `received` row with the same scope, type and invocation class when the later reviewed head is the same or a descendant. The settled-round defect is resolved. [PR #403](https://github.com/voxmedia/open-agent-toolkit/pull/403).
 
 ### GH-197 — `oat gate review` can terminate with no envelope, no artifact, and no cause
 
@@ -58,7 +58,7 @@ updated: 2026-11-28
 
 **Link comment gist**
 
-> Explain that PR #402 dropped operational preflight and the provider-lost envelope pending recurrence and that the original silent termination’s cause remains unknown. Link the active timeout item. Active item: https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-260711-add-activity-aware-gate.md.
+> Tracked by [BL-260711-add-activity-aware-gate](https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-260711-add-activity-aware-gate.md) (Add activity-aware gate timeouts). The item covers the activity-aware idle timeout. PR #402 dropped the operational preflight and the provider-lost result envelope named in the earlier triage comment, pending a recurrence. The cause of the original silent termination is still unknown.
 
 ### GH-200 — feat: add finding-scoped review-cycle override records
 
@@ -216,7 +216,7 @@ updated: 2026-11-28
 
 - Source: https://github.com/voxmedia/open-agent-toolkit/issues/237 (OPEN, labels `tracked-in-backlog`, native status unset).
 - Claim: Avoid repeat implement exit gates for accepted test-only descendants, with a later docs-only goal example.
-- Verification: **Delivered for the selected scope.** PR #336 delivered the original human-waiver alternative in DR-260927. PR #417 adds a goal-delivery waiver for a registered `dNN`. An unregistered `mNN` has no waiver. The reporter’s follow-up does not establish its registration stage, so whether those two extra runs could have been avoided is unknown.
+- Verification: **Delivered for the selected scope.** PR #336 delivered the original human-waiver alternative in DR-260927. PR #417 adds a goal-delivery waiver for a registered `dNN`. An unregistered `mNN` has no waiver. The reporter’s follow-up ran CLI 0.3.35, before the goal-delivery waiver shipped in 0.3.49, so no waiver was available to that run. Whether an equivalent run today is covered depends on whether its delivery is registered.
 - Confidence: high on the shipped or declined scope.
 - Evidence: `.oat/repo/reference/decisions/DR-260927-operator-waiver-for-test-only.md:32`, `.agents/skills/oat-project-brief/references/brief-contract.md:780`. [PR #336](https://github.com/voxmedia/open-agent-toolkit/pull/336), [PR #417](https://github.com/voxmedia/open-agent-toolkit/pull/417).
 - Existing coverage: `BL-260902-decide-test-only-freshness` — Decide test-only freshness exception for the implement exit gate (`closed`, `.oat/repo/pjm/backlog/archived/BL-260902-decide-test-only-freshness.md:2`).
@@ -228,7 +228,7 @@ updated: 2026-11-28
 
 **Closing comment gist**
 
-> PR #336 delivered the original human-waiver alternative in DR-260927. PR #417 adds a goal-delivery waiver for a registered `dNN`. An unregistered `mNN` has no waiver. The reporter’s follow-up does not establish its registration stage, so whether those two extra runs could have been avoided is unknown. [PR #336](https://github.com/voxmedia/open-agent-toolkit/pull/336), [PR #417](https://github.com/voxmedia/open-agent-toolkit/pull/417).
+> PR #336 delivered the original human-waiver alternative in DR-260927. PR #417 adds a goal-delivery waiver for a registered `dNN`. An unregistered `mNN` has no waiver. The reporter’s follow-up ran CLI 0.3.35, before the goal-delivery waiver shipped in 0.3.49, so no waiver was available to that run. Whether an equivalent run today is covered depends on whether its delivery is registered. [PR #336](https://github.com/voxmedia/open-agent-toolkit/pull/336), [PR #417](https://github.com/voxmedia/open-agent-toolkit/pull/417).
 
 ### GH-250 — Make consolidated-project retirement checks semantic
 
@@ -278,7 +278,7 @@ updated: 2026-11-28
 
 **Link comment gist**
 
-> Link the active item and explain that the original trigger is gone while the accepted regression test and audit criteria remain. If it recurs, ask for CLI version, dispatch path, captured and observed SHAs, and the intervening commit. Active item: https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-260906-harden-dispatch-launch.md.
+> Tracked by [BL-260906-harden-dispatch-launch](https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-260906-harden-dispatch-launch.md) (Harden dispatch launch baselines and terminal reconciliation). The trigger reported here is gone: PR #288 made per-dispatch file persistence optional and off by default, and PR #336 removed the writer. The item keeps the accepted regression test and audit criteria. If this recurs on a current release, please add the CLI version, the dispatch path, the captured and observed SHAs, and the commit that landed between them.
 
 ### GH-266 — Reconcile every accepted dispatch to a terminal outcome
 
@@ -289,20 +289,20 @@ updated: 2026-11-28
 - Evidence: `.agents/skills/oat-project-dispatch-subagents/SKILL.md:157`, `packages/cli/src/commands/project/journal-check/rules.ts:1034`.
 - Existing coverage: `BL-260906-harden-dispatch-launch` — Harden dispatch launch baselines and terminal reconciliation (`open`, `.oat/repo/pjm/backlog/items/BL-260906-harden-dispatch-launch.md:2`).
 - Proposed GitHub action: Keep `tracked-in-backlog`. Add or remove no labels. Keep native status `Backlog`. Post the link comment below. Keep OPEN.
-- Backlog action: Add #266 to `associated_issues` and note that #288 removed the per-dispatch file write, #336 made the recorder validate/render only, and #365 detects unresolved rows at completion.
+- Backlog action: Add #266 to `associated_issues` and note that #288 made per-dispatch file persistence optional and off by default, #336 removed the writer and `--project`, and #365 added `--format line` and completion-time detection of unresolved rows.
 - Priority and size rationale: Retain high / feature / M. All dispatch producers and recovery paths must agree on retained evidence and terminal state.
 - Approval: approved by owner 2026-11-28 (consolidated ledger)
 - Post-merge result: pending
 
 **Link comment gist**
 
-> Link the active item and distinguish unresolved-row detection from reconciling every accepted launch to a terminal outcome. Active item: https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-260906-harden-dispatch-launch.md.
+> Tracked by [BL-260906-harden-dispatch-launch](https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-260906-harden-dispatch-launch.md) (Harden dispatch launch baselines and terminal reconciliation). PR #365 detects an unresolved dispatch row at completion. Still open: a terminal record for every accepted launch, preserved launch evidence, and a documented route for old unresolved records.
 
 ### GH-277 — Refresh skill authoring guidance: progressive disclosure, proactive use, portability, and scoped authorization
 
 - Source: https://github.com/voxmedia/open-agent-toolkit/issues/277 (OPEN, labels `documentation`, `tracked-in-backlog`, native status `Backlog`).
 - Claim: Modernize authoring facts, progressive disclosure, portability and scoped authorization.
-- Verification: **Open with active coverage.** PR #286 shipped factual corrections and “present the plan, ask once” wording. Existing authorization still has no reuse exception in that step. PR #402 declined the broader restructure. The active item owns only surviving Codex claims and dead provider references.
+- Verification: **Open with active coverage.** PR #286 shipped factual corrections and “present the plan, ask once” wording. Existing authorization still has no reuse exception in that step. PR #402 declined the broader restructure. The active item owns the surviving Codex claims, the Claude Code description-budget guidance and the dead provider-reference URLs.
 - Confidence: high on the baseline source and backlog scope.
 - Evidence: `.agents/skills/create-agnostic-skill/SKILL.md:198`, `.oat/repo/pjm/backlog/completed.md:45`.
 - Existing coverage: `BL-260909-re-source-the-surviving-codex` — Re-source the surviving Codex provider claims and repair the dead provider-reference URLs (`open`, `.oat/repo/pjm/backlog/items/BL-260909-re-source-the-surviving-codex.md:2`).
@@ -314,7 +314,7 @@ updated: 2026-11-28
 
 **Link comment gist**
 
-> Explain that #286 shipped “present the plan, ask once,” #402 declined the broader restructure, and the active item tracks remaining source repair. Active item: https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-260909-re-source-the-surviving-codex.md.
+> Tracked by [BL-260909-re-source-the-surviving-codex](https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-260909-re-source-the-surviving-codex.md) (Re-source the surviving Codex provider claims and repair the dead provider-reference URLs). PR #286 shipped the factual corrections and the “present the plan, ask once” wording, which still asks once when the file set was already authorized. PR #402 declined the broader authoring restructure. The active item covers the remaining source repair: the surviving Codex claims, the Claude Code description-budget guidance, and the dead provider-reference URLs.
 
 ### GH-305 — Make lifecycle review status transitions atomic and self-validating
 
@@ -332,16 +332,16 @@ updated: 2026-11-28
 
 **Link comment gist**
 
-> Refresh the link comment. Keep the active lifecycle owner and update the secondary link to the archived exact-event item shipped in #403. Archived item: https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/archived/BL-260820-bind-each-gate-review.md. Active item: https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-260927-derive-current-lifecycle-state.md.
+> Still tracked by [BL-260927-derive-current-lifecycle-state](https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-260927-derive-current-lifecycle-state.md) (Derive current lifecycle state from one authority for review, phase, and publication status). The exact-event binding linked in the earlier comment shipped in PR #403, and its item is archived: [BL-260820-bind-each-gate-review](https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/archived/BL-260820-bind-each-gate-review.md). The shared lifecycle authority and the cross-artifact checks remain open.
 
 ### GH-306 — Use a hook-safe exact-path commit primitive across OAT lifecycle flows
 
 - Source: https://github.com/voxmedia/open-agent-toolkit/issues/306 (OPEN, labels `tracked-in-backlog`, native status unset).
 - Claim: Share a hook-safe exact-path commit primitive with bounded lock retries, preserved unrelated changes and structured recovery.
-- Verification: **Delivered for the selected scope.** PR #275 shipped gate-log recovery, PR #356 shared the hook-safe exact-path primitive across scaffold, gate and lifecycle callers, and PR #395 covered tracked files under ignored directories. The helper preserves unrelated changes, retries transient locks within bounds and returns structured recovery. On 2026-11-28 the owner accepted helper-level structured recovery under DR-261005. Public `project new --commit --json` still reports recovery via prose `commitError`. The owner dropped a separate structured scaffold result.
+- Verification: **Delivered for the selected scope.** PR #275 shipped gate-log recovery, PR #356 shared the hook-safe exact-path primitive across scaffold, gate and lifecycle callers, and PR #395 covered tracked files under ignored directories. The helper preserves unrelated changes, retries transient locks within bounds and returns structured recovery. On 2026-11-28 the owner accepted helper-level structured recovery under DR-261005. `oat --json project new <name>`, which commits the scaffold by default, still reports a failed commit as prose `commitError`. The owner dropped a separate structured scaffold result.
 - Confidence: high on the shipped or declined scope.
 - Evidence: `.oat/repo/reference/decisions/DR-261005-share-one-hook-safe-exact-path.md:17`, `packages/cli/src/commands/project/new/index.ts:138`. [PR #275](https://github.com/voxmedia/open-agent-toolkit/pull/275), [PR #356](https://github.com/voxmedia/open-agent-toolkit/pull/356), [PR #395](https://github.com/voxmedia/open-agent-toolkit/pull/395).
-- Existing coverage: `BL-260927-share-one-hook-safe-exact-path` — Share one hook-safe exact-path commit primitive across CLI and skill lifecycle commits lifecycle commits (`closed`, `.oat/repo/pjm/backlog/archived/BL-260927-share-one-hook-safe-exact-path.md:2`).
+- Existing coverage: `BL-260927-share-one-hook-safe-exact-path` — Share one hook-safe exact-path commit primitive across CLI and skill lifecycle commits (`closed`, `.oat/repo/pjm/backlog/archived/BL-260927-share-one-hook-safe-exact-path.md:2`).
 - Proposed GitHub action: Add no labels and remove `tracked-in-backlog`. Set native status to `Done`. Post the closing comment below. Close as completed.
 - Backlog action: None.
 - Priority and size rationale: No new backlog work in this row.
@@ -350,15 +350,15 @@ updated: 2026-11-28
 
 **Closing comment gist**
 
-> PR #275 shipped gate-log recovery, PR #356 shared the hook-safe exact-path primitive across scaffold, gate and lifecycle callers, and PR #395 covered tracked files under ignored directories. The helper preserves unrelated changes, retries transient locks within bounds and returns structured recovery. On 2026-11-28 the owner accepted helper-level structured recovery under DR-261005. Public `project new --commit --json` still reports recovery via prose `commitError`. The owner dropped a separate structured scaffold result. [PR #275](https://github.com/voxmedia/open-agent-toolkit/pull/275), [PR #356](https://github.com/voxmedia/open-agent-toolkit/pull/356), [PR #395](https://github.com/voxmedia/open-agent-toolkit/pull/395).
+> PR #275 shipped gate-log recovery, PR #356 shared the hook-safe exact-path primitive across scaffold, gate and lifecycle callers, and PR #395 covered tracked files under ignored directories. The helper preserves unrelated changes, retries transient locks within bounds and returns structured recovery. On 2026-11-28 the owner accepted helper-level structured recovery under DR-261005. `oat --json project new <name>`, which commits the scaffold by default, still reports a failed commit as prose `commitError`. The owner dropped a separate structured scaffold result. [PR #275](https://github.com/voxmedia/open-agent-toolkit/pull/275), [PR #356](https://github.com/voxmedia/open-agent-toolkit/pull/356), [PR #395](https://github.com/voxmedia/open-agent-toolkit/pull/395).
 
 ### GH-307 — Give configured-gate result receipts portable durable ownership
 
 - Source: https://github.com/voxmedia/open-agent-toolkit/issues/307 (OPEN, labels `tracked-in-backlog`, native status unset).
 - Claim: Give configured-gate receipts durable, path-neutral ownership and recover from fresh clones.
-- Verification: **Declined.** PR #402 dropped centralized storage and fresh-clone recovery. Refile if fresh-clone recovery is actually needed, per the item’s scope note. Repository-relative receipts and the shipped ignore-rule gap remain open under #312.
+- Verification: **Declined.** PR #402 dropped the single ownership model for gate receipts and the fresh-clone reconcile of a pending configured gate. Refile if fresh-clone recovery is actually needed, per the item’s scope note. Repository-relative receipts and the shipped ignore-rule gap remain open under #312.
 - Confidence: high on the shipped or declined scope.
-- Evidence: `.oat/repo/pjm/backlog/items/BL-260927-give-gate-receipts-portable.md:42`. [PR #402](https://github.com/voxmedia/open-agent-toolkit/pull/402).
+- Evidence: `.oat/repo/pjm/backlog/items/BL-260927-give-gate-receipts-portable.md:40`. [PR #402](https://github.com/voxmedia/open-agent-toolkit/pull/402).
 - Existing coverage: `BL-260927-give-gate-receipts-portable` — Ship the gate-receipts ignore rule from oat init and make gate receipt paths repository-relative (`open`, `.oat/repo/pjm/backlog/items/BL-260927-give-gate-receipts-portable.md:2`) owns the remaining #312 work.
 - Proposed GitHub action: Add `wontfix` and remove `tracked-in-backlog`. Set native status to `Not planned`. Post the closing comment below. Close as not planned.
 - Backlog action: See #312 for the active item’s association cleanup.
@@ -368,7 +368,7 @@ updated: 2026-11-28
 
 **Closing comment gist**
 
-> PR #402 dropped centralized storage and fresh-clone recovery. Refile if fresh-clone recovery is actually needed, per the item’s scope note. Repository-relative receipts and the shipped ignore-rule gap remain open under #312. [PR #402](https://github.com/voxmedia/open-agent-toolkit/pull/402).
+> PR #402 dropped the single ownership model for gate receipts and the fresh-clone reconcile of a pending configured gate. Refile if fresh-clone recovery is actually needed, per the item’s scope note. Repository-relative receipts and the shipped ignore-rule gap remain open under #312. [PR #402](https://github.com/voxmedia/open-agent-toolkit/pull/402).
 
 ### GH-310 — Derive current lifecycle state and invalidate stale project summaries
 
@@ -400,7 +400,7 @@ updated: 2026-11-28
 
 **Link comment gist**
 
-> Refresh the link to the active item under its current title. Cite #275 and #356 for the writer work and identify the remaining ignore-rule and repository-relative receipt scope. Active item: https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-260927-give-gate-receipts-portable.md.
+> Tracked by [BL-260927-give-gate-receipts-portable](https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-260927-give-gate-receipts-portable.md) (Ship the gate-receipts ignore rule from oat init and make gate receipt paths repository-relative). The writer contention and recovery work shipped in PRs #275 and #356. Still open: shipping the ignore rule, repository-relative paths in project-log receipts, and recovery of existing receipts.
 
 ### GH-323 — Tool guidance should reflect where packs are installed, and the CLI should report pack locations from a repo root
 
@@ -436,7 +436,7 @@ updated: 2026-11-28
 
 **Link comment gist**
 
-> Link the active shared budget item to replace the archived standalone item as the remaining owner. Note the two shipped slices and still-open structured override. Active item: https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-260818-distinguish-operator-directed.md.
+> The remaining work is tracked by [BL-260818-distinguish-operator-directed](https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-260818-distinguish-operator-directed.md) (Design the budget-exhausted decision point for reviews and gates), which replaces the archived standalone item. PR #351 shipped the Quick prompt approval and PR #407 shipped convergence marks. Still open: a structured decision to proceed after a blocking gate is exhausted, and the later gates and reviews that read it.
 
 ### GH-328 — Detect stale artifact prose and unfilled placeholders at PR-final and completion
 
@@ -532,7 +532,7 @@ updated: 2026-11-28
 
 **Link comment gist**
 
-> Refresh the comment to link the active successor. Explain the boundary between passing bookkeeping receive and recovery before valid receive. Active item: https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-261109-recover-invalid-review.md.
+> Tracked by [BL-261109-recover-invalid-review](https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-261109-recover-invalid-review.md) (Recover invalid review artifacts under bounded autonomous authority), the successor to the archived item linked in the earlier comment. Bookkeeping-only receive applies once a valid artifact reaches receive. This item owns the earlier case, where the review artifact is invalid before any valid receive.
 
 ### GH-345 — Review-ledger writers and the PRFINAL-05 guard disagree on Artifact cell format
 
@@ -651,7 +651,7 @@ updated: 2026-11-28
 - Verification: **Open with active coverage.** The owner chose to preserve the last content-writing CLI version on zero-operation sync. The manifest writer still restamps `oatVersion` and an existing test expects it.
 - Confidence: high on the baseline source and backlog scope.
 - Evidence: `packages/cli/src/manifest/manager.ts:172`, `packages/cli/src/commands/sync/index.test.ts:1602`.
-- Existing coverage: `BL-261030-decide-whether-a-no-op-sync` — Decide whether a no-op sync should restamp the manifest oatVersion (`open`, `.oat/repo/pjm/backlog/items/BL-261030-decide-whether-a-no-op-sync.md:2`).
+- Existing coverage: `BL-261030-decide-whether-a-no-op-sync` — Preserve the last content-writing CLI version on no-op sync, retitled in this PR from “Decide whether a no-op sync should restamp the manifest oatVersion” (`open`, `.oat/repo/pjm/backlog/items/BL-261030-decide-whether-a-no-op-sync.md:2`).
 - Proposed GitHub action: Keep `tracked-in-backlog`. Add or remove no labels. Keep native status `Todo`. No comment. Keep OPEN.
 - Backlog action: Retitle to “Preserve the last content-writing CLI version on no-op sync.” Keep the ID and filename. Cite the writer restamp and existing test above.
 - Priority and size rationale: Retain low / task / S. Version-only churn is bounded and has a defined no-op policy.
@@ -692,7 +692,7 @@ updated: 2026-11-28
 
 **Link comment gist**
 
-> Link the new item, explain that both runners and their config surfaces need changes, and correct the current setter claim. Use the assigned item ID and path from the merged triage PR.
+> Tracked by [BL-261128-read-archive-settings-from](https://github.com/voxmedia/open-agent-toolkit/blob/main/.oat/repo/pjm/backlog/items/BL-261128-read-archive-settings-from.md) (Read archive settings from local and user config). Both archive runners read shared config only, and the local and user config layers drop these keys. One correction to the report: `oat config set` currently rejects the `archive.*` keys at local and user scope, so the item covers the setter as well as the readers.
 
 ## Open concerns
 

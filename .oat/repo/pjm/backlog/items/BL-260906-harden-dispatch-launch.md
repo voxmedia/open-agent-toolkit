@@ -59,4 +59,4 @@ Two lanes, one per issue, planned separately: #265 (calculate execution baseline
   `prefix-journal.json`). Re-plan as a decision on where the git seam may live
   before dispatching again.
 - 2026-11-02 (triage): kept as one item rather than split. #265 needs a decision on where the git seam may live before it is re-planned; #266 needs the outcome matrix.
-- 2026-11-28 (reconciliation): PR #288 removed the per-dispatch file write. PR #336 made the recorder validate and render only. PR #365 detects unresolved dispatch rows at completion. The accepted #265 regression and audit criteria and the remaining #266 terminal reconciliation criteria stay open.
+- 2026-11-28 (reconciliation): PR #288 made per-dispatch file persistence optional and off by default. PR #336 removed the writer and `--project`. PR #365 added `--format line` and detects unresolved dispatch rows at completion. The accepted #265 regression and audit criteria and the remaining #266 terminal reconciliation criteria stay open.
