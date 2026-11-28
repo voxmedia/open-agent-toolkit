@@ -4,7 +4,7 @@ Delivers BL-261002-fix-oat-config-describe-gaps and BL-261128-read-archive-setti
 
 ## Contract
 
-- **Outcome:** `oat config describe` tells the truth about every key `oat config set` accepts; `oat config unset` never reports success while the effective value survives; the five `archive.*` keys can live in local or user config and both archive runners read them.
+- **Outcome:** `oat config describe` tells the truth about every key `oat config set` accepts; a bare `oat config unset` no longer reports success when it removed nothing and another layer still supplies the value (removing a local override that reveals a shared value stays a success); the five `archive.*` keys can live in local or user config and both archive runners read them.
 - **Hard constraints:** the existing precedence chains stay (local, then shared, then user; and AWS flag, then config, then shell). Explicit surface flags on `unset` behave as today. The wrap-up export is excluded (issue #411 triage).
 - **Minimum proof:** the cases under Proof, run through the real config command and both runner harnesses.
 
@@ -33,3 +33,13 @@ Delivers BL-261002-fix-oat-config-describe-gaps and BL-261128-read-archive-setti
 ## Complexity pass
 
 Deletion-rule compliant. All criteria trace to reproduced defects or issue #411. The blanket "every mutable key" parity audit was reduced to one table-driven test over what `set` accepts.
+
+## Design review
+
+Reviewed by GPT 6.2 Astra on 2026-11-28: sound with changes. All five points accepted; each amends the sections above.
+
+1. **User writer (blocking).** `archive` is not in the user writer's owned-key set (`packages/cli/src/config/oat-config.ts`), so after `unset --user` removes the last archive key the writer merges the old object back from disk. Add it to the owned keys, and prove removal by reading the file or running a fresh `get`.
+2. **Archive rows in describe.** The five archive rows change from shared-only to layered; the human and JSON tests that pin their file and scope are updated.
+3. **Completion path.** The push runner's dry run returns before the AWS profile and region are forwarded. Prove the layered values through the existing apply-harness assertion on the options passed to the completion archive, not only through dry runs.
+4. **Dispatch keys.** Describe them with the setter's own grammar: four tiers, and provider names that may contain dots.
+5. **Storage state.** `config set` accepts `local` for `pjm.remote.storage.state`; only `shared` redirects to the approval command. The description says both.

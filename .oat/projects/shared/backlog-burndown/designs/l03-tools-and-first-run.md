@@ -34,3 +34,12 @@ Delivers BL-261002-provide-a-complete-oat and BL-261002-decide-first-run-default
 ## Complexity pass
 
 Deletion-rule compliant. Each criterion is a reproduced defect or the owner's recorded choice (`.oat/repo/pjm/roadmap.md`). The two scope choices take the narrower reading, so no explicit setting changes meaning.
+
+## Design review
+
+Reviewed by GPT 6.2 Astra on 2026-11-28: not sound as written; sound with the four points below, all accepted.
+
+1. **Final inventory (blocking).** A real removal inventories every selected pack again after deleting, and the result builder requires every requested scope for every pack (`tools/remove/index.ts`, `remove-tools.ts`). Filtering only the preview would delete files and then exit 1. Carry the allowed pack and scope pairs through execution, the final inventory and the report, and prove it with a real removal at both scopes, not only a dry run.
+2. **Lease wiring.** The default command uses the direct-intent writer, not the reconciler. Clear the removed consumer's lease in the successful-removal branch with the existing scoped helper.
+3. **Bare versus explicit `--scope all`.** Both resolve to the same value. Use Commander's option source, as the named-pack path does, and test the explicit aggregate invocation.
+4. **Configured synced.** The default-scope resolver discards where its value came from. Keep the source so a configured or environment default of synced still fails, and test that case. Update the no-flag description in `oat-project-new` and the CLI reference (skill bump: `oat-project-new`).

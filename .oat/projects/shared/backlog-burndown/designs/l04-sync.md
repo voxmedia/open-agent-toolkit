@@ -10,7 +10,7 @@ Delivers BL-261030-decide-whether-a-no-op-sync and BL-261002-decide-whether-an-e
 
 ## Approach
 
-**Version-only writes.** Add one comparison at the manifest save boundary (`manifest/manager.ts`): when the manifest to be saved equals the stored one in everything except the recorded CLI version, skip the write. Use it in the sync apply path (`sync/apply.ts`, `engine/execute-plan.ts`) and in the version-only write in `status/index.ts`. A missing manifest is still written. Any real change is written and records the current version. Replace the "Manifest version refreshed" message with the ordinary no-change message; the skew warning is printed as today.
+**Version-only writes.** Add one comparison helper beside the manifest writer (`manifest/manager.ts`), called by the sync and status paths only: when the manifest to be saved equals the stored one in everything except the recorded CLI version, skip the write. Use it in the sync apply path (`sync/apply.ts`, `engine/execute-plan.ts`) and in the version-only write in `status/index.ts`. A missing manifest is still written. Any real change is written and records the current version. Replace the "Manifest version refreshed" message with the ordinary no-change message; the skew warning is printed as today.
 
 **Decision record.** Record this with `oat decision new`, superseding DR-260826, which tied the restamp to the skew warning.
 
@@ -33,3 +33,13 @@ Delivers BL-261030-decide-whether-a-no-op-sync and BL-261002-decide-whether-an-e
 ## Complexity pass
 
 Partially compliant as filed, compliant as edited. The former third criterion and the opt-in branch were deleted, and the write rule was narrowed from "zero operations" to "nothing but the version differs" after the second-model challenge showed the wider rule would suppress real writes.
+
+## Design review
+
+Reviewed by GPT 6.2 Astra on 2026-11-28: sound with changes. All five points accepted; each amends the sections above.
+
+1. **Compare what is on disk.** The loader converts an older schema in memory and synthesizes a record for a missing file. Compare the proposed record with the file's own contents before ignoring the version, so a schema upgrade or a first write still happens.
+2. **Named callers only.** A check inside the shared save function would make `oat init` and `oat remove skill` announce a restamp they skipped. Apply the conditional save in the sync and status callers only. The decision record also reconciles with DR-260906, which requires truthful advisories on the other commands and names the old sync message.
+3. **Status proof.** Plain status already leaves an old manifest alone. Use the interactive native-skill adoption path, which reaches the version-only save, with an old manifest seeded on disk.
+4. **Hash-repair proof.** The existing fixture is written through the save function, which stamps the current version first. Seed a stale version and a stale hash together and assert both persisted values. Replace the sync test that treats a mocked executor call as a disk write.
+5. **Warning fixture.** Give it one unset and one disabled provider, so attributing management to both fails.

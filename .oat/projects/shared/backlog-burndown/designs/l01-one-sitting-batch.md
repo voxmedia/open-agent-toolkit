@@ -6,7 +6,7 @@ Eight independent small fixes. Scope is each item's acceptance criteria; line re
 
 - **Outcome:** each defect below is fixed with the smallest edit, and nothing else changes.
 - **Hard constraints:** one version bump per changed skill; contract tests that pin skill versions or sentences are updated in the same commit; docs that describe changed behavior are updated.
-- **Minimum proof:** each fix's existing test file gains the case named below. The two marked "can fail" are run against the unfixed code first and must fail there.
+- **Minimum proof:** the cases named below; text-only rows are checked by reading (see Design review). The two marked "can fail" are run against the unfixed code first and must fail there.
 
 ## Approach
 
@@ -31,3 +31,11 @@ Skill bumps: `oat-project-complete`, `oat-wave-execute`, `oat-wrap-up`, `oat-pjm
 ## Complexity pass
 
 Deletion-rule compliant. Every row is an observed defect or a pure deletion, and each edit is the minimal one from the evidence review. The archive read-error item was removed from this batch and deferred with a trigger.
+
+## Design review
+
+Reviewed by GPT 6.2 Astra on 2026-11-28: sound with changes. All three points accepted; each amends the table above.
+
+1. **Recap skip.** The real guard accepts an interactive skip only without the project root, and accepts a valid failed-attempt skip without it too. Pass the root only if the guard needs it for some source; if it does not, drop it from the documented skip invocation. The test runs the invocation exactly as the skill documents it, for both skips.
+2. **Wave synthesis.** A fixture that already contains `## Wave Synthesis` survives roll-up on today's code, so survival alone proves nothing. Also assert the heading that the skill and its template tell the writer to use.
+3. **Tests per row.** Not every row needs a new test. The UTC case passes today and is a control, not a can-fail proof. The argument hint, the lite mentions and the wrap-up troubleshooting text are checked by reading them against the code they describe.
