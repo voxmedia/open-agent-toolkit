@@ -96,6 +96,20 @@ update ID. Filed lane reports are in `lane-reports/`.
 - effort: high
 - last_observed: 2026-11-28T23:40:30Z
 
+### l06
+
+- state: dispatched
+- dispatch: d01 open
+- next: await report, then Opus and Astra review
+- owner: orchestrator
+- task: ba311558-e7b9-4370-aabc-3e9b7c385b63
+- base: 4cae31b5fb92ffae8a6313cfdd2bef3d4b67c097
+- wake: delegate completion
+- provider: codex_codex_proxy
+- model: gpt-6.2-sol
+- effort: high
+- last_observed: 2026-11-28T23:46:15Z
+
 ## Closed
 
 _None._
@@ -112,3 +126,4 @@ _None._
 - u008 · 2026-11-28T23:43:18Z · l04 d02 · d02 opened; next: await d02 fix report, then one confirmation review; state turn-finished → dispatched
 - u009 · 2026-11-28T23:44:47Z · l02 d01 · d01 reported (lane-reports/l02-d01.md); next: Opus and Astra review of ccdc7caf1...a72315d2c; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-520d5368-956bec84a67d525f; branch: fix/layered-archive-config; head: a72315d2c0648a106da11aa4aca9de8681868c2f; review_round: 1; placement: own-worktree; state dispatched → turn-finished
 - u010 · 2026-11-28T23:45:24Z · l03 d01 · d01 reported (lane-reports/l03-d01.md); next: Opus and Astra review of ccdc7caf1...a34679a21; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-d1f10909-a897953279aab4d3; branch: feat/backlog-burndown-tools; head: a34679a21970135b8f43a1713d02ffd73d5f7cd0; review_round: 1; placement: own-worktree; state dispatched → turn-finished
+- u011 · 2026-11-28T23:46:15Z · l06 d01 · created; d01 opened; next: await report, then Opus and Astra review; owner: orchestrator; base: 4cae31b5fb92ffae8a6313cfdd2bef3d4b67c097; wake: delegate completion; provider: codex_codex_proxy; model: gpt-6.2-sol; effort: high; state dispatched
