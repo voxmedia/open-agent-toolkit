@@ -1361,11 +1361,20 @@ description: React components
       };
     }
 
-    it('writes the planned framed digest when the skip entry carries a restamp', async () => {
+    it('persists a repaired skip-entry hash and records the invoking version', async () => {
       const root = await mkdtemp(join(tmpdir(), 'oat-execute-plan-'));
       tempDirs.push(root);
       const manifestPath = join(root, '.oat', 'sync', 'manifest.json');
       await seedCanonical(root, 'skill-one');
+
+      await mkdir(dirname(manifestPath), { recursive: true });
+      await writeFile(
+        manifestPath,
+        JSON.stringify({
+          ...manifestOwningCopy(staleHash),
+          oatVersion: '0.0.1',
+        }),
+      );
 
       const result = await executeSyncPlan(
         createPlan([
@@ -1374,12 +1383,13 @@ description: React components
             restampContentHash: framedHash,
           },
         ]),
-        manifestOwningCopy(staleHash),
+        await loadManifest(manifestPath),
         manifestPath,
       );
 
       expect(result).toMatchObject({ applied: 0, failed: 0, skipped: 1 });
       const manifest = await loadManifest(manifestPath);
+      expect(manifest.oatVersion).toBe(OAT_VERSION);
       expect(manifest.entries).toHaveLength(1);
       expect(manifest.entries[0]).toMatchObject({
         strategy: 'copy',

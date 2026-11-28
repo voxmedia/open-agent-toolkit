@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 import { CliError } from '@errors/index';
 import { OAT_VERSION } from '@shared/oat-version';
@@ -161,6 +162,43 @@ export async function loadManifest(manifestPath: string): Promise<Manifest> {
       2,
     );
   }
+}
+
+/**
+ * Check the stored record directly so a missing file or a schema upgrade
+ * produced by loadManifest still needs a save.
+ */
+export async function isManifestVersionOnlyWrite(
+  manifestPath: string,
+  manifest: ManifestV2,
+): Promise<boolean> {
+  if (manifest.oatVersion === OAT_VERSION) {
+    return false;
+  }
+
+  let stored: unknown;
+  try {
+    stored = JSON.parse(await readFile(manifestPath, 'utf8'));
+  } catch (error) {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'ENOENT'
+    ) {
+      return false;
+    }
+    throw error;
+  }
+
+  return (
+    typeof stored === 'object' &&
+    stored !== null &&
+    'oatVersion' in stored &&
+    typeof stored.oatVersion === 'string' &&
+    stored.oatVersion !== OAT_VERSION &&
+    isDeepStrictEqual(stored, { ...manifest, oatVersion: stored.oatVersion })
+  );
 }
 
 export async function saveManifest(

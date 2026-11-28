@@ -1280,9 +1280,6 @@ describe('createSyncCommand', () => {
 
     expect(executeSyncPlan).toHaveBeenCalledTimes(1);
     expect(capture.info).toContain('\nNo changes required.');
-    expect(capture.info).not.toContain(
-      '\nManifest version refreshed; no content changes required.',
-    );
   });
 
   describe('marker-less directory configuration errors', () => {
@@ -1528,22 +1525,6 @@ describe('createSyncCommand', () => {
       expect(capture.info).not.toContain('\nNo changes required.');
       expect(process.exitCode).toBe(0);
     });
-
-    it('apply: names both refreshes when the version is also restamped', async () => {
-      const { capture, command } = createHarness({
-        loadedManifests: [createManifest({ oatVersion: '0.0.1' })],
-        plans: [createRestampPlan()],
-        executeResults: [{ applied: 0, failed: 0, skipped: 1 }],
-      });
-
-      await runSyncCommand(command, {
-        globalArgs: ['--scope', 'project'],
-      });
-
-      expect(capture.info).toContain(
-        '\nManifest version refreshed and content hash restamped for 1 entry; no content changes required.',
-      );
-    });
   });
 
   it('apply (default): executes transformed rule copy plans', async () => {
@@ -1594,63 +1575,82 @@ describe('createSyncCommand', () => {
 
     expect(executeSyncPlan).toHaveBeenCalledTimes(1);
     expect(capture.info).toContain('\nNo changes required.');
-    expect(capture.info).not.toContain(
-      '\nManifest version refreshed; no content changes required.',
-    );
   });
 
-  it('apply no-op: refreshes stale manifest oatVersion even when no files changed', async () => {
-    const staleManifest = createManifest({ oatVersion: '0.0.1' });
-    const { capture, command, executeSyncPlan } = createHarness({
-      loadedManifests: [staleManifest],
-      plans: [createEmptyPlan()],
-      executeResults: [{ applied: 0, failed: 0, skipped: 0 }],
-      // Production formatter: the empty-plan sentence lives inside the plan
-      // body it composes, and the compact fake would hide it.
-      useRealSyncPlanFormatter: true,
-    });
+  it('apply no-op: keeps a version-skewed manifest byte-identical', async () => {
+    const project = await mkdtemp(join(tmpdir(), 'oat-sync-version-skew-'));
+    try {
+      const skills = join(project, '.agents', 'skills', 'skill-one');
+      const manifestPath = join(project, '.oat', 'sync', 'manifest.json');
+      await mkdir(skills, { recursive: true });
+      await writeFile(
+        join(skills, 'SKILL.md'),
+        '---\nname: skill-one\ndescription: A sync fixture.\n---\n',
+      );
+      await mkdir(join(project, '.claude'));
 
-    // The restamp is the *only* mutation on this path, so it is the exact case
-    // the advisory exists to protect: capture the warnings visible at the
-    // moment the restamp is dispatched, not merely by the end of the run.
-    let warningsWhenExecuted: string[] = [];
-    executeSyncPlan.mockImplementationOnce(async () => {
-      warningsWhenExecuted = [...capture.warn];
-      return { applied: 0, failed: 0, skipped: 0 };
-    });
+      const capture = createLoggerCapture();
+      const run = async (json = false): Promise<void> => {
+        const command = createSyncCommand({
+          buildCommandContext: () => ({
+            scope: 'project',
+            dryRun: false,
+            verbose: false,
+            json,
+            cwd: project,
+            home: project,
+            interactive: false,
+            logger: capture.logger,
+          }),
+          resolveScopeRoot: async () => project,
+        });
+        await runSyncCommand(command, {
+          globalArgs: ['--scope', 'project', ...(json ? ['--json'] : [])],
+        });
+      };
 
-    await runSyncCommand(command, {
-      globalArgs: ['--scope', 'project'],
-    });
+      await run();
+      const initial = await readFile(manifestPath, 'utf8');
+      const stale = initial.replace(
+        `"oatVersion": "${OAT_VERSION}"`,
+        '"oatVersion": "0.0.1"',
+      );
+      expect(stale).not.toBe(initial);
+      await writeFile(manifestPath, stale);
 
-    const expected = versionSkewWarning('0.0.1');
-    expect(warningsWhenExecuted).toContain(expected);
-    expect(capture.warn.filter((message) => message === expected)).toHaveLength(
-      1,
-    );
-    expect(executeSyncPlan).toHaveBeenCalledWith(
-      expect.objectContaining({ entries: [], removals: [] }),
-      staleManifest,
-      '/tmp/workspace/.oat/sync/manifest.json',
-    );
-    // The restamp *is* a mutation, so the run must not report that nothing was
-    // required. Exit code and the restamp itself are unchanged by the wording.
-    expect(capture.info).toContain(
-      '\nManifest version refreshed; no content changes required.',
-    );
-    // Joined rather than element-wise: the plan body logs a single multi-line
-    // string, so array membership is blind to a sentence embedded inside it.
-    // The heading survives; only the contradicting sentence is dropped.
-    expect(capture.info.join('\n')).toContain('Sync plan (applied)');
-    expect(capture.info.join('\n')).not.toContain('No changes required.');
-    expect(process.exitCode).toBe(0);
+      await run();
+
+      expect(await readFile(manifestPath, 'utf8')).toBe(stale);
+      expect(capture.warn).toContain(versionSkewWarning('0.0.1'));
+      expect(capture.info).toContain('\nNo changes required.');
+      expect(process.exitCode).toBe(0);
+
+      await run(true);
+
+      expect(await readFile(manifestPath, 'utf8')).toBe(stale);
+      expect(capture.jsonPayloads).toEqual([
+        expect.objectContaining({
+          dryRun: false,
+          summary: expect.objectContaining({ plannedOperations: 0 }),
+          versionSkew: [
+            {
+              scope: 'project',
+              producingVersion: '0.0.1',
+              invokingVersion: OAT_VERSION,
+            },
+          ],
+        }),
+      ]);
+      expect(process.exitCode).toBe(0);
+    } finally {
+      await rm(project, { recursive: true, force: true });
+    }
   });
 
-  it('apply: never calls a failed run restamp-only, even with zero planned operations', async () => {
+  it('apply: never describes a failed run as a no-op, even with zero planned operations', async () => {
     // A rejected collection counts as a failure but is not a planned operation
     // (`countPlannedOperations` admits only the mutating collection actions),
-    // so `plannedOperations === 0 && failed > 0` is reachable. Such a run is
-    // not restamp-only and must not be described as needing no content changes.
+    // so `plannedOperations === 0 && failed > 0` is reachable.
     const { capture, command } = createHarness({
       loadedManifests: [createManifest({ oatVersion: '0.0.1' })],
       plans: [createCollectionPlan('reject-collection')],
@@ -1663,7 +1663,6 @@ describe('createSyncCommand', () => {
     });
 
     const output = capture.info.join('\n');
-    expect(output).not.toContain('Manifest version refreshed');
     expect(capture.warn).toContain(versionSkewWarning('0.0.1'));
     // The run exits 1, so it must not also claim nothing was required.
     // Joined rather than element-wise: the plan body logs a single multi-line
@@ -1685,11 +1684,8 @@ describe('createSyncCommand', () => {
       globalArgs: ['--scope', 'project'],
     });
 
-    // The other side of the restamp-only contract: with no skew, the shared
-    // formatter's own sentence must still reach the operator.
     const output = capture.info.join('\n');
     expect(output).toContain('Sync plan (applied)\nNo changes required.');
-    expect(output).not.toContain('Manifest version refreshed');
   });
 
   it('apply: warns once about version skew before the sync plan executes', async () => {
@@ -1905,39 +1901,6 @@ describe('createSyncCommand', () => {
     expect(capture.info.join('\n')).not.toContain('No changes required.');
   });
 
-  it('couples the advisory and the manifest restamp for equal, older, and newer versions', async () => {
-    // `runSyncApply` derives `shouldRefreshManifestVersion` from the same
-    // diagnostic that drives the advisory. With an empty plan the restamp is
-    // the only thing that can call `executeSyncPlan`, so "advisory emitted" and
-    // "manifest restamped" must agree exactly for every version relationship.
-    const cases: Array<{ producingVersion: string; expectSkew: boolean }> = [
-      { producingVersion: OAT_VERSION, expectSkew: false },
-      { producingVersion: '0.0.1', expectSkew: true },
-      { producingVersion: '999.0.0', expectSkew: true },
-    ];
-
-    for (const { producingVersion, expectSkew } of cases) {
-      const { capture, command, executeSyncPlan } = createHarness({
-        loadedManifests: [createManifest({ oatVersion: producingVersion })],
-        plans: [createEmptyPlan('project')],
-        executeResults: [{ applied: 0, failed: 0, skipped: 0 }],
-      });
-
-      await runSyncCommand(command, {
-        globalArgs: ['--scope', 'project'],
-      });
-
-      const warned = capture.warn.includes(
-        versionSkewWarning(producingVersion),
-      );
-      const restamped = executeSyncPlan.mock.calls.length > 0;
-
-      expect(warned).toBe(expectSkew);
-      expect(restamped).toBe(expectSkew);
-      expect(warned).toBe(restamped);
-    }
-  });
-
   it('--scope all: attributes one warning to each skewed scope only', async () => {
     const { capture, command } = createHarness({
       loadedManifests: [
@@ -2036,13 +1999,9 @@ describe('createSyncCommand', () => {
     expect(process.exitCode).toBe(1);
   });
 
-  it('--scope all: a failed run with zero planned operations reads as failed, not restamp-only or no-op', async () => {
-    // Both scopes are skewed and neither plans an operation, but a rejected
-    // collection in the project scope fails the run. The run must read as
-    // failed: no restamp-only or no-op claim in any scope body or the trailing
-    // message. `runSyncApply` no longer carries a `failed === 0` conjunct in
-    // `restampOnly`; after the `runFailed` body strip no output could depend
-    // on it (p02 review L1), so this test pins the observable outcome.
+  it('--scope all: reports failure with skew and zero planned operations', async () => {
+    // A rejected project collection fails the run even though neither scope
+    // planned an operation. The empty user scope must not claim a no-op.
     const { capture, command } = createHarness({
       loadedManifests: [
         createManifest({ oatVersion: '0.0.1' }),
@@ -2065,7 +2024,6 @@ describe('createSyncCommand', () => {
 
     const output = capture.info.join('\n');
     expect(output).toContain('Scope: user');
-    expect(output).not.toContain('Manifest version refreshed');
     expect(output).not.toContain('No changes required.');
     expect(capture.warn).toContain('\nSync completed with partial failures.');
     expect(process.exitCode).toBe(1);

@@ -31,6 +31,7 @@ import {
 } from '@engine/index';
 import { CliError } from '@errors/index';
 import {
+  loadManifest as loadManifestFromDisk,
   saveManifest as saveManifestToDisk,
   type Manifest,
   type ManifestEntry,
@@ -75,7 +76,7 @@ interface TestHarnessOptions {
   useDiskCodexExtension?: boolean;
   useDiskBundledCodexAgents?: boolean;
   /**
-   * Swap the `saveManifest` and `applyNativeSkillDisposition` stubs for the
+   * Swap the manifest I/O and `applyNativeSkillDisposition` stubs for the
    * production implementations so a case can assert on the manifest file the
    * command actually wrote instead of on a spy's arguments. Requires a real
    * `mkdtemp` `cwd`: `packages/cli/AGENTS.md` reserves the fake `/tmp/workspace`
@@ -521,9 +522,11 @@ function createHarness(options: TestHarnessOptions = {}): {
         ? (options.home ?? '/tmp/home')
         : (options.cwd ?? '/tmp/workspace');
     }),
-    loadManifest: vi.fn(async () =>
-      createManifest(manifestEntries, options.manifestOatVersion),
-    ),
+    loadManifest: options.useDiskManifestPersistence
+      ? loadManifestFromDisk
+      : vi.fn(async () =>
+          createManifest(manifestEntries, options.manifestOatVersion),
+        ),
     loadSyncConfig: vi.fn(async () => syncConfig),
     resolveUserSyncConfig: vi.fn(async () => userSyncConfig),
     saveManifest,
@@ -1188,7 +1191,7 @@ describe('createStatusCommand', () => {
       expect(saveManifest).toHaveBeenCalledTimes(1);
     });
 
-    it('persists the native-skill adoption outcome to the manifest on disk', async () => {
+    it('keeps a version-skewed manifest byte-identical after native-skill adoption', async () => {
       const project = await mkdtemp(join(tmpdir(), 'oat-status-native-adopt-'));
 
       try {
@@ -1211,14 +1214,20 @@ describe('createStatusCommand', () => {
           isFile: true,
         });
 
-        const { command, saveManifest } = createHarness({
+        const manifestPath = join(project, '.oat', 'sync', 'manifest.json');
+        const manifestBytes = `${JSON.stringify(
+          createManifest([unrelatedEntry], '0.0.1'),
+          null,
+          2,
+        )}\n`;
+        await writeFile(manifestPath, manifestBytes);
+
+        const { capture, command } = createHarness({
           adapters: [createCursorAdapter()],
           interactive: true,
-          manifestEntries: [{ ...unrelatedEntry }],
           driftReports: [],
           canonicalEntries: [],
           cwd: project,
-          manifestOatVersion: '0.0.1',
           useDiskManifestPersistence: true,
           strayReports: [
             {
@@ -1233,41 +1242,8 @@ describe('createStatusCommand', () => {
 
         await runStatusCommand(command, ['--scope', 'project']);
 
-        expect(saveManifest).toHaveBeenCalledTimes(1);
-
-        // Read the file the command wrote. Nothing mocks the writer this case
-        // asserts about: both `saveManifest` and `applyNativeSkillDisposition`
-        // are the production implementations here.
-        const persisted = JSON.parse(
-          await readFile(
-            join(project, '.oat', 'sync', 'manifest.json'),
-            'utf8',
-          ),
-        ) as Manifest;
-
-        // The restamp actually happened on disk, not just in the advisory.
-        expect(persisted.oatVersion).toBe(OAT_VERSION);
-        expect(persisted.oatVersion).not.toBe('0.0.1');
-        // `saveManifest` restamps `oatVersion` and carries `lastUpdated`
-        // through from the in-memory manifest, so this pins presence and shape
-        // rather than a refresh the writer does not perform.
-        expect(persisted.lastUpdated).toEqual(expect.any(String));
-        expect(Number.isNaN(Date.parse(persisted.lastUpdated))).toBe(false);
-
-        // The unrelated row survived the write with identical fields.
-        expect(persisted.entries).toEqual([unrelatedEntry]);
-        // And no row was added for the adopted skill. Adopting a natively read
-        // projection is manifest-neutral by contract
-        // (`adopt-stray.ts:140-142`, owned by `adopt-stray.test.ts`'s "moves a
-        // native-read Cursor skill without recreating a provider view or
-        // manifest row"). BL-260906 assumed the opposite -- that an entry was
-        // written and then dropped -- so this assertion is the one that would
-        // go red if that ever became true.
-        expect(
-          persisted.entries.filter((entry) =>
-            entry.canonicalPath.includes('adopt-me'),
-          ),
-        ).toEqual([]);
+        expect(await readFile(manifestPath, 'utf8')).toBe(manifestBytes);
+        expect(capture.warn).not.toContain(restampWarning('0.0.1'));
 
         // The adoption itself really moved the directory.
         await expect(

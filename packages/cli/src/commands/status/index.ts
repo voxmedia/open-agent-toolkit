@@ -96,6 +96,7 @@ import type { Manifest } from '@manifest/index';
 import {
   detectManifestVersionRestamp,
   formatManifestVersionRestampWarning,
+  isManifestVersionOnlyWrite,
   loadManifest,
   type ManifestVersionRestamp,
   saveManifest,
@@ -1544,16 +1545,15 @@ async function runStatusCommand(
           }
         }
 
-        if (manifestChanged) {
-          // Placed after the collection-migration block and immediately before
-          // the only status-owned save. A migration that adopted nothing never
-          // reaches here, so it never claims a restamp it did not perform.
-          // Aborting *after* an adoption succeeded does reach here, and should:
-          // the adopt already moved the directory, so a migration did complete
-          // and the manifest is persisted and restamped for it. For a native
-          // adopt that write adds no row -- it is the `oatVersion` restamp
-          // alone (`adopt-stray.ts:140-142`). `migrationAborted` suppresses the
-          // remaining prompts, not the persistence of work already done.
+        // Persist completed migrations even if later prompts were aborted.
+        // Native adoption can move a skill without changing manifest entries.
+        if (
+          manifestChanged &&
+          !(await isManifestVersionOnlyWrite(
+            scopeCollection.manifestPath,
+            scopeCollection.manifest,
+          ))
+        ) {
           if (scopeCollection.versionRestamp && !context.json) {
             context.logger.warn(
               formatManifestVersionRestampWarning(

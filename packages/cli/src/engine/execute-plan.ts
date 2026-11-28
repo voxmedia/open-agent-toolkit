@@ -13,7 +13,10 @@ import {
   writeFileNoClobber,
 } from '@fs/io';
 import { computeContentHash, computeStringHash } from '@manifest/hash';
-import { saveManifest as persistManifest } from '@manifest/manager';
+import {
+  isManifestVersionOnlyWrite,
+  saveManifest as persistManifest,
+} from '@manifest/manager';
 import type {
   Manifest,
   ManifestEntry,
@@ -1015,10 +1018,10 @@ export async function executeSyncPlan(
   );
   const successfulNoOperationApply =
     operations.length === 0 && !collectionTransaction.attempted;
-  if (entryApplySucceeded || successfulNoOperationApply) {
-    // Sync-covered save site: see the collection save above. Sync owns the
-    // advisory because only the command layer knows the scope, the output
-    // ordering, and whether the run is in JSON mode.
+  if (
+    (entryApplySucceeded || successfulNoOperationApply) &&
+    !(await isManifestVersionOnlyWrite(manifestPath, nextManifest))
+  ) {
     await saveManifest(manifestPath, nextManifest);
   }
   const collectionApplied = collectionTransaction.results.filter(
