@@ -33,13 +33,11 @@ is the compact execution guide. Shipped and closed history lives in
   - **BL-261002-fix-oat-config-describe-gaps: Fix oat config describe gaps and make config unset reach the layer that holds the key**, after both.
   - **BL-260726-validate-cursor-pin-effort: Validate Cursor pin effort rungs at sync time**, independent.
 - **Small adopter-facing fixes (single-lane PRs, any time):**
-  - **BL-261102-quote-the-oat-project-pause: Quote the oat project pause reason so YAML parses it intact**
   - **BL-261102-let-pr-skills-fall-back: Let PR skills fall back to origin/HEAD when git.defaultBranch is unset**
   - **BL-261002-provide-a-complete-oat: Fix oat tools remove --all at project scope and drop stale requiredBy entries**
   - **BL-260927-give-gate-receipts-portable: Ship the gate-receipts ignore rule from oat init and make gate receipt paths repository-relative**
   - **BL-261002-decide-first-run-defaults: Decide first-run defaults for project scope without origin and non-interactive pack install**: decided to fall back to local scope and install core only.
   - **BL-261030-decide-whether-a-no-op-sync: Decide whether a no-op sync should restamp the manifest oatVersion**: decided no restamp.
-- **In review:** the pntr slice of **BL-261024-roll-out-the-shipped-oat-docs: Roll out the shipped OAT docs front door and approval policy to consumer repositories** (voxmedia/pntr#87), and **BL-261002-publish-an-owner-statement: Publish an owner statement on project stability, support, and non-goals** (docs PR; the operator still has to confirm the non-goals).
 
 ## Next (Planned)
 
@@ -72,13 +70,11 @@ is the compact execution guide. Shipped and closed history lives in
   - **BL-260927-derive-current-lifecycle-state: Derive current lifecycle state from one authority for review, phase, and publication status**. Now includes reconciling state on driver takeover. The goal ships only its one-row-per-event slice.
   - **BL-260711-add-activity-aware-gate: Add activity-aware gate timeouts**, narrowed to the idle-kill core.
   - **BL-260818-distinguish-operator-directed: Design the budget-exhausted decision point for reviews and gates**.
-- **Fill-in sweep (single-lane PRs whenever a lane is idle):** contract-test and CI hygiene; goal and brief polish, including **BL-261011-re-project-oat-pr-status-from: Re-project oat_pr_status from goal delivery observations at terminal closeout**; lifecycle follow-ups **BL-261102-provide-a-supported-closeout: Provide a supported closeout path for legacy-shaped projects** (now also covering the legacy-journal converter idea), **BL-261102-align-oat-project-complete: Align oat-project-complete recap skip guidance with the terminal-outcome guard** and **BL-260927-detect-unfilled-placeholders: Detect unfilled placeholders and frontmatter-body drift at PR-final and completion**; provider-folder sync messaging from **BL-261002-decide-whether-an-existing: Decide whether an existing provider folder should activate sync without opt-in** (decided: keep auto-detection, improve the message and docs).
+- **Fill-in sweep (single-lane PRs whenever a lane is idle):** contract-test and CI hygiene; goal and brief polish; lifecycle follow-ups **BL-261102-align-oat-project-complete: Align oat-project-complete recap skip guidance with the terminal-outcome guard** and **BL-260927-detect-unfilled-placeholders: Detect unfilled placeholders and frontmatter-body drift at PR-final and completion**; provider-folder sync messaging from **BL-261002-decide-whether-an-existing: Decide whether an existing provider folder should activate sync without opt-in** (decided: keep auto-detection, improve the message and docs).
 
 ## Deferred / Parked
 
 - **`oat-plugin` project**: paused 2026-10-31; the native-plugin approach is not worth pursuing now.
-- **BL-260718-add-oat-wave-lifecycle-cli: Add oat wave lifecycle CLI command family** and **BL-260718-document-execution-program: Document execution-program artifact as stable OAT contract**: trigger-gated on a second consumer.
-- **BL-261002-decide-a-supported-permission: Decide a supported permission setup for unattended cross-runtime review**: low priority. Reproduce the stall first, then document a tested allowlist.
 - Closed on 2026-11-02 and refile-on-recurrence: ReviewPlan (BL-260729-implement-reviewplan-first, PR #190 closed and the `review-plan-workflow` project archived), the root-owned dispatch broker, provider directory symlinks, same-target gate execution, recon across analysis workflows, durable-reference reads, Claude runtime lineage, the retro rename, the Explainer Kit evaluation, and the digest-bridge sunset. See [backlog/completed.md](backlog/completed.md) for each reason.
 
 ## Sequencing (2026-11-02)

@@ -1,7 +1,6 @@
 ---
 id: BL-260904-make-quick-the-default-oat
-title: Make quick the default OAT workflow mode and spec-driven the explicit
-  larger mode
+title: Make quick the default and turn oat-project-new into a workflow router
 status: open
 priority: medium
 scope: feature
@@ -13,7 +12,7 @@ labels:
   - docs
 assignee: null
 created: 2026-09-04T20:35:55.819Z
-updated: 2026-11-02T00:00:00.000Z
+updated: 2026-11-28T23:08:16.307Z
 associated_issues: []
 external_plans: []
 ---
@@ -28,14 +27,25 @@ operator decision on which mode, if any, should be the default now that brief
 and goal exist; the criteria below assume quick and must be revisited if that
 decision differs.
 
+2026-11-28 review. The owner widened the scope: `oat-project-new` becomes a router, a new `oat-project-spec-driven` skill takes over its current job, and the entry skills become model-invocable. A configuration key for a personal default mode was considered and dropped the same day.
+
+Planned in the freestyle project backlog-burndown, lane P3, with BL-260906-re-evaluate-universal-plan and BL-261003-reconcile-oat-tracking-commit.
+
 ## Acceptance Criteria
 
-- `oat project new <slug>` with no `--mode` flag scaffolds a quick-mode project, and `--mode` is documented as required only to select another mode (`lite`, `brief`, `goal`, `spec-driven` or `import`).
-- The Feature Planning Triage section in `AGENTS.md` and the docs app present the mode ladder with quick as the default alongside lite, brief, goal and spec-driven, with the recommendation heuristic updated to match.
-- Every canonical skill under `.agents/skills` that names `quick` or `spec-driven` reflects the new default, with a frontmatter version bump per changed skill, and provider views are refreshed via `oat sync --scope all`.
-- Existing `state.md` files with `oat_workflow_mode: quick` or `spec-driven` continue to load without migration errors; any renamed value has a documented migration path exercised by a test.
-- Templates, scaffold fixtures, and CLI tests assert the new default; `pnpm check`, `pnpm type-check`, `pnpm test`, `pnpm build`, `pnpm run check:skill-bumps`, and `pnpm release:validate` pass.
-- The lockstep public package versions are bumped together in the same PR, since bundled skills, templates, and docs are shipped CLI functionality.
+- `oat project new <name>` with no `--mode` scaffolds a quick project (both the command default and the scaffold fallback). Explicit modes are unchanged, and mode ids are not renamed.
+- An omitted flag on an existing project reuses its recorded mode.
+- A newly created project's state records the requested mode; creation fails with a clear message when the rendered state does not (a stale template override).
+- A freshly scaffolded quick project's first recommended step is `oat-project-quick-start`, not `oat-project-discover`.
+- `oat-project-new` is a router: it presents every workflow option with the recommendation heuristic, preselects quick, always asks the user to choose, and hands off to the chosen entry skill. With no response channel it uses quick and says so.
+- A new `oat-project-spec-driven` skill carries the spec-driven start that `oat-project-new` performs today.
+- The entry skills the router hands to (`oat-project-quick-start`, `oat-project-lite`, `oat-project-brief`, `oat-project-freestyle`, `oat-project-import-plan`, `oat-project-spec-driven`) are model-invocable behind a Model Invocation Gate. `oat-project-goal` already is.
+- The router is the copy of the options and heuristic that adopters receive; this repository's `AGENTS.md` points to it instead of keeping a second copy.
+- The workflow-mode change inventory is listed in the PR, and only copy that misstates the creation default or file set is edited (for example `apps/oat-docs/docs/reference/what-oat-writes.md`).
+
+## Out of Scope
+
+2026-11-28 review. A default-mode configuration key and model invocation for project skills that are not entry skills are out of scope.
 
 ## Operator decision (2026-11-02 triage)
 

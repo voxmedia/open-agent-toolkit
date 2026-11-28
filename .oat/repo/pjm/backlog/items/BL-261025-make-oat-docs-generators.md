@@ -1,16 +1,16 @@
 ---
 id: BL-261025-make-oat-docs-generators
-title: Make OAT docs generators and writers predictable
+title: Add a stale-index check to oat docs generate-index
 status: open
 priority: medium
 scope: feature
-scope_estimate: L
+scope_estimate: S
 labels:
   - docs
   - consumer-rollout
 assignee: null
 created: 2026-10-25T13:57:30.123Z
-updated: 2026-10-25T13:57:30.123Z
+updated: 2026-11-28T23:08:16.307Z
 associated_issues:
   - type: github
     ref: https://github.com/voxmedia/open-agent-toolkit/issues/367
@@ -108,43 +108,11 @@ OAT command.
   documents only `decision` as repository-relative. Adopters cannot tell which
   base to use.
 
+On 2026-11-28, the owner narrowed this item to `oat docs generate-index --check` and dropped the other six groups.
+
+Planned in the freestyle project backlog-burndown, lane C5, with BL-261025-close-docs-skill-workflow-gaps.
+
 ## Acceptance Criteria
 
-None of the seven sources was high priority. Each group names its source
-priority.
-
-generate-index check or stdout mode (medium):
-
-- [ ] `oat docs generate-index` offers a mode that compares the would-be output with the existing file and writes nothing, exiting 1 and naming the output when it is stale (or prints the manifest to stdout for external comparison).
-- [ ] The repository gate and docs (`AGENTS.md` step 9, docs-tooling commands page) use the new mode where it replaces regenerate-and-diff.
-- [ ] oat-docs-analyze can check manifest freshness without writing.
-- [ ] The comparison uses links relative to the configured output path, so it works without writing to that path.
-
-generate-index counts, header and drift guidance (low):
-
-- [ ] The success message counts page links (or names both counts).
-- [ ] Header wording is accurate for existing apps and does not depend on config discovery.
-- [ ] oat-docs-analyze describes the full 0.3.32 manifest change set so it is not reported as drift.
-
-Formatter-stable writes (medium):
-
-- [ ] Commands that rewrite tracked files either preserve untouched bytes (minimal diff) or emit the formatter's canonical shape.
-- [ ] Tests cover a config set, a nav sync and a decision index regeneration followed by a formatter check.
-
-Nav sync link-form `pagesIndex` (medium):
-
-- [ ] A built or loader-level fixture confirms the duplicate row.
-- [ ] Nav sync omits `"index"` when a link-form `pagesIndex` points at the folder's own URL (and keeps current behavior for path-form values), with `--check` freshness consistent.
-- [ ] oat-docs-analyze's expected-output description (Step 6, nav-sync `meta.json`) covers the link-form `pagesIndex` case.
-
-Nav sync link items under a base path (low):
-
-- [ ] A built fixture under a base path confirms whether link items resolve; if not, nav sync emits base-path-safe items or the docs state the limitation.
-
-`oat config get documentation` (low):
-
-- [ ] `oat config get documentation` returns the resolved documentation block (read-only aggregate view, like other aggregate keys), documented in the CLI reference.
-
-Track path base (low):
-
-- [ ] The configuration reference states that track paths are content-root-relative (matching preset scaffolds), and validation rejects values that do not resolve under the content root.
+- `oat docs generate-index --check` exits non-zero when the generated index is stale.
+- The check mode is documented and covered by a test.

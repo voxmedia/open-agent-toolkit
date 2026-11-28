@@ -4,7 +4,7 @@ title: Re-evaluate universal plan proof strategy and test-first guidance
 status: open
 priority: high
 scope: feature
-scope_estimate: L
+scope_estimate: M
 labels:
   - planning
   - testing
@@ -12,7 +12,7 @@ labels:
   - guidance
 assignee: null
 created: 2026-09-06T13:28:16.084Z
-updated: 2026-11-02T00:00:00.000Z
+updated: 2026-11-28T23:08:16.307Z
 associated_issues: []
 external_plans: []
 ---
@@ -27,32 +27,16 @@ declare a proof strategy proportionate to its risk. Remaining: every other
 mode and shared contract; `oat-project-implement/SKILL.md:104` and `:243`
 still say "TDD discipline".
 
+Planned in the freestyle project backlog-burndown, lane P3, with BL-260904-make-quick-the-default-oat and BL-261003-reconcile-oat-tracking-commit.
+
 ## Acceptance Criteria
 
-- Inventory every plan template, planning skill, implementer contract, reviewer
-  contract, documentation surface, and contract test that prescribes
-  RED/GREEN/refactor or automated testing.
-- Re-evaluate `DR-260714-flexible-plan-task-bodies` and record the resulting
-  universal decision, extending or superseding the Lite-only
-  `DR-260906-use-proportionate-proof`. Define objective, risk-proportionate
-  proof as the invariant instead of naming one development sequence as the
-  default for all work.
-- Define selection guidance for test-first development,
-  characterization-first work, implementation followed by focused regression,
-  static or build checks, and manual or computer-use visual proof. Require a
-  concise rationale when an automated test would not add useful confidence.
-- Preserve stronger evidence requirements for bug reproduction, user-interface
-  visual proof, and security, provenance, approval, receipt, publication, or
-  other assurance-sensitive contracts, including negative and valid controls
-  where those controls are load-bearing.
-- Align every supported workflow mode and shared agent contract with the new
-  policy. Add focused contract checks that reject both unconditional test-first
-  wording and proof-free task guidance without introducing a new fixture or
-  harness framework solely for this policy.
-- Validate the guidance against representative documentation, configuration,
-  refactor, user-interface, bug-fix, and assurance-sensitive tasks. Document
-  why each example's proof strategy is proportionate and confirm that no
-  example requires ceremonial tests.
+- One decision record states how DR-260714 and DR-260906 compose: proportionate proof is the default in every mode; bug reproduction, UI observation and assurance negative controls stay.
+- Lite's five-strategy rule is stated once in `oat-project-plan-writing` and the plan template. Each task states its strategy and reason in the existing verification or exit-evidence field; no new fields.
+- Unconditional test-first wording is removed from the plan, import-plan and implement skills and the reviewer role, and the contract tests assert the new wording.
+- Two worked examples (a prose-only change and a behavior change with a fail-capable test); the other four categories get a one-line mapping to the shared rule.
+- The search that found each prescription is listed in the PR; no maintained inventory.
+- Freestyle is named as owner-defined; nothing is added to `shape.md`.
 
 ## Operator decision (2026-11-02 triage)
 

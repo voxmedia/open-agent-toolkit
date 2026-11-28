@@ -480,19 +480,20 @@
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------ | ------ | -------- | ------- | -------- |
 | BL-260711-add-activity-aware-gate        | Add activity-aware gate timeouts                                                                 | open   | high     | feature | M        |
 | BL-261002-add-an-explicit-plan-approval  | Add an explicit plan-approval step to quick and spec-driven projects                             | open   | high     | feature | M        |
-| BL-261025-close-docs-skill-workflow-gaps | Close docs skill workflow gaps found in the consumer rollout                                     | open   | high     | feature | L        |
+| BL-261025-close-docs-skill-workflow-gaps | Close docs skill workflow gaps found in the consumer rollout                                     | open   | high     | feature | M        |
 | BL-261103-codex-gate-target-loses        | Codex gate target loses the branch-local route receipt                                           | open   | high     | task    | S        |
 | BL-260820-emit-source-qualified          | Emit source-qualified provenance envelopes for review and gate receipts                          | open   | high     | feature | M        |
 | BL-261002-enforce-remote-planning        | Enforce remote planning approval caps, storage scope, and binding locations                      | open   | high     | task    | M        |
 | BL-261002-gitignore-project-review       | Gitignore project review artifacts instead of committing them                                    | open   | high     | task    | M        |
 | BL-260906-harden-dispatch-launch         | Harden dispatch launch baselines and terminal reconciliation                                     | open   | high     | feature | M        |
-| BL-260906-re-evaluate-universal-plan     | Re-evaluate universal plan proof strategy and test-first guidance                                | open   | high     | feature | L        |
+| BL-260906-re-evaluate-universal-plan     | Re-evaluate universal plan proof strategy and test-first guidance                                | open   | high     | feature | M        |
 | BL-260820-track-pr-closeout-evidence     | Track PR-closeout evidence freshness against the current head                                    | open   | high     | feature | L        |
 | BL-261002-warn-when-the-default-branch   | Warn when the default branch has changed planned paths since the branch base                     | open   | high     | feature | M        |
+| BL-261025-make-oat-docs-generators       | Add a stale-index check to oat docs generate-index                                               | open   | medium   | feature | S        |
 | BL-260902-append-only-lifecycle-history  | Append-only lifecycle history after completion                                                   | open   | medium   | feature | M        |
 | BL-261002-commit-a-headless-rendered     | Commit a headless rendered-site QA tour for the docs app                                         | open   | medium   | task    | M        |
 | BL-261002-decide-first-run-defaults      | Decide first-run defaults for project scope without origin and non-interactive pack install      | open   | medium   | idea    | M        |
-| BL-261002-decide-whether-an-existing     | Decide whether an existing provider folder should activate sync without opt-in                   | open   | medium   | idea    | S        |
+| BL-261002-decide-whether-an-existing     | Decide whether an existing provider folder should activate sync without opt-in                   | open   | medium   | idea    | XS       |
 | BL-260927-derive-current-lifecycle-state | Derive current lifecycle state from one authority for review, phase, and publication status      | open   | medium   | feature | L        |
 | BL-260818-distinguish-operator-directed  | Design the budget-exhausted decision point for reviews and gates review-cycle cap                | open   | medium   | task    | L        |
 | BL-260927-detect-unfilled-placeholders   | Detect unfilled placeholders and frontmatter-body drift at PR-final and completion               | open   | medium   | task    | S        |
@@ -503,9 +504,8 @@
 | BL-261002-fix-project-planning-skill     | Fix project planning skill handoffs and inputs across discover, spec, promote, split, and plan   | open   | medium   | task    | M        |
 | BL-260706-front-load-recurring-gate      | Front-load recurring gate-finding classes into implementer briefs                                | open   | medium   | feature | M        |
 | BL-261002-offer-a-strict-gate-reviewer   | Keep failed planning gates blocking and align gate wording and decision records                  | open   | medium   | feature | S        |
-| BL-261025-make-oat-docs-generators       | Make OAT docs generators and writers predictable                                                 | open   | medium   | feature | L        |
 | BL-261002-make-explainer-kit-accept-or   | Make explainer-kit accept or reject source-code inputs explicitly                                | open   | medium   | task    | S        |
-| BL-260904-make-quick-the-default-oat     | Make quick the default OAT workflow mode and spec-driven the explicit larger mode                | open   | medium   | feature | L        |
+| BL-260904-make-quick-the-default-oat     | Make quick the default and turn oat-project-new into a workflow router                           | open   | medium   | feature | L        |
 | BL-261002-make-the-copy-sync-strategy    | Make the copy sync strategy checkout-independent and settable from the CLI                       | open   | medium   | task    | M        |
 | BL-260830-make-documentation-aware       | Make the knowledge index optional by default for discovery and planning                          | open   | medium   | feature | M        |
 | BL-261003-persist-separate-review        | Persist separate review artifacts and validate plain-file ledger references                      | open   | medium   | bug     | M        |
@@ -523,18 +523,19 @@
 | BL-260907-type-check-cli-test-files      | Type-check CLI test files with a test-scoped tsconfig gate                                       | open   | medium   | task    | M        |
 | BL-260726-validate-cursor-pin-effort     | Validate Cursor pin effort rungs at sync time                                                    | open   | medium   | task    | S        |
 | BL-261011-validate-skill-bumps-against   | Validate skill bumps against a stacked PR's base branch, not only origin/main                    | open   | medium   | task    | S        |
-| BL-261012-oat-wave-execute-writes-into   | oat-wave-execute writes into the roll-up-owned Workflow Observations section                     | open   | medium   | task    | S        |
-| BL-261102-align-oat-project-complete     | Align oat-project-complete recap skip guidance with the terminal-outcome guard                   | open   | low      | task    | XS       |
+| BL-261012-oat-wave-execute-writes-into   | oat-wave-execute writes into the roll-up-owned Workflow Observations section                     | open   | medium   | task    | XS       |
+| BL-261102-align-oat-project-complete     | Align oat-project-complete recap skip guidance with the terminal-outcome guard                   | open   | low      | task    | S        |
 | BL-261012-archive-metadata-reads-map     | Archive metadata reads map EACCES to a missing file                                              | open   | low      | task    | XS       |
+| BL-261128-close-the-remaining-docs-skill | Close the remaining docs skill workflow gaps from the rollout                                    | open   | low      | feature |          |
 | BL-260908-date-decision-record-ids       | Date decision-record IDs in local time or document UTC                                           | open   | low      | task    | XS       |
 | BL-261120-evaluate-project-links         | Evaluate project links for goal and milestone modes                                              | open   | low      | task    | S        |
-| BL-261002-fix-brainstorm-and-pjm         | Fix brainstorm and PJM template contract gaps for lite mode and archive-dated                    | open   | low      | task    | S        |
+| BL-261002-fix-brainstorm-and-pjm         | Fix brainstorm and PJM template contract gaps for lite mode and archive-dated                    | open   | low      | task    | XS       |
 | BL-260906-give-project-state-frontmatter | Give PROJECT_STATE_FRONTMATTER_FIELDS a production consumer or delete it                         | open   | low      | task    | S        |
 | BL-261102-let-pr-skills-fall-back        | Let PR skills fall back to origin/HEAD when git.defaultBranch is unset                           | open   | low      | task    | S        |
 | BL-261030-decide-whether-a-no-op-sync    | Preserve the last content-writing CLI version on no-op sync                                      | open   | low      | task    | S        |
 | BL-260909-re-source-the-surviving-codex  | Re-source the surviving Codex provider claims and repair the dead provider-reference URLs        | open   | low      | task    | S        |
-| BL-261011-route-a-standalone-out         | Route a standalone Out of Scope brief section into discovery on promotion                        | open   | low      | task    | S        |
-| BL-261012-wrap-up-pr-cross-reference     | Wrap-up PR cross-reference without a pr/ directory                                               | open   | low      | task    | S        |
+| BL-261011-route-a-standalone-out         | Route a standalone Out of Scope brief section into discovery on promotion                        | open   | low      | task    | XS       |
+| BL-261012-wrap-up-pr-cross-reference     | Wrap-up PR cross-reference without a pr/ directory                                               | open   | low      | task    | XS       |
 
 <!-- END OAT BACKLOG-INDEX -->
 

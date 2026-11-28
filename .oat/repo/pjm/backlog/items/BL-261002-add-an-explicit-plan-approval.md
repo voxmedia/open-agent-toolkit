@@ -13,7 +13,7 @@ labels:
   - docs-overhaul-followup
 assignee: null
 created: 2026-10-02T18:40:57.426Z
-updated: 2026-10-31T21:08:00Z
+updated: 2026-11-28T23:08:16Z
 associated_issues: []
 external_plans: []
 ---
@@ -48,19 +48,19 @@ when this item was filed) and
 
 Source: product defect list `.oat/projects/shared/docs-improvement-overhaul/references/product-defects-found.md` (docs-improvement-overhaul project, 2026-10-02), entry C1.
 
+2026-11-28 review. Approval reuses the dated approval line the brief and goal skills already write. No new state field is needed.
+
+Planned in the freestyle project backlog-burndown, lane P2, with BL-260830-make-documentation-aware and BL-261002-fix-project-planning-skill.
+
 ## Acceptance Criteria
 
-- Quick and spec-driven planning end with an explicit human plan approval
-  (or a configurable checkpoint whose default is on), recorded in `state.md`
-  with who/when and the approved plan revision.
-- `oat-project-implement` and the quick-start resume path refuse to start
-  implementation on an unapproved plan, naming the approval step; an explicit
-  opt-out (config or flag) is available for unattended runs and is recorded.
-- Re-running `/oat-project-quick-start` on a ready but unapproved plan asks
-  for approval rather than starting implementation.
-- Router, progress and next tables route an unapproved ready plan to the
-  approval step; tests cover both modes and fail when the gate is removed.
-- Changed skills get `metadata.version` bumps, and the "no plan approval"
-  rows in `apps/oat-docs/docs/workflows/approvals-and-automation.md` (the
-  Quick and Spec-driven table rows at `:24-25`, and the notes at `:35` and
-  `:151`) are updated once it ships.
+- After artifact review, `oat-project-quick-start` and `oat-project-plan` ask the user to approve or revise, write a dated approval line naming the actor and the reviewed plan commit, and only then mark the plan complete and ready.
+- Both skills resume a reviewed but unapproved plan at the approval prompt, without repeating pre-review work.
+- `oat-project-implement`'s start guard requires the approval line. A ready plan with no line is sent to the approval prompt; this is also how projects that were ready before this change qualify (one prompt, no migration).
+- An unattended run records an autonomous actor on the line.
+- Proof: a ready, review-passed, unapproved plan (admitted today) is refused, and an approved control is admitted, in quick and spec-driven modes.
+- Docs describe the approval step.
+
+## Out of Scope
+
+2026-11-28 review. A new `state.md` key, parser or control-plane router changes, and opt-out configuration are out of scope.
