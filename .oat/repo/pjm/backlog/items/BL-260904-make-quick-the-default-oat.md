@@ -27,7 +27,7 @@ operator decision on which mode, if any, should be the default now that brief
 and goal exist; the criteria below assume quick and must be revisited if that
 decision differs.
 
-2026-11-28 review. owner widened the scope on 2026-11-28. A configuration key for a personal default mode was considered and dropped the same day.
+2026-11-28 review. The owner widened the scope: `oat-project-new` becomes a router, a new `oat-project-spec-driven` skill takes over its current job, and the entry skills become model-invocable. A configuration key for a personal default mode was considered and dropped the same day.
 
 Planned in the freestyle project backlog-burndown, lane P3, with BL-260906-re-evaluate-universal-plan and BL-261003-reconcile-oat-tracking-commit.
 
