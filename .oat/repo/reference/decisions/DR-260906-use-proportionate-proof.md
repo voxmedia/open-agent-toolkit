@@ -16,6 +16,9 @@ Mandatory test-first wording can cause agents to build low-value fixtures and ha
 
 Require each Lite task to declare a proof strategy proportionate to its observable risk. Behavioral changes need fail-capable evidence, while static, build, documentation, or visual proof may be used when appropriate.
 
+[DR-261129](./DR-261129-proportionate-proof-in-every.md) extends this
+policy to all managed workflows. Lite retains its strategy block.
+
 ## Consequences
 
 Review judges whether evidence matches the declared risk instead of grading on test presence. Bugs and assurance-sensitive contracts retain stronger negative controls, and unavailable required manual or visual proof remains a stop boundary.

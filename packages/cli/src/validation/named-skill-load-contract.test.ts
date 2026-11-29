@@ -938,6 +938,16 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
   // ---------------------------------------------------------------------- lite
   {
     file: '.agents/skills/oat-project-lite/SKILL.md',
+    anchor: 'Step 3: Author the Single-Phase Plan',
+    match: 'Load `oat-project-plan-writing/SKILL.md` before writing the plan',
+    classification: 'load-required',
+    skills: ['oat-project-plan-writing'],
+    requires: [
+      'Load `oat-project-plan-writing/SKILL.md` before writing the plan',
+    ],
+  },
+  {
+    file: '.agents/skills/oat-project-lite/SKILL.md',
     anchor: 'Step 5: Resolve Dispatch Ceiling',
     match: 'Managed Dispatch Readiness and Review Contract',
     classification: 'load-required',
@@ -1110,6 +1120,16 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
     skills: ['oat-project-implement'],
     reason:
       'Success-criteria checklist describing the terminal handoff; Step 7 owns the execution boundary.',
+  },
+  {
+    file: '.agents/skills/oat-project-brief/references/brief-contract.md',
+    anchor: '2. Phase grammar',
+    match: 'apply the proportionate proof rule in',
+    classification: 'load-required',
+    skills: ['oat-project-plan-writing'],
+    requires: [
+      '`oat-project-plan-writing/SKILL.md`, which you must load before writing the phase',
+    ],
   },
   {
     file: '.agents/skills/oat-project-brief/references/brief-contract.md',

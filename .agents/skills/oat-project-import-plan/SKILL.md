@@ -7,7 +7,7 @@ disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.4.26
+  version: 1.4.27
 ---
 
 # Import External Plan
@@ -249,7 +249,7 @@ invent one before the shared setup contract runs.
 
 - `## Phase N`
 - `### Task pNN-tNN` (stable task IDs)
-- Step structure (RED/GREEN/Refactor/Verify/Commit)
+- Verify step with proportionate proof as defined in `oat-project-plan-writing`
 - Required sections: `## Reviews`, `## Implementation Complete`, `## References`
 - Review table preservation rules (never delete existing rows)
 
@@ -257,7 +257,7 @@ Normalization rules:
 
 - Preserve original intent and ordering from source.
 - Generate stable task IDs per `oat-project-plan-writing` format (`pNN-tNN`).
-- Where source lacks test/verify details, add explicit TODO-style placeholders with clear expected output.
+- Keep the source plan's proof and name its strategy and rationale in Verify. Where the source has no proof, add a TODO in Verify with the expected observable outcome.
 - Keep tasks executable and atomic.
 
 Dispatch Profile import handling:

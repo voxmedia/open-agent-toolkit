@@ -29,7 +29,7 @@ Reviews catch issues before they ship:
 - Missing requirements that were specified but not implemented
 - Extra work that wasn't requested (scope creep)
 - Contradictions with design decisions
-- Bugs, and missing tests for behavior the change promises
+- Bugs and missing proof for behavior the change promises
 - Machinery, defensive code and tests added for failures that are not likely
 - Security and error handling gaps
 - Maintainability issues that slow future changes
@@ -195,14 +195,13 @@ Then verify:
    - If missing: add to Critical findings
 
 2. **Is the applicable verification intent satisfied?**
-   - First identify the verification intent declared by the applicable workflow
-     artifacts. When that contract declares an `Implementation and Proof
-Strategy`, check whether the evidence matches the declared strategy, covers
-     its observable risk, and is capable of failing when the claim is false.
-   - A missing or unjustified proof strategy is a finding only when the
-     applicable workflow artifact declares that strategy. When it does not,
-     review the plan's existing verification commands and produced evidence
-     without inventing a missing strategy field.
+   - Look for the strategy in the task's Verify step, the brief or goal phase's
+     Exit evidence, or Lite's `Implementation and Proof Strategy` block.
+     Check whether the evidence matches the declared strategy, covers its
+     observable risk, and is capable of failing when the claim is false.
+   - If Verify or Exit evidence gives only a command, review that command and
+     its results without making the missing strategy line a finding. An
+     applicable Lite strategy block must state the strategy and justify it.
    - If `design.md` exists, cross-reference Requirement-to-Test Mapping.
    - The absence of an automated test alone is not a finding.
 
@@ -283,14 +282,14 @@ Treat the artifact as a product deliverable. Verify it is:
    - Clear next steps and readiness signals
    - For spec: Verification entries are meaningful (`method: pointer`)
    - For design: requirement-to-test mapping exists and includes concrete scenarios
-   - For plan: tasks have clear verification commands and commit messages (for a brief, each phase has concrete Intent and Exit evidence instead; tasks are not required)
+   - For plan: tasks have an exact verification command or `manual:` proof with an expected observation, and a commit message (for a brief, each phase has concrete Intent and Exit evidence instead; tasks are not required)
 
 5. **Plan-specific checklist**
    - Canonical-format conformance: required frontmatter and sections are present, the Reviews table exists, and artifact/code rows are shaped consistently.
    - Stable task IDs: task headings use `pNN-tNN`, IDs are monotonic within each phase, and review-generated tasks do not reuse prior IDs.
    - Required sections: the plan includes Reviews, Implementation Complete, and References sections without placeholder-only critical content.
    - Review-table preservation: existing review rows are preserved; never require deleting rows to "clean up" the table.
-   - Task atomicity and verifiability: each task is independently committable, has bounded file scope, and has executable verification intent. Require a proportionate implementation and proof strategy only when the applicable workflow plan contract declares it; otherwise review the task's existing verification commands and evidence.
+   - Task atomicity and verifiability: each task is independently committable, has bounded file scope, and has executable verification intent. Assess the declared strategy and proof using Step 3.
    - Coverage of design/discovery: every in-scope design component or discovery decision is mapped to at least one task or explicitly deferred/out of scope.
    - Parallelism-claim sanity: any parallel phase group or parallelism statement is consistent with declared file boundaries and dependency order.
    - **Goal plan review** follows the brief plan review below, except that `## Milestones` holds the canonical table (brief contract section 12.1) instead of being empty, and an amendment review judges the named milestone's appended phases and any changed Outcomes, Decisions, or authority.

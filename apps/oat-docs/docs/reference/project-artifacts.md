@@ -85,12 +85,20 @@ section covers current operation, proposed changes, and data flow when data or
 state crosses a boundary. The Decisions section records the selected shape and
 why it fits.
 
-Each Lite task also records an implementation and proof strategy: the risk it
-covers, why the evidence is proportionate, and the exact command or manual
-proof. Strategies may be test-first, characterization-first,
-implementation-then-regression, static/build, or manual/visual. Static or build
-checks alone fit only changes that cannot affect runtime behavior; every
-behavioral change needs evidence that fails without the change.
+Each managed workflow plans proof proportionate to the observable risk of the
+work. Record the strategy and why it fits, followed by the exact command or
+`manual:` proof. Use the task's Verify step in spec-driven, quick, and import
+plans, the existing Implementation and Proof Strategy block and verification
+in Lite, or the phase's Exit evidence in brief and goal. Freestyle leaves proof
+to the owner.
+
+Strategies include test-first, characterization-first, implementation followed
+by a focused regression, static or build checks, and manual or visual proof.
+Static or build checks alone fit changes that cannot affect runtime behavior.
+Behavioral changes need evidence that fails without the change. Bug fixes
+keep a pre-fix reproduction, user-interface changes require visual proof, and
+assurance-sensitive changes require reproduction-grade negative and valid
+controls.
 
 In brief mode, `plan.md` is the Project Brief: Goal, numbered Outcomes (each
 naming its intended evidence), Approach with an optional `### Design`,
