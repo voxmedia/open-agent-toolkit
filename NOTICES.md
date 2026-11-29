@@ -9,7 +9,7 @@ add attribution footers to the skill files themselves.
 
 **Sources:** https://ampcode.com/docs/customize/skills and
 https://ampcode.com/docs/customize/global-plugins-and-skills
-**Retrieved:** 2026-10-04
+**Retrieved:** 2026-11-29
 
 Hosted repository layout, limits, scope, import/update, precedence, and reload
 guidance is summarized in

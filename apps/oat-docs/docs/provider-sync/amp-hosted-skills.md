@@ -102,18 +102,19 @@ Retain applicable license and attribution material, including OAT's
 
 ## Import, verify, and update
 
-1. Start in a personal hosted repository. Ask Amp to copy the selected project
-   skills into personal skills, or use `amp skills repositories` and
-   `amp clone user-skills` for direct Git access. Workspace administrators can
-   use `amp clone workspace-skills` for the shared scope.
+1. Start in a personal hosted repository. To import the selected project skills
+   into your personal skills, ask Amp from a CLI thread on the computer where
+   those skills are stored. For direct Git access, use `amp skills repositories`
+   and `amp clone user-skills`. Workspace administrators can use
+   `amp clone workspace-skills` for the shared scope.
 2. Review the complete prepared diff and the limits below before committing
    and pushing. Pushing publishes the hosted copy; the preparation example
    above does not publish anything.
 3. Open a new Amp thread or ask the current thread to reload its skills. Ask
-   it to list each skill and its source, then load the intended copy. Local
-   and built-in names take precedence over hosted names; personal hosted
-   names take precedence over workspace hosted names. Listing in a separate
-   shell does not reload an existing thread.
+   it to list each skill and its source, then load the intended copy. When
+   skills share a name, Amp looks for a local skill first, then a personal
+   hosted skill, then a workspace hosted skill, and finally an official Amp
+   skill. Listing in a separate shell does not reload an existing thread.
 4. Run a small representative task and check its required resources. A listed
    skill proves discovery, not CLI availability, resource resolution, or
    workflow execution.
@@ -132,7 +133,7 @@ canonical skill, then refresh the distribution copy deliberately.
 
 ## Check hosted limits
 
-Amp's official limits, checked on 2026-10-04, apply separately to each hosted
+Amp's official limits, checked on 2026-11-29, apply separately to each hosted
 personal/workspace repository:
 
 | Resource                              | Maximum |
@@ -148,12 +149,8 @@ the first 200 skill directories alphabetically are considered; other limits
 can reduce the available set further. Count the destination's existing content
 as well as the new selection. Do not remove required resources to fit a limit.
 
-At OAT commit `6ec5313b91e2595893eb89bb6372c028c0284ab4` (CLI `0.3.16`), the
-generated skill payload contained 76 skills, 279 text files, and 5,306,288 bytes
-(about 5.06 MiB). Its maximum was 49 files in one skill, 580,860 bytes for one
-skill, and 319,771 bytes for one file. Names matched directories and there were
-no duplicate names or symlinks in that payload. It fits these static limits;
-recheck the chosen version and the complete destination before an import.
+The bundled OAT skill payload fits these limits on its own. Recheck the full
+destination against Amp's limits when the OAT bundle or Amp's limits change.
 
 ## Keep execution prerequisites explicit
 
