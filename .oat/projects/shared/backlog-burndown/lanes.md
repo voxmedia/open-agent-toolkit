@@ -8,24 +8,6 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ## Active
 
-### l13
-
-- state: turn-finished
-- dispatch: d02 reported
-- next: Opus confirmation of the d02 fixes, then merge
-- task: node:delegated-task:command%3Amcp%3A6db13c47-baa7-4d09-aef5-cf84ed99d082%3Athread-send%3A3c14758a-01ec-4a70-b02a-6fea04d8d0aa
-- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-afc119ef-a30eb82565161a4d
-- placement: own-worktree
-- branch: feat/final-pr-checks
-- base: dfb88784c
-- head: 66ac8db78dd77ae2fd8bc406e317fde30f0e9b13
-- review_round: 2
-- report: lane-reports/l13-d02.md
-- provider: codex
-- model: gpt-6.2-sol
-- effort: high
-- last_observed: 2026-11-29T05:02:30Z
-
 ### l16
 
 - state: dispatched
@@ -53,6 +35,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - l10 · merged · 2026-11-29T02:57:57Z · branch feat/tracking-commit-cadence · head 25dd50cf3 · report lane-reports/l10-d02.md
 - l12 · merged · 2026-11-29T04:04:28Z · branch feat/reviews-local-only · head 97aecdafa · report lane-reports/l12-d01.md
 - l11 · merged · 2026-11-29T04:53:46Z · branch feat/quick-default-router · head 96620ccfc · report lane-reports/l11-d02.md
+- l13 · merged · 2026-11-29T05:17:15Z · branch feat/final-pr-checks · head 431d1c2ac · report lane-reports/l13-d02.md
 
 ## History
 
@@ -139,3 +122,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u081 · 2026-11-29T04:43:58Z · l11 d02 · d02 reported (lane-reports/l11-d02.md); next: d02 reported; one Opus confirmation running (agent a86ec0f9cfee893dd); then merge, edit the two live PJM pages, archive BL-260904; head: e1d1dfac1713094cae3aea4faa4b798d4624d671; review_round: 2; state dispatched → turn-finished
 - u082 · 2026-11-29T04:53:46Z · l11 d02 · next: merged; BL-260904-make-quick-the-default-oat archived; head: 96620ccfc; state turn-finished → merged; closed
 - u083 · 2026-11-29T05:02:30Z · l13 d02 · d02 reported (lane-reports/l13-d02.md); next: Opus confirmation of the d02 fixes, then merge; head: 66ac8db78dd77ae2fd8bc406e317fde30f0e9b13; review_round: 2; state dispatched → turn-finished
+- u084 · 2026-11-29T05:17:15Z · l13 d02 · next: Merged. BL-260927-give-gate-receipts-portable stays open: ignore rule delivered, relative receipt paths wait on dr06.; head: 431d1c2ac; state turn-finished → merged; closed
