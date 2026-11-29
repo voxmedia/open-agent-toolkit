@@ -8,6 +8,15 @@
 
 ## Completed Items
 
+- 2026-11-29 — BL-261025-close-docs-skill-workflow-gaps — Close docs skill workflow gaps found in the consumer rollout — PR #439 (backlog-burndown l05) made oat-docs-analyze recommend a navigation owner for the configured Fumadocs app and documented the upgrade path.
+- 2026-11-29 — BL-261025-make-oat-docs-generators — Add a stale-index check to oat docs generate-index — PR #439 (backlog-burndown l05) added oat docs generate-index --check and runs it in CI before the test step.
+- 2026-11-29 — BL-261102-align-oat-project-complete — Align oat-project-complete recap skip guidance with the terminal-outcome guard — PR #439 (backlog-burndown l01) passes --project-root to the recap guard only for failed-attempt skips, matching the guard.
+- 2026-11-29 — BL-261012-wrap-up-pr-cross-reference — Wrap-up PR cross-reference without a pr/ directory — PR #439 (backlog-burndown l01) removed the stale pr/ scan claim and workaround from oat-wrap-up.
+- 2026-11-29 — BL-261012-oat-wave-execute-writes-into — oat-wave-execute writes into the roll-up-owned Workflow Observations section — PR #439 (backlog-burndown l01) moved the wave synthesis into its own summary section so a later log roll-up keeps it.
+- 2026-11-29 — BL-261011-route-a-standalone-out — Route a standalone Out of Scope brief section into discovery on promotion — PR #439 (backlog-burndown l01) carries a brief's standalone Out of Scope section into discovery.md on promotion.
+- 2026-11-29 — BL-261002-fix-brainstorm-and-pjm — Fix brainstorm and PJM template contract gaps for lite mode and archive-dated — PR #439 (backlog-burndown l01) added --archive-dated to the review-backlog argument hint and lite to the kickoff-handoff templates.
+- 2026-11-29 — BL-260908-date-decision-record-ids — Date decision-record IDs in local time or document UTC — PR #439 (backlog-burndown l01) documented that oat decision new derives the ID and date in UTC; behavior unchanged.
+- 2026-11-29 — BL-260906-give-project-state-frontmatter — Give PROJECT_STATE_FRONTMATTER_FIELDS a production consumer or delete it — PR #439 (backlog-burndown l01) deleted the unused project state frontmatter field allowlist and its tests.
 - 2026-11-28 — BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories — The last consumer adopted its Markdown docs config and limited unattended docs automation to default-approval recommendations (consumer PR merged 2026-11-03). Not exercised: the framework drift check (no framework consumer was selected), interactive tooling approval, and an observed live unattended run (the policy is covered by a config test).
 - 2026-11-28 — BL-261108-stop-workflow-owned-commits — Stop workflow-owned commits from staling goal delivery evidence — PR #417 kept goal delivery evidence fresh across review artifact and backlog bookkeeping commits.
 - 2026-11-28 — BL-261108-give-goal-closeout-a-recorded — Give goal closeout a recorded path for a squash-merged stale delivery — PR #417 shipped head-bound operator waivers for stale squash-merged goal deliveries and reports them in the closeout output.

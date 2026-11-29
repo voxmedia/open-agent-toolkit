@@ -115,9 +115,9 @@ consumer repositories added fifteen more. All nineteen were consolidated on
 criterion (the archived source records keep their original wording):
 
 - [BL-261025-tighten-oat-docs-check-rules — Tighten oat docs check rules and diagnostics](../items/BL-261025-tighten-oat-docs-check-rules.md)
-- [BL-261025-make-oat-docs-generators — Make OAT docs generators and writers predictable](../items/BL-261025-make-oat-docs-generators.md)
+- [BL-261025-make-oat-docs-generators — Make OAT docs generators and writers predictable](BL-261025-make-oat-docs-generators.md)
   (includes the pilot's generate-index check or stdout mode)
-- [BL-261025-close-docs-skill-workflow-gaps — Close docs skill workflow gaps found in the consumer rollout](../items/BL-261025-close-docs-skill-workflow-gaps.md)
+- [BL-261025-close-docs-skill-workflow-gaps — Close docs skill workflow gaps found in the consumer rollout](BL-261025-close-docs-skill-workflow-gaps.md)
   (includes the pilot's analyze tracking, analyze IA candidates and pre-0.3.31
   nav-sync adoption follow-ups)
 

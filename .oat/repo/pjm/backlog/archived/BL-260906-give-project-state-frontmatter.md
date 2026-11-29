@@ -1,7 +1,7 @@
 ---
 id: BL-260906-give-project-state-frontmatter
 title: Give PROJECT_STATE_FRONTMATTER_FIELDS a production consumer or delete it
-status: open
+status: closed
 priority: low
 scope: task
 scope_estimate: S
@@ -11,7 +11,7 @@ labels:
   - wave-4-followup
 assignee: null
 created: 2026-09-06T19:21:31.267Z
-updated: 2026-11-28T23:08:16.307Z
+updated: '2026-11-29T00:24:30Z'
 associated_issues: []
 external_plans: []
 ---

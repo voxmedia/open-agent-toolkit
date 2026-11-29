@@ -1,7 +1,7 @@
 ---
 id: BL-261102-align-oat-project-complete
 title: Align oat-project-complete recap skip guidance with the terminal-outcome guard
-status: open
+status: closed
 priority: low
 scope: task
 scope_estimate: S
@@ -10,7 +10,7 @@ labels:
   - lifecycle
 assignee: null
 created: 2026-11-02T14:07:17.505Z
-updated: 2026-11-28T23:08:16.307Z
+updated: '2026-11-29T00:24:35Z'
 associated_issues: []
 external_plans: []
 ---

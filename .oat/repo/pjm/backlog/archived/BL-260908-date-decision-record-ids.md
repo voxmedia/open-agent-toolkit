@@ -1,7 +1,7 @@
 ---
 id: BL-260908-date-decision-record-ids
 title: Date decision-record IDs in local time or document UTC
-status: open
+status: closed
 priority: low
 scope: task
 scope_estimate: XS
@@ -11,7 +11,7 @@ labels:
   - wave-6-followup
 assignee: null
 created: 2026-09-08T05:08:03.315Z
-updated: 2026-11-28T23:08:16.307Z
+updated: '2026-11-29T00:24:31Z'
 associated_issues: []
 external_plans: []
 ---

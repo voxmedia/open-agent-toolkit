@@ -1,7 +1,7 @@
 ---
 id: BL-261012-oat-wave-execute-writes-into
 title: oat-wave-execute writes into the roll-up-owned Workflow Observations section
-status: open
+status: closed
 priority: medium
 scope: task
 scope_estimate: XS
@@ -11,7 +11,7 @@ labels:
   - wave
 assignee: null
 created: 2026-10-12T04:48:59.076Z
-updated: 2026-11-28T23:08:16.307Z
+updated: '2026-11-29T00:24:33Z'
 associated_issues: []
 external_plans: []
 ---

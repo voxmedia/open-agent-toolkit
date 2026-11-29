@@ -1,7 +1,7 @@
 ---
 id: BL-261012-wrap-up-pr-cross-reference
 title: Wrap-up PR cross-reference without a pr/ directory
-status: open
+status: closed
 priority: low
 scope: task
 scope_estimate: XS
@@ -9,7 +9,7 @@ labels:
   - artifact-cleanup
 assignee: null
 created: 2026-10-12T13:52:38.837Z
-updated: 2026-11-28T23:08:16Z
+updated: '2026-11-29T00:24:34Z'
 associated_issues: []
 external_plans: []
 ---

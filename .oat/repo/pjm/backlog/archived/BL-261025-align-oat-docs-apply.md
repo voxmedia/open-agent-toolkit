@@ -30,7 +30,7 @@ Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repos
 ## Disposition
 
 Consolidated on 2026-10-25 into
-[BL-261025-close-docs-skill-workflow-gaps — Close docs skill workflow gaps found in the consumer rollout](../items/BL-261025-close-docs-skill-workflow-gaps.md),
+[BL-261025-close-docs-skill-workflow-gaps — Close docs skill workflow gaps found in the consumer rollout](BL-261025-close-docs-skill-workflow-gaps.md),
 which carries every acceptance criterion above verbatim. Archived as `wont_do`
 only because the backlog CLI has no superseded status; the work remains open in
 the consolidated item.

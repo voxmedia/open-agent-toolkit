@@ -1,7 +1,7 @@
 ---
 id: BL-261002-fix-brainstorm-and-pjm
 title: Fix brainstorm and PJM template contract gaps for lite mode and archive-dated
-status: open
+status: closed
 priority: low
 scope: task
 scope_estimate: XS
@@ -12,7 +12,7 @@ labels:
   - docs-overhaul-followup
 assignee: null
 created: 2026-10-02T18:41:07.191Z
-updated: 2026-11-28T23:08:16Z
+updated: '2026-11-29T00:24:32Z'
 associated_issues: []
 external_plans: []
 ---

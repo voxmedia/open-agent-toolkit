@@ -1,7 +1,7 @@
 ---
 id: BL-261011-route-a-standalone-out
 title: Route a standalone Out of Scope brief section into discovery on promotion
-status: open
+status: closed
 priority: low
 scope: task
 scope_estimate: XS
@@ -11,7 +11,7 @@ labels:
   - promote
 assignee: null
 created: 2026-10-11T06:34:53.365Z
-updated: 2026-11-28T23:08:16.307Z
+updated: '2026-11-29T00:24:33Z'
 associated_issues: []
 external_plans: []
 ---

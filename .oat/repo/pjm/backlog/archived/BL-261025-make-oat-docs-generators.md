@@ -1,7 +1,7 @@
 ---
 id: BL-261025-make-oat-docs-generators
 title: Add a stale-index check to oat docs generate-index
-status: open
+status: closed
 priority: medium
 scope: feature
 scope_estimate: S
@@ -10,7 +10,7 @@ labels:
   - consumer-rollout
 assignee: null
 created: 2026-10-25T13:57:30.123Z
-updated: 2026-11-28T23:08:16.307Z
+updated: '2026-11-29T00:24:36Z'
 associated_issues:
   - type: github
     ref: https://github.com/voxmedia/open-agent-toolkit/issues/367

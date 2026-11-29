@@ -19,7 +19,7 @@ external_plans: []
 
 ## Description
 
-The 2026-11-28 backlog review moved seven consumer rollout follow-ups into this item. The navigation ownership work stays in [BL-261025-close-docs-skill-workflow-gaps — Close docs skill workflow gaps found in the consumer rollout](BL-261025-close-docs-skill-workflow-gaps.md). The archived source records keep their original wording.
+The 2026-11-28 backlog review moved seven consumer rollout follow-ups into this item. The navigation ownership work stays in [BL-261025-close-docs-skill-workflow-gaps — Close docs skill workflow gaps found in the consumer rollout](../archived/BL-261025-close-docs-skill-workflow-gaps.md). The archived source records keep their original wording.
 
 - [BL-261025-close-gaps-in-the-oat-docs — Close gaps in the oat-docs-bootstrap PR CI recipe](../archived/BL-261025-close-gaps-in-the-oat-docs.md) (medium, S)
 - [BL-261025-flag-the-source-config-change — Flag the source-config change nonReaderPaths needs to stop rendering](../archived/BL-261025-flag-the-source-config-change.md) (medium, S)

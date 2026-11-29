@@ -1,7 +1,7 @@
 ---
 id: BL-261025-close-docs-skill-workflow-gaps
 title: Close docs skill workflow gaps found in the consumer rollout
-status: open
+status: closed
 priority: high
 scope: feature
 scope_estimate: M
@@ -10,7 +10,7 @@ labels:
   - consumer-rollout
 assignee: null
 created: 2026-10-25T13:57:30.342Z
-updated: 2026-11-28T23:08:16.307Z
+updated: '2026-11-29T00:24:37Z'
 associated_issues:
   - type: github
     ref: https://github.com/voxmedia/open-agent-toolkit/issues/367
@@ -41,7 +41,7 @@ evidence-backed adoption path (for example analyze or bootstrap proposing
 `navOwner: nav-sync`, with approval) without changing undeclared semantics for
 apps that lack that evidence.
 
-2026-11-28 review. About ten local consumer repositories have Fumadocs apps without a declared `documentation.navOwner`. This item now covers that upgrade path. The other seven groups moved to [BL-261128-close-the-remaining-docs-skill — Close the remaining docs skill workflow gaps from the rollout](BL-261128-close-the-remaining-docs-skill.md).
+2026-11-28 review. About ten local consumer repositories have Fumadocs apps without a declared `documentation.navOwner`. This item now covers that upgrade path. The other seven groups moved to [BL-261128-close-the-remaining-docs-skill — Close the remaining docs skill workflow gaps from the rollout](../items/BL-261128-close-the-remaining-docs-skill.md).
 
 Planned in the freestyle project backlog-burndown, lane C5, with BL-261025-make-oat-docs-generators.
 
