@@ -79,10 +79,13 @@ in a fresh repository.
    default scope. Split uses the active project's scope, or `shared` when no
    project is active. Set the default first if you do not want `synced`.
 
-4. **Build the knowledge index before spec-driven discovery.** `oat-project-discover`
-   refuses to start until `.oat/repo/knowledge/project-index.md` exists. Run
-   `/oat-repo-knowledge-index` once before your first spec-driven project.
-   Quick-start, lite, brief, goal, freestyle, import, and capture do not check for it.
+4. **Use the generated knowledge index when available.** Spec-driven
+   discovery and the brief and goal planning interviews offer to generate or
+   refresh it when needed. By default, you can decline and continue with
+   applicable repository instructions, authored docs, and source. A repo can
+   require a fresh index with
+   [`workflow.requireKnowledgeIndex`](../../../reference/configuration.md#preference-keys).
+   See [Planning skills](planning-skills.md#oat-project-discover).
 
 5. **Know what happens when a project is already active.** Check with
    `oat config get activeProject` before you start:

@@ -203,6 +203,7 @@ type ConfigKey =
   | 'workflow.retro.filing.repo'
   | 'workflow.retro.filing.upstream'
   | 'workflow.retro.upstreamRepo'
+  | 'workflow.requireKnowledgeIndex'
   | 'workflow.reviewExecutionModel'
   | 'worktrees.root';
 
@@ -366,6 +367,7 @@ const KEY_ORDER: ConfigKey[] = [
   ...PJM_REMOTE_CONFIG_KEYS,
   ...TOOL_PACK_CONFIG_KEYS,
   'updateNotifications',
+  'workflow.requireKnowledgeIndex',
   'workflow.hillCheckpointDefault',
   'workflow.archiveOnComplete',
   'workflow.createPrOnComplete',
@@ -893,6 +895,19 @@ const CONFIG_CATALOG: ConfigCatalogEntry[] = [
     owningCommand: 'oat config set updateNotifications false --user',
     description:
       'Whether interactive CLI commands may check for and display stable update notifications.',
+  },
+  {
+    key: 'workflow.requireKnowledgeIndex',
+    group: 'Shared Repo (.oat/config.json)',
+    file: '.oat/config.json',
+    scope: 'shared repo',
+    type: 'boolean',
+    defaultValue: 'false',
+    mutability: 'read/write',
+    owningCommand:
+      'oat config set workflow.requireKnowledgeIndex <true|false> --shared',
+    description:
+      'Require a fresh generated knowledge index before discovery, brief planning, or goal planning.',
   },
   {
     key: 'workflow.hillCheckpointDefault',
@@ -1599,6 +1614,7 @@ function closedDispatchProviderValues(
 }
 
 const WORKFLOW_BOOLEAN_KEYS = new Set<ConfigKey>([
+  'workflow.requireKnowledgeIndex',
   'workflow.archiveOnComplete',
   'workflow.createPrOnComplete',
   'workflow.autonomousComplete',
@@ -1655,6 +1671,15 @@ function validateSurfaceForKey(key: ConfigKey, surface: ConfigSurface): void {
     if (surface !== 'user') {
       throw new Error(
         `Cannot set 'updateNotifications' at '${surface}' scope. updateNotifications can only be set at user scope (~/.oat/config.json).`,
+      );
+    }
+    return;
+  }
+
+  if (key === 'workflow.requireKnowledgeIndex') {
+    if (surface !== 'shared') {
+      throw new Error(
+        'workflow.requireKnowledgeIndex can only be set at shared scope (.oat/config.json).',
       );
     }
     return;
@@ -1728,6 +1753,9 @@ function validateSurfaceForKey(key: ConfigKey, surface: ConfigSurface): void {
 }
 
 function defaultSurfaceForKey(key: ConfigKey): Exclude<ConfigSurface, 'auto'> {
+  if (key === 'workflow.requireKnowledgeIndex') {
+    return 'shared';
+  }
   if (key === 'updateNotifications') {
     return 'user';
   }

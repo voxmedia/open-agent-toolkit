@@ -4444,6 +4444,7 @@ describe('named-skill execution contract', () => {
         '.agents/docs/complexity-review-fallback.md',
         '.agents/docs/cursor-rules-files.md',
         '.agents/docs/gate-approval-record.md',
+        '.agents/docs/knowledge-index-policy.md',
         '.agents/docs/provider-reference.md',
         '.agents/docs/rules-files.md',
         '.agents/docs/skills-guide.md',
@@ -4456,7 +4457,7 @@ describe('named-skill execution contract', () => {
     // and the realpath key collapses them.
     expect(
       live.filter((file) => file.startsWith('.agents/docs/')),
-    ).toHaveLength(9);
+    ).toHaveLength(10);
 
     // Deduplication is a property of the whole inventory, not just the links.
     expect(new Set(live).size).toBe(live.length);

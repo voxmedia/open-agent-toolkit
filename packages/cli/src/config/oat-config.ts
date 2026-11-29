@@ -329,6 +329,7 @@ export interface OatWorkflowConfig {
   reviewExecutionModel?: WorkflowReviewExecutionModel;
   autoReviewAtHillCheckpoints?: boolean;
   autoNarrowReReviewScope?: boolean;
+  requireKnowledgeIndex?: boolean;
   autoArtifactReview?: WorkflowAutoArtifactReview;
   projectLog?: WorkflowProjectLog;
   projectLogLedgerPath?: string;
@@ -756,6 +757,7 @@ function normalizeWorkflowRetroConfig(
 
 function normalizeWorkflowConfig(
   parsed: unknown,
+  scope: 'shared' | 'local' | 'user',
 ): OatWorkflowConfig | undefined {
   if (!isRecord(parsed)) {
     return undefined;
@@ -811,6 +813,10 @@ function normalizeWorkflowConfig(
 
   if (typeof parsed.autoNarrowReReviewScope === 'boolean') {
     next.autoNarrowReReviewScope = parsed.autoNarrowReReviewScope;
+  }
+
+  if (scope === 'shared' && typeof parsed.requireKnowledgeIndex === 'boolean') {
+    next.requireKnowledgeIndex = parsed.requireKnowledgeIndex;
   }
 
   if (isRecord(parsed.autoArtifactReview)) {
@@ -1995,7 +2001,7 @@ function normalizeOatConfig(
     next.autoReviewAtCheckpoints = parsed.autoReviewAtCheckpoints;
   }
 
-  const workflow = normalizeWorkflowConfig(parsed.workflow);
+  const workflow = normalizeWorkflowConfig(parsed.workflow, 'shared');
   if (workflow) {
     next.workflow = workflow;
   }
@@ -2046,7 +2052,7 @@ function normalizeOatLocalConfig(
     next.explainers = explainers;
   }
 
-  const workflow = normalizeWorkflowConfig(parsed.workflow);
+  const workflow = normalizeWorkflowConfig(parsed.workflow, 'local');
   if (workflow) {
     next.workflow = workflow;
   }
@@ -2701,7 +2707,7 @@ function normalizeUserConfig(parsed: unknown, configPath: string): UserConfig {
     next.explainers = explainers;
   }
 
-  const workflow = normalizeWorkflowConfig(parsed.workflow);
+  const workflow = normalizeWorkflowConfig(parsed.workflow, 'user');
   if (workflow) {
     next.workflow = workflow;
   }

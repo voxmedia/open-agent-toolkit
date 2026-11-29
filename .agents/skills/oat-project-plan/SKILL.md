@@ -216,7 +216,7 @@ Read `"$PROJECT_PATH/design.md"` completely to understand:
 
 ### Step 4: Read Knowledge Base for Context
 
-Read for implementation context:
+Read the generated knowledge below when present, and otherwise report its absence and work from applicable instruction files, any authored docs, and source.
 
 - `.oat/repo/knowledge/conventions.md` - Code patterns to follow
 - `.oat/repo/knowledge/testing.md` - Testing patterns

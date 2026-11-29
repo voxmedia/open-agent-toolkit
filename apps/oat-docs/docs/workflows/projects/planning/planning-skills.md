@@ -78,10 +78,20 @@ Continue discovery for webhook-delivery. Clarify delivery guarantees and which f
 **Prerequisites:** Needs an active OAT project: yes, a spec-driven one. If none
 is active, discovery stops and points you to `oat-project-new` or
 `oat-project-open`. A missing workflow-mode field is accepted only for a legacy
-spec-driven project. The repository knowledge index must exist at
-`.oat/repo/knowledge/project-index.md`. If it is missing, run
-`oat-repo-knowledge-index` first. The skill checks knowledge staleness and asks
-whether to refresh or continue when the index is stale.
+spec-driven project. Discovery reads the applicable repository instructions
+before checking the generated knowledge index at
+`.oat/repo/knowledge/project-index.md`. If the index is missing, stale, or
+unverifiable, discovery offers to run `oat-repo-knowledge-index` and continues
+if you decline. Brief and goal make the same offer when entering their
+planning interviews. Unattended runs skip the offer and note it in their
+existing run record.
+
+An index is stale when it is more than seven days old or more than twenty
+files have changed since the indexed commit. To require a fresh index at
+these planning entries, enable
+[`workflow.requireKnowledgeIndex`](../../../reference/configuration.md#preference-keys).
+Spec, design, and plan use generated knowledge when available and fall back
+to applicable instruction files, authored docs, and source.
 
 Quick, import, lite, brief, and goal projects use their own next step instead,
 and a freestyle project has none: discovery declines it and points to its
@@ -119,7 +129,7 @@ eligible result to `oat-project-review-receive`. If you choose to split, it
 hands off to `oat-project-split`. In non-interactive runs that detect a split,
 it appends a "Detected Split Recommendation" section to `discovery.md` and
 exits with an error. It asks before: continuing with the active project,
-continuing on a stale knowledge index, choosing an approach, the scope check
+generating or refreshing the knowledge index when needed, choosing an approach, the scope check
 (always shown in interactive runs), and the HiLL approval.
 
 **Next step:** Run `oat-project-design` for requirements confirmation and full

@@ -298,6 +298,57 @@ describe('generateStateDashboard', () => {
     expect(dashboard).toContain('| Status | stale |');
   });
 
+  it('reports a failed Git diff as unverifiable', async () => {
+    const root = await createTempRepo();
+    tempDirs.push(root);
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    execFileSync(
+      'git',
+      [
+        '-c',
+        'user.name=OAT',
+        '-c',
+        'user.email=oat@example.test',
+        'commit',
+        '--allow-empty',
+        '-qm',
+        'Initial commit',
+      ],
+      { cwd: root },
+    );
+
+    const knowledgePath = join(root, '.oat', 'repo', 'knowledge');
+    const indexPath = join(knowledgePath, 'project-index.md');
+    await mkdir(knowledgePath, { recursive: true });
+    const head = execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: root,
+      encoding: 'utf8',
+    }).trim();
+    const unknownCommit = '1234567890123456789012345678901234567890';
+    const writeIndex = (sha: string) =>
+      writeFile(
+        indexPath,
+        `---\noat_generated_at: 2026-02-17\noat_source_head_sha: ${sha}\noat_source_main_merge_base_sha: ${sha}\n---\n# Index\n`,
+      );
+
+    await writeIndex(head);
+    const fresh = await generateStateDashboard({
+      repoRoot: root,
+      today: '2026-02-17',
+    });
+    expect(fresh.stalenessStatus).toBe('fresh');
+
+    await writeIndex(unknownCommit);
+    const result = await generateStateDashboard({
+      repoRoot: root,
+      today: '2026-02-17',
+    });
+    expect(result.stalenessStatus).toBe('unverifiable');
+    const dashboard = await readFile(result.dashboardPath, 'utf8');
+    expect(dashboard).toContain('| Status | unverifiable |');
+    expect(dashboard).toContain('| Files Changed | unknown |');
+  });
+
   it('calculates aging staleness', async () => {
     const root = await createTempRepo();
     tempDirs.push(root);

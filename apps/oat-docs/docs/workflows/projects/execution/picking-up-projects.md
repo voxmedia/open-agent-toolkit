@@ -26,17 +26,9 @@ instead of `/`):
    not commit, push or start that skill. It only refreshes the generated
    `.oat/state.md` dashboard and, for a synced project (one whose artifacts
    travel on a Git ref, as described above), pulls the latest artifacts. See [oat-project-progress](#oat-project-progress).
-   Progress first checks for the repository knowledge index, the codebase
-   summary that `/oat-repo-knowledge-index` writes under
-   `.oat/repo/knowledge/`. If that folder has no Markdown file, progress tells
-   you to run `/oat-repo-knowledge-index` and stops without a project report,
-   whatever the project's mode; quick, lite, brief, goal and imported projects never
-   needed the index before, so this can be the first time you see it. Run
-   `/oat-repo-knowledge-index` once and then run progress again, or skip to
-   step 3: `/oat-project-next` itself does not check for the index (spec-driven
-   discovery, which it may start, does). If the index
-   exists but is more than 7 days old or more than 20 files have changed
-   since it was built, progress only warns and continues.
+   Progress reports the generated knowledge index's status and continues
+   with the project report even if the index is missing, stale, or
+   unverifiable.
 3. **Continue.** `/oat-project-next` starts the next lifecycle skill without
    asking you first, and that skill can commit, push your branch or open a
    pull request. See [oat-project-next](#oat-project-next).
@@ -350,12 +342,9 @@ You can also explicitly ask the agent to “check project progress.” Finishing
 another workflow step does not automatically authorize this check.
 
 **Prerequisites:** An active project is optional. The skill can report that
-none is active and inspect available projects. It checks the repository
-knowledge base first; if `.oat/repo/knowledge/` holds no Markdown file, it asks
-you to run `/oat-repo-knowledge-index` and stops before the later project
-report, in every project mode. A stale knowledge base only produces a warning. Synced-project arrival may
-pull current artifacts, and the skill refreshes the generated dashboard; a
-diagnostic invocation is not a guarantee of zero filesystem or network activity.
+none is active and inspect available projects. The project report is available
+with or without a generated knowledge index. Synced-project arrival may pull
+current artifacts, and the skill refreshes the generated dashboard.
 
 **What it does without asking:** For a synced active project it runs
 `oat project pull`, and it regenerates the `.oat/state.md` dashboard. It does

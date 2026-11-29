@@ -155,7 +155,7 @@ Verify discovery includes:
 
 ### Step 4: Read Relevant Knowledge
 
-Read for context:
+Read the generated knowledge below when present, and otherwise report its absence and work from applicable instruction files, any authored docs, and source.
 
 - `.oat/repo/knowledge/project-index.md`
 - `.oat/repo/knowledge/architecture.md`
