@@ -620,7 +620,8 @@ receipt line under `## Reviews and Gates` (PR URL, scope, date); never after
 `## References`.
 
 Resolve the base for all PR creation paths below. When final-PR invokes this
-step for a goal terminal delivery, reuse its resolved `BASE_BRANCH`.
+step for a goal terminal delivery, accept its resolved branch as the explicit
+`base=` argument in the block below.
 
 ```bash
 # Resolution chain: explicit arg > configured OAT value > origin/HEAD > main

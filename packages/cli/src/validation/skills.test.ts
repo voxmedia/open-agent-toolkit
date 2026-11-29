@@ -11850,9 +11850,11 @@ describe('skill version resolution across both validators', () => {
       fixtureGit(root, ['add', '.agents/skills']);
       fixtureGit(root, ['commit', '-qm', `Update ${branch}`]);
     }
-    for (const branch of ['main', 'stack/lower']) {
-      fixtureGit(root, ['update-ref', `refs/remotes/origin/${branch}`, branch]);
-    }
+    const remote = join(await createRoot(), 'origin.git');
+    fixtureGit(root, ['init', '--bare', '-b', 'develop', remote]);
+    fixtureGit(root, ['remote', 'add', 'origin', remote]);
+    fixtureGit(root, ['push', 'origin', 'main', 'main:develop', 'stack/lower']);
+    fixtureGit(root, ['remote', 'set-head', 'origin', '--auto']);
     const main = await runOat(root, [
       'internal',
       'validate-skill-version-bumps',
@@ -11881,16 +11883,24 @@ describe('skill version resolution across both validators', () => {
       .find((block) => block.includes('gh pr create --base "$BASE_BRANCH"'))!
       .split('\n')
       .find((line) => line.startsWith('gh pr create'))!;
-    const script = `oat() { node "$OAT_TEST_CLI" "$@"; }
+    const run = (body: string) =>
+      execFileAsync(
+        'bash',
+        [
+          '-c',
+          `oat() { node "$OAT_TEST_CLI" "$@"; }
 gh() { printf 'Reached create: %s\\n' "$*"; }
-${base.replace('{base_arg if provided}', 'stack/lower')}
-${check}
-${create}`;
+${body}`,
+        ],
+        {
+          cwd: root,
+          env: { ...process.env, OAT_TEST_CLI: cli },
+        },
+      );
     const createPr = () =>
-      execFileAsync('bash', ['-c', script], {
-        cwd: root,
-        env: { ...process.env, OAT_TEST_CLI: cli },
-      });
+      run(`${base.replace('{base_arg if provided}', 'stack/lower')}
+${check}
+${create}`);
     await expect(createPr()).rejects.toMatchObject({
       code: 1,
       stdout: '',
@@ -11912,6 +11922,70 @@ ${create}`;
     fixtureGit(root, ['commit', '--amend', '--no-edit', '--quiet']);
     expect((await createPr()).stdout).toContain(
       'Reached create: pr create --base stack/lower',
+    );
+
+    const staleLower = fixtureGit(root, ['rev-parse', 'origin/stack/lower']);
+    const other = await createRoot();
+    fixtureGit(other, ['clone', '-b', 'stack/lower', remote, '.']);
+    await createSkillFile(
+      other,
+      name,
+      skillContent(
+        name,
+        ['metadata:', '  version: 1.0.2'],
+        'Lower branch advanced.',
+      ),
+    );
+    fixtureGit(other, ['add', '.agents/skills']);
+    fixtureGit(other, [
+      '-c',
+      'user.name=Fixture',
+      '-c',
+      'user.email=fixture@example.invalid',
+      '-c',
+      'commit.gpgsign=false',
+      'commit',
+      '-qm',
+      'Advance lower branch',
+    ]);
+    fixtureGit(other, ['push', 'origin', 'stack/lower']);
+    expect(fixtureGit(root, ['rev-parse', 'origin/stack/lower'])).toBe(
+      staleLower,
+    );
+    await expect(createPr()).rejects.toMatchObject({
+      code: 1,
+      stdout: '',
+      stderr: expect.stringContaining(
+        'must bump its version relative to refs/remotes/origin/stack/lower (still 1.0.2)',
+      ),
+    });
+
+    await expect(
+      run(`unset BASE_BRANCH DEFAULT_BRANCH BASE_REF\n${check}\n${create}`),
+    ).rejects.toMatchObject({
+      stdout: '',
+      stderr: expect.stringContaining('BASE_BRANCH is unset'),
+    });
+    await expect(
+      run(`BASE_BRANCH=stack/lower\nunset DEFAULT_BRANCH\n${check}\n${create}`),
+    ).rejects.toMatchObject({
+      stdout: '',
+      stderr: expect.stringContaining('DEFAULT_BRANCH is unset'),
+    });
+    const noOverride = await run(
+      `${base.replace('{base_arg if provided}', '')}\nprintf '%s\\n' "$BASE_BRANCH"`,
+    );
+    expect(noOverride.stdout).toBe('develop\n');
+
+    // The freshly fetched ref would still reject this upper layer. An
+    // unavailable remote must use the local lower branch instead.
+    fixtureGit(root, ['remote', 'set-url', 'origin', join(remote, 'missing')]);
+    expect((await createPr()).stdout).toContain(
+      'version bump checks against refs/heads/stack/lower',
+    );
+    fixtureGit(root, ['remote', 'remove', 'origin']);
+    expect((await createPr()).stdout).toContain(
+      'version bump checks against refs/heads/stack/lower',
     );
   });
 

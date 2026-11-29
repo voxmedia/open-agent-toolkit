@@ -233,8 +233,8 @@ registration owner, not a second project PR (brief contract sections 12.7 and
 
    Before drafting a new terminal PR, run Step 3's journal check and resolve
    its base with Step 3.1. Run the Step 5 stacked base version check before
-   registration for a new PR. Carry the resolved `BASE_BRANCH` into the
-   progress skill's create command.
+   registration for a new PR. Pass the resolved `BASE_BRANCH` as the explicit
+   `base=` argument to the progress skill.
 
 4. **Same registration contract.** Load the current
    `oat-project-pr-progress/SKILL.md` and, for each terminal delivery, run its
@@ -361,11 +361,14 @@ row (`unapplied: unparsed-row`); fix that row, then re-run the listing.
 **Journal check before drafting.** Read the YAML frontmatter of
 `implementation.md` and `state.md`. Populate `JOURNAL_STATUS` and
 `PHASE_STATUS` from their `oat_status` and `oat_phase_status` fields,
-respectively. Leave a missing or unreadable field empty.
+respectively. Leave a missing or unreadable field empty. A state status of
+`complete` selects completion even if the journal status is stale. A state
+status of `pr_open` can also appear before implementation writes its terminal
+headers, so use the journal status to distinguish those cases.
 
 ```bash
 JOURNAL_CHECK_EXIT=0
-if [ "$JOURNAL_STATUS" = complete ] && { [ "$PHASE_STATUS" = complete ] || [ "$PHASE_STATUS" = pr_open ]; }; then
+if [ "$PHASE_STATUS" = complete ] || { [ "$PHASE_STATUS" = pr_open ] && [ "$JOURNAL_STATUS" = complete ]; }; then
   JOURNAL_CHECK_OUTPUT=$(oat project journal check --project "$PROJECT_PATH" --at completion 2>&1) || JOURNAL_CHECK_EXIT=$?
 else
   JOURNAL_CHECK_OUTPUT=$(oat project journal check --project "$PROJECT_PATH" --at implement-preflight 2>&1) || JOURNAL_CHECK_EXIT=$?
@@ -377,8 +380,9 @@ Show all findings, including warnings when the command succeeds. If the check
 reports any findings or exits nonzero, ask whether to continue with the PR
 body or pause. Proceed on the user's choice to continue even if findings
 remain. In an autonomous or non-interactive run, report the output at
-`PRFINAL-07` and return for the user's decision before drafting. Resume on
-the operator's explicit instruction to continue past the reported findings.
+`PRFINAL-07` and stop before drafting. Report the required operator decision
+and give the original invocation as the resume command. Resume on the
+operator's explicit instruction to continue past the reported findings.
 With a clean check, proceed directly.
 
 Before generating a summary, inspect `oat_post_implement_sequence`. Reuse a
@@ -895,15 +899,24 @@ fi
 
 On `PRFINAL-05`, stop and repair the offending ledger row — usually a `reviews/` path whose artifact Step 0.5 moved into `reviews/archived/` — then re-run. Never create the PR with an unresolved ledger path.
 
-**Stacked base version check (both PR paths).** Use the ref selected in Step 3.1.
-This check supplements the repository's usual version-bump checks. Run it
-before either push/create flow when the chosen PR base differs from the
-resolved default branch. If the validator fails, stop creation and show its
-output.
+**Stacked base version check (both PR paths).** This check supplements the
+repository's usual version-bump checks. Carry `BASE_BRANCH` and `DEFAULT_BRANCH`
+from Step 3.1 into this shell block. Run it before either push/create flow.
+For a nondefault base, fetch the branch from `origin` and check its updated
+remote-tracking ref. With no remote or a failed fetch, check the local branch.
+If the validator fails, stop creation and show its output.
 
 ```bash
+: "${BASE_BRANCH:?BASE_BRANCH is unset. Restore the Step 3.1 base-branch resolution first}"
+: "${DEFAULT_BRANCH:?DEFAULT_BRANCH is unset. Restore the Step 3.1 base-branch resolution first}"
 if [ "$BASE_BRANCH" != "$DEFAULT_BRANCH" ]; then
-  oat internal validate-skill-version-bumps --base-ref "$BASE_REF" || exit $?
+  BUMP_BASE_REF="refs/heads/$BASE_BRANCH"
+  REMOTE_BASE_REF="refs/remotes/origin/$BASE_BRANCH"
+  if git remote get-url origin >/dev/null 2>&1 &&
+     git fetch --no-tags origin "+refs/heads/$BASE_BRANCH:$REMOTE_BASE_REF"; then
+    BUMP_BASE_REF="$REMOTE_BASE_REF"
+  fi
+  oat internal validate-skill-version-bumps --base-ref "$BUMP_BASE_REF" || exit $?
 fi
 ```
 

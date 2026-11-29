@@ -1383,21 +1383,23 @@ carries the same Steps 0.5 through 4 contract:
 1. **Archive residual review artifacts** — already handled in Step 4.
 2. **Validate required artifacts** — read available project artifacts (`plan.md`, `implementation.md`, `spec.md`, `design.md`, `discovery.md`) based on workflow mode from `state.md`.
 3. **Check final review status** — already checked in Step 3.1. Use the result, don't re-check.
-4. **Collect project summary** — if `summary.md` exists (from Step 3.5), use it as the primary source for the PR description's Summary section (per `oat-project-pr-final` Step 3.0). Read remaining artifacts and collect git context. Resolve `BASE_BRANCH` here with the same chain the final PR skill uses (honor an explicit `base=<branch>` argument when given); Step 11 reuses it:
+4. **Collect project summary** — if `summary.md` exists (from Step 3.5), use it as the primary source for the PR description's Summary section (per `oat-project-pr-final` Step 3.0). Read remaining artifacts and collect git context. Keep the observed `BASE_BRANCH` from Step 1.75 or Step 2.5. With no observed base, use the same resolution chain as the final PR skill, including any explicit `base=<branch>` argument. Step 11 uses the same base:
 
 ```bash
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
-# Resolution chain: explicit arg > configured OAT value > origin/HEAD > main
-DEFAULT_BRANCH=$(oat config get git.defaultBranch --json 2>/dev/null | node -pe '
-  const { status, source, value } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
-  status === "ok" && source !== "default" ? value : ""
-' 2>/dev/null) || DEFAULT_BRANCH=""
-if [ -z "$DEFAULT_BRANCH" ] && REMOTE_HEAD=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null); then
-  DEFAULT_BRANCH="${REMOTE_HEAD#origin/}"
+if [ -z "${BASE_BRANCH:-}" ]; then
+  # Resolution chain: explicit arg > configured OAT value > origin/HEAD > main
+  DEFAULT_BRANCH=$(oat config get git.defaultBranch --json 2>/dev/null | node -pe '
+    const { status, source, value } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    status === "ok" && source !== "default" ? value : ""
+  ' 2>/dev/null) || DEFAULT_BRANCH=""
+  if [ -z "$DEFAULT_BRANCH" ] && REMOTE_HEAD=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null); then
+    DEFAULT_BRANCH="${REMOTE_HEAD#origin/}"
+  fi
+  DEFAULT_BRANCH="${DEFAULT_BRANCH:-main}"
+  BASE_BRANCH="{base_arg if provided}"
+  BASE_BRANCH="${BASE_BRANCH:-$DEFAULT_BRANCH}"
 fi
-DEFAULT_BRANCH="${DEFAULT_BRANCH:-main}"
-BASE_BRANCH="{base_arg if provided}"
-BASE_BRANCH="${BASE_BRANCH:-$DEFAULT_BRANCH}"
 MERGE_BASE=$(git merge-base "origin/$BASE_BRANCH" HEAD 2>/dev/null || git merge-base "$BASE_BRANCH" HEAD 2>/dev/null || echo "")
 
 if [[ -n "$MERGE_BASE" ]]; then

@@ -875,6 +875,7 @@ the gate writes a durable receipt to
 printing its recovery command verbatim. The gate result is unchanged: a passing
 review still exits `ok`.
 
+The receipt must not dirty the worktree.
 `oat init` adds `**/gate-receipts/` to the repository-wide `.gitignore`
 block. The rule also covers a custom `projects.root`, because the receipt
 follows the resolved project. A
