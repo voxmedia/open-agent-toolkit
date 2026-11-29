@@ -30,18 +30,23 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ### l12
 
-- state: dispatched
-- dispatch: d01 open
-- next: await report, then Opus and Astra review; edits the autonomy contract table, so l11 waits for it
+- state: turn-finished
+- dispatch: d01 reported
+- next: Opus and Astra round-1 reviews
 - owner: orchestrator
 - task: 10b9b86a-353d-4cac-8c34-8dd02a8f8ad9
+- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-b03ac7e2-941a3629f9750a0b
+- placement: own-worktree
 - branch: feat/reviews-local-only
 - base: 2cffefe55
+- head: e336f4c3645fea3d9587e277bccc9a38b5e595f2
+- review_round: 1
+- report: lane-reports/l12-d01.md
 - wake: delegate completion
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T02:14:22Z
+- last_observed: 2026-11-29T02:52:01Z
 
 ## Closed
 
@@ -122,3 +127,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u062 · 2026-11-29T02:23:58Z · l10 d01 · next: await Opus and Astra round-1 reviews, then disposition; takes the integration branch (l08 merged) before merge
 - u063 · 2026-11-29T02:33:33Z · l10 d02 · d02 opened; next: await d02 (ten accepted findings, all in the resume rule; lane merges the integration branch first), then one Opus confirmation; state turn-finished → dispatched
 - u064 · 2026-11-29T02:47:05Z · l10 d02 · d02 reported (lane-reports/l10-d02.md); next: one Opus confirmation of 87392a1a1..e9ee8b118, then merge; head: e9ee8b118f37c8ad40b4faaa9cee642898fa181d; review_round: 2; state dispatched → turn-finished
+- u065 · 2026-11-29T02:52:01Z · l12 d01 · d01 reported (lane-reports/l12-d01.md); next: Opus and Astra round-1 reviews; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-b03ac7e2-941a3629f9750a0b; head: e336f4c3645fea3d9587e277bccc9a38b5e595f2; review_round: 1; placement: own-worktree; state dispatched → turn-finished
