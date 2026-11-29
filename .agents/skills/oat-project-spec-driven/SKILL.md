@@ -18,6 +18,8 @@ Create a new OAT project directory, scaffold standard artifacts from the resolve
 This skill is model-invokable only when the user explicitly asks for a
 spec-driven project or accepts an offered handoff, including a
 selection in `oat-project-new`.
+The router's announced handoff to this skill also permits entry when no
+user-response channel is available.
 
 Every decision this skill puts to the user still requires their explicit
 answer. A model-invoked run never sets or assumes `OAT_AUTONOMOUS`.

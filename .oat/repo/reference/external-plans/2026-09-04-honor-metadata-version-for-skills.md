@@ -48,7 +48,7 @@ working unchanged.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260904-honor-metadata-version — Honor metadata.version as the canonical skill version](../../pjm/backlog/items/BL-260904-honor-metadata-version.md)
+  [BL-260904-honor-metadata-version — Honor metadata.version as the canonical skill version](../../pjm/backlog/archived/BL-260904-honor-metadata-version.md)
 - Source issue: [#258](https://github.com/voxmedia/open-agent-toolkit/issues/258)
 - Planned at: `origin/main` commit `dd41adb9bed53aa2389e911b601615fc2b26f0b7` on `2026-09-04`.
 - Verified evidence:

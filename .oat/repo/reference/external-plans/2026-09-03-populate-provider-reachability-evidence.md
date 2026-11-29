@@ -51,7 +51,7 @@ put two lanes on `info-tool.ts` in one wave.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260903-populate-provider-reachability — Populate provider reachability evidence across pack and lifecycle surfaces](../../pjm/backlog/items/BL-260903-populate-provider-reachability.md)
+  [BL-260903-populate-provider-reachability — Populate provider reachability evidence across pack and lifecycle surfaces](../../pjm/backlog/archived/BL-260903-populate-provider-reachability.md)
 - Planned at: `origin/main` commit `dd41adb9bed53aa2389e911b601615fc2b26f0b7` on `2026-09-03`.
 - Verified evidence:
   - `packages/cli/src/commands/tools/shared/pack-evidence.ts:64-70` —

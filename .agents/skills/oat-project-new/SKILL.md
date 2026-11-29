@@ -18,9 +18,12 @@ use?** with `AskUserQuestion`. If the tool is unavailable or cannot present all
 nine options, ask in chat and wait for a reply. Accept the option name or
 number.
 
-If no user-response channel is available, announce that Quick is being used
-because nobody can answer, then invoke `oat-project-quick-start` through the
-handoff below. This handoff authorizes entry only.
+If no user-response channel is available, use the Recommendation Heuristic
+below with Goal and provider plan mode excluded, falling back to Quick when
+the heuristic does not single out one option, or when it recommends import and
+the request names no plan the run can read. Announce the selected option and a
+one-line reason, then invoke the selected entry skill through the handoff
+below. This handoff authorizes entry only.
 
 ## Workflow Options
 

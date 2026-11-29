@@ -46,7 +46,7 @@ deleted.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260902-retry-gate-project-log — Retry gate project-log finalization across transient Git index locks](../../pjm/backlog/items/BL-260902-retry-gate-project-log.md)
+  [BL-260902-retry-gate-project-log — Retry gate project-log finalization across transient Git index locks](../../pjm/backlog/archived/BL-260902-retry-gate-project-log.md)
 - Source issue: [#213](https://github.com/voxmedia/open-agent-toolkit/issues/213)
 - Planned at: `origin/main` commit
   `49aeb5075971180b48c131bbd2b21b82d455bfc9` on `2026-09-02`.

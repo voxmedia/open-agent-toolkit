@@ -43,7 +43,7 @@ match `set`.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260830-add-oat-config-unset-command — Add oat config unset command](../../pjm/backlog/items/BL-260830-add-oat-config-unset-command.md)
+  [BL-260830-add-oat-config-unset-command — Add oat config unset command](../../pjm/backlog/archived/BL-260830-add-oat-config-unset-command.md)
 - Planned at: `origin/main` commit
   `49aeb5075971180b48c131bbd2b21b82d455bfc9` on `2026-09-02`.
 - Verified evidence:

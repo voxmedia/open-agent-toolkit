@@ -21,8 +21,8 @@ quick project or accepts an offered handoff, including a selection in
 `oat-project-new`.
 Handoffs from `oat-project-next` or `oat-project-progress` also qualify
 after an explicit user request for that source skill.
-The router's announced Quick handoff when no user-response channel is
-available also permits entry. The documented non-interactive fallbacks apply
+The router's announced handoff to this skill also permits entry when no
+user-response channel is available. The documented non-interactive fallbacks apply
 during that handoff. Implementation still stops for plan approval if no
 approval is recorded.
 

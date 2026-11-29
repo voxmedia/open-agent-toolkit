@@ -407,8 +407,8 @@ export function formatUpdatedToolMessage(
   tool: ToolInfo,
   dryRun: boolean,
 ): string {
-  // Synthesized pack results carry neither version. A scanned outdated tool
-  // has a bundled version even if its installed version cannot be read.
+  // Missing pack members carry neither version. An installed outdated tool
+  // can still have a bundled version when its installed version is unreadable.
   if (tool.version === null && tool.bundledVersion === null) {
     return `${dryRun ? 'Would install' : 'Installed'}: ${tool.name}`;
   }

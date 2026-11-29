@@ -619,6 +619,7 @@ describe('review skill contracts', () => {
         'the user explicitly asks',
         'accepts an offered handoff',
         'including a selection in `oat-project-new`',
+        "The router's announced handoff to this skill also permits entry when no user-response channel is available.",
         'still requires their explicit answer',
         'never sets or assumes `OAT_AUTONOMOUS`',
         'A handoff from `oat-project-autonomous` keeps its existing behavior.',
@@ -634,9 +635,6 @@ describe('review skill contracts', () => {
         expect(prose).not.toContain('`oat-project-progress`');
       }
       if (skill === 'oat-project-quick-start') {
-        expect(prose).toContain(
-          "The router's announced Quick handoff when no user-response channel is available also permits entry.",
-        );
         expect(prose).toContain(
           'The documented non-interactive fallbacks apply during that handoff. Implementation still stops for plan approval if no approval is recorded.',
         );
