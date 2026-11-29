@@ -10,11 +10,11 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ### l12
 
-- state: turn-finished
-- dispatch: d01 reported
-- next: both round-1 reviews say fix first; complexity pass proposes leaving synced projects unchanged (review files stay in the project ref); awaiting an Astra consult on that before the fix dispatch
+- state: dispatched
+- dispatch: d02 open
+- next: d02 running: revert synced changes per dr10, shared-only fixes; then one Opus confirmation (agent a7ec6741da3c03454), merge, archive
 - owner: orchestrator
-- task: 10b9b86a-353d-4cac-8c34-8dd02a8f8ad9
+- task: node:delegated-task:command%3Amcp%3Af0a39054-f2ff-418b-936a-e54a3442323d%3Athread-send%3Aefad6fc2-1f98-46d5-ad3d-5016615b85b1
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-b03ac7e2-941a3629f9750a0b
 - placement: own-worktree
 - branch: feat/reviews-local-only
@@ -26,7 +26,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T03:14:26Z
+- last_observed: 2026-11-29T03:21:56Z
 
 ## Closed
 
@@ -112,3 +112,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u066 · 2026-11-29T02:54:18Z · l10 d02 · next: await narrow Opus check of 3b3a92068 (orchestrator-made R1-R3 corrections), then merge; head: 3b3a92068; review_round: 3
 - u067 · 2026-11-29T02:57:57Z · l10 d02 · next: merged; BL-261003 archived; head: 25dd50cf3; state turn-finished → merged; closed
 - u068 · 2026-11-29T03:14:26Z · l12 d01 · next: both round-1 reviews say fix first; complexity pass proposes leaving synced projects unchanged (review files stay in the project ref); awaiting an Astra consult on that before the fix dispatch
+- u069 · 2026-11-29T03:21:56Z · l12 d02 · d02 opened; next: d02 running: revert synced changes per dr10, shared-only fixes; then one Opus confirmation (agent a7ec6741da3c03454), merge, archive; state turn-finished → dispatched
