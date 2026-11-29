@@ -44,7 +44,7 @@ async function seedAssets(
     await mkdir(dir, { recursive: true });
     await writeFile(
       join(dir, 'SKILL.md'),
-      `---\nname: ${skill}\nversion: 1.0.0\n---\n`,
+      `---\nname: ${skill}\nmetadata:\n  version: 1.0.0\n---\n`,
       'utf8',
     );
   }
@@ -464,7 +464,7 @@ describe('installWorkflows', () => {
 
     await writeFile(
       join(assetsRoot, 'skills', 'oat-project-new', 'SKILL.md'),
-      '---\nname: oat-project-new\nversion: 1.1.0\n---\n',
+      '---\nname: oat-project-new\nmetadata:\n  version: 1.1.0\n---\n',
       'utf8',
     );
 
@@ -495,7 +495,7 @@ describe('installWorkflows', () => {
     );
     await writeFile(
       join(assetsRoot, 'skills', 'oat-project-new', 'SKILL.md'),
-      '---\nname: oat-project-new\nversion: 1.1.0\n---\n',
+      '---\nname: oat-project-new\nmetadata:\n  version: 1.1.0\n---\n',
       'utf8',
     );
 

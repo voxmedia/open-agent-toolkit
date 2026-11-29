@@ -232,7 +232,7 @@ describe('validate-skill-version-bumps gate outcomes', () => {
    * production validator and real `git diff`/`git show` reads, not a stub.
    */
   async function createRepo(
-    baseVersionLines: readonly string[],
+    baseVersionLines: readonly string[] | null,
     headVersionLines: readonly string[],
   ): Promise<string> {
     const root = await mkdtemp(join(tmpdir(), 'oat-bump-gate-'));
@@ -242,13 +242,15 @@ describe('validate-skill-version-bumps gate outcomes', () => {
     const skillPath = join(skillDir, 'SKILL.md');
 
     await git(root, ['init', '--initial-branch=base', '--quiet', root]);
-    await writeFile(
-      skillPath,
-      skillContent(baseVersionLines, 'Base instructions.'),
-      'utf8',
-    );
+    if (baseVersionLines !== null) {
+      await writeFile(
+        skillPath,
+        skillContent(baseVersionLines, 'Base instructions.'),
+        'utf8',
+      );
+    }
     await git(root, ['add', '.']);
-    await git(root, ['commit', '--quiet', '-m', 'base']);
+    await git(root, ['commit', '--quiet', '--allow-empty', '-m', 'base']);
     await git(root, ['checkout', '--quiet', '-b', 'work']);
     await writeFile(
       skillPath,
@@ -281,25 +283,31 @@ describe('validate-skill-version-bumps gate outcomes', () => {
     return { capture, command };
   }
 
-  it('exits 1 with one migration error for a changed alias-only skill', async () => {
-    const repoRoot = await createRepo(['version: 1.2.3'], ['version: 1.2.4']);
-    const { command, capture } = createGateHarness(repoRoot);
+  it.each([
+    { state: 'changed', base: ['version: 1.2.3'] },
+    { state: 'added', base: null },
+  ])(
+    'exits 1 with one migration error for an alias-only $state skill',
+    async ({ base }) => {
+      const repoRoot = await createRepo(base, ['version: 1.2.4']);
+      const { command, capture } = createGateHarness(repoRoot);
 
-    await runCommand(command, ['--json'], ['--base-ref', 'base']);
+      await runCommand(command, ['--json'], ['--base-ref', 'base']);
 
-    expect(process.exitCode).toBe(1);
-    expect(capture.jsonPayloads[0]).toMatchObject({
-      status: 'failed',
-      findings: [
-        {
-          code: 'skill-version-unusable',
-          severity: 'error',
-          message:
-            'Top-level version no longer resolves for skills. Declare a valid semver string in metadata.version and remove the top-level version',
-        },
-      ],
-    });
-  });
+      expect(process.exitCode).toBe(1);
+      expect(capture.jsonPayloads[0]).toMatchObject({
+        status: 'failed',
+        findings: [
+          {
+            code: 'skill-version-unusable',
+            severity: 'error',
+            message:
+              'Top-level version no longer resolves for skills. Declare a valid semver string in metadata.version and remove the top-level version',
+          },
+        ],
+      });
+    },
+  );
 
   it('exits 1 when a skill migrates the alias without increasing the version', async () => {
     const repoRoot = await createRepo(

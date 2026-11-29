@@ -1454,10 +1454,6 @@ async function collectChangedSkillVersionBumpFindings(
       dependencies,
     );
 
-    if (baseContent === null) {
-      continue;
-    }
-
     // Identical bytes are skipped only when the owning file is the *whole* of
     // what changed — a rename or mode change, which the original skip was
     // written for. When a sibling under the skill directory changed, identical
@@ -1479,6 +1475,23 @@ async function collectChangedSkillVersionBumpFindings(
     const parsedCurrent = currentBlock
       ? parseSkillFrontmatter(currentBlock)
       : null;
+    const resolvedCurrent = parsedCurrent
+      ? resolveSkillVersion(parsedCurrent, isAgentRole ? 'agent-role' : 'skill')
+      : null;
+    if (
+      !isAgentRole &&
+      resolvedCurrent === null &&
+      parsedCurrent?.version !== undefined
+    ) {
+      pushUniqueFinding(findings, retiredVersionAliasFinding(skillPath));
+      continue;
+    }
+
+    // An added skill can still carry the retired alias. Version comparisons
+    // only apply to files that already existed at the base.
+    if (baseContent === null) {
+      continue;
+    }
     const baseBlock = getFrontmatterBlock(baseContent);
     const parsedBase = baseBlock ? parseSkillFrontmatter(baseBlock) : null;
 
@@ -1501,17 +1514,6 @@ async function collectChangedSkillVersionBumpFindings(
         findings,
         unreadableFrontmatterFinding(skillPath, parsedCurrent.problem),
       );
-      continue;
-    }
-    const resolvedCurrent = parsedCurrent
-      ? resolveSkillVersion(parsedCurrent, isAgentRole ? 'agent-role' : 'skill')
-      : null;
-    if (
-      !isAgentRole &&
-      resolvedCurrent === null &&
-      parsedCurrent?.version !== undefined
-    ) {
-      pushUniqueFinding(findings, retiredVersionAliasFinding(skillPath));
       continue;
     }
     if (parsedCurrent?.unusableVersionDeclaration) {
