@@ -8,7 +8,16 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ## Active
 
-_None._
+### l17
+
+- state: dispatched
+- dispatch: d01 open
+- next: d01 running: router rule (dr11), pack update wording, complete base=, dead links; then Opus review and Astra advisory
+- owner: orchestrator
+- branch: feat/burndown-followups
+- base: 38a38f77eaf19ae72db9c456a09f0205250a35f3
+- provider: codex
+- last_observed: 2026-11-29T14:21:34Z
 
 ## Closed
 
@@ -124,3 +133,4 @@ _None._
 - u091 · 2026-11-29T05:56:39Z · l16 d02 · next: merged; BL-260908 archived; BL-260909 open, narrowed; head: de8a526311c8d33d19b2617be8f51296f1f079a4; state turn-finished → merged; closed
 - u092 · 2026-11-29T05:59:26Z · l15 d02 · d02 reported (lane-reports/l15-d02.md); next: one Opus confirmation of the three fixes, then merge; head: 2a7a99e35c24a423a7a046c2f2b6d7811eb93d14; review_round: 2; state dispatched → turn-finished
 - u093 · 2026-11-29T06:07:12Z · l15 d02 · next: merged; BL-261108 open, narrowed; head: 740f7cd60c0da89e503b72e1bf72795318e0efc0; state turn-finished → merged; closed
+- u094 · 2026-11-29T14:21:34Z · l17 d01 · created; d01 opened; next: d01 running: router rule (dr11), pack update wording, complete base=, dead links; then Opus review and Astra advisory; owner: orchestrator; branch: feat/burndown-followups; base: 38a38f77eaf19ae72db9c456a09f0205250a35f3; provider: codex; state dispatched
