@@ -319,7 +319,7 @@
       "page": "workflows/projects/planning/starting-projects.md",
       "anchor": "oat-project-new",
       "applicability": "none",
-      "applicabilityNotes": "Helps choose a workflow and loads the selected entry skill."
+      "applicabilityNotes": "Helps choose a workflow and invokes the selected entry skill."
     },
     {
       "name": "oat-project-next",

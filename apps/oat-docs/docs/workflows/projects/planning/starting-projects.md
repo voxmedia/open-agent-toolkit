@@ -124,7 +124,7 @@ Project creation normally activates the new project in `.oat/config.local.json`.
 Check the reported project path before continuing, especially when another
 project is already active.
 
-The new, quick-start, lite, brief, goal, and import skills check inherited Git changes before
+The spec-driven, quick-start, lite, brief, goal, and import skills check inherited Git changes before
 scaffolding. Unrelated changes require an explicit disposition in interactive
 runs. One exception: if the only change is `.oat/sync/manifest.json`, it is
 committed automatically as `chore: run sync`. Capture does not run this check.
@@ -165,7 +165,7 @@ Invoke `oat-project-new` to choose how to start a project. It recommends a
 workflow based on your request, preselects Quick, and asks which workflow
 you want. The selected entry skill handles setup and any further decisions.
 If there is no user-response channel, the router announces the Quick handoff
-and loads `oat-project-quick-start`.
+and invokes `oat-project-quick-start`.
 
 **Example scenario:** You want to track webhook delivery and are deciding
 whether it needs a full design. Run `/oat-project-new webhook-delivery`

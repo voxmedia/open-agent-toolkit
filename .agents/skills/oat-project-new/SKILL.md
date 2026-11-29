@@ -1,10 +1,10 @@
 ---
 name: oat-project-new
-description: Use when the user invokes OAT to start a project and choose a workflow. Asks which workflow to use and loads the selected entry skill.
+description: Use when the user invokes OAT to start a project and choose a workflow. Asks which workflow to use and invokes the selected entry skill.
 argument-hint: '[project-name] [project-description]'
 disable-model-invocation: true
 user-invocable: true
-allowed-tools: Read, Glob, Grep, AskUserQuestion
+allowed-tools: Read, Glob, Grep, AskUserQuestion, Skill
 metadata:
   version: 1.4.7
 ---
@@ -19,8 +19,8 @@ nine options, ask in chat and wait for a reply. Accept the option name or
 number.
 
 If no user-response channel is available, announce that Quick is being used
-because nobody can answer, then load `oat-project-quick-start/SKILL.md`. This
-handoff authorizes entry only.
+because nobody can answer, then invoke `oat-project-quick-start` through the
+handoff below. This handoff authorizes entry only.
 
 ## Workflow Options
 
@@ -29,36 +29,36 @@ Present these options to the user, with a recommendation based on the assessment
 1. **Full spec-driven workflow** — Discovery → Design (with confirmed requirements & spec.md) → Plan → Implement
    _Best for: complex features, cross-cutting concerns, multiple components, projects needing formal requirements or traceability. Design produces both spec.md and design.md as part of one collaborative conversation._
    _Design mode choices: collaborative, selective collaborative, or draft-and-review. Selective collaborative is only available here, where the section set is large enough for selective live review to pay off._
-   → Load `oat-project-spec-driven/SKILL.md`
+   → Invoke `oat-project-spec-driven`
 
 2. **Quick workflow** — Discovery → [Optional Lightweight Design] → Plan → Implement
    _Best for: bounded features at any size, clear requirements, rapid iteration preferred. Can still produce a design artifact when architecture decisions matter._
    _Lightweight design keeps the smaller collaborative/draft choice; it does not offer selective collaborative mode._
-   → Load `oat-project-quick-start/SKILL.md`
+   → Invoke `oat-project-quick-start`
 
 3. **Lite workflow** — Batched interview → single plan.md with validation criteria → one approval → implement
    _Best for: single-sitting changes such as one component, one bug fix, or one small refactor._
-   → Load `oat-project-lite/SKILL.md`
+   → Invoke `oat-project-lite`
 
 4. **Brief workflow** — Design-aligned interview → one reviewed Project Brief in plan.md (phases carry intent and exit evidence, no task plan) → one approval → implement phase by phase
    _Best for: one delivery whose outcome and design can be agreed in conversation, where tasks are better recorded as the work runs than planned up front._
-   → Load `oat-project-brief/SKILL.md`
+   → Invoke `oat-project-brief`
 
 5. **Goal workflow** — Brief interview for the whole outcome → one reviewed Project Brief with a Milestones table → one approval → per milestone: implement, integrated review, delivery as its own PR, re-alignment and approval of the next milestone → declaration that the goal is met, audited against the Outcomes
    _Best for: an outcome that needs several deliveries over time, where the first milestone can be agreed in conversation and later milestones are re-aligned after each delivery. Not available to autonomous runs._
-   → Load `oat-project-goal/SKILL.md`
+   → Invoke `oat-project-goal`
 
 6. **Freestyle project** — OAT's project structure and records with no lifecycle workflow → a shaping conversation writes how the project runs into its `shape.md` → the orchestrator works as `shape.md` says
    _Best for: an orchestrating agent running long work its own way, with many delegated lanes and PRs across sessions, that needs its state in files rather than in the conversation. No gates, checkpoints, required reviews, automatic commits or PRs after creation, and no promotion to or from it._
-   → Load `oat-project-freestyle/SKILL.md`
+   → Invoke `oat-project-freestyle`
 
 7. **Import external plan** — Normalize an existing plan into OAT format → Implement
    _Best for: plans already drafted in another tool, session, or document._
-   → Load `oat-project-import-plan/SKILL.md`
+   → Invoke `oat-project-import-plan`
 
 8. **Provider plan mode → import** — Use provider's native plan mode, then import the result into an OAT project for tracked implementation.
    _Best for: users who prefer provider planning UX but want OAT tracking._
-   → Use the provider’s plan mode, then load `oat-project-import-plan/SKILL.md` with the resulting plan.
+   → Use the provider’s plan mode, then invoke `oat-project-import-plan` with the resulting plan.
 
 9. **No project workflow** — Proceed without OAT project tracking.
    _Best for: small fixes, straightforward changes, or explicit user preference._
@@ -81,10 +81,11 @@ The distinguishing factor is **requirements clarity and design risk**, not task 
 
 ## Handoff
 
-Load the selected entry skill's `SKILL.md` and follow it. Pass along the project
-name, description, plan path, or supported options given by the user. The entry
-skill runs its own preflight and collects its own decisions. For option 8,
-finish the provider's plan mode before loading `oat-project-import-plan/SKILL.md`.
+Invoke the selected entry skill using the Skill tool so its tool allowances
+apply. Read the selected skill's current `SKILL.md` and follow it directly only
+if the provider cannot invoke skills. Pass along the project name, description,
+plan path, or supported options given by the user. The entry skill runs its
+own preflight and collects its own decisions.
 
 For option 9, confirm once and end this skill:
 

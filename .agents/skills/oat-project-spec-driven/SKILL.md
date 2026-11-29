@@ -1,6 +1,6 @@
 ---
 name: oat-project-spec-driven
-description: Use when starting a spec-driven OAT project from scratch. Scaffolds a project in the scope resolved by the CLI and sets it active.
+description: Use when the user explicitly asks to start a spec-driven OAT project or accepts a previously offered handoff, including the workflow router's. Do NOT auto-invoke just because a project is starting from scratch. Scaffolds a project in the scope resolved by the CLI and sets it active.
 argument-hint: '<project-name> [--scope shared|local|synced] [--force]'
 disable-model-invocation: false
 user-invocable: true

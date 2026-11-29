@@ -3089,7 +3089,7 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
     match: 'If no user-response channel is available',
     classification: 'load-required',
     skills: ['oat-project-quick-start'],
-    requires: ['then load `oat-project-quick-start/SKILL.md`'],
+    requires: ['then invoke `oat-project-quick-start`'],
   },
   ...[
     'oat-project-spec-driven',
@@ -3103,28 +3103,19 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
     (skill): CallSiteRow => ({
       file: '.agents/skills/oat-project-new/SKILL.md',
       anchor: 'Workflow Options',
-      match: `→ Load \`${skill}/SKILL.md\``,
+      match: `→ Invoke \`${skill}\``,
       classification: 'load-required',
       skills: [skill],
-      requires: [`Load \`${skill}/SKILL.md\``],
+      requires: [`Invoke \`${skill}\``],
     }),
   ),
   {
     file: '.agents/skills/oat-project-new/SKILL.md',
     anchor: 'Workflow Options',
-    match:
-      'then load `oat-project-import-plan/SKILL.md` with the resulting plan',
+    match: 'then invoke `oat-project-import-plan` with the resulting plan',
     classification: 'load-required',
     skills: ['oat-project-import-plan'],
-    requires: ['Use the provider’s plan mode, then load'],
-  },
-  {
-    file: '.agents/skills/oat-project-new/SKILL.md',
-    anchor: 'Handoff',
-    match: "finish the provider's plan mode before loading",
-    classification: 'load-required',
-    skills: ['oat-project-import-plan'],
-    requires: ['loading `oat-project-import-plan/SKILL.md`'],
+    requires: ['Use the provider’s plan mode, then invoke'],
   },
 
   // --------------------------------------------------------------- quick-start
@@ -3916,6 +3907,15 @@ describe('named-skill execution contract', () => {
       'preselect **Quick workflow** as the default',
     );
     expect(normalize(router)).toContain('**Which workflow should I use?**');
+    expect(router).toMatch(
+      /^allowed-tools: Read, Glob, Grep, AskUserQuestion, Skill$/m,
+    );
+    expect(normalize(router)).toContain(
+      'Invoke the selected entry skill using the Skill tool so its tool allowances apply.',
+    );
+    expect(normalize(router)).toContain(
+      "Read the selected skill's current `SKILL.md` and follow it directly only if the provider cannot invoke skills.",
+    );
   });
 
   it('routes quick-mode discovery rows straight to oat-project-quick-start', async () => {

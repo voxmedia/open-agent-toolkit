@@ -1,6 +1,6 @@
 ---
 name: oat-project-freestyle
-description: Use when creating or resuming a freestyle OAT project (OAT structure and records, no lifecycle workflow), or when shaping or reshaping how one runs in its shape.md. Not for spec-driven, quick, lite, brief, goal or import projects.
+description: Use when the user explicitly asks to start, resume, shape, or reshape a freestyle OAT project or accepts a previously offered handoff, including the workflow router's. Do NOT auto-invoke just because a project needs OAT records without a lifecycle, or its shape.md needs work. Not for spec-driven, quick, lite, brief, goal or import projects.
 argument-hint: '<project-name> ["project description"] [--scope shared|local|synced]'
 disable-model-invocation: false
 user-invocable: true

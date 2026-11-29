@@ -1,6 +1,6 @@
 ---
 name: oat-project-quick-start
-description: Use when a task is small enough for quick mode or rapid iteration is preferred. Scaffolds a lightweight OAT project from discovery directly to a runnable plan, with optional brainstorming and lightweight design.
+description: Use when the user explicitly asks to start a quick OAT project or accepts a previously offered handoff, including the workflow router's. Do NOT auto-invoke just because a task is small enough for quick mode or rapid iteration is preferred. Scaffolds a lightweight OAT project from discovery directly to a runnable plan, with optional brainstorming and lightweight design.
 argument-hint: '<project-name> ["project description"]'
 oat_gateable: true
 disable-model-invocation: false
@@ -19,10 +19,14 @@ Create or resume a project in **quick mode** and produce a runnable `plan.md` wi
 This skill is model-invokable only when the user explicitly asks for a
 quick project or accepts an offered handoff, including a selection in
 `oat-project-new`.
+Handoffs from `oat-project-next` or `oat-project-progress` also qualify
+after an explicit user request for that source skill.
 The router's announced Quick handoff when no user-response channel is
-available also permits entry.
+available also permits entry. The documented non-interactive fallbacks apply
+during that handoff. Implementation still stops for plan approval if no
+approval is recorded.
 
-Every decision this skill puts to the user still requires their explicit
+Every interactive decision this skill puts to the user still requires their explicit
 answer. A model-invoked run never sets or assumes `OAT_AUTONOMOUS`.
 A handoff from `oat-project-autonomous` keeps its existing behavior.
 

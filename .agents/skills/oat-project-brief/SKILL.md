@@ -1,6 +1,6 @@
 ---
 name: oat-project-brief
-description: Use when one delivery needs a design-aligned interview, a single approved Project Brief with phases of intent and exit evidence instead of planned tasks, and resumable OAT implementation.
+description: Use when the user explicitly asks to start a brief OAT project or accepts a previously offered handoff, including the workflow router's. Do NOT auto-invoke just because one delivery needs a design-aligned interview, a single approved Project Brief with phases of intent and exit evidence instead of planned tasks, and resumable OAT implementation.
 argument-hint: '<project-name> ["project description"]'
 oat_gateable: true
 disable-model-invocation: false
@@ -20,6 +20,8 @@ approved Project Brief in `plan.md` for `oat-project-implement`.
 This skill is model-invokable only when the user explicitly asks for a
 brief project or accepts an offered handoff, including a selection in
 `oat-project-new`.
+Handoffs from `oat-project-next` or `oat-project-progress` also qualify
+after an explicit user request for that source skill.
 
 Every decision this skill puts to the user still requires their explicit
 answer. A model-invoked run never sets or assumes `OAT_AUTONOMOUS`.

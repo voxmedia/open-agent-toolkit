@@ -2233,6 +2233,54 @@ describe('scaffoldProject', () => {
     });
   });
 
+  it('repairs an existing project with an unrecognized mode as spec-driven', async () => {
+    const repoRoot = await createRepoRoot();
+    tempDirs.push(repoRoot);
+    const options = {
+      repoRoot,
+      projectName: 'legacy-rerun',
+      setActive: false,
+      refreshDashboard: false,
+    };
+    const { projectPath } = await scaffoldProject({
+      ...options,
+      mode: 'spec-driven',
+    });
+    const statePath = join(repoRoot, projectPath, 'state.md');
+    const state = await readFile(statePath, 'utf8');
+    await writeFile(
+      statePath,
+      state.replace(/^oat_workflow_mode: .+$/m, 'oat_workflow_mode: legacy'),
+    );
+    const specPath = join(repoRoot, projectPath, 'spec.md');
+    await rm(specPath);
+
+    await expect(scaffoldProject(options)).resolves.toMatchObject({
+      mode: 'spec-driven',
+      createdFiles: ['spec.md'],
+    });
+    await expect(stat(specPath)).resolves.toBeDefined();
+  });
+
+  it('recommends quick-start first for a freshly scaffolded default project', async () => {
+    const repoRoot = await createRepoRootWithRealTemplates();
+    tempDirs.push(repoRoot);
+    const { projectPath } = await scaffoldProject({
+      repoRoot,
+      projectName: 'first-step',
+      setActive: false,
+      refreshDashboard: false,
+    });
+
+    await expect(
+      getProjectState(join(repoRoot, projectPath)),
+    ).resolves.toMatchObject({
+      workflowMode: 'quick',
+      phase: 'discovery',
+      recommendation: { skill: 'oat-project-quick-start' },
+    });
+  });
+
   it('rejects a mismatched rendered state and identifies the override', async () => {
     const repoRoot = await createRepoRoot();
     tempDirs.push(repoRoot);

@@ -594,36 +594,55 @@ describe('review skill contracts', () => {
   });
 
   it.each([
-    'oat-project-quick-start',
-    'oat-project-lite',
-    'oat-project-brief',
-    'oat-project-freestyle',
-    'oat-project-import-plan',
-    'oat-project-spec-driven',
-  ])('gates model invocation of %s at entry', (skill) => {
-    const content = readRepoFile(`.agents/skills/${skill}/SKILL.md`);
-    expect(content).toContain('disable-model-invocation: false');
-    const gate = content
-      .split('## Model Invocation Gate\n')[1]
-      ?.split('\n## ')[0];
-    expect(gate).toBeDefined();
-    const prose = gate?.replace(/\s+/g, ' ');
-    for (const clause of [
-      'the user explicitly asks',
-      'accepts an offered handoff',
-      'including a selection in `oat-project-new`',
-      'still requires their explicit answer',
-      'never sets or assumes `OAT_AUTONOMOUS`',
-      'A handoff from `oat-project-autonomous` keeps its existing behavior.',
-    ]) {
-      expect(prose).toContain(clause);
-    }
-    if (skill === 'oat-project-quick-start') {
-      expect(prose).toContain(
-        "The router's announced Quick handoff when no user-response channel is available also permits entry.",
-      );
-    }
-  });
+    ['oat-project-quick-start', true],
+    ['oat-project-lite', true],
+    ['oat-project-brief', true],
+    ['oat-project-freestyle', false],
+    ['oat-project-import-plan', true],
+    ['oat-project-spec-driven', false],
+  ])(
+    'gates model invocation of %s at entry',
+    (skill, routedFromActiveProject) => {
+      const content = readRepoFile(`.agents/skills/${skill}/SKILL.md`);
+      const description = content.match(/^description:\s*(.+)$/m)?.[1] ?? '';
+      expect(description).toContain('the user explicitly asks');
+      expect(description).toContain('accepts a previously offered handoff');
+      expect(description).toContain("including the workflow router's");
+      expect(description).toContain('Do NOT auto-invoke just because');
+      expect(content).toContain('disable-model-invocation: false');
+      const gate = content
+        .split('## Model Invocation Gate\n')[1]
+        ?.split('\n## ')[0];
+      expect(gate).toBeDefined();
+      const prose = gate?.replace(/\s+/g, ' ');
+      for (const clause of [
+        'the user explicitly asks',
+        'accepts an offered handoff',
+        'including a selection in `oat-project-new`',
+        'still requires their explicit answer',
+        'never sets or assumes `OAT_AUTONOMOUS`',
+        'A handoff from `oat-project-autonomous` keeps its existing behavior.',
+      ]) {
+        expect(prose).toContain(clause);
+      }
+      if (routedFromActiveProject) {
+        expect(prose).toContain(
+          'Handoffs from `oat-project-next` or `oat-project-progress` also qualify after an explicit user request for that source skill.',
+        );
+      } else {
+        expect(prose).not.toContain('`oat-project-next`');
+        expect(prose).not.toContain('`oat-project-progress`');
+      }
+      if (skill === 'oat-project-quick-start') {
+        expect(prose).toContain(
+          "The router's announced Quick handoff when no user-response channel is available also permits entry.",
+        );
+        expect(prose).toContain(
+          'The documented non-interactive fallbacks apply during that handoff. Implementation still stops for plan approval if no approval is recorded.',
+        );
+      }
+    },
+  );
 
   it('gates interactive plan explainers with ask-once persisted intent', () => {
     const content = readRepoFile('.agents/skills/oat-project-plan/SKILL.md');

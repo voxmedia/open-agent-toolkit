@@ -240,7 +240,7 @@ A plan executed inside a wave refreshes its drift check against the exact execut
 Before writing, apply the project-size threshold. If a candidate contains multiple independently shippable outcomes, spans subsystems that need separate design decisions, has no single coherent verification boundary, or is otherwise project-sized:
 
 1. Split separable work into bounded external plans.
-2. For inseparable project-sized work, stop before emitting a mega-plan and recommend an OAT project workflow. Use `oat-project-new` when requirements/design remain unresolved, or offer a deliberately bounded external plan for later `oat-project-import-plan` only after the user confirms that handoff shape.
+2. For inseparable project-sized work, stop before emitting a mega-plan and recommend an OAT project workflow. Use `oat-project-spec-driven` when requirements/design remain unresolved, or offer a deliberately bounded external plan for later `oat-project-import-plan` only after the user confirms that handoff shape.
 
 If a target filename exists, do not overwrite it silently. If a backlog item already links to an external plan, verify that plan first and ask whether to reuse, refresh, supersede, or create a distinct plan.
 
