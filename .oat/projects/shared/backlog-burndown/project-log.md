@@ -151,6 +151,12 @@ A design-review point (exclude review files from the synced push) cost a full im
 
 Lane l11 merged after one fix round and one confirmation. Quick is the new-project default, oat-project-new is a router, oat-project-spec-driven carries the spec-driven start, six entry skills are model-invocable behind a gate. key:log-400e0db34354
 
+### 2026-11-29 · structural · orchestrator · 431d1c2ac
+
+**Subject:** l13
+
+Lane l13 merged after one fix round and an Opus confirmation. The final pull request skill shows journal findings before the body, checks skill bumps against a stacked base, and five skills resolve the real default branch. Three backlog items archived; the gate receipt item keeps its relative-path criterion open pending dr06. key:log-910f181011f1
+
 ## End-of-run synthesis (pending — do not skip at project completion)
 
 Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.
