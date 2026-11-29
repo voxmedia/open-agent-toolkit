@@ -12,21 +12,21 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 - state: turn-finished
 - dispatch: d02 reported
-- next: one Opus confirmation of 87392a1a1..e9ee8b118, then merge
+- next: await narrow Opus check of 3b3a92068 (orchestrator-made R1-R3 corrections), then merge
 - owner: orchestrator
 - task: b12a547c-ba83-42c0-b00f-d64a9c11f2c1
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-0deaa561-8cb17401e59b4e51
 - placement: own-worktree
 - branch: feat/tracking-commit-cadence
 - base: de7dcf69e
-- head: e9ee8b118f37c8ad40b4faaa9cee642898fa181d
-- review_round: 2
+- head: 3b3a92068
+- review_round: 3
 - report: lane-reports/l10-d02.md
 - wake: delegate completion
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T02:47:05Z
+- last_observed: 2026-11-29T02:54:18Z
 
 ### l12
 
@@ -128,3 +128,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u063 · 2026-11-29T02:33:33Z · l10 d02 · d02 opened; next: await d02 (ten accepted findings, all in the resume rule; lane merges the integration branch first), then one Opus confirmation; state turn-finished → dispatched
 - u064 · 2026-11-29T02:47:05Z · l10 d02 · d02 reported (lane-reports/l10-d02.md); next: one Opus confirmation of 87392a1a1..e9ee8b118, then merge; head: e9ee8b118f37c8ad40b4faaa9cee642898fa181d; review_round: 2; state dispatched → turn-finished
 - u065 · 2026-11-29T02:52:01Z · l12 d01 · d01 reported (lane-reports/l12-d01.md); next: Opus and Astra round-1 reviews; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-b03ac7e2-941a3629f9750a0b; head: e336f4c3645fea3d9587e277bccc9a38b5e595f2; review_round: 1; placement: own-worktree; state dispatched → turn-finished
+- u066 · 2026-11-29T02:54:18Z · l10 d02 · next: await narrow Opus check of 3b3a92068 (orchestrator-made R1-R3 corrections), then merge; head: 3b3a92068; review_round: 3
