@@ -50,11 +50,11 @@ update ID. Filed lane reports are in `lane-reports/`.
 
 ### l04
 
-- state: turn-finished
-- dispatch: d02 reported
-- next: Opus confirmation review of 93221c7c7..58d0fc4cf
+- state: dispatched
+- dispatch: d03 open
+- next: await d03 (settled-run message fix), then round 3 confirmation
 - owner: orchestrator
-- task: 4e06612b-759b-4309-9adc-07cd396adb35
+- task: d3fec069-202e-40ab-87f5-d93ac16a0552
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-66c672f5-ab5430e846875b01
 - placement: own-worktree
 - branch: fix/version-only-sync-writes
@@ -66,21 +66,27 @@ update ID. Filed lane reports are in `lane-reports/`.
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T00:01:47Z
+- last_observed: 2026-11-29T00:04:37Z
 
 ### l05
 
-- state: dispatched
-- dispatch: d01 open
-- next: await report, then Opus and Astra review
+- state: turn-finished
+- dispatch: d01 reported
+- next: Opus and Astra review
 - owner: orchestrator
 - task: 7106d6bf-a856-4f20-ba22-ec4bcf3a8172
+- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-79b461e5-354f1fab90751a08
+- placement: own-worktree
+- branch: feat/docs-tooling-nav
 - base: a5c7759ec
+- head: 3da6034ad2d819c8301b8ccfa7018be631bfac8c
+- review_round: 1
+- report: lane-reports/l05-d01.md
 - wake: delegate completion
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-28T23:40:30Z
+- last_observed: 2026-11-29T00:04:36Z
 
 ### l06
 
@@ -120,3 +126,5 @@ update ID. Filed lane reports are in `lane-reports/`.
 - u016 · 2026-11-28T23:58:57Z · l01 d01 · next cleared; state turn-finished → merged; closed
 - u017 · 2026-11-28T23:59:11Z · l02 d02 · d02 opened; next: await d02 fix report, then one confirmation review; state turn-finished → dispatched
 - u018 · 2026-11-29T00:01:47Z · l04 d02 · d02 reported (lane-reports/l04-d02.md); next: Opus confirmation review of 93221c7c7..58d0fc4cf; head: 58d0fc4cf95d9490d8cc83433c85a232aa85e1c4; review_round: 2; state dispatched → turn-finished
+- u019 · 2026-11-29T00:04:36Z · l05 d01 · d01 reported (lane-reports/l05-d01.md); next: Opus and Astra review; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-79b461e5-354f1fab90751a08; branch: feat/docs-tooling-nav; head: 3da6034ad2d819c8301b8ccfa7018be631bfac8c; review_round: 1; placement: own-worktree; state dispatched → turn-finished
+- u020 · 2026-11-29T00:04:37Z · l04 d03 · d03 opened; next: await d03 (settled-run message fix), then round 3 confirmation; state turn-finished → dispatched
