@@ -54,3 +54,11 @@ Lane head `c2dbbb525`. Opus and GPT 6.2 Astra both said fix first. The CLI behav
 - A mode-only change to an alias-only skill passes the bump gate. The structural validator in the same check reports it, and the identical-content skip predates the lane.
 - The "42 of 63" observation and the per-reader conflict detail are gone from the authoring text. The first is a dated anecdote inside the budget group the design cut; the second stays in the contributing guide.
 - Legacy provider URLs remain in three guides outside the design's scope (`agent-instruction.md`, `rules-files.md`, `subagents-guide.md`).
+
+## Review round 2 (confirmation)
+
+Lane head `aaed55849`, merged as `de8a52631`. Opus confirmed all five fixes and said merge: each repaired fixture fails when its rule is neutralized, the type change is type-only, and the real CLI prints `Would update: … (? -> 1.5.1)` for an installed copy with no readable version.
+
+**Recorded, not built:** `oat tools update --pack <pack>` and the all-tools form build every result with no version on either side, so an installed, readable copy prints "Would install" (`packages/cli/src/commands/tools/update/update-tools.ts:212-219`). The wording predates the lane.
+
+BL-260908-remove-the-top-level-skill is archived. BL-260909-re-source-the-surviving-codex stays open, narrowed to its "every Codex claim" criterion.

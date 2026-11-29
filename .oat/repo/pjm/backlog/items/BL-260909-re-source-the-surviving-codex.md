@@ -25,7 +25,20 @@ Wave-7 p19 (2026-09-08-correct-skill-authoring-facts.md) corrected the descripti
 
 Planned in the freestyle project backlog-burndown, lane S4, with BL-260927-detect-unfilled-placeholders, BL-260927-give-gate-receipts-portable, BL-261002-gitignore-project-review, BL-261011-validate-skill-bumps-against, BL-260726-validate-cursor-pin-effort, BL-261108-simplify-m03-gate-convergence, BL-260908-remove-the-top-level-skill, and BL-261102-let-pr-skills-fall-back.
 
+**Delivery status (2026-11-28):** Landed in backlog-burndown lane l16: the
+three named claims (the Codex name limit in `skills-guide.md` and
+`create-agnostic-skill`, and the emitted template's Claude Code budget
+bullets) now cite the live page with a verification date, and
+`provider-reference.md` has no `developers.openai.com/codex/*` URL left.
+Remaining: the criterion below. `skills-guide.md` still carries Codex
+statements with no citation, for example the scan-location list, the
+"Feb 2026" migration note and the deduplication row.
+
 ## Acceptance Criteria
+
+- Every Codex claim in the two authoring skills and `skills-guide.md` either quotes the live page with a verification date or is gone.
+
+Original acceptance criteria, kept for reference (only the list above is tracked):
 
 - Every Codex claim in the two authoring skills and `skills-guide.md` either quotes the live page with a verification date or is gone.
 - The Claude Code description-budget bullets in the emitted template carry a source and date or are removed.
