@@ -351,17 +351,21 @@ current artifacts, and the skill refreshes the generated dashboard.
 not commit, push or invoke another skill; it offers the recommended skill and
 waits for you.
 
-**Example scenario:** You return after several days away and do not remember
-whether checkout-hardening needs more implementation or a review. Progress
-checks knowledge freshness and, when that prerequisite is available, reports
-the project mode, phase, blockers, checkpoints and next recommended skill. If
-manual commits appear ahead of the task ledger, it can suggest reconciliation
-instead of presenting the ledger as unquestionable evidence.
+The dashboard counts changed files between the index's recorded source
+commit and current `HEAD`. An absent index shows `missing` with `unknown`
+age and file count, and an index without a verifiable comparison shows
+`unverifiable`.
 
-**Expected output:** A knowledge-base status report and, when the check can
-continue, project summaries with the active project highlighted. Configured
-project gate overrides are reported explicitly. Recommendations do not pass
-the gates or approve the next action for you.
+**Example scenario:** You return after several days away and want to know
+whether checkout-hardening needs more implementation or a review. Progress
+reports the project mode, phase, blockers, checkpoints, and next recommended
+skill even when the generated knowledge index is absent. If manual commits
+appear ahead of the task ledger, it can suggest reconciliation.
+
+**Expected output:** The generated knowledge index status and project
+summaries with the active project highlighted. Configured project gate
+overrides appear explicitly. Recommendations leave gate and approval
+decisions to their respective workflows.
 
 **Next step:** Choose whether to run the recommendation. For manually committed
 work missing from tracking, use

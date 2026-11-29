@@ -278,7 +278,7 @@ describe('generateStateDashboard', () => {
     await mkdir(knowledgePath, { recursive: true });
     await writeFile(
       join(knowledgePath, 'project-index.md'),
-      '---\noat_generated_at: 2026-02-10\noat_source_main_merge_base_sha: abc123\n---\n# Index\n',
+      '---\noat_generated_at: 2026-02-10\noat_source_head_sha: abc123\n---\n# Index\n',
     );
 
     const staleGit: GitOperations = {
@@ -298,56 +298,72 @@ describe('generateStateDashboard', () => {
     expect(dashboard).toContain('| Status | stale |');
   });
 
-  it('reports a failed Git diff as unverifiable', async () => {
-    const root = await createTempRepo();
-    tempDirs.push(root);
-    execFileSync('git', ['init', '-q'], { cwd: root });
-    execFileSync(
-      'git',
-      [
-        '-c',
-        'user.name=OAT',
-        '-c',
-        'user.email=oat@example.test',
-        'commit',
-        '--allow-empty',
-        '-qm',
-        'Initial commit',
-      ],
-      { cwd: root },
-    );
-
-    const knowledgePath = join(root, '.oat', 'repo', 'knowledge');
-    const indexPath = join(knowledgePath, 'project-index.md');
-    await mkdir(knowledgePath, { recursive: true });
-    const head = execFileSync('git', ['rev-parse', 'HEAD'], {
-      cwd: root,
-      encoding: 'utf8',
-    }).trim();
-    const unknownCommit = '1234567890123456789012345678901234567890';
-    const writeIndex = (sha: string) =>
-      writeFile(
-        indexPath,
-        `---\noat_generated_at: 2026-02-17\noat_source_head_sha: ${sha}\noat_source_main_merge_base_sha: ${sha}\n---\n# Index\n`,
+  it.each([
+    {
+      condition: 'the recorded source head is unknown',
+      sourceHead: '1234567890123456789012345678901234567890',
+    },
+    { condition: 'the recorded source head is absent', sourceHead: null },
+  ])(
+    'reports an unverifiable index when $condition',
+    async ({ sourceHead }) => {
+      const root = await createTempRepo();
+      tempDirs.push(root);
+      execFileSync('git', ['init', '-q'], { cwd: root });
+      execFileSync(
+        'git',
+        [
+          '-c',
+          'user.name=OAT',
+          '-c',
+          'user.email=oat@example.test',
+          'commit',
+          '--allow-empty',
+          '-qm',
+          'Initial commit',
+        ],
+        { cwd: root },
       );
 
-    await writeIndex(head);
-    const fresh = await generateStateDashboard({
-      repoRoot: root,
-      today: '2026-02-17',
-    });
-    expect(fresh.stalenessStatus).toBe('fresh');
+      const knowledgePath = join(root, '.oat', 'repo', 'knowledge');
+      const indexPath = join(knowledgePath, 'project-index.md');
+      await mkdir(knowledgePath, { recursive: true });
+      const head = execFileSync('git', ['rev-parse', 'HEAD'], {
+        cwd: root,
+        encoding: 'utf8',
+      }).trim();
+      const writeIndex = (sha: string | null) =>
+        writeFile(
+          indexPath,
+          [
+            '---',
+            'oat_generated_at: 2026-02-17',
+            `oat_source_main_merge_base_sha: ${head}`,
+            ...(sha ? [`oat_source_head_sha: ${sha}`] : []),
+            '---',
+            '# Index',
+            '',
+          ].join('\n'),
+        );
 
-    await writeIndex(unknownCommit);
-    const result = await generateStateDashboard({
-      repoRoot: root,
-      today: '2026-02-17',
-    });
-    expect(result.stalenessStatus).toBe('unverifiable');
-    const dashboard = await readFile(result.dashboardPath, 'utf8');
-    expect(dashboard).toContain('| Status | unverifiable |');
-    expect(dashboard).toContain('| Files Changed | unknown |');
-  });
+      await writeIndex(head);
+      const fresh = await generateStateDashboard({
+        repoRoot: root,
+        today: '2026-02-17',
+      });
+      expect(fresh.stalenessStatus).toBe('fresh');
+
+      await writeIndex(sourceHead);
+      const result = await generateStateDashboard({
+        repoRoot: root,
+        today: '2026-02-17',
+      });
+      expect(result.stalenessStatus).toBe('unverifiable');
+      const dashboard = await readFile(result.dashboardPath, 'utf8');
+      expect(dashboard).toContain('| Status | unverifiable |');
+      expect(dashboard).toContain('| Files Changed | unknown |');
+    },
+  );
 
   it('calculates aging staleness', async () => {
     const root = await createTempRepo();
@@ -357,7 +373,7 @@ describe('generateStateDashboard', () => {
     await mkdir(knowledgePath, { recursive: true });
     await writeFile(
       join(knowledgePath, 'project-index.md'),
-      '---\noat_generated_at: 2026-02-13\noat_source_main_merge_base_sha: abc123\n---\n# Index\n',
+      '---\noat_generated_at: 2026-02-13\noat_source_head_sha: abc123\n---\n# Index\n',
     );
 
     const agingGit: GitOperations = {
@@ -1240,7 +1256,7 @@ describe('generateStateDashboard', () => {
     await mkdir(knowledgePath, { recursive: true });
     await writeFile(
       join(knowledgePath, 'project-index.md'),
-      '---\noat_generated_at: 2026-02-10\noat_source_main_merge_base_sha: abc123\n---\n# Index\n',
+      '---\noat_generated_at: 2026-02-10\noat_source_head_sha: abc123\n---\n# Index\n',
     );
 
     // Should not throw — degraded but valid output

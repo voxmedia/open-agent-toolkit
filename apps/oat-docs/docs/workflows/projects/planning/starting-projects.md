@@ -199,12 +199,13 @@ a push to `origin` plus a commit of the project record and of any `.gitignore`
 rule it added; in local scope, a `.gitignore` rule that it leaves uncommitted.
 It does not start discovery.
 
-**Next step:** If `.oat/repo/knowledge/project-index.md` does not exist yet, run
-`oat-repo-knowledge-index` first; discovery refuses to start without it. Then
-invoke [oat-project-discover](planning-skills.md#oat-project-discover) to
-explore the problem. The optional `--force` scaffold flag allows the same slug
-to exist in another scope and fills missing files without overwriting existing
-content. It is not a reset.
+**Next step:** Invoke [oat-project-discover](planning-skills.md#oat-project-discover)
+to explore the problem. If the generated knowledge index is missing, discovery
+offers to generate it and continues if you decline. Repositories that enable
+[`workflow.requireKnowledgeIndex`](../../../reference/configuration.md#preference-keys)
+require a fresh index before discovery proceeds. The optional `--force`
+scaffold flag allows the same slug to exist in another scope and fills missing
+files without overwriting existing content.
 
 ## oat-project-quick-start
 

@@ -334,10 +334,7 @@ async function readKnowledgeStatus(repoRoot: string): Promise<KnowledgeStatus> {
 
   return {
     generatedAt: getFrontmatterField(frontmatter, 'oat_generated_at') ?? '',
-    sourceSha:
-      getFrontmatterField(frontmatter, 'oat_source_head_sha') ||
-      getFrontmatterField(frontmatter, 'oat_source_main_merge_base_sha') ||
-      '',
+    sourceSha: getFrontmatterField(frontmatter, 'oat_source_head_sha') ?? '',
     exists: true,
   };
 }
