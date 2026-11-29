@@ -61,6 +61,13 @@ merged lane l04 (sync manifest writes, detection warning) after round 3 confirma
 
 merged lane l02 (config describe, unset, layered archive settings) after a clean confirmation review; archived its two backlog items. Not built: per-test temporary home in push-runner and sync-runner test harnesses (they use /tmp/home). key:log-519c4d61e19c
 
+### 2026-11-29 · structural · orchestrator · bae2f32c9
+
+**Time:** 00:42:00Z
+**Subject:** wave-1
+
+merged lanes l06 (edd07ade3) and l03 (bae2f32c9) after clean confirmation reviews; wave 1 (l01 to l05) and l06 are merged and their backlog items archived. Owner to be told: oat tools remove --all no longer deletes hand-authored tools at user scope. key:log-3cce9862aa06
+
 ## End-of-run synthesis (pending — do not skip at project completion)
 
 Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.
