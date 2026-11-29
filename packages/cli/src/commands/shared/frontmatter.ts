@@ -323,7 +323,8 @@ export async function parseFrontmatterField(
  * block with a regex.
  */
 export interface ParsedSkillFrontmatter {
-  version?: string;
+  /** Top-level version. Null means the key was present with an unusable value. */
+  version?: string | null;
   metadata?: { version?: string };
   malformed: boolean;
   unusableVersionDeclaration: boolean;
@@ -440,13 +441,13 @@ export function parseSkillFrontmatter(block: string): ParsedSkillFrontmatter {
   const version = scalarStringValue(
     uniqueMapValue(document.contents, 'version'),
   );
+  const hasTopLevelVersion = hasKey(document.contents, 'version');
   const parsed: ParsedSkillFrontmatter = {
     malformed: false,
-    unusableVersionDeclaration:
-      version === undefined && hasKey(document.contents, 'version'),
+    unusableVersionDeclaration: version === undefined && hasTopLevelVersion,
   };
-  if (version !== undefined) {
-    parsed.version = version;
+  if (hasTopLevelVersion) {
+    parsed.version = version ?? null;
   }
 
   const metadata = uniqueMapValue(document.contents, 'metadata');
@@ -517,8 +518,8 @@ export function findSkillFrontmatterTypeProblems(
 }
 
 /**
- * Resolve the canonical version with `metadata.version` taking precedence over
- * the deprecated top-level `version` alias.
+ * Resolve a skill's `metadata.version`. Canonical roles still permit a
+ * top-level version, and the bump gate reads it when comparing a Git base.
  *
  * When both are present and differ the resolver still reports the
  * metadata value, but flags the conflict so callers that must not guess (the
@@ -526,13 +527,14 @@ export function findSkillFrontmatterTypeProblems(
  */
 export function resolveSkillVersion(
   parsed: ParsedSkillFrontmatter,
+  context: 'skill' | 'agent-role' | 'git-base' = 'skill',
 ): ResolvedSkillVersion | null {
   if (parsed.malformed) {
     return null;
   }
 
   const metadataVersion = parsed.metadata?.version;
-  const topLevel = parsed.version;
+  const topLevel = parsed.version ?? undefined;
 
   if (metadataVersion !== undefined) {
     if (topLevel !== undefined && topLevel !== metadataVersion) {
@@ -545,7 +547,7 @@ export function resolveSkillVersion(
     return { version: metadataVersion, source: 'metadata' };
   }
 
-  if (topLevel !== undefined) {
+  if (topLevel !== undefined && context !== 'skill') {
     return { version: topLevel, source: 'top-level' };
   }
 
@@ -554,6 +556,7 @@ export function resolveSkillVersion(
 
 async function readResolvedVersion(
   filePath: string,
+  context: 'skill' | 'agent-role',
 ): Promise<ResolvedSkillVersion | null> {
   let content: string;
   try {
@@ -563,7 +566,7 @@ async function readResolvedVersion(
   }
   const block = getFrontmatterBlock(content);
   if (!block) return null;
-  return resolveSkillVersion(parseSkillFrontmatter(block));
+  return resolveSkillVersion(parseSkillFrontmatter(block), context);
 }
 
 export async function getSkillVersion(
@@ -571,13 +574,16 @@ export async function getSkillVersion(
 ): Promise<string | null> {
   // Missing, unreadable, malformed, and empty frontmatter all normalize to
   // null here so callers keep one "no comparable version" contract.
-  const resolved = await readResolvedVersion(join(skillDir, 'SKILL.md'));
+  const resolved = await readResolvedVersion(
+    join(skillDir, 'SKILL.md'),
+    'skill',
+  );
   return resolved?.version ?? null;
 }
 
 export async function getAgentVersion(
   agentPath: string,
 ): Promise<string | null> {
-  const resolved = await readResolvedVersion(agentPath);
+  const resolved = await readResolvedVersion(agentPath, 'agent-role');
   return resolved?.version ?? null;
 }

@@ -21,7 +21,7 @@ describe('agent instructions bundle contract', () => {
       'utf8',
     );
 
-    expect(readDeclaredVersion(analyzeSkill)).toBe('1.13.0');
+    expect(readDeclaredVersion(analyzeSkill)).toBe('1.13.1');
     expect(analyzeSkill).toContain(
       "Fill in all template sections with findings from Steps 2–7, including Step\n3.5's existing-rule validation.",
     );

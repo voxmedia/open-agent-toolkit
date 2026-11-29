@@ -27,6 +27,7 @@ Adjust based on complexity—not all sections are required:
 # === Portable fields (work across all providers) ===
 name: skill-name
 # Required: kebab-case, max 64 chars, must match directory name
+# Agent Skills specification (verified 2026-11-28): https://agentskills.io/specification#name-field
 
 description: Use when [trigger condition]. [What it does as disambiguation keywords].
 # Required: Single line, ≤ 500 chars. Lead with "when to use" — this is the routing trigger.
@@ -38,9 +39,7 @@ description: Use when [trigger condition]. [What it does as disambiguation keywo
 
 metadata:
   version: 1.0.0
-  # Required: semver. Start new skills at 1.0.0. The spec carries the version
-  # under `metadata`; a top-level `version:` is a deprecated alias that is read
-  # only when `metadata.version` is absent.
+  # Required: semver. Start new skills at 1.0.0 and declare versions under metadata.
   # author: my-org
 
 # === Claude Code / Cursor extension fields (not read by every provider) ===
@@ -193,7 +192,7 @@ Successful completion means:
 - Include `metadata.version` in frontmatter for every skill and use semver (`MAJOR.MINOR.PATCH`).
 - Start new skills at `1.0.0`.
 - Bump patch for fixes/clarifications, minor for backward-compatible behavior additions, major for breaking workflow/interface changes.
-- A top-level `version:` is the deprecated alias for the same value: it is read only when `metadata.version` is absent, and a skill that carries both with different values is reported as a conflict that validation rejects. `resolveSkillVersion` in `packages/cli/src/commands/shared/frontmatter.ts` owns that order.
+- Move any legacy top-level `version:` to `metadata.version` and increase the version. OAT reports an error for alias-only skills and for conflicting declarations.
 
 ## Cross-Provider Portability Notes
 
@@ -209,8 +208,7 @@ Successful completion means:
 
 **Skill budget awareness (Claude Code):**
 
-- Claude Code has a ~16,000 character budget for skill descriptions at startup
-- At 60+ skills, descriptions may be silently truncated
+- Claude Code budgets 1% of the model’s context window for its listing of skill names and descriptions. When it runs out of room, it keeps the names and drops descriptions for the least-used skills first. ([Claude Code skills docs](https://code.claude.com/docs/en/skills#skill-descriptions-are-cut-short), verified 2026-11-28)
 - Keep descriptions concise; the body handles detail
 
 **Shared references:** Keep a shared doc's canonical copy in `.agents/docs/` (edit it in one place). If a distributed skill needs it at invocation time, vendor it into `references/docs/` as a symlink to the canonical file (`ln -s ../../../../docs/my-guide.md references/docs/my-guide.md`); the build materializes the symlink so the doc travels with the skill. Reference the bundled `references/docs/...` path — a bare `.agents/docs/...` reference dangles once the skill is installed in another repo.

@@ -11,11 +11,13 @@ function skill(declaration: string): string {
 }
 
 describe('readDeclaredVersion', () => {
-  it('prefers metadata.version over the deprecated top-level alias', () => {
+  it('reads metadata.version for skills and preserves top-level agent versions', () => {
     expect(readDeclaredVersion(skill('metadata:\n  version: 1.2.3'))).toBe(
       '1.2.3',
     );
-    expect(readDeclaredVersion(skill('version: 1.2.3'))).toBe('1.2.3');
+    const topLevel = skill('version: 1.2.3');
+    expect(readDeclaredVersion(topLevel)).toBeUndefined();
+    expect(readDeclaredVersion(topLevel, 'agent-role')).toBe('1.2.3');
     expect(
       readDeclaredVersion(skill('version: 1.2.3\nmetadata:\n  version: 2.0.0')),
     ).toBe('2.0.0');
@@ -23,17 +25,16 @@ describe('readDeclaredVersion', () => {
   });
 
   it('ignores a metadata block in the skill body', () => {
-    const content = `${skill('version: 1.2.3')}\n## Example\n\nmetadata:\n  version: 9.9.9\n`;
+    const content = `${skill('description: core')}\n## Example\n\nmetadata:\n  version: 9.9.9\n`;
 
-    expect(readDeclaredVersion(content)).toBe('1.2.3');
+    expect(readDeclaredVersion(content)).toBeUndefined();
   });
 });
 
 describe('withDeclaredVersion', () => {
-  it('rewrites the declaration in whichever position a skill uses', () => {
-    expect(withDeclaredVersion(skill('version: 1.2.3'), '0.0.1')).toContain(
-      '\nversion: 0.0.1\n',
-    );
+  it('rewrites metadata.version and leaves alias-only skills alone', () => {
+    const aliasOnly = skill('version: 1.2.3');
+    expect(withDeclaredVersion(aliasOnly, '0.0.1')).toBe(aliasOnly);
     expect(
       withDeclaredVersion(skill('metadata:\n  version: 1.2.3'), '0.0.1'),
     ).toContain('\n  version: 0.0.1\n');
@@ -91,7 +92,7 @@ describe('withDeclaredVersion', () => {
   });
 
   it('never rewrites a version outside the frontmatter', () => {
-    const content = `${skill('version: 1.2.3')}\n## Example\n\nversion: 9.9.9\n`;
+    const content = `${skill('metadata:\n  version: 1.2.3')}\n## Example\n\nversion: 9.9.9\n`;
 
     expect(withDeclaredVersion(content, '0.0.1')).toContain('\nversion: 9.9.9');
   });
