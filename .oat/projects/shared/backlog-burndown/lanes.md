@@ -8,26 +8,6 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ## Active
 
-### l08
-
-- state: turn-finished
-- dispatch: d02 reported
-- next: one Opus confirmation of aadb1deb6..cbf70537b, then merge (lane base predates the l09 merge)
-- owner: orchestrator
-- task: 760d4cd6-4e15-4061-923c-e6e8f52d3f93
-- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-9a8228ce-65e084e1753bcca0
-- placement: own-worktree
-- branch: feat/plan-approval-guard
-- base: 231d063a3
-- head: cbf70537b1649adf5ac6c1b2382faf23e3964083
-- review_round: 2
-- report: lane-reports/l08-d02.md
-- wake: delegate completion
-- provider: codex_codex_proxy
-- model: gpt-6.2-sol
-- effort: high
-- last_observed: 2026-11-29T02:03:05Z
-
 ### l10
 
 - state: dispatched
@@ -54,6 +34,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - l14 · merged · 2026-11-29T00:49:45Z · branch fix/cursor-pin-effort-validation · head 1c43bb50f4894b42a66a4401289256ee4f11ef45 · report lane-reports/l14-d02.md
 - l07 · merged · 2026-11-29T01:11:59Z · branch feat/optional-knowledge-index · head 6331a1d46 · report lane-reports/l07-d02.md
 - l09 · merged · 2026-11-29T01:50:39Z · branch feat/proportionate-proof-all-modes · head b4ba9d64b · report lane-reports/l09-d03.md
+- l08 · merged · 2026-11-29T02:12:29Z · branch feat/plan-approval-guard · head 743934c45e1986239a4f7fd518b8ae0e9ecce589 · report lane-reports/l08-d02.md
 
 ## History
 
@@ -115,3 +96,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u056 · 2026-11-29T01:50:39Z · l09 d03 · next: none; head: b4ba9d64b; state turn-finished → merged; closed
 - u057 · 2026-11-29T01:51:31Z · l10 d01 · created; d01 opened; next: await report, then Opus and Astra review; shares plan-and-resume.md with l08; owner: orchestrator; branch: feat/tracking-commit-cadence; base: de7dcf69e; wake: delegate completion; provider: codex_codex_proxy; model: gpt-6.2-sol; effort: high; state dispatched
 - u058 · 2026-11-29T02:03:05Z · l08 d02 · d02 reported (lane-reports/l08-d02.md); next: one Opus confirmation of aadb1deb6..cbf70537b, then merge (lane base predates the l09 merge); head: cbf70537b1649adf5ac6c1b2382faf23e3964083; review_round: 2; state dispatched → turn-finished
+- u059 · 2026-11-29T02:12:29Z · l08 d02 · next: merged; BL-261002 archived; head: 743934c45e1986239a4f7fd518b8ae0e9ecce589; state turn-finished → merged; closed
