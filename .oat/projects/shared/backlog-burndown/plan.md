@@ -34,6 +34,8 @@ Changed on 2026-11-29: l09 started while l07 was in review, ahead of l08. Its ed
 | l10 [P3] | Tracking commit cadence                                | BL-261003-reconcile-oat-tracking-commit |
 | l11 [P3] | Quick as the default and `oat-project-new` as a router | BL-260904-make-quick-the-default-oat    |
 
+Changed on 2026-11-29: l11 started while l12 was in its fix round, at the owner's "keep it moving". The two overlap only in a few rows of the autonomy contract table and one docs page; l11 takes the integration branch into its own before its final gates. l13 still waits for l12 (same passages of `oat-project-pr-final` and the managed ignore entries).
+
 l11 follows l08 because the router sends people to quick by default, and quick needs its approval step first. It also starts after l12, because both edit the autonomy contract table.
 
 ## Wave 4: stretch
