@@ -2,8 +2,9 @@
 
 This reference preserves the route-specific implementation contract. Load it only when the entry skill routes execution here.
 
-Step 0 of the entry skill has already pulled and materialized any discoverable
-synced project before this route validates or reads its artifacts.
+Outside a dry run, Step 0 of the entry skill has already pulled and materialized any discoverable
+synced project before this route validates or reads its artifacts. A dry run
+previews the materialized checkout as it stands.
 
 ### Freestyle Projects
 
@@ -68,9 +69,119 @@ cat "$PROJECT_PATH/plan.md" | head -10 | grep "oat_status:"
 
 **If not complete:** Block and ask user to finish plan first.
 
+#### Recorded plan approval
+
+Run this block after the readiness check and before continuing to Step 1.5.
+Resolve `WORKFLOW_MODE` from the materialized project with
+`oat project status --project-path "$PROJECT_PATH" --field project.workflowMode`.
+If resolution fails, stop before running the block.
+For `--dry-run`, pass `DRY_RUN=1`. Start without `PLAN_DECISION`; set it to
+`approve` only when rerunning the block after the user explicitly approves.
+
+```bash
+(
+  case "${WORKFLOW_MODE:?resolve the workflow mode first}" in
+    quick|spec-driven) ;;
+    *) exit 0 ;;
+  esac
+
+  # Step 1.5 uses actual run or phase evidence, not a scaffold's status.
+  JOURNAL="$PROJECT_PATH/implementation.md"
+  if [ -f "$JOURNAL" ] && awk '
+    /^## / { runs = ($0 == "## Orchestration Runs"); phase = /^## Phase / }
+    runs && /^(- )?run\/v1 / && / · launch=accepted · / { started = 1 }
+    /^### Run [0-9]+([: .]|$)/ { started = 1 }
+    phase && (/^\*\*Executor:\*\* (root|phase-implementer:|inline:)/ ||
+              /^\*\*Started:\*\* [0-9]{4}-[0-9]{2}-[0-9]{2}/ ||
+              /^\*\*Status:\*\* completed[[:space:]]*$/) { started = 1 }
+    END { exit !started }
+  ' "$JOURNAL"; then
+    exit 0
+  fi
+
+  APPROVAL_PATTERN='^- \*\*Plan approved:\*\* [0-9]{4}-[0-9]{2}-[0-9]{2} by (user|autonomous run \(IMPLEMENT-22\))'
+  TRACKED=0
+  if git -C "$PROJECT_PATH" ls-files --error-unmatch -- plan.md >/dev/null 2>&1; then
+    TRACKED=1
+    APPROVAL_PATTERN="$APPROVAL_PATTERN"' at [0-9a-f]{40}'
+  fi
+  APPROVAL_PATTERN="$APPROVAL_PATTERN"'[[:space:]]*$'
+  if grep -Eq "$APPROVAL_PATTERN" "$PROJECT_PATH/plan.md"; then
+    if [ "$TRACKED" = 0 ] || (
+      set -o pipefail
+      git -C "$PROJECT_PATH" show HEAD:./plan.md |
+        grep -E "$APPROVAL_PATTERN" |
+        grep -Fx -f - "$PROJECT_PATH/plan.md" >/dev/null
+    ); then
+      exit 0
+    fi
+    echo "Plan approval awaits a commit. Save the existing record before implementing." >&2
+    exit 1
+  fi
+
+  if [ "${DRY_RUN:-0}" = 1 ]; then
+    echo "Plan awaits approval."
+    exit 3
+  fi
+  if [ "${OAT_AUTONOMOUS:-0}" = 1 ]; then
+    ACTOR='autonomous run (IMPLEMENT-22)'
+  elif [ "${OAT_NON_INTERACTIVE:-0}" != 1 ] && [ "${PLAN_DECISION:-}" = approve ]; then
+    ACTOR=user
+  else
+    echo "Plan awaits approval." >&2
+    exit 3
+  fi
+
+  REVIEWED_COMMIT=
+  if [ "$TRACKED" = 1 ]; then
+    : "${PROJECT_SCOPE:?resolve the project scope first}"
+    # Name the commit that contains the plan the actor just approved.
+    git -C "$PROJECT_PATH" diff --quiet HEAD -- plan.md || {
+      echo "Commit the current plan before recording approval." >&2
+      exit 1
+    }
+    REVIEWED_COMMIT=$(git -C "$PROJECT_PATH" log -1 --format=%H -- plan.md) || exit 1
+    [ -n "$REVIEWED_COMMIT" ] || exit 1
+  fi
+  DECIDED_ON=$(date -u +%F) || exit 1
+  printf '\n- **Plan approved:** %s by %s%s\n' \
+    "$DECIDED_ON" "$ACTOR" "${REVIEWED_COMMIT:+ at $REVIEWED_COMMIT}" >> "$PROJECT_PATH/plan.md" || exit 1
+
+  if [ "$TRACKED" = 1 ]; then
+    if [ "$PROJECT_SCOPE" = synced ]; then
+      oat project push "$PROJECT_PATH" --message "chore(oat): record plan approval" || exit 1
+    else
+      PLAN_PREFIX=$(git -C "$PROJECT_PATH" rev-parse --show-prefix) || exit 1
+      oat internal commit-paths --identity "oat-project-implement:plan-approval:${PLAN_PREFIX}plan.md:$REVIEWED_COMMIT" \
+        --message "chore(oat): record plan approval" -- "${PLAN_PREFIX}plan.md" || exit 1
+    fi
+  fi
+)
+```
+
+- Exit 0 admits the plan. Exit 1 stops at the reported error.
+- Exit 3 means the plan awaits approval. In a dry run, include that status in
+  the report and continue the read-only preview. Never write the record.
+- On exit 3 in a normal run, stop if `OAT_NON_INTERACTIVE=1` or nobody can
+  answer. Otherwise show the plan summary and link to `plan.md`. Report the
+  recorded artifact review disposition, including an explicit skip. Use
+  `AskUserQuestion` to offer **Approve** or **Revise**, or ask in chat if
+  the tool is unavailable.
+  Wait for their choice. Approve reruns the block as described above and
+  continues only on exit 0.
+- Revise sets `oat_status: in_progress`, `oat_ready_for: null` and
+  `oat_phase_status: in_progress` in `plan.md`. Set `oat_phase: plan` and
+  `oat_phase_status: in_progress` in `state.md` and run
+  `oat project check-state "$PROJECT_PATH"`. Save these changes using the
+  project's usual scope-aware bookkeeping. Stop implementation and send the
+  user to `oat-project-quick-start` for quick or `oat-project-plan` for
+  spec-driven. Preserve the draft and its review history.
+
 ### Step 1.5: Resumption Detection
 
-If `{PROJECT_PATH}/implementation.md` already contains run lines under `## Orchestration Runs`, we may be resuming an interrupted run.
+An accepted run under `## Orchestration Runs`, a legacy run entry, or a
+recorded phase start or completion means implementation has already started.
+The scaffold's placeholder dates and initial in-progress status alone do not.
 
 1. Read `implementation.md`: the run lines under `## Orchestration Runs` (one `run/v1` line per request ID) and each phase section's `**Status:**`. A journal written before run lines existed carries `### Run N` entries instead; read the most recent one.
 2. A run line with `terminal=no` is a live or interrupted launch: reconcile its handle (below) before any new launch.
@@ -118,7 +229,7 @@ handle and never redispatched; a record with neither stays open for its phase's
 next executor. Records never change phase totals, so this reconciliation never
 writes a phase's `**Status:** completed`.
 
-**On first-ever invocation** (no prior run entries), skip resumption detection and proceed to Step 2.
+**On first-ever invocation** (no recorded run or phase work), skip resumption detection and proceed to Step 2.
 
 ### Step 2: Read Plan Document
 

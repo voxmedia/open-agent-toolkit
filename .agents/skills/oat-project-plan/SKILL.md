@@ -636,6 +636,10 @@ Apply the shared loop exactly:
 - Apply Critical and High artifact-local fixes when unambiguous; offer Medium and Low fixes instead of silently applying them.
 - Re-dispatch after rewrites until clean or the retry bound is exhausted.
 - Update the `plan` artifact row in the `## Reviews` table to `passed` when clean. If residual findings remain, preserve the row and surface the residual findings before downstream handoff. The row is this review's own event row under the plan-writing one-writer rule; never append a second row for it.
+- When the artifact review is disabled, record the current disposition as
+  `Plan artifact review: skipped (workflow.autoArtifactReview.plan=false)`
+  in `## Reviews`. If the review runs on a later planning pass, remove that
+  skip line and report the current review result.
 
 ### Gate Execution
 
@@ -737,7 +741,7 @@ Before setting `oat_status: complete`, verify:
 - `## Planning Checklist` exists
 - the checklist records that checkpoint confirmation is deferred to implementation
 - if `oat_plan_hill_phases` is already present, it is intentionally preserved and valid
-- the `plan` artifact review row has been recorded by Step 12.5, unless `workflow.autoArtifactReview.plan` was explicitly disabled
+- Step 12.5 recorded the `plan` artifact review result or explicit skip in `## Reviews`
 
 Update frontmatter:
 
@@ -820,10 +824,10 @@ fi
 
 ### Step 15.5: Generate the Project Explainer When Selected
 
-Generate only after plan artifact review, the configured plan gate, and the plan commit have completed successfully.
+Generate only after the plan artifact review disposition, the configured plan gate, and the plan commit have been recorded.
 When the resolved project-explainer decision is `generate`, invoke
 `oat-explainer-kit` § Generate with recipe `project-explainer` over the
-approved plan artifacts and report its outcome and run path. A `skip` decision
+completed plan artifacts and report its outcome and run path. A `skip` decision
 ends this step without invoking the adapter.
 
 Explainer failure must not roll back, amend, or invalidate the valid committed plan.
@@ -842,8 +846,9 @@ Phases:
 - Phase 2: {description} ({N} tasks)
 
 Total: {N} tasks
+Plan artifact review: {recorded outcome, or skipped if disabled}
 
-Next: Run oat-project-implement to begin execution.
+Next: Run oat-project-implement. It asks for plan approval before phase work on first execution.
 ```
 
 ## Success Criteria

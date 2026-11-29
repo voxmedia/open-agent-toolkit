@@ -1,6 +1,6 @@
 ---
 name: oat-project-implement
-description: Use when the user explicitly asks to implement an approved OAT plan — e.g. "implement the plan", "start implementation", or accepts a previously offered implementation step. Do NOT auto-invoke just because plan.md is ready. Dispatches one phase implementer per phase, owns independent phase review and bounded fix routing, and supports plan-declared worktree-isolated parallel phases.
+description: Use when the user explicitly asks to implement an OAT plan — e.g. "implement the plan", "start implementation", or accepts a previously offered implementation step. Do NOT auto-invoke just because plan.md is ready. Records first-run plan approval for quick and spec-driven projects. Dispatches one phase implementer per phase, owns independent phase review and bounded fix routing, and supports plan-declared worktree-isolated parallel phases.
 oat_gateable: true
 argument-hint: '[--dry-run]'
 disable-model-invocation: false
@@ -68,7 +68,7 @@ to be clean; each append is committed by the bookkeeping that owns it.
   child is dispatched into it.
 - For `not-attempted`, the artifact must not contain `## Review Orchestration`;
   do not invoke `oat project log append` or create a log entry.
-- Before every STOP or park return, invoke `oat project log append` for a
+- Before every STOP or park return outside a dry run, invoke `oat project log append` for a
   structural entry naming the triggering condition.
 - After every phase outcome, invoke `oat project log append` for a structural
   entry with the verdict and fix-loop count.
@@ -187,7 +187,7 @@ if [ -n "$PROJECT_PATH" ]; then
   PROJECT_SLUG=$(basename "$PROJECT_PATH")
   if [ -f "$PROJECT_PATH/state.md" ]; then
     WORKFLOW_MODE=$(oat project status --project-path "$PROJECT_PATH" --field project.workflowMode 2>/dev/null || echo null)
-  elif [ "$PROJECT_SCOPE" = "synced" ]; then
+  elif [ "$PROJECT_SCOPE" = "synced" ] && [ "${DRY_RUN:-0}" != 1 ]; then
     # Exit 2 means origin has no such ref: arrival continues as before. Any
     # other failure, or a ref whose mode cannot be read, stops before the pull.
     REF_LINE=$(git ls-remote --exit-code origin "refs/oat/projects/$PROJECT_SLUG" 2>/dev/null)
@@ -213,7 +213,7 @@ if [ -n "$PROJECT_PATH" ]; then
     echo "oat: $PROJECT_SLUG is a freestyle project; stopping before arrival" >&2
     exit 0
   fi
-  if [ "$PROJECT_SCOPE" = "synced" ]; then
+  if [ "$PROJECT_SCOPE" = "synced" ] && [ "${DRY_RUN:-0}" != 1 ]; then
     if [ -f "$PROJECT_PATH.json" ] || git ls-remote --exit-code origin "refs/oat/projects/$PROJECT_SLUG" >/dev/null 2>&1; then
       oat project pull "$PROJECT_PATH" || { echo "oat: project pull failed for $PROJECT_PATH; resolve the reported state before continuing" >&2; exit 1; }
     fi
@@ -248,8 +248,8 @@ remain mandatory before any launch.
 
 | When                                                                                     | Read                                    |
 | ---------------------------------------------------------------------------------------- | --------------------------------------- |
-| After resolving the active project; before capability, tier, or dispatch resolution      | `references/dispatch-and-dry-run.md`    |
-| After dispatch preflight succeeds; before plan validation or resume                      | `references/plan-and-resume.md`         |
+| After resolving the active project (Step 1); after dispatch preflight (Step 1.5 onward)  | `references/plan-and-resume.md`         |
+| After Step 1, before capability, tier, or dispatch resolution                            | `references/dispatch-and-dry-run.md`    |
 | When the next incomplete phase or parallel group is ready                                | `references/phase-execution.md`         |
 | Only after phase execution completes, or when handling a terminal blocker/final closeout | `references/completion-and-closeout.md` |
 
@@ -268,9 +268,9 @@ Rules:
 
 ### Execution Order
 
-1. Resolve the active project below.
-2. Load `references/dispatch-and-dry-run.md`; stop there for a completed dry run.
-3. Load `references/plan-and-resume.md` and resolve the next execution boundary.
+1. Resolve the active project. For `--dry-run`, set `DRY_RUN=1` before Step 0 and stop if the checkout is unavailable.
+2. Run Step 1 of `references/plan-and-resume.md`.
+3. Load `references/dispatch-and-dry-run.md` and then return to Step 1.5, except for a dry run, which reports and stops.
 4. Load `references/phase-execution.md` once per ready phase/group, returning to
    the plan/resume route until all phases complete.
 5. Load `references/completion-and-closeout.md` only for blockers, completion,
