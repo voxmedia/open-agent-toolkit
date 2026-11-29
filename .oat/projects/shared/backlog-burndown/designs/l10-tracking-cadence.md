@@ -94,3 +94,12 @@ Opus confirmed the ten items at `e9ee8b118` and that both blocking scenarios are
 - **R3 (gap).** Two cases could match more than one bullet.
 
 **Complexity pass before a third round.** The three are clause-level corrections to conditions, not new mechanism, so the orchestrator made them directly (`3b3a92068`) instead of a third dispatch: one search bound for every phase (commits on the project branch that are not on its base branch) instead of a per-phase rule; capture only before a fresh launch; and "apply the first case that matches" instead of exclusions on each bullet. Each has a pin shown to fail. The third round is a narrow check of that 20-line change by the same reviewer.
+
+## Review round 3 (narrow check)
+
+Opus confirmed `3b3a92068` closes R1, R2 and R3. Verdict: merge. Merged at `25dd50cf3`.
+
+Recorded, not built:
+
+- **Stale base ref.** If the branch merged `origin/main` mid-phase and the agent compares against an outdated local `main`, another project's commit carrying the same task ID can become the earliest match. Root range validation fails closed, so the cost is a stop.
+- **Leftover worktrees wait one resume.** With "apply the first case", leftover worktrees from an earlier group are offered only when no other case matches; they are kept and offered on the next resume.
