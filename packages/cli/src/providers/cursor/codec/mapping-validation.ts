@@ -62,14 +62,13 @@ export function assertApprovedCursorModelPinMapping(
   }
 
   const selector = mapping.frontmatterModel;
-  const bracket = /^([^[\]]+)\[([^[\]]+)\]$/.exec(selector);
-  if (!bracket) {
+  const [, family, options] = /^([^[\]]+)\[([^[\]]+)\]$/.exec(selector) ?? [];
+  if (!family || !options) {
     throw new CliError(
       `Cannot materialize Cursor selector "${selector}": frontmatter model must include a non-empty bracket segment.`,
     );
   }
 
-  const [, family, options] = bracket;
   const rule = BRACKET_FAMILIES.get(family);
   if (!rule) {
     throw new CliError(
@@ -78,12 +77,13 @@ export function assertApprovedCursorModelPinMapping(
   }
 
   const prefix = `${rule.key}=`;
-  const parameters = options
+  const [parameter, duplicate] = options
     .split(',')
     .filter((part) => part.startsWith(prefix));
   if (
-    parameters.length !== 1 ||
-    !rule.values.includes(parameters[0].slice(prefix.length))
+    !parameter ||
+    duplicate ||
+    !rule.values.includes(parameter.slice(prefix.length))
   ) {
     throw new CliError(
       `Cannot materialize Cursor selector "${selector}": unsupported ${rule.key} for model family "${family}".`,
