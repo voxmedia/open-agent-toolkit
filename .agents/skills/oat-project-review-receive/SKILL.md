@@ -28,7 +28,10 @@ This skill assumes the reviewed project artifacts were already committed before 
 
 ## Model Invocation Gate
 
-This skill is model-invokable only for explicit review-receive asks such as "receive review" or "process review", when the user confirms a previously offered review-receive step, or for an explicit follow-up on an already-received finding (Step 1). Do NOT auto-invoke just because a review artifact exists.
+This skill is model-invokable only for explicit review-receive asks such as "receive review" or "process review", or when the user confirms a previously offered review-receive step. Do NOT auto-invoke just because a review artifact exists.
+
+An explicit follow-up on an already-received finding is a review-receive
+request (Step 1).
 
 For a new receive, resolve either an active project review or a latest ad-hoc review target. If the latest target is ad-hoc, offer to route to `oat-review-receive` instead of processing it with this project lifecycle skill. If no target is resolvable, offer `oat-project-review-provide` for project reviews or `oat-review-provide` for ad-hoc reviews.
 
