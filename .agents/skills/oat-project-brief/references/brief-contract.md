@@ -43,6 +43,10 @@ lines:
 ```
 
 - `**Intent:**` and `**Exit evidence:**` are required and non-empty.
+- In `**Exit evidence:**`, apply the proportionate proof rule in
+  `oat-project-plan-writing/SKILL.md`, which you must load before writing
+  the phase. Name the strategy and why it fits, followed by the exact command
+  or `manual:` proof.
 - `**Provisional:**` takes `yes` or `no`; absent means `no`. The first phase is
   never provisional. Only the next phase must be concrete.
 - Phase IDs are stable and never reused. Document order, not numeric order,
@@ -209,7 +213,8 @@ Tasks are execution records, never a plan:
 - Records never change phase totals. Task completion is committed execution;
   phase completion is accepted evidence.
 - Resume reconciles open records against `git log` and live handles before any
-  redispatch.
+  redispatch. If an open record's implementation commit has landed, rerun the
+  record's proof command successfully before closing that same record.
 
 ## 8. Pointer interpretation
 

@@ -10,10 +10,8 @@ import {
  * resolver in `@commands/shared/frontmatter` rather than a line-anchored
  * `version:` regex.
  *
- * A raw `^version:` capture only ever sees the deprecated top-level alias, so
- * every pin written that way silently stops matching the moment its file moves
- * the declaration under `metadata`. These helpers keep the pinned values
- * meaningful across both shapes; the pins themselves stay exact.
+ * Skills resolve from `metadata.version`. Role contracts opt into the
+ * canonical agent shape, which also permits a top-level `version`.
  *
  * `resolveDeclaredVersion` exposes the full resolution so a caller can assert
  * on `source` or reject a `conflict`; `readDeclaredVersion` returns just the
@@ -22,15 +20,19 @@ import {
  */
 export function resolveDeclaredVersion(
   content: string,
+  context: 'skill' | 'agent-role' = 'skill',
 ): ResolvedSkillVersion | null {
   const block = getFrontmatterBlock(content);
   return block === null
     ? null
-    : resolveSkillVersion(parseSkillFrontmatter(block));
+    : resolveSkillVersion(parseSkillFrontmatter(block), context);
 }
 
-export function readDeclaredVersion(content: string): string | undefined {
-  return resolveDeclaredVersion(content)?.version;
+export function readDeclaredVersion(
+  content: string,
+  context: 'skill' | 'agent-role' = 'skill',
+): string | undefined {
+  return resolveDeclaredVersion(content, context)?.version;
 }
 
 /**

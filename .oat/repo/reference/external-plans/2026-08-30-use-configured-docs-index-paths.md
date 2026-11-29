@@ -47,7 +47,7 @@ while explicit path flags remain explicit overrides.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260718-fix-oat-docs-generate-index — Fix oat docs generate-index cwd-relative defaults in monorepos](../../pjm/backlog/items/BL-260718-fix-oat-docs-generate-index.md)
+  [BL-260718-fix-oat-docs-generate-index — Fix oat docs generate-index cwd-relative defaults in monorepos](../../pjm/backlog/archived/BL-260718-fix-oat-docs-generate-index.md)
 - Planned at: `origin/main` commit
   `49aeb5075971180b48c131bbd2b21b82d455bfc9` on `2026-09-02`.
 - Verified evidence:

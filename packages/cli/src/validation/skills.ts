@@ -866,6 +866,16 @@ function unusableVersionFinding(file: string): ValidationFinding {
   };
 }
 
+function retiredVersionAliasFinding(file: string): ValidationFinding {
+  return {
+    file,
+    code: 'skill-version-unusable',
+    severity: 'error',
+    message:
+      'Top-level version no longer resolves for skills. Declare a valid semver string in metadata.version and remove the top-level version',
+  };
+}
+
 const MISSING_FRONTMATTER_BLOCK_MESSAGE =
   'Missing frontmatter block (--- ... ---)';
 
@@ -1434,6 +1444,7 @@ async function collectChangedSkillVersionBumpFindings(
 ): Promise<void> {
   for (const entry of changedVersionedFiles) {
     const relativeSkillPath = entry.file;
+    const isAgentRole = relativeSkillPath.startsWith(AGENTS_PATH_PREFIX);
     const skillPath = join(repoRoot, relativeSkillPath);
     const currentContent = await readFile(skillPath, 'utf8');
     const baseContent = await readFileAtGitRef(
@@ -1442,10 +1453,6 @@ async function collectChangedSkillVersionBumpFindings(
       relativeSkillPath,
       dependencies,
     );
-
-    if (baseContent === null) {
-      continue;
-    }
 
     // Identical bytes are skipped only when the owning file is the *whole* of
     // what changed — a rename or mode change, which the original skip was
@@ -1468,6 +1475,23 @@ async function collectChangedSkillVersionBumpFindings(
     const parsedCurrent = currentBlock
       ? parseSkillFrontmatter(currentBlock)
       : null;
+    const resolvedCurrent = parsedCurrent
+      ? resolveSkillVersion(parsedCurrent, isAgentRole ? 'agent-role' : 'skill')
+      : null;
+    if (
+      !isAgentRole &&
+      resolvedCurrent === null &&
+      parsedCurrent?.version !== undefined
+    ) {
+      pushUniqueFinding(findings, retiredVersionAliasFinding(skillPath));
+      continue;
+    }
+
+    // An added skill can still carry the retired alias. Version comparisons
+    // only apply to files that already existed at the base.
+    if (baseContent === null) {
+      continue;
+    }
     const baseBlock = getFrontmatterBlock(baseContent);
     const parsedBase = baseBlock ? parseSkillFrontmatter(baseBlock) : null;
 
@@ -1505,17 +1529,10 @@ async function collectChangedSkillVersionBumpFindings(
       continue;
     }
 
-    const resolvedCurrent =
-      parsedCurrent === null ? null : resolveSkillVersion(parsedCurrent);
     const resolvedBase =
-      parsedBase === null ? null : resolveSkillVersion(parsedBase);
+      parsedBase === null ? null : resolveSkillVersion(parsedBase, 'git-base');
 
-    // A conflicting skill has no resolvable version, so it cannot be bump
-    // checked. `validate-skill-version-bumps.ts` fails the gate on any finding
-    // regardless of severity, so the one version-source finding deliberately
-    // kept out of this collector is the top-level alias — an error since step
-    // 1 of the retirement schedule — which stays in structural validation and
-    // never reaches this result.
+    // A conflicting skill has no single version to bump-check.
     if (resolvedCurrent?.conflict) {
       findings.push(
         versionConflictFinding(skillPath, resolvedCurrent.conflict),
@@ -1623,31 +1640,9 @@ export async function validateChangedSkillVersionBumps(
 /**
  * Report where each bundled skill keeps its version.
  *
- * This pass deliberately iterates every skill directory, not just `oat-*`:
- * the top-level `version` alias is deprecated across the whole bundle, so a
- * pass that inherited the `oat-*` filter used by the other structural checks
- * could never fire for the 18 non-`oat-*` skills.
- *
- * `skill-version-alias` is an **error**. That is step 1 of the retirement
- * schedule fixed by `DR-260908-bundled-skills-declare`: the deprecated
- * top-level alias becomes blocking in the first validator-changing release
- * after CLI 0.2.65 (0.2.66 shipped without one). The promotion was safe to
- * make because the bundled tree was verified clean immediately before it —
- * `oat internal validate-oat-skills` returned 65 skills and zero findings — so
- * no bundled skill trips it. A corpus case in `skills.test.ts` keeps that
- * true. Step 2, removing the top-level read from
- * `resolveSkillVersion`, is owned by `BL-260908-remove-the-top-level-skill`,
- * must land a release later, and must not be done here: the bump gate now
- * enforces `.agents/agents/*.md`, whose roles still declare the top-level
- * field by design.
- *
- * `skill-version-alias` is never produced by the bump validator, whose wrapper
- * fails on any finding at all regardless of severity. That separation is what
- * keeps a third-party skill that still declares the alias from failing
- * `check:skill-bumps` for a reason unrelated to bumping, and the promotion
- * above does not change it. `skill-version-conflict` is not isolated that way:
- * the bump collector emits it for a current or base conflict, because a
- * conflicting file has no single version to compare.
+ * This pass covers every skill directory. A retired top-level version is an
+ * error across the bundle, including skills outside the `oat-*` structural
+ * checks. The bump collector shares this diagnosis for changed skills.
  */
 async function collectSkillVersionSourceFindings(
   skillsRoot: string,
@@ -1686,20 +1681,18 @@ async function collectSkillVersionSourceFindings(
       continue;
     }
 
-    // Declaration usability is checked here, before the unresolved bail, so it
-    // covers every bundled skill. Inside the `oat-*` loop it could never fire
-    // for the 18 skills that are not named `oat-*`, which is how an unusable
-    // declaration became invisible to validation.
+    const resolved = resolveSkillVersion(parsed);
+    if (!resolved && parsed.version !== undefined) {
+      pushUniqueFinding(findings, retiredVersionAliasFinding(skillPath));
+      continue;
+    }
+
     if (parsed.unusableVersionDeclaration) {
       findings.push(unusableVersionFinding(skillPath));
       continue;
     }
 
-    const resolved = resolveSkillVersion(parsed);
     if (!resolved) {
-      // Readable frontmatter that declares no version at all — a `metadata:`
-      // map with no `version` child is the common shape. Skipping it silently
-      // disabled the semver check and bump enforcement for that skill.
       pushUniqueFinding(findings, missingVersionFinding(skillPath));
       continue;
     }
@@ -1707,15 +1700,6 @@ async function collectSkillVersionSourceFindings(
     if (resolved.conflict) {
       findings.push(versionConflictFinding(skillPath, resolved.conflict));
       continue;
-    }
-
-    if (resolved.source === 'top-level') {
-      findings.push({
-        file: skillPath,
-        code: 'skill-version-alias',
-        severity: 'error',
-        message: `Frontmatter version ${resolved.version} uses the deprecated top-level alias; move it to metadata.version (metadata.version wins when both are present)`,
-      });
     }
   }
 }

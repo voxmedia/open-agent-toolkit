@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import YAML from 'yaml';
 
 import {
-  isProjectStateFrontmatterField,
   isProjectStateKind,
   isProjectStatePhase,
   getAgentVersion,
@@ -154,7 +153,7 @@ describe('frontmatter', () => {
   });
 
   describe('getSkillVersion', () => {
-    it('returns the version when present in SKILL.md frontmatter', async () => {
+    it('returns null for an alias-only SKILL.md', async () => {
       const dir = await mkdtemp(join(tmpdir(), 'oat-skill-'));
       tempDirs.push(dir);
       const skillPath = join(dir, 'SKILL.md');
@@ -163,7 +162,7 @@ describe('frontmatter', () => {
         '---\nname: oat-demo\nversion: 1.2.3\n---\n# Body',
       );
 
-      expect(await getSkillVersion(dir)).toBe('1.2.3');
+      expect(await getSkillVersion(dir)).toBeNull();
     });
 
     it('returns null when version is missing', async () => {
@@ -277,11 +276,15 @@ describe('frontmatter', () => {
       });
     });
 
-    it('resolves the top-level alias with source top-level', () => {
-      expect(resolve('name: demo\nversion: 1.2.3')).toEqual({
-        version: '1.2.3',
-        source: 'top-level',
-      });
+    it('resolves a top-level version only for a role or Git base', () => {
+      const parsed = parseSkillFrontmatter('name: demo\nversion: 1.2.3');
+      expect(resolveSkillVersion(parsed)).toBeNull();
+      for (const context of ['agent-role', 'git-base'] as const) {
+        expect(resolveSkillVersion(parsed, context)).toEqual({
+          version: '1.2.3',
+          source: 'top-level',
+        });
+      }
     });
 
     it('reports no conflict when both fields agree', () => {
@@ -309,9 +312,9 @@ describe('frontmatter', () => {
         version: '1.2.3',
         source: 'metadata',
       });
-      expect(resolve("version: '1.2.3'")).toEqual({
+      expect(resolve("metadata:\n  version: '1.2.3'")).toEqual({
         version: '1.2.3',
-        source: 'top-level',
+        source: 'metadata',
       });
     });
 
@@ -366,11 +369,21 @@ describe('frontmatter', () => {
       // The accepted control for the rejections above: a block scalar is
       // neither tagged, anchored, nor aliased, so nothing about it is
       // decorated and every reader takes its value.
-      expect(resolve('version: >-\n  1.2.3')).toEqual({
+      expect(
+        resolveSkillVersion(
+          parseSkillFrontmatter('version: >-\n  1.2.3'),
+          'agent-role',
+        ),
+      ).toEqual({
         version: '1.2.3',
         source: 'top-level',
       });
-      expect(resolve('version: |-\n  1.2.3')).toEqual({
+      expect(
+        resolveSkillVersion(
+          parseSkillFrontmatter('version: |-\n  1.2.3'),
+          'agent-role',
+        ),
+      ).toEqual({
         version: '1.2.3',
         source: 'top-level',
       });
@@ -394,11 +407,8 @@ describe('frontmatter', () => {
       expect(resolve('metadata:\n  version: ""')).toBeNull();
     });
 
-    it('falls back to the alias when metadata carries no version', () => {
-      expect(resolve('version: 1.2.3\nmetadata:\n  author: oat')).toEqual({
-        version: '1.2.3',
-        source: 'top-level',
-      });
+    it('does not fall back to the alias when metadata carries no version', () => {
+      expect(resolve('version: 1.2.3\nmetadata:\n  author: oat')).toBeNull();
     });
 
     const unusable = (block: string) =>
@@ -457,42 +467,7 @@ describe('frontmatter', () => {
   });
 
   describe('project state recognition', () => {
-    const implementExitGateFixtures = [
-      {
-        name: 'pending',
-        frontmatter: `oat_implement_exit_gate:
-  status: pending
-  disposition: null`,
-      },
-      {
-        name: 'allowed',
-        frontmatter: `oat_implement_exit_gate:
-  status: allowed
-  disposition: passed`,
-      },
-      {
-        name: 'blocked',
-        frontmatter: `oat_implement_exit_gate:
-  status: blocked
-  disposition: null`,
-      },
-      {
-        name: 'stale',
-        frontmatter: `oat_implement_exit_gate:
-  status: stale
-  disposition: passed`,
-      },
-    ];
-
-    it('recognizes the coordination kind field and values', () => {
-      expect(isProjectStateFrontmatterField('oat_kind')).toBe(true);
-      expect(isProjectStateFrontmatterField('oat_parent')).toBe(true);
-      expect(isProjectStateFrontmatterField('oat_siblings')).toBe(true);
-      expect(isProjectStateFrontmatterField('oat_depends_on')).toBe(true);
-      expect(isProjectStateFrontmatterField('oat_children')).toBe(true);
-      expect(
-        isProjectStateFrontmatterField('oat_inherited_context_revalidated'),
-      ).toBe(true);
+    it('recognizes project state kind values', () => {
       expect(isProjectStateKind('implementation')).toBe(true);
       expect(isProjectStateKind('coordination')).toBe(true);
       expect(isProjectStateKind('other')).toBe(false);
@@ -503,59 +478,6 @@ describe('frontmatter', () => {
       expect(isProjectStatePhase('discovery')).toBe(true);
       expect(isProjectStatePhase('unknown')).toBe(false);
     });
-
-    it.each(implementExitGateFixtures)(
-      'recognizes and preserves $name implementation exit-gate state',
-      ({ frontmatter }) => {
-        const parsed = YAML.parse(frontmatter) as Record<string, unknown>;
-        const preserved = Object.fromEntries(
-          Object.entries(parsed).filter(([field]) =>
-            isProjectStateFrontmatterField(field),
-          ),
-        );
-
-        expect(isProjectStateFrontmatterField('oat_implement_exit_gate')).toBe(
-          true,
-        );
-        expect(preserved).toEqual(parsed);
-      },
-    );
-
-    it.each([
-      {
-        name: 'allowed',
-        frontmatter: `oat_quick_start_gate:
-  status: allowed
-  disposition: prompt_approved
-  config_fingerprint: sha256:abc
-  reviewed_head: 0123456789abcdef0123456789abcdef01234567
-  decided_at: '2026-10-02T15:20:00Z'`,
-      },
-      {
-        name: 'blocked',
-        frontmatter: `oat_quick_start_gate:
-  status: blocked
-  disposition: null
-  config_fingerprint: sha256:abc
-  reviewed_head: 0123456789abcdef0123456789abcdef01234567
-  decided_at: '2026-10-02T15:20:00Z'`,
-      },
-    ])(
-      'recognizes and preserves $name quick-start gate approval state',
-      ({ frontmatter }) => {
-        const parsed = YAML.parse(frontmatter) as Record<string, unknown>;
-        const preserved = Object.fromEntries(
-          Object.entries(parsed).filter(([field]) =>
-            isProjectStateFrontmatterField(field),
-          ),
-        );
-
-        expect(isProjectStateFrontmatterField('oat_quick_start_gate')).toBe(
-          true,
-        );
-        expect(preserved).toEqual(parsed);
-      },
-    );
 
     describe('parseSkillGateOverrides', () => {
       const STATE_PATH = '.oat/projects/shared/demo/state.md';
@@ -704,23 +626,13 @@ describe('frontmatter', () => {
         );
       });
 
-      it('round-trips through the preserved project-state field list', () => {
+      it('parses the override map alongside a project phase', () => {
         const frontmatter = [
           'oat_phase: implement',
           'oat_skill_gate_overrides:',
           '  oat-project-implement: disabled',
         ].join('\n');
-        const parsed = YAML.parse(frontmatter) as Record<string, unknown>;
-        const preserved = Object.fromEntries(
-          Object.entries(parsed).filter(([field]) =>
-            isProjectStateFrontmatterField(field),
-          ),
-        );
 
-        expect(isProjectStateFrontmatterField('oat_skill_gate_overrides')).toBe(
-          true,
-        );
-        expect(preserved).toEqual(parsed);
         expect(
           parseSkillGateOverrides(frontmatter, STATE_PATH).overrides,
         ).toEqual({ 'oat-project-implement': 'disabled' });
@@ -739,21 +651,6 @@ describe('frontmatter', () => {
         ).toEqual({ 'oat-project-implement': 'disabled' });
         expect(YAML.parse(frontmatter)).toHaveProperty('associated_issues');
       });
-    });
-
-    it('preserves legacy project state without adding an exit-gate field', () => {
-      const parsed = YAML.parse('oat_phase: implement') as Record<
-        string,
-        unknown
-      >;
-      const preserved = Object.fromEntries(
-        Object.entries(parsed).filter(([field]) =>
-          isProjectStateFrontmatterField(field),
-        ),
-      );
-
-      expect(preserved).toEqual(parsed);
-      expect(preserved).not.toHaveProperty('oat_implement_exit_gate');
     });
   });
 });

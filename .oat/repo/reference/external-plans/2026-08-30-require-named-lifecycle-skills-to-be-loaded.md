@@ -42,7 +42,7 @@ PR, or review steps, and a corpus test prevents new bare execution pointers.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260718-mandatory-skill-load-clause — Mandatory skill-load clause for lifecycle steps that name skills](../../pjm/backlog/items/BL-260718-mandatory-skill-load-clause.md)
+  [BL-260718-mandatory-skill-load-clause — Mandatory skill-load clause for lifecycle steps that name skills](../../pjm/backlog/archived/BL-260718-mandatory-skill-load-clause.md)
 - Planned at: `origin/main` commit
   `49aeb5075971180b48c131bbd2b21b82d455bfc9` on `2026-09-02`.
 - Verified evidence:

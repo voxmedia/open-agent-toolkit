@@ -128,7 +128,7 @@ describe('copy-helpers', () => {
     await mkdir(sourceDir, { recursive: true });
     await writeFile(
       join(sourceDir, 'SKILL.md'),
-      '---\nname: oat-demo\nversion: 1.0.0\n---\n',
+      '---\nname: oat-demo\nmetadata:\n  version: 1.0.0\n---\n',
       'utf8',
     );
 
@@ -145,12 +145,12 @@ describe('copy-helpers', () => {
     await mkdir(destinationDir, { recursive: true });
     await writeFile(
       join(sourceDir, 'SKILL.md'),
-      '---\nname: oat-demo\nversion: 1.0.0\n---\n',
+      '---\nname: oat-demo\nmetadata:\n  version: 1.0.0\n---\n',
       'utf8',
     );
     await writeFile(
       join(destinationDir, 'SKILL.md'),
-      '---\nname: oat-demo\nversion: 0.9.0\n---\n',
+      '---\nname: oat-demo\nmetadata:\n  version: 0.9.0\n---\n',
       'utf8',
     );
     await writeFile(join(destinationDir, 'payload.txt'), 'mutated\n', 'utf8');
@@ -169,7 +169,7 @@ describe('copy-helpers', () => {
     const destinationDir = join(root, 'destination-skill');
     await mkdir(sourceDir);
     await mkdir(destinationDir);
-    const skill = '---\nname: oat-demo\nversion: 1.0.0\n---\n';
+    const skill = '---\nname: oat-demo\nmetadata:\n  version: 1.0.0\n---\n';
     await writeFile(join(sourceDir, 'SKILL.md'), skill);
     await writeFile(join(destinationDir, 'SKILL.md'), skill);
 
@@ -186,12 +186,12 @@ describe('copy-helpers', () => {
     await mkdir(destinationDir, { recursive: true });
     await writeFile(
       join(sourceDir, 'SKILL.md'),
-      '---\nname: oat-demo\nversion: 1.2.0\n---\n',
+      '---\nname: oat-demo\nmetadata:\n  version: 1.2.0\n---\n',
       'utf8',
     );
     await writeFile(
       join(destinationDir, 'SKILL.md'),
-      '---\nname: oat-demo\nversion: 1.1.0\n---\n',
+      '---\nname: oat-demo\nmetadata:\n  version: 1.1.0\n---\n',
       'utf8',
     );
     await writeFile(join(destinationDir, 'payload.txt'), 'mutated\n', 'utf8');
@@ -208,14 +208,12 @@ describe('copy-helpers', () => {
     ).resolves.toBe('mutated\n');
   });
 
-  it('copyDirWithVersionCheck compares metadata.version against a top-level alias', async () => {
+  it('copyDirWithVersionCheck reports an installed alias-only copy as outdated without a version', async () => {
     const root = await makeTempDir();
     const sourceDir = join(root, 'source-skill');
     const destinationDir = join(root, 'destination-skill');
     await mkdir(sourceDir, { recursive: true });
     await mkdir(destinationDir, { recursive: true });
-    // A migrated bundled skill versus a still-unmigrated installed copy: the
-    // shared resolver reads both forms, so the comparison still works.
     await writeFile(
       join(sourceDir, 'SKILL.md'),
       '---\nname: oat-demo\nmetadata:\n  version: 1.2.0\n---\n',
@@ -231,7 +229,7 @@ describe('copy-helpers', () => {
       copyDirWithVersionCheck(sourceDir, destinationDir, false),
     ).resolves.toEqual({
       status: 'outdated',
-      installedVersion: '1.1.0',
+      installedVersion: null,
       bundledVersion: '1.2.0',
     });
   });
@@ -272,17 +270,17 @@ describe('copy-helpers', () => {
 
     await writeFile(
       join(sourceDir, 'SKILL.md'),
-      '---\nname: oat-demo\nversion: 1.2.0\n---\n',
+      '---\nname: oat-demo\nmetadata:\n  version: 1.2.0\n---\n',
       'utf8',
     );
     await writeFile(
       join(destinationDirCurrent, 'SKILL.md'),
-      '---\nname: oat-demo\nversion: 1.2.0\n---\n',
+      '---\nname: oat-demo\nmetadata:\n  version: 1.2.0\n---\n',
       'utf8',
     );
     await writeFile(
       join(destinationDirNewer, 'SKILL.md'),
-      '---\nname: oat-demo\nversion: 2.0.0\n---\n',
+      '---\nname: oat-demo\nmetadata:\n  version: 2.0.0\n---\n',
       'utf8',
     );
 
@@ -307,7 +305,7 @@ describe('copy-helpers', () => {
     );
     await writeFile(
       join(destinationDir, 'SKILL.md'),
-      '---\nname: oat-demo\nversion: 1.0.0\n---\n',
+      '---\nname: oat-demo\nmetadata:\n  version: 1.0.0\n---\n',
       'utf8',
     );
 

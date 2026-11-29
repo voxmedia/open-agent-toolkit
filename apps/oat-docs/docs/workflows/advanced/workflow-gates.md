@@ -875,13 +875,15 @@ the gate writes a durable receipt to
 printing its recovery command verbatim. The gate result is unchanged: a passing
 review still exits `ok`.
 
-The receipt must not dirty the worktree, so this repository ignores
-`**/gate-receipts/` repository-wide rather than under `.oat/projects` alone:
-`projects.root` is settable, and the receipt follows the resolved project. A
+The receipt must not dirty the worktree.
+`oat init` adds `**/gate-receipts/` to the repository-wide `.gitignore`
+block. The rule also covers a custom `projects.root`, because the receipt
+follows the resolved project. A
 repository whose ignore rules do not cover the receipt still gets the receipt —
 losing the finalization would be worse than a tracked file — plus a
 `gate-project-log-receipt-warning` diagnostic naming the path, so the gap
-surfaces before the next repository-wide `git add`.
+surfaces before the next repository-wide `git add`. Synced project refs include
+their project-local receipts when published.
 
 The receipt completes the finalization from a later process, with no reviewer
 and no second gate run:

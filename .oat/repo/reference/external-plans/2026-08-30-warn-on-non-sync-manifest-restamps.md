@@ -45,7 +45,7 @@ that no changes were required.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260826-warn-on-silent-oatversion — Warn on silent oatVersion restamps outside sync](../../pjm/backlog/items/BL-260826-warn-on-silent-oatversion.md)
+  [BL-260826-warn-on-silent-oatversion — Warn on silent oatVersion restamps outside sync](../../pjm/backlog/archived/BL-260826-warn-on-silent-oatversion.md)
 - Planned at: `origin/main` commit
   `cf01598937cd508329dba9651835488a0c5096a8` on `2026-09-03`.
 - Verified evidence:

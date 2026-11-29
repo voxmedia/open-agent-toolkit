@@ -632,6 +632,25 @@ describe('oat project promote: brief → quick', () => {
     );
   });
 
+  it('carries standalone Out of Scope into discovery alongside Constraints', async () => {
+    const plan = MIXED_PLAN.replace(
+      '## Constraints and Out of Scope\n\n- No new runtime dependencies.',
+      '## Constraints\n\n- No new runtime dependencies.\n\n## Out of Scope\n\n- Replacing the renderer.',
+    );
+    const { repoRoot, projectPath, projectRoot } = await seed({ plan });
+    const { command } = createHarness(repoRoot);
+
+    await runPromote(command, projectPath);
+
+    const discovery = await read(projectRoot, 'discovery.md');
+    expect(sectionOf(discovery, '## Constraints')).toContain(
+      '- No new runtime dependencies.',
+    );
+    expect(sectionOf(discovery, '## Out of Scope')).toContain(
+      '- Replacing the renderer.',
+    );
+  });
+
   it('demotes only real Approach subheadings, never fenced example lines', async () => {
     const plan = MIXED_PLAN.replace(
       'Render through the existing pipeline.',

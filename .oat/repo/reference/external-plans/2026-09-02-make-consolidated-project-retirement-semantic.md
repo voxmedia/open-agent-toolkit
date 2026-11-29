@@ -48,7 +48,7 @@ are recorded and that the ordering is sweep and dispositions → roll-up → sea
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260902-make-consolidated-project — Make consolidated-project retirement checks semantic](../../pjm/backlog/items/BL-260902-make-consolidated-project.md)
+  [BL-260902-make-consolidated-project — Make consolidated-project retirement checks semantic](../../pjm/backlog/archived/BL-260902-make-consolidated-project.md)
 - Source issue: [#250](https://github.com/voxmedia/open-agent-toolkit/issues/250)
 - Planned at: `origin/main` commit
   `49aeb5075971180b48c131bbd2b21b82d455bfc9` on `2026-09-02`.

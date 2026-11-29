@@ -324,6 +324,52 @@ test('terminal guard grants failed-attempt evidence only to failed-attempt skips
   }
 });
 
+async function runDocumentedSkipGuard(projectPath) {
+  const guidance = await readFile(route, 'utf8');
+  const preparation = guidance.match(
+    /```bash\n(RECAP_CONSUMPTION=\$\(node[\s\S]*?)\n```/,
+  );
+  assert.ok(preparation, 'Expected the documented recap preparation block');
+  // The invocation arguments after the preparation block are specified in prose.
+  const invocation = guidance.match(
+    /for `skip`, pass\s+(?:`(--project-root "\$PROJECT_PATH")`,\s+)?the\s+recorded source, and\s+`("\$\{RECAP_TERMINAL_EVIDENCE_ARGS\[@\]\}")`/i,
+  );
+  assert.ok(invocation, 'Expected the documented skip guard arguments');
+
+  const { stdout } = await execFileAsync('bash', [
+    '-c',
+    `PROJECT_PATH="$1"
+RECAP_INTENT_CONSUMER="$2"
+RECAP_TERMINAL_GUARD="$3"
+${preparation[1]}
+node "$RECAP_TERMINAL_GUARD" --intent skip \\
+  --skip-reason "$PERSISTED_RECAP_SOURCE" ${invocation[1] ?? ''} ${invocation[2]}`,
+    'documented-skip-guard',
+    projectPath,
+    fileURLToPath(consumerScript),
+    fileURLToPath(guardScript),
+  ]);
+  return JSON.parse(stdout);
+}
+
+test('the documented completion guard accepts a persisted interactive skip', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'recap-skip-documented-'));
+  try {
+    await writeFile(
+      join(root, 'state.md'),
+      "---\noat_project_recap:\n  decision: skip\n  source: interactive\n  decided_at: '2026-09-11T14:45:00.000Z'\n---\n",
+    );
+    assert.deepEqual(await runDocumentedSkipGuard(root), {
+      ok: true,
+      intent: 'skip',
+      outcome: null,
+      reason: 'interactive',
+    });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('fresh completion processes carry both persisted failed-attempt proof forms into the real guard', async () => {
   for (const proofKind of ['manifest', 'failure']) {
     const root = await mkdtemp(join(tmpdir(), `recap-resume-${proofKind}-`));
@@ -377,19 +423,7 @@ test('fresh completion processes carry both persisted failed-attempt proof forms
         path: await realpath(join(root, evidencePath)),
       });
 
-      const flag = proofKind === 'manifest' ? '--manifest' : '--failure';
-      const { stdout: guardOutput } = await execFileAsync(process.execPath, [
-        guardScript.pathname,
-        '--intent',
-        consumption.decision,
-        '--skip-reason',
-        consumption.source,
-        '--project-root',
-        root,
-        flag,
-        consumption.failedAttemptEvidence.path,
-      ]);
-      assert.deepEqual(JSON.parse(guardOutput), {
+      assert.deepEqual(await runDocumentedSkipGuard(root), {
         ok: true,
         intent: 'skip',
         outcome: null,

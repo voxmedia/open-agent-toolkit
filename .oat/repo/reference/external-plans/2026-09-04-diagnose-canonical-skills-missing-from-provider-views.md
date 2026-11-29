@@ -46,7 +46,7 @@ integration check proves the view converges to the canonical version.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260904-diagnose-canonical-skills — Diagnose canonical skills missing from a provider view at resolution time](../../pjm/backlog/items/BL-260904-diagnose-canonical-skills.md)
+  [BL-260904-diagnose-canonical-skills — Diagnose canonical skills missing from a provider view at resolution time](../../pjm/backlog/archived/BL-260904-diagnose-canonical-skills.md)
 - Source issue: [#203](https://github.com/voxmedia/open-agent-toolkit/issues/203)
 - Planned at: `origin/main` commit `6b9a15841dab949ed83fa174286396e063da721d` on `2026-09-04`.
 - Verified evidence:

@@ -116,9 +116,8 @@ The `core` pack can only live under your home directory:
   user-scope only.
 - `oat tools install core --scope project` exits 1 with a message that core is
   user-scope only and writes nothing.
-- `oat tools remove --all --scope project` fails with
-  `Pack core does not allow project scope`, and so does
-  `oat tools remove --all` with no `--scope`.
+- `oat tools remove --all --scope project` skips `core`. Omit `--scope`
+  to remove packs from both scopes, including user-scope `core`.
 
 Guided setup takes its pack scope from an explicit `--scope`:
 `oat init --scope project --setup` installs the selected packs in this

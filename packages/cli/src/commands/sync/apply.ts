@@ -273,66 +273,39 @@ function coreHumanStatus(
   }
 }
 
-/**
- * The trailing message of a run that planned no operation. Both restamps are
- * real manifest mutations, so neither may be reported as "No changes
- * required."; a content-hash restamp is named with its entry count.
- */
 function formatNoOperationMessage(
-  versionRestamped: boolean,
   contentRestamps: number,
+  manifestWritten: boolean,
 ): string {
-  const contentRestamp =
-    contentRestamps > 0
-      ? `content hash restamped for ${contentRestamps} ${
-          contentRestamps === 1 ? 'entry' : 'entries'
-        }`
-      : undefined;
-  if (versionRestamped && contentRestamp) {
-    return `Manifest version refreshed and ${contentRestamp}; no content changes required.`;
+  if (contentRestamps > 0) {
+    return `Manifest content hash restamped for ${contentRestamps} ${
+      contentRestamps === 1 ? 'entry' : 'entries'
+    }; no content changes required.`;
   }
-  if (versionRestamped) {
-    return 'Manifest version refreshed; no content changes required.';
-  }
-  if (contentRestamp) {
-    return `Manifest ${contentRestamp}; no content changes required.`;
-  }
-  return 'No changes required.';
+  return manifestWritten ? 'Manifest written.' : 'No changes required.';
 }
 
-/** The sentence `formatSyncPlan` appends to its heading for an empty plan. */
-const EMPTY_PLAN_SUFFIX = '\nNo changes required.';
+function formatEmptyAppliedPlan(
+  plan: SyncPlan,
+  dependencies: SyncCommandDependencies,
+): string {
+  // The run reports one summary after all scopes.
+  return dependencies
+    .formatSyncPlan(plan, true)
+    .replace(/\nNo changes required\.$/, '');
+}
 
 function formatCoreResults(
   plan: SyncPlan,
   evidence: CoreApplyEvidence | undefined,
   dependencies: SyncCommandDependencies,
-  restampOnly: boolean,
-  runFailed: boolean,
 ): string {
   const operations = [...plan.entries, ...plan.removals];
   if (operations.length === 0) {
     if ((plan.collections?.length ?? 0) > 0) {
       return 'Core results\nNo per-entry operations.';
     }
-    const planOutput = dependencies.formatSyncPlan(plan, true);
-    if (
-      !(restampOnly || runFailed) ||
-      !planOutput.endsWith(EMPTY_PLAN_SUFFIX)
-    ) {
-      return planOutput;
-    }
-    // `formatSyncPlan` appends "No changes required." to its heading for any
-    // empty plan, and it is shared with dry-run and other callers, so it stays
-    // untouched. On the restamp-only path that sentence would contradict the
-    // trailing message two lines later, and on a failed run (for example
-    // `--scope all` with one failed scope beside an empty one) it would
-    // contradict the partial-failure warning and exit code 1. In both cases the
-    // command layer drops exactly that known suffix and lets the trailing
-    // message be the run's single claim.
-    // Removing only a matching suffix, rather than keeping the first line,
-    // means an injected formatter's other content is never truncated.
-    return planOutput.slice(0, -EMPTY_PLAN_SUFFIX.length);
+    return formatEmptyAppliedPlan(plan, dependencies);
   }
 
   const resultsByIdentity = new Map(
@@ -370,23 +343,15 @@ function formatAppliedOutput(
   scopePlans: ScopeSyncPlan[],
   coreApplyEvidence: readonly CoreApplyEvidence[],
   dependencies: SyncCommandDependencies,
-  // True when the run planned no operation at all and at least one scope's
-  // manifest was restamped. It is a whole-run state, matching the single
-  // trailing summary message, so with `--scope all` every scope's body is
-  // empty. A failed run may also set it; `runFailed` covers that case.
-  restampOnly: boolean,
-  // True when any scope failed. Also a whole-run state: an empty scope beside
-  // a failed one must not claim that no changes were required.
-  runFailed: boolean,
 ): string {
   if (scopePlans.length === 0) {
-    return dependencies.formatSyncPlan(
+    return formatEmptyAppliedPlan(
       {
         scope: 'project',
         entries: [],
         removals: [],
       },
-      true,
+      dependencies,
     );
   }
 
@@ -396,8 +361,6 @@ function formatAppliedOutput(
         scopePlan.plan,
         coreApplyEvidence.find((evidence) => evidence.plan === scopePlan.plan),
         dependencies,
-        restampOnly,
-        runFailed,
       );
       const collectionOutput = formatCollectionLifecycle(
         buildCollectionLifecycle(
@@ -456,6 +419,7 @@ export async function runSyncApply(
   let coreApplied = 0;
   let coreFailed = 0;
   let coreSkipped = 0;
+  let manifestWritten = false;
   const operationResults: SyncOperationResult[] = [];
   const coreApplyEvidence: CoreApplyEvidence[] = [];
   const extensionOperationResults: Array<
@@ -474,21 +438,19 @@ export async function runSyncApply(
       scopePlan.materializationExtensionPlans.some((plan) =>
         plan.operations.some((operation) => operation.action !== 'skip'),
       );
-    // Derived from the same diagnostic that produced the pre-mutation advisory
-    // (`detectVersionSkew` in ./index), so the restamp and the warning cannot
-    // drift apart: this manifest is only ever restamped when sync has already
-    // reported the provenance the restamp is about to overwrite.
-    const shouldRefreshManifestVersion = scopePlan.versionSkew !== undefined;
+    // A skewed manifest can still need a schema upgrade with an empty plan.
+    // The executor compares the save candidate with the record on disk.
+    const shouldCheckManifestWrite = scopePlan.versionSkew !== undefined;
 
     if (
       !hasSyncEntries &&
       !hasExtensionPlannedOperations &&
-      !shouldRefreshManifestVersion
+      !shouldCheckManifestWrite
     ) {
       continue;
     }
 
-    if (hasSyncEntries || shouldRefreshManifestVersion) {
+    if (hasSyncEntries || shouldCheckManifestWrite) {
       const result = await dependencies.executeSyncPlan(
         scopePlan.plan,
         scopePlan.manifest,
@@ -497,6 +459,7 @@ export async function runSyncApply(
       coreApplied += result.applied;
       coreFailed += result.failed;
       coreSkipped += result.skipped;
+      manifestWritten ||= result.manifestWritten === true;
       const normalizedResults = normalizeOperationResults(
         scopePlan.plan,
         result,
@@ -607,32 +570,9 @@ export async function runSyncApply(
       providerRefreshAdvice,
     });
   } else {
-    // A restamp is a real mutation: it overwrites the producing-version
-    // evidence even though no file operation was planned. Reporting "no
-    // changes required" for that case would contradict the advisory this same
-    // run just emitted, so the state is resolved once and threaded through
-    // both the plan body and the trailing message.
-    //
-    // No `failed === 0` conjunct: a rejected collection counts as a failure
-    // but is not a *planned* operation, so a failed run can have
-    // `plannedOperations === 0`, yet no output can depend on excluding it
-    // here. `formatCoreResults` drops the empty-plan sentence whenever the run
-    // failed (`runFailed`), and the trailing message below tests the failure
-    // arm first. The conjunct was therefore unobservable and was removed
-    // rather than kept behind a test that could not fail without it (p02
-    // review L1); the failure arm is pinned by the `--scope all` failed-run
-    // tests instead.
-    const restampOnly =
-      summary.plannedOperations === 0 && versionSkew.length > 0;
     const contentRestamps = countContentRestamps(scopePlans);
     context.logger.info(
-      formatAppliedOutput(
-        scopePlans,
-        coreApplyEvidence,
-        dependencies,
-        restampOnly,
-        summary.failed > 0,
-      ),
+      formatAppliedOutput(scopePlans, coreApplyEvidence, dependencies),
     );
     if (summary.failed > 0) {
       context.logger.warn('\nSync completed with partial failures.');
@@ -646,7 +586,7 @@ export async function runSyncApply(
       }
     } else if (summary.plannedOperations === 0) {
       context.logger.info(
-        `\n${formatNoOperationMessage(restampOnly, contentRestamps)}`,
+        `\n${formatNoOperationMessage(contentRestamps, manifestWritten)}`,
       );
     } else {
       context.logger.success('\nSync applied successfully.');

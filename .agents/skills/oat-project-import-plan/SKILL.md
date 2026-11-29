@@ -1,13 +1,13 @@
 ---
 name: oat-project-import-plan
-description: Use when you have an external markdown plan to execute with OAT. Preserves the source plan and normalizes it into canonical plan.md format.
+description: Use when the user explicitly asks to import an external markdown plan into OAT or accepts a previously offered handoff, including the workflow router's. Do NOT auto-invoke just because an external markdown plan is available. Preserves the source plan and normalizes it into canonical plan.md format.
 argument-hint: '<path-to-plan.md> [--provider codex|cursor|claude] [--project <name>]'
 oat_gateable: true
-disable-model-invocation: true
+disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.4.26
+  version: 1.4.27
 ---
 
 # Import External Plan
@@ -20,6 +20,20 @@ inherits the same import workflow contract below, including complete ladder
 adoption, the project named ceiling, the `Shared Phase Gate Review Setup Contract`,
 and the rule that readiness and completion follow only after a durable review
 disposition. It does not add a separate provider-plan prompt.
+
+## Model Invocation Gate
+
+This skill is model-invokable only when the user explicitly asks for a
+plan import or accepts an offered handoff, including a selection in
+`oat-project-new`.
+Handoffs from `oat-project-next` or `oat-project-progress` also qualify
+after an explicit user request for that source skill.
+The router's announced handoff to this skill also permits entry when no
+user-response channel is available.
+
+Every decision this skill puts to the user still requires their explicit
+answer. A model-invoked run never sets or assumes `OAT_AUTONOMOUS`.
+A handoff from `oat-project-autonomous` keeps its existing behavior.
 
 ## Hook-safe exact-path commits
 
@@ -249,7 +263,7 @@ invent one before the shared setup contract runs.
 
 - `## Phase N`
 - `### Task pNN-tNN` (stable task IDs)
-- Step structure (RED/GREEN/Refactor/Verify/Commit)
+- Verify step with proportionate proof as defined in `oat-project-plan-writing`
 - Required sections: `## Reviews`, `## Implementation Complete`, `## References`
 - Review table preservation rules (never delete existing rows)
 
@@ -257,7 +271,7 @@ Normalization rules:
 
 - Preserve original intent and ordering from source.
 - Generate stable task IDs per `oat-project-plan-writing` format (`pNN-tNN`).
-- Where source lacks test/verify details, add explicit TODO-style placeholders with clear expected output.
+- Keep the source plan's proof and name its strategy and rationale in Verify. Where the source has no proof, add a TODO in Verify with the expected observable outcome.
 - Keep tasks executable and atomic.
 
 Dispatch Profile import handling:

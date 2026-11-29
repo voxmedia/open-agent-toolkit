@@ -8,7 +8,7 @@ user-invocable: true
 metadata:
   version: 1.0.0
   # Required: semver. Start new skills at 1.0.0; bump patch/minor/major for fixes, backward-compatible additions, and breaking changes.
-  # A top-level `version:` is the deprecated alias, read only when metadata.version is absent.
+  # Declare skill versions under metadata.
 ---
 
 # {Skill Title}

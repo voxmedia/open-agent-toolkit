@@ -5,7 +5,7 @@ disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Bash(git:*), Bash(oat:*), Bash(pnpm:*), Glob, Grep, AskUserQuestion
 metadata:
-  version: 2.2.16
+  version: 2.2.17
 ---
 
 # Discovery Phase
@@ -18,9 +18,7 @@ Before a parent-branch commit, verify `oat internal commit-paths --help` succeed
 
 ## Prerequisites
 
-**Required:** Knowledge base must exist. If missing, run the `oat-repo-knowledge-index` skill first.
-
-**Required for model invocation:** An active spec-driven OAT project must already exist. If no active project exists, route to `oat-project-new` for spec-driven setup, `oat-project-quick-start` for quick workflow, or `oat-project-lite` for single-sitting lite work. If the active project is quick, import, or lite mode, decline this skill and route to the current mode's next step instead. A freestyle project has no lifecycle next step: decline and point to its `shape.md`.
+**Required for model invocation:** An active spec-driven OAT project must already exist. If no active project exists, route to `oat-project-spec-driven` for spec-driven setup, `oat-project-quick-start` for quick workflow, or `oat-project-lite` for single-sitting lite work. If the active project is quick, import, or lite mode, decline this skill and route to the current mode's next step instead. A freestyle project has no lifecycle next step: decline and point to its `shape.md`.
 
 ## Model Invocation Gate
 
@@ -32,7 +30,7 @@ Before acting:
 2. Confirm `{PROJECT_PATH}/state.md` exists.
 3. Confirm `oat_workflow_mode` is `spec-driven` or absent only in a legacy spec-driven project.
 
-If any check fails, decline this skill. Offer `oat-project-new` for a new spec-driven project, `oat-project-quick-start` for a quick project, `oat-project-lite` for single-sitting work, `oat-project-brief` for one delivery planned as a Project Brief, `oat-project-goal` for an outcome delivered over several milestones, `oat-project-freestyle` for a project with OAT's records and no lifecycle workflow, or `oat-project-open` for switching to an existing project. When the gate passes, summarize the active project and ask before continuing discovery.
+If any check fails, decline this skill. Offer `oat-project-spec-driven` for a new spec-driven project, `oat-project-quick-start` for a quick project, `oat-project-lite` for single-sitting work, `oat-project-brief` for one delivery planned as a Project Brief, `oat-project-goal` for an outcome delivered over several milestones, `oat-project-freestyle` for a project with OAT's records and no lifecycle workflow, or `oat-project-open` for switching to an existing project. When the gate passes, summarize the active project and ask before continuing discovery.
 
 ## Mode Assertion
 
@@ -91,7 +89,7 @@ If you catch yourself:
 
 OAT stores active project context in `.oat/config.local.json` (`activeProject`, local-only).
 
-**Recommendation:** Prefer creating projects via the `oat-project-new` skill (scaffolds all artifacts up front). `oat-project-new` is the canonical "create project" step; this discovery skill should not be responsible for directory/template scaffolding.
+**Recommendation:** Prefer creating projects via the `oat-project-spec-driven` skill (scaffolds all artifacts up front). `oat-project-spec-driven` is the canonical "create project" step; this discovery skill should not be responsible for directory/template scaffolding.
 
 ```bash
 PROJECT_PATH=$(oat config get activeProject 2>/dev/null || true)
@@ -117,93 +115,27 @@ PROJECTS_ROOT="${PROJECTS_ROOT%/}"
   - **Continue** with active project, or
   - **Switch projects**:
     - Existing project: run the `oat-project-open` skill
-    - New project: run the `oat-project-new` skill
+    - New project: run the `oat-project-spec-driven` skill
   - Stop here until the user has selected/created the intended project.
 
 **If `PROJECT_PATH` is missing/invalid:**
 
 - Tell the user an active project is required for discovery.
 - Offer:
-  - New project: run the `oat-project-new` skill with `{project-name}`
+  - New project: run the `oat-project-spec-driven` skill with `{project-name}`
   - Existing project: run the `oat-project-open` skill
 - Stop here until `activeProject` in `.oat/config.local.json` is set to a valid project directory.
 
-### Step 2: Check Knowledge Base Exists
+### Step 2: Read Repository Instructions
 
-```bash
-test -f .oat/repo/knowledge/project-index.md
-```
+Read the applicable repository instructions, starting with root
+`AGENTS.md`/`CLAUDE.md` and following `.oat/repo/AGENTS.md` when present.
 
-**If missing:** Block and require the `oat-repo-knowledge-index` skill first.
+### Step 3: Check the Knowledge Index
 
-### Step 3: Check Knowledge Staleness
-
-Extract frontmatter values from `.oat/repo/knowledge/project-index.md`:
-
-```bash
-# Extract SHAs and generation date from frontmatter
-SOURCE_HEAD_SHA=$(grep "^oat_source_head_sha:" .oat/repo/knowledge/project-index.md | awk '{print $2}')
-SOURCE_MERGE_BASE_SHA=$(grep "^oat_source_main_merge_base_sha:" .oat/repo/knowledge/project-index.md | awk '{print $2}')
-GENERATED_AT=$(grep "^oat_generated_at:" .oat/repo/knowledge/project-index.md | awk '{print $2}')
-
-# Get current state
-CURRENT_HEAD=$(git rev-parse HEAD)
-CURRENT_MERGE_BASE=$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD)
-```
-
-**Enhanced staleness check:**
-
-1. **Age check:** Compare `$GENERATED_AT` vs today (warn if >7 days)
-
-   ```bash
-   # Skip age check if GENERATED_AT is missing or invalid
-   if [ -n "$GENERATED_AT" ] && echo "$GENERATED_AT" | grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'; then
-     # macOS: use date -j -f, Linux: use date -d
-     if date -j -f "%Y-%m-%d" "$GENERATED_AT" +%s >/dev/null 2>&1; then
-       GENERATED_TS=$(date -j -f "%Y-%m-%d" "$GENERATED_AT" +%s)
-     else
-       GENERATED_TS=$(date -d "$GENERATED_AT" +%s 2>/dev/null || echo "")
-     fi
-
-     if [ -n "$GENERATED_TS" ]; then
-       DAYS_OLD=$(( ($(date +%s) - $GENERATED_TS) / 86400 ))
-     else
-       DAYS_OLD="unknown"
-     fi
-   else
-     DAYS_OLD="unknown"
-   fi
-   ```
-
-2. **Git diff check:** Compare recorded index HEAD to current HEAD
-   ```bash
-   # Use --numstat for reliable file count (one line per file)
-   if [ -n "$SOURCE_HEAD_SHA" ]; then
-     FILES_CHANGED=$(git diff --numstat "$SOURCE_HEAD_SHA..HEAD" 2>/dev/null | wc -l | tr -d ' ')
-     # Also get summary for display
-     CHANGES_SUMMARY=$(git diff --shortstat "$SOURCE_HEAD_SHA..HEAD" 2>/dev/null)
-   else
-     FILES_CHANGED="unknown"
-     CHANGES_SUMMARY=""
-   fi
-   ```
-
-**Staleness thresholds:**
-
-- Age: >7 days old
-- Changes: >20 files changed
-
-**If stale (age or changes exceed thresholds):**
-
-- Display prominent warning with specifics (days old, files changed)
-- Show `$CHANGES_SUMMARY` if available
-- Recommend the `oat-repo-knowledge-index` skill to refresh
-- Ask user: "Continue with stale knowledge or refresh first?"
-
-**If unable to determine staleness (missing SHAs/dates):**
-
-- Warn that staleness could not be verified
-- Recommend refreshing knowledge base to ensure accuracy
+Apply `references/docs/knowledge-index-policy.md` (DISC-02). Carry any
+unattended note into the existing discovery evidence in `discovery.md`; if
+initializing the template below, retain the note after initialization.
 
 ### Step 4: Initialize State
 
@@ -233,7 +165,8 @@ Update with user's initial request.
 
 ### Step 6: Read Relevant Knowledge
 
-Read for context:
+Read the following generated files when present; otherwise use the repository
+instructions, any authored docs, and source.
 
 - `.oat/repo/knowledge/project-index.md`
 - `.oat/repo/knowledge/architecture.md`
@@ -242,7 +175,7 @@ Read for context:
 
 ### Step 7: Infer Gray Areas
 
-Based on the initial request and knowledge base context, infer 3-5 "gray areas" - topics that need clarification.
+Based on the initial request and repository context, infer 3-5 "gray areas" - topics that need clarification.
 
 **Examples of gray areas:**
 

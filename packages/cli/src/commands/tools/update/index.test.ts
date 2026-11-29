@@ -623,4 +623,27 @@ describe('formatUpdatedToolMessage', () => {
       ),
     ).toBe('Updated: oat-idea-new (1.0.0 -> 2.0.0)');
   });
+
+  it.each([
+    [false, 'Updated: oat-idea-new (? -> 2.0.0)'],
+    [true, 'Would update: oat-idea-new (? -> 2.0.0)'],
+  ])(
+    'reports an update with an unreadable installed version (dryRun=%s)',
+    (dryRun, expected) => {
+      expect(
+        formatUpdatedToolMessage(
+          {
+            name: 'oat-idea-new',
+            type: 'skill',
+            scope: 'project',
+            version: null,
+            bundledVersion: '2.0.0',
+            pack: 'ideas',
+            status: 'outdated',
+          },
+          dryRun,
+        ),
+      ).toBe(expected);
+    },
+  );
 });

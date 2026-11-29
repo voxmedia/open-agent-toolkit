@@ -87,6 +87,28 @@ describe('valid baseline', () => {
       'ok',
     );
   });
+
+  it('warns about the original status label after the recorded phase advances', () => {
+    const state = `${STATE}\n**Status:** Discovery\n`;
+    expect(check(VALID, { state })).toMatchObject({
+      status: 'ok',
+      reasons: [],
+      warnings: [{ code: 'state-scaffold-status-stale', path: 'state.md' }],
+    });
+  });
+
+  it('accepts the original import label during plan and a refreshed label at closeout', () => {
+    const importState = STATE.replace(
+      'oat_phase: implement',
+      'oat_phase: plan',
+    ).replace('oat_workflow_mode: quick', 'oat_workflow_mode: import');
+    expect(
+      check(VALID, { state: `${importState}\n**Status:** Plan Import\n` }),
+    ).toMatchObject({ status: 'ok', reasons: [], warnings: [] });
+    expect(
+      check(VALID, { state: `${STATE}\n**Status:** Complete\n` }),
+    ).toMatchObject({ status: 'ok', reasons: [], warnings: [] });
+  });
 });
 
 describe('freestyle', () => {

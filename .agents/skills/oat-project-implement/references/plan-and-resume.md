@@ -68,6 +68,104 @@ cat "$PROJECT_PATH/plan.md" | head -10 | grep "oat_status:"
 
 **If not complete:** Block and ask user to finish plan first.
 
+#### Recorded plan approval
+
+Run this block after the readiness check and before continuing to Step 1.5.
+A quick or spec-driven project already mid-implementation with no approval
+line is asked once on resume.
+Use `WORKFLOW_MODE` resolved by Step 0 against the materialized project.
+For `--dry-run`, pass `DRY_RUN=1`. Start without `PLAN_DECISION`; set it to
+`approve` only when rerunning the block after the user explicitly approves.
+
+```bash
+(
+  case "${WORKFLOW_MODE:-}" in
+    quick|spec-driven) ;;
+    import|lite|brief|goal) exit 0 ;;
+    *)
+      echo "Could not resolve the workflow mode." >&2
+      exit 1
+      ;;
+  esac
+
+  APPROVAL_PATTERN='^- \*\*Plan approved:\*\* [0-9]{4}-[0-9]{2}-[0-9]{2} by (user|autonomous run \(IMPLEMENT-22\))'
+  TRACKED=0
+  if git -C "$PROJECT_PATH" ls-files --error-unmatch -- plan.md >/dev/null 2>&1; then
+    TRACKED=1
+    APPROVAL_PATTERN="$APPROVAL_PATTERN"' at [0-9a-f]{40}'
+  fi
+  APPROVAL_PATTERN="$APPROVAL_PATTERN"'[[:space:]]*$'
+  if grep -Eq "$APPROVAL_PATTERN" "$PROJECT_PATH/plan.md"; then
+    if [ "$TRACKED" = 0 ] || (
+      set -o pipefail
+      git -C "$PROJECT_PATH" show HEAD:./plan.md |
+        grep -E "$APPROVAL_PATTERN" |
+        grep -Fx -f - "$PROJECT_PATH/plan.md" >/dev/null
+    ); then
+      exit 0
+    fi
+    echo "Plan approval awaits a commit. Save the existing record before implementing." >&2
+    exit 1
+  fi
+
+  if [ "${DRY_RUN:-0}" = 1 ]; then
+    echo "Plan awaits approval."
+    exit 3
+  fi
+  if [ "${OAT_AUTONOMOUS:-0}" = 1 ]; then
+    ACTOR='autonomous run (IMPLEMENT-22)'
+  elif [ "${OAT_NON_INTERACTIVE:-0}" != 1 ] && [ "${PLAN_DECISION:-}" = approve ]; then
+    ACTOR=user
+  else
+    echo "Plan awaits approval." >&2
+    exit 3
+  fi
+
+  REVIEWED_COMMIT=
+  if [ "$TRACKED" = 1 ]; then
+    : "${PROJECT_SCOPE:?resolve the project scope first}"
+    # Name the commit that contains the plan the actor just approved.
+    git -C "$PROJECT_PATH" diff --quiet HEAD -- plan.md || {
+      echo "Commit the current plan before recording approval." >&2
+      exit 1
+    }
+    REVIEWED_COMMIT=$(git -C "$PROJECT_PATH" log -1 --format=%H -- plan.md) || exit 1
+    [ -n "$REVIEWED_COMMIT" ] || exit 1
+  fi
+  DECIDED_ON=$(date -u +%F) || exit 1
+  printf '\n- **Plan approved:** %s by %s%s\n' \
+    "$DECIDED_ON" "$ACTOR" "${REVIEWED_COMMIT:+ at $REVIEWED_COMMIT}" >> "$PROJECT_PATH/plan.md" || exit 1
+
+  if [ "$TRACKED" = 1 ]; then
+    if [ "$PROJECT_SCOPE" = synced ]; then
+      oat project push "$PROJECT_PATH" --message "chore(oat): record plan approval" || exit 1
+    else
+      PLAN_PREFIX=$(git -C "$PROJECT_PATH" rev-parse --show-prefix) || exit 1
+      oat internal commit-paths --identity "oat-project-implement:plan-approval:${PLAN_PREFIX}plan.md:$REVIEWED_COMMIT" \
+        --message "chore(oat): record plan approval" -- "${PLAN_PREFIX}plan.md" || exit 1
+    fi
+  fi
+)
+```
+
+- Exit 0 admits the plan. Exit 1 stops at the reported error.
+- Exit 3 means the plan awaits approval. In a dry run, include that status in
+  the report and continue the read-only preview. Never write the record.
+- On exit 3 in a normal run, stop if `OAT_NON_INTERACTIVE=1` or nobody can
+  answer. Otherwise show the plan summary and link to `plan.md`. Report the
+  recorded artifact review disposition, including an explicit skip. Use
+  `AskUserQuestion` to offer **Approve** or **Revise**, or ask in chat if
+  the tool is unavailable.
+  Wait for their choice. Approve reruns the block as described above and
+  continues only on exit 0.
+- Revise sets `oat_status: in_progress`, `oat_ready_for: null` and
+  `oat_phase_status: in_progress` in `plan.md`. Set `oat_phase: plan` and
+  `oat_phase_status: in_progress` in `state.md` and run
+  `oat project check-state "$PROJECT_PATH"`. Save these changes using the
+  project's usual scope-aware bookkeeping. Stop implementation and send the
+  user to `oat-project-quick-start` for quick or `oat-project-plan` for
+  spec-driven. Preserve the draft and its review history.
+
 ### Step 1.5: Resumption Detection
 
 If `{PROJECT_PATH}/implementation.md` already contains run lines under `## Orchestration Runs`, we may be resuming an interrupted run.
@@ -78,8 +176,44 @@ If `{PROJECT_PATH}/implementation.md` already contains run lines under `## Orche
 4. Read `state.md` for `oat_current_task` to cross-check the expected resume point.
 5. Read `git log` to verify the most recent bookkeeping commit matches the last reported state.
 
-**Detected state reconciliation:**
+**Detected state reconciliation:** apply the first case below that matches.
 
+- If the parallel group's merges landed but its bookkeeping commit is missing,
+  resume at step 8 of Parallel Group Execution. Run integration verification,
+  then rerun the declared verification for each merged member task with a
+  commit and no completed block and fill its one existing block before making
+  the step 9 commit. Do not dispatch another implementer or reviewer for a
+  merged member.
+- If a planned-task phase has a nonterminal implementer run line and at least
+  one task without a completed block in `implementation.md`, inspect the phase
+  worktree before launching anything:
+  - Search for the phase’s task IDs using the plan’s task commit convention,
+    from `phase_base_head` to HEAD when the original Phase Scope is available,
+    otherwise across the commits on the project branch that are not on its
+    base branch. Tracking commits in between do not end the search.
+  - Continue the latest continuation linked to the original request if its
+    handle can be resumed. Otherwise resume the original implementer handle
+    if possible. If neither handle can be resumed, dispatch a fresh implementer
+    on the exact original target as a `mode: implement` continuation, linked
+    to the original request through `continuation_events`. Before that fresh
+    launch, when the phase worktree is dirty, run the existing lost-child
+    capture sequence in `references/phase-execution.md` (Recovering a lost
+    child's uncommitted work) and pass its `recovered_patch`. Pass
+    `phase_base_head` from the original Phase Scope when available, otherwise
+    the parent of the earliest matching task commit, and `current_head` from
+    the current phase worktree. When the original scope is unavailable and no
+    task commit has landed, the clean current head is also the phase base. List
+    only tasks with a commit and no completed block in `committed_tasks`, with
+    their task IDs and existing commit SHAs.
+  - The implementer reruns those tasks’ declared verification at the current
+    head and returns their existing commits in Task Outcomes. A failed rerun
+    follows the post-commit defect recovery path. Validate the returned report
+    and its full commit range from the original phase base, then proceed with
+    the normal phase bookkeeping and review.
+  - Fill each task’s one existing block in `implementation.md`. Leave a block
+    that already holds that commit as it is. When a fresh continuation takes
+    over, settle the original request's run line with its terminal outcome
+    during normal post-review bookkeeping.
 - If there is an in-flight phase (implementer committed but no root-owned
   review verdict in `implementation.md`), reconcile its phase and review
   handles before any action:
@@ -104,21 +238,26 @@ If `{PROJECT_PATH}/implementation.md` already contains run lines under `## Orche
     - ../worktrees/{name}/p02 — verdict was: excluded
     - ../worktrees/{name}/p03 — verdict was: pass, not merged
 
-  Resume (merge pending verdicts into orchestration branch) or clean up?
+  Resume (merge pending verdicts into orchestration branch) or clean up
+  worktrees whose outcomes are committed in the root ledger?
   ```
+
+  Clean up only after their outcomes are committed in the root ledger.
 
 6. Once resume target is identified, continue from that phase with the normal per-phase flow.
 
 **Brief modes:** before any redispatch, reconcile every open execution record
 (a `### Task pNN-tNN:` record in the journal without a terminal status) against
 `git log` commits carrying `(pNN-tNN)` and against live handles, as brief
-contract section 7 requires. A record whose implementation commit landed closes
-with that SHA; a record whose handle is still live is continued through that
-handle and never redispatched; a record with neither stays open for its phase's
-next executor. Records never change phase totals, so this reconciliation never
-writes a phase's `**Status:** completed`.
+contract section 7 requires. If the implementation commit has landed, rerun the
+open record’s proof command before closing it with that SHA. Close only on a
+passing rerun and use the existing post-commit defect recovery path on failure.
+A record whose handle is still live is continued through that handle and never
+redispatched. A record with neither stays open for its phase's next executor.
+Records never change phase totals, so this reconciliation never writes a phase's
+`**Status:** completed`.
 
-**On first-ever invocation** (no prior run entries), skip resumption detection and proceed to Step 2.
+**On first-ever invocation** (no prior run entries and no open execution record), skip resumption detection and proceed to Step 2.
 
 ### Step 2: Read Plan Document
 

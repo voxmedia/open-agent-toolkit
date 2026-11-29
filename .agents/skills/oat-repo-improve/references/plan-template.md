@@ -143,27 +143,27 @@ Describe the minimum facts needed to execute safely:
 
 Name exact files and symbols. Describe the target behavior or code shape and any boundary that must remain stable.
 
-**Verify:** `<command>` → `<expected output>`
+**Verify:** `<exact command>` → `<expected output>` or `manual: <action and expected observation>`
 
 ### 2. <Imperative step title>
 
 Continue in dependency order. Keep each step independently checkable and leave the repository in a coherent state.
 
-**Verify:** `<command>` → `<expected output>`
+**Verify:** `<exact command>` → `<expected output>` or `manual: <action and expected observation>`
 
 ## Test plan
 
-- Tests to add or change, with exact paths and named cases.
-- Existing test to use as the structural pattern.
-- Regression or failure mode each test proves.
-- Focused command and expected result.
-- Full relevant suite and expected result.
+- Proof proportionate to each task’s risk as defined in `oat-project-plan-writing`.
+- When the chosen strategy uses tests, give exact test paths and case names. Otherwise name the static, build, or `manual:` proof. For tests, identify an existing structural pattern when available.
+- Observable risk or failure mode each check covers.
+- Focused check and expected result or observation.
+- Full relevant suite and expected result when the strategy uses tests.
 
 ## Done criteria
 
 - [ ] All in-scope behavior matches the stated outcome.
-- [ ] Focused tests pass with the expected cases.
-- [ ] Required build, typecheck, lint, and full relevant tests pass.
+- [ ] Focused proof matches the expected results or observations.
+- [ ] Required build, typecheck, lint, and any full relevant tests pass.
 - [ ] `git status --short` contains no unexplained or out-of-scope files.
 - [ ] Documentation or migration notes named by the plan are complete.
 

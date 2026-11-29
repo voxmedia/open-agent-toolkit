@@ -203,18 +203,20 @@ export async function updateTools(
     result.lifecycle = await updateLifecycleOutcomes(lifecycle);
     result.plans.push(...lifecycle.map(({ plan }) => plan));
     for (const entry of lifecycle) {
-      const definition = getPackDefinition(entry.request.pack);
       const changed = new Set(entry.plan.changedCanonicalPaths);
-      for (const asset of definition.assets) {
-        if (!asset.scopes.includes(entry.request.scope)) continue;
+      for (const {
+        definition: asset,
+        installedVersion,
+        bundledVersion,
+      } of entry.before.assets) {
         if (asset.kind === 'skill' || asset.kind === 'agent') {
           if (!changed.has(asset.destination)) continue;
           result.updated.push({
             name: asset.destination.split('/').at(-1)!.replace(/\.md$/, ''),
             type: asset.kind,
             scope: entry.request.scope,
-            version: null,
-            bundledVersion: null,
+            version: installedVersion,
+            bundledVersion,
             pack: entry.request.pack,
             status: 'outdated',
           });

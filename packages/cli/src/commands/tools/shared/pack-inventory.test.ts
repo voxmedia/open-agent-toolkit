@@ -39,7 +39,7 @@ async function writeAsset(
     await mkdir(target, { recursive: true });
     await writeFile(
       join(target, 'SKILL.md'),
-      `---\nname: ${asset.id}\nversion: 1.0.0\n---\n${content}`,
+      `---\nname: ${asset.id}\nmetadata:\n  version: 1.0.0\n---\n${content}`,
     );
     return;
   }
@@ -64,7 +64,12 @@ async function writeVersionedAsset(
   content: string,
 ): Promise<void> {
   const target = join(root, path);
-  const frontmatter = `---\nname: ${asset.id}\n${version === null ? '' : `version: ${version}\n`}---\n${content}`;
+  const versionLine = version === null ? '' : `version: ${version}\n`;
+  const declaration =
+    asset.kind === 'skill' && versionLine
+      ? `metadata:\n  ${versionLine}`
+      : versionLine;
+  const frontmatter = `---\nname: ${asset.id}\n${declaration}---\n${content}`;
   if (asset.kind === 'skill') {
     await mkdir(target, { recursive: true });
     await writeFile(join(target, 'SKILL.md'), frontmatter);
@@ -292,6 +297,13 @@ describe('pack inventory', () => {
       join(scopeRoot, agent.destination),
       '---\nname: agent\nversion: 0.9.0\n---\n',
     );
+    const skill = getPackDefinition('research').assets.find(
+      ({ kind }) => kind === 'skill',
+    )!;
+    await writeFile(
+      join(scopeRoot, skill.destination, 'SKILL.md'),
+      '---\nname: skill\nversion: 0.9.0\n---\n',
+    );
     const research = await inventoryScopedPack({
       pack: 'research',
       scope: 'user',
@@ -301,6 +313,13 @@ describe('pack inventory', () => {
     expect(
       research.assets.find(({ definition }) => definition.id === agent.id),
     ).toMatchObject({ status: 'outdated', installedVersion: '0.9.0' });
+    expect(
+      research.assets.find(({ definition }) => definition.id === skill.id),
+    ).toMatchObject({
+      status: 'outdated',
+      installedVersion: null,
+      bundledVersion: '1.0.0',
+    });
 
     await materializeManagedPack('core', 'user', assetsRoot, scopeRoot);
     const docs = getPackDefinition('core').assets.find(

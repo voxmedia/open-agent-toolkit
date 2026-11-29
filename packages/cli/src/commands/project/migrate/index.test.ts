@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   access,
   copyFile,
@@ -25,6 +25,83 @@ import { Command } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createProjectMigrateCommand } from './index';
+
+describe('shared migration review files', () => {
+  it.each([true, false])(
+    'migrates only the scaffold without ignored reviews (has review: %s)',
+    async (hasReview) => {
+      const fixture = await createSyncedFixture();
+      const root = fixture.cloneA;
+      const cli = join(import.meta.dirname, '../../../../dist/index.js');
+      const oat = (...args: string[]) =>
+        spawnSync(process.execPath, [cli, '--json', ...args], {
+          cwd: root,
+          encoding: 'utf8',
+        });
+      const git = (...args: string[]) =>
+        execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+      const slug = 'review-migration';
+      const path = `.oat/projects/shared/${slug}`;
+      const ref = `refs/oat/projects/${slug}`;
+      const review = `${path}/reviews/final-review-2026-11-29T120000Z.md`;
+      try {
+        const init = oat(
+          'init',
+          '--scope',
+          'project',
+          '--no-hook',
+          '--no-project-guidance',
+        );
+        expect(init.status, init.stderr).toBe(0);
+        const created = oat(
+          'project',
+          'new',
+          slug,
+          '--mode',
+          'quick',
+          '--scope',
+          'shared',
+          '--no-commit',
+          '--no-dashboard',
+        );
+        expect(created.status, created.stderr).toBe(0);
+        git('add', '--', '.gitignore', path);
+        git('commit', '-m', 'track project scaffold');
+        if (hasReview) {
+          await mkdir(join(root, path, 'reviews'), { recursive: true });
+          await writeFile(join(root, review), '# Final review\n');
+          expect(git('check-ignore', review)).toBe(review);
+        }
+        const head = git('rev-parse', 'HEAD');
+        const worktrees = registeredWorktrees(root);
+        const localConfig = await readOatLocalConfig(root);
+        const migrated = oat('project', 'migrate', path, '--to', 'synced');
+        if (hasReview) {
+          expect(migrated.status, migrated.stdout + migrated.stderr).toBe(1);
+          expect(migrated.stdout + migrated.stderr).toContain(
+            'Move them aside from reviews/ and retry migration.',
+          );
+          expect(git('rev-parse', 'HEAD')).toBe(head);
+          expect(registeredWorktrees(root)).toBe(worktrees);
+          expect(await readOatLocalConfig(root)).toEqual(localConfig);
+          expect(git('ls-remote', 'origin', ref)).toBe('');
+          expect(await readFile(join(root, review), 'utf8')).toBe(
+            '# Final review\n',
+          );
+        } else {
+          expect(migrated.status, migrated.stdout + migrated.stderr).toBe(0);
+          expect(JSON.parse(migrated.stdout)).toMatchObject({
+            status: 'migrated',
+            ref,
+          });
+          expect(git('ls-remote', 'origin', ref)).toContain(ref);
+        }
+      } finally {
+        await fixture.cleanup();
+      }
+    },
+  );
+});
 
 async function run(command: Command, args: string[]): Promise<void> {
   const program = new Command().name('oat').option('--json').exitOverride();

@@ -42,7 +42,9 @@ export function createToolsInstallCommand(
   };
   const cmd =
     createBaseCommand === undefined
-      ? createInitToolsCommand(effectiveOverrides)
+      ? createInitToolsCommand(effectiveOverrides, {
+          nonInteractivePacksWithoutScope: ['core'],
+        })
       : createBaseCommand();
   cmd.name('install');
   withScopeOption(

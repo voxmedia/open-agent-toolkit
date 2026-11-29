@@ -699,11 +699,12 @@ describe('runPjmDoctorChecks', () => {
     expect(check?.message).toContain('pjm/backlog/items/bl-260102-legacy.md');
   });
 
-  it('passes backlog_completed_unarchived when completed entries reference archived files only', async () => {
+  it('passes backlog_completed_unarchived when an open id appears only in a completed entry outcome', async () => {
     const root = await mkdtemp(join(tmpdir(), 'oat-pjm-doctor-'));
     tempDirs.push(root);
     const repoRoot = await createCanonicalRepo(root);
     await writeBacklogItem(repoRoot, 'archived', 'BL-260101-done', 'closed');
+    await writeBacklogItem(repoRoot, 'items', 'BL-260102-follow-up', 'open');
     await writeFile(
       join(repoRoot, 'pjm', 'backlog', 'completed.md'),
       [
@@ -711,7 +712,7 @@ describe('runPjmDoctorChecks', () => {
         '',
         '## Completed Items',
         '',
-        '- 2026-01-01 — BL-260101-done — Done thing — shipped',
+        '- 2026-01-01 — BL-260101-done — Done thing — Follow up in BL-260102-follow-up',
         'freeform line, unparseable, should be ignored',
         '',
       ].join('\n'),

@@ -43,7 +43,7 @@ evidence instead of refusing it as unjournaled.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260826-deterministic-smoke-tier-leaks — Deterministic smoke tier leaks worktrees](../../pjm/backlog/items/BL-260826-deterministic-smoke-tier-leaks.md)
+  [BL-260826-deterministic-smoke-tier-leaks — Deterministic smoke tier leaks worktrees](../../pjm/backlog/archived/BL-260826-deterministic-smoke-tier-leaks.md)
 - Planned at: `origin/main` commit
   `49aeb5075971180b48c131bbd2b21b82d455bfc9` on `2026-09-02`.
 - Verified evidence:

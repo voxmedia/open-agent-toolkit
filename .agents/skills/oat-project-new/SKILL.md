@@ -1,105 +1,103 @@
 ---
 name: oat-project-new
-description: Use when starting a spec-driven OAT project from scratch. Scaffolds a new project under PROJECTS_ROOT and sets it active.
-argument-hint: '<project-name> [--scope shared|local|synced] [--force]'
+description: Use when the user invokes OAT to start a project and choose a workflow. Asks which workflow to use and invokes the selected entry skill.
+argument-hint: '[project-name] [project-description]'
 disable-model-invocation: true
 user-invocable: true
-allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
+allowed-tools: Read, Glob, Grep, AskUserQuestion, Skill
 metadata:
-  version: 1.4.6
+  version: 1.4.7
 ---
 
-# New OAT Project
+# Choose an OAT Project Workflow
 
-Create a new OAT project directory, scaffold standard artifacts from the resolved templates (repository `.oat/templates/`, then user `~/.oat/templates/`, then bundled), and set `activeProject` in local config. New projects default to `synced`; pass `--scope shared|local|synced` to override the resolved `projects.defaultScope` setting.
+Present all nine options when the user invokes this skill, even if the request
+mentions a mode. Name the recommendation from the heuristic below and
+preselect **Quick workflow** as the default. Ask **Which workflow should I
+use?** with `AskUserQuestion`. If the tool is unavailable or cannot present all
+nine options, ask in chat and wait for a reply. Accept the option name or
+number.
 
-## Hook-safe exact-path commits
+If no user-response channel is available, use the Recommendation Heuristic
+below with Goal and provider plan mode excluded, falling back to Quick when
+the heuristic does not single out one option, or when it recommends import and
+the request names no plan the run can read. Announce the selected option and a
+one-line reason, then invoke the selected entry skill through the handoff
+below. This handoff authorizes entry only.
 
-Before a parent-branch commit, verify `oat internal commit-paths --help` succeeds. If unavailable, stop and update the OAT CLI; never fall back to a staged-index or pathspec-only commit. Set `COMMIT_IDENTITY` to a unique operation/artifact identity before the first attempt and retain it for every retry; use a new identity for a new operation. Pass only the exact produced file list, including tracked removals and both names of a rename. A blocked/failed result stops the workflow; retain its receipt and follow its diagnostics. Hooks remain enabled. Synced project artifacts continue through `oat project push`.
+## Workflow Options
+
+Present these options to the user, with a recommendation based on the assessment heuristic below:
+
+1. **Full spec-driven workflow** — Discovery → Design (with confirmed requirements & spec.md) → Plan → Implement
+   _Best for: complex features, cross-cutting concerns, multiple components, projects needing formal requirements or traceability. Design produces both spec.md and design.md as part of one collaborative conversation._
+   _Design mode choices: collaborative, selective collaborative, or draft-and-review. Selective collaborative is only available here, where the section set is large enough for selective live review to pay off._
+   → Invoke `oat-project-spec-driven`
+
+2. **Quick workflow** — Discovery → [Optional Lightweight Design] → Plan → Implement
+   _Best for: bounded features at any size, clear requirements, rapid iteration preferred. Can still produce a design artifact when architecture decisions matter._
+   _Lightweight design keeps the smaller collaborative/draft choice; it does not offer selective collaborative mode._
+   → Invoke `oat-project-quick-start`
+
+3. **Lite workflow** — Batched interview → single plan.md with validation criteria → one approval → implement
+   _Best for: single-sitting changes such as one component, one bug fix, or one small refactor._
+   → Invoke `oat-project-lite`
+
+4. **Brief workflow** — Design-aligned interview → one reviewed Project Brief in plan.md (phases carry intent and exit evidence, no task plan) → one approval → implement phase by phase
+   _Best for: one delivery whose outcome and design can be agreed in conversation, where tasks are better recorded as the work runs than planned up front._
+   → Invoke `oat-project-brief`
+
+5. **Goal workflow** — Brief interview for the whole outcome → one reviewed Project Brief with a Milestones table → one approval → per milestone: implement, integrated review, delivery as its own PR, re-alignment and approval of the next milestone → declaration that the goal is met, audited against the Outcomes
+   _Best for: an outcome that needs several deliveries over time, where the first milestone can be agreed in conversation and later milestones are re-aligned after each delivery. Not available to autonomous runs._
+   → Invoke `oat-project-goal`
+
+6. **Freestyle project** — OAT's project structure and records with no lifecycle workflow → a shaping conversation writes how the project runs into its `shape.md` → the orchestrator works as `shape.md` says
+   _Best for: an orchestrating agent running long work its own way, with many delegated lanes and PRs across sessions, that needs its state in files rather than in the conversation. No gates, checkpoints, required reviews, automatic commits or PRs after creation, and no promotion to or from it._
+   → Invoke `oat-project-freestyle`
+
+7. **Import external plan** — Normalize an existing plan into OAT format → Implement
+   _Best for: plans already drafted in another tool, session, or document._
+   → Invoke `oat-project-import-plan`
+
+8. **Provider plan mode → import** — Use provider's native plan mode, then import the result into an OAT project for tracked implementation.
+   _Best for: users who prefer provider planning UX but want OAT tracking._
+   → Use the provider’s plan mode, then invoke `oat-project-import-plan` with the resulting plan.
+
+9. **No project workflow** — Proceed without OAT project tracking.
+   _Best for: small fixes, straightforward changes, or explicit user preference._
+
+## Recommendation Heuristic
+
+Before presenting options, assess the request and lead with a recommendation:
+
+- **Multiple components/APIs/data models, unclear boundaries, or cross-cutting concerns** → Recommend spec-driven (#1)
+- **Bounded feature of any size, some design questions but clear requirements** → Recommend quick (#2)
+- **Single-sitting change with a clear outcome** → Recommend lite (#3)
+- **One delivery whose outcome and design can be agreed in conversation, no up-front task plan wanted** → Recommend brief (#4)
+- **An outcome that needs several deliveries over time, re-aligned between them** → Recommend goal (#5)
+- **An orchestrating agent will run the work its own way (many lanes, PRs or sessions) and wants OAT's records without a lifecycle** → Recommend freestyle (#6)
+- **User references an existing plan or external artifact** → Recommend import (#7)
+- **User is already in plan mode or prefers that UX** → Recommend provider plan mode → import (#8)
+- **User explicitly says "just do it" or declines tracking** → Recommend no workflow (#9)
+
+The distinguishing factor is **requirements clarity and design risk**, not task count. A large but well-understood migration is fine for quick mode. A small but architecturally unclear feature might need spec-driven.
+
+## Handoff
+
+Invoke the selected entry skill using the Skill tool so its tool allowances
+apply. Read the selected skill's current `SKILL.md` and follow it directly only
+if the provider cannot invoke skills. Pass along the project name, description,
+plan path, or supported options given by the user. The entry skill runs its
+own preflight and collects its own decisions.
+
+For option 9, confirm once and end this skill:
+
+> Got it — I'll proceed without project tracking. If this grows in scope, I can set up a project workflow at any point.
 
 ## Progress Indicators (User-Facing)
 
-- Print a phase banner once at start using horizontal separators, e.g.:
+Print this banner once before presenting the options:
 
-  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  OAT ▸ NEW PROJECT
-  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-- Before multi-step work, print step indicators, e.g.:
-  - `[0/3] Checking inherited git state...`
-  - `[1/3] Validating project name…`
-  - `[2/3] Scaffolding project artifacts…`
-  - `[3/3] Refreshing dashboard…`
-
-## Process
-
-### Step 0 (Preflight): Inherited Git State
-
-Before scaffolding, surface the working tree state so unrelated changes don't get carried into the project workflow's bookkeeping commits.
-
-1. Run `git status --porcelain`. If empty, continue silently to the next step.
-2. If `.oat/sync/manifest.json` is the only entry **and** its two-character status code is either `??` or made up solely of the letter `M` and blanks — a plain modification, staged, unstaged, or both — commit it without asking: `oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-new:1" --message "chore: run sync" -- .oat/sync/manifest.json`. Report the commit in one line and continue to the next step. That file is `oat sync` output and carries no user content, so the prompt below was always answered "commit now" for it. Every other code falls through to the prompt below, including any code that pairs `M` with something else: `MD` (deleted in the worktree), `MT` (type change), `AM`, `RM`, `CM`, and every unmerged state. Auto-staging one of those would commit a deletion, a retyped file, or a half-resolved merge. Any other dirty path, in any combination, also falls through.
-3. Otherwise, present the dirty list to the user.
-4. If `.oat/sync/manifest.json` or paths under `.claude/`, `.cursor/`, `.codex/` appear in the list, note: "These are generated by `oat sync` (often by `pnpm run worktree:init` or `oat-worktree-bootstrap-auto`) and are typically safe to commit as `chore: run sync`."
-5. Offer three choices via `AskUserQuestion`:
-   - **Commit now** (recommended when only sync output is dirty) — stage and commit. For sync-only diffs, default the message to `chore: run sync`; otherwise ask the user for the commit message.
-   - **Proceed anyway** — start the project workflow with the dirty state acknowledged.
-   - **Abort** — exit the skill so the user can clean up manually.
-
-> **Tool availability is not the same as interactivity.** If `AskUserQuestion` is unavailable but chat is available, present the three choices as a plain chat message and wait for the user's reply. Only fall back to "Proceed anyway" when `OAT_NON_INTERACTIVE=1` is set or there is no user-response channel at all.
-
-Once the dirty list has been presented, do not advance past this gate without
-an explicit choice. The step 2 manifest-only auto-commit is not a choice point:
-it reports and continues on its own, and this guard does not apply to it.
-
-### Step 0.5: Resolve Projects Root
-
-Resolve `{PROJECTS_ROOT}` (same order as other OAT skills):
-
-```bash
-PROJECTS_ROOT="${OAT_PROJECTS_ROOT:-$(oat config get projects.root 2>/dev/null || echo \".oat/projects/shared\")}"
-PROJECTS_ROOT="${PROJECTS_ROOT%/}"
-```
-
-### Step 1: Get Project Name
-
-If not provided in `$ARGUMENTS`, ask the user for `{project-name}` (slug format: alphanumeric/dash/underscore only).
-
-### Step 2: Scaffold Project (Deterministic)
-
-Use the CLI scaffolder:
-
-```bash
-oat project new "{project-name}" --mode spec-driven [--scope shared|local|synced]
-```
-
-This skill scaffolds spec-driven projects only. Quick, lite, brief, goal, and freestyle projects
-start from their entry skills (`oat-project-quick-start`, `oat-project-lite`,
-`oat-project-brief`, `oat-project-goal`, `oat-project-freestyle`), which run `oat project new --mode <mode>` themselves.
-
-Optional flags:
-
-- `--scope shared|local|synced` (omitting it uses `projects.defaultScope`, whose default is `synced`)
-- `--force` (non-destructive; only fills missing files/dirs, does not overwrite)
-- `--no-set-active`
-- `--no-dashboard`
-
-### Step 3: Confirm + Next Step
-
-Confirm to the user:
-
-- Project path created under the resolved scope root (`.oat/projects/synced/` by default)
-- Project scope: `{shared|local|synced}` (`projects.defaultScope` when `--scope` was omitted)
-- Active project set in local config: `.oat/config.local.json` (`activeProject`)
-- Repo State Dashboard refreshed locally: `.oat/state.md` (if enabled; generated and normally gitignored)
-
-Then explicitly instruct the user to run discovery next:
-
-- Next command: `oat-project-discover`
-
-## Success Criteria
-
-- ✅ `{PROJECTS_ROOT}/{project-name}/` exists
-- ✅ Standard artifacts exist in the project dir (copied from the resolved templates; `oat template resolve <name>` reports each one's tier)
-- ✅ `activeProject` in `.oat/config.local.json` points at the project path
-- ✅ `.oat/state.md` is refreshed locally unless disabled; it is not staged or committed.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+OAT ▸ PROJECT WORKFLOW
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

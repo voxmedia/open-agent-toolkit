@@ -272,10 +272,9 @@ supported home for Cursor-only skills. Cursor also reads `.claude/skills/` and
 
 - **Uses `.agents/skills/` natively at all scopes** — Codex scans `.agents/skills/` from CWD up to repo root, plus `$HOME/.agents/skills` for user-level
 - **Does NOT deduplicate** same-named skills — multiple can appear in selectors
-- `name`: ≤ 100 chars, **single line** (spec says 64; use 64 for max portability)
 - **Skill-list context budget (verified 2026-09-08 against https://learn.chatgpt.com/docs/build-skills, re-verified 2026-09-09):** the initial skills list — each skill's name, description, and file path — uses at most 2% of the model's context window, or 8,000 characters when the context window is unknown. If many skills are installed, Codex shortens skill descriptions first, and for large skill sets it may omit skills from the list and show a warning. The budget applies only to the initial list; the full `SKILL.md` is read once a skill is selected. The page states **no** single-line requirement and **no** character limit for `description`
 - `description`: OAT's own house rule — not a Codex rule — is a single-line scalar of at most 500 characters. `validateOatSkills` in `packages/cli/src/validation/skills.ts` enforces it **only for skills whose directory name starts with `oat-`**; for every other skill it is an unenforced repository authoring convention. Backstops in `packages/cli/src/validation/skills.test.ts`: `it('reports description longer than 500 characters')` and `it('does not report a description longer than 500 characters for a non-oat-* skill')`. Because implicit matching depends on `description`, front-load trigger keywords so the skill still matches when a host shortens it
-- Markdown body stays on disk and **is not injected unless explicitly invoked**
+- Codex reads the full `SKILL.md` when a skill is selected through explicit or implicit invocation. ([Codex skills docs](https://learn.chatgpt.com/docs/build-skills#how-codex-uses-skills), verified 2026-11-28)
 - Built-in `$skill-creator` and `$skill-installer` skills
 - `/skills` slash command or `$` prefix for explicit invocation
 
@@ -353,11 +352,13 @@ When multiple skills share the same name, providers differ:
 
 ### Who Can Invoke?
 
-| Control                    | Spec    | Cursor                           | Claude Code                      | Codex                    | Copilot | Gemini               |
-| -------------------------- | ------- | -------------------------------- | -------------------------------- | ------------------------ | ------- | -------------------- |
-| Agent auto-invokes         | Default | Default                          | Default                          | Implicit                 | Default | Via `activate_skill` |
-| User explicit only         | ❌      | `disable-model-invocation: true` | `disable-model-invocation: true` | Explicit `$` / `/skills` | ❓      | Confirmation prompt  |
-| Hide from user, agent-only | ❌      | ❓                               | `user-invocable: false`          | ❌                       | ❌      | ❌                   |
+| Control                    | Spec    | Cursor                           | Claude Code                      | Codex                                                 | Copilot | Gemini               |
+| -------------------------- | ------- | -------------------------------- | -------------------------------- | ----------------------------------------------------- | ------- | -------------------- |
+| Agent auto-invokes         | Default | Default                          | Default                          | Implicit                                              | Default | Via `activate_skill` |
+| User explicit only         | ❌      | `disable-model-invocation: true` | `disable-model-invocation: true` | `policy.allow_implicit_invocation: false` (see below) | ❓      | Confirmation prompt  |
+| Hide from user, agent-only | ❌      | ❓                               | `user-invocable: false`          | ❌                                                    | ❌      | ❌                   |
+
+In Codex, set `policy.allow_implicit_invocation: false` in `agents/openai.yaml` to disable implicit selection while keeping explicit `$skill` invocation available. ([Codex skills docs](https://learn.chatgpt.com/docs/build-skills#optional-metadata), verified 2026-11-28)
 
 **Guidance for workflow-heavy skills:** Default to `disable-model-invocation: true` for skills that edit files, run commands, or have side effects — prevents accidental triggers.
 
@@ -495,7 +496,7 @@ Examples:
 - Skill directory: kebab-case (`agents-md-audit`)
 - `SKILL.md`: Always uppercase, always this exact filename
 - Scripts: kebab-case.sh (`validate-commands.sh`)
-- Name field: max 64 chars (use 64 for portability, even though Codex allows 100)
+- Name field: max 64 characters for portability ([Agent Skills specification](https://agentskills.io/specification#name-field), verified 2026-11-28)
 
 ---
 
@@ -524,7 +525,7 @@ Examples:
 
 Same-named skills at a more specific scope overwrite those from a less specific scope. This mirrors the AGENTS.md "nearest file wins" pattern and is well-suited for monorepos where packages need different conventions.
 
-**Source:** https://learn.chatgpt.com/docs/build-skills, https://developers.openai.com/codex/config-advanced/, https://github.com/vercel-labs/skills
+**Source:** https://learn.chatgpt.com/docs/build-skills, https://learn.chatgpt.com/docs/config-file/config-advanced (verified 2026-11-28), https://github.com/vercel-labs/skills
 
 ### Q: What's the practical token cost of skills via progressive disclosure vs. same content in AGENTS.md?
 
@@ -610,23 +611,9 @@ needed for those providers.
 
 ### Q: How does Claude Code's skill description character budget interact with many installed skills?
 
-**Answer:** This is a real constraint with specific numbers:
+Claude Code budgets 1% of the model’s context window for the skill listing. When the listing grows past the budget, Claude Code keeps all skill names and drops descriptions for the least-used skills first. A debug-log warning is visible with `--debug`. Run `/doctor` for a cost estimate and `/context` for the size of the listing after Claude Code applies the budget. Set `SLASH_COMMAND_TOOL_CHAR_BUDGET` to use a fixed character count. ([Claude Code skills docs](https://code.claude.com/docs/en/skills#skill-descriptions-are-cut-short), verified 2026-11-28)
 
-- **Budget:** ~16,000 characters (scales dynamically at 2% of context window, fallback 16,000 chars)
-- **Per-skill overhead:** ~109 characters of XML structure + description length
-- **At 63 skills:** One user reported only 42 of 63 skills were visible (33% hidden)
-- **No warning by default** — skills silently disappear. Run `/context` to check for a warning about excluded skills.
-- **Override:** Set `SLASH_COMMAND_TOOL_CHAR_BUDGET` environment variable to increase the limit.
-
-**Practical guidelines for description length based on skill count:**
-
-- 60+ skills: Keep descriptions ≤ 130 characters
-- 40-60 skills: Keep descriptions ≤ 150 characters
-- <40 skills: Standard ≤ 500 character limit is fine
-
-**Front-load trigger keywords in the first 50 characters** since truncation may occur.
-
-**Source:** https://github.com/anthropics/claude-code/issues/13099, https://code.claude.com/docs/en/skills
+**Front-load trigger keywords in the first 50 characters** so the most relevant information appears first.
 
 ### Q: Does Cursor actually support `allowed-tools` or just not error on it?
 

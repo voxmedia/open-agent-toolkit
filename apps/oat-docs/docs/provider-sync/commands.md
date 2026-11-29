@@ -88,16 +88,18 @@ Key behavior:
   ownership.
 - Before the dry-run/apply branch, each scope's sync manifest `oatVersion` is
   compared with the invoking CLI version. Any difference (older or newer) logs
-  an advisory warning naming the scope and both versions; the run continues and
-  the apply path restamps the manifest with the invoking version. JSON output
+  an advisory warning naming the scope and both versions. JSON output
   suppresses the warning and reports the same data under a top-level
   `versionSkew` array (`{ scope, producingVersion, invokingVersion }`) in both
-  `--dry-run` and apply envelopes; a scope without skew is omitted from the
-  array.
-- When a run's only effect is that restamp — no planned operations and no
-  failures, but skew present — apply reports
-  `Manifest version refreshed; no content changes required.` instead of
-  `No changes required.`, so a manifest write is never described as a no-op.
+  `--dry-run` and apply envelopes. The array lists scopes with skew.
+- `oatVersion` records the CLI version that produced the stored manifest.
+  Sync writes the manifest when it is missing or its contents change, including
+  schema upgrades, ownership changes, and hash repairs. It records the invoking
+  version on those writes. Sync preserves the file byte for byte when the
+  contents match after ignoring `oatVersion` and `lastUpdated`. With no provider
+  operations, sync reports `No changes required.` if it preserves the manifest.
+  For a manifest-only write, sync reports `Manifest written.` or the
+  hash-repair summary below.
 - A faithful copy-strategy entry whose manifest row records a stale
   `contentHash` (a pre-framing legacy digest or a tampered value) is planned as
   `skip` with the reason
@@ -107,8 +109,7 @@ Key behavior:
   path that sync checked is restamped. Dry-run then reports
   `Run without --dry-run to restamp N stale manifest content hashes.` instead
   of `No changes to apply.`. Apply reports
-  `Manifest content hash restamped for N entries; no content changes required.`
-  (combined with the version-refresh sentence when both happen), or
+  `Manifest content hash restamped for N entries; no content changes required.` or
   `Manifest content hash restamped for N entries.` beside a partial failure.
 - A copy-strategy canonical skill directory without `SKILL.md`, or agent
   directory without `AGENT.md`, is planned as an `error` operation whose reason
@@ -120,7 +121,6 @@ Key behavior:
   counts it in `summary.failed`, and still exits 0. Symlink strategy is
   unaffected.
 
-`oat sync` is not the only command that replaces a manifest's producer version.
 `oat init`, `oat remove skill`, and `oat status` each capture the manifest's
 pre-mutation `oatVersion` while loading and planning, compare it with the
 invoking CLI version, and log the same advisory immediately before a qualifying
@@ -129,6 +129,10 @@ save when the two differ:
 ```text
 Manifest version restamp [init user]: manifest produced by oat "0.2.58" will be restamped to oat "0.2.59".
 ```
+
+Interactive `oat status` can adopt a native skill without changing any manifest
+rows. When the only difference would be `oatVersion`, status preserves the
+manifest and omits the restamp advisory.
 
 The advisory sits immediately before the save, so a run that aborts earlier
 never announces a restamp it did not perform; a save that fails after the

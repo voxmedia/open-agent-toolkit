@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 576" width="760" height="576" role="img" aria-labelledby="glance-title glance-desc">
   <title id="glance-title">OAT at a glance</title>
-  <desc id="glance-desc">Core path: canonical assets in .agents/ (skills, agents and rules) feed oat sync, which generates provider views under .claude/, .cursor/, .github/ and .codex/. A dashed path shows that some providers read .agents/ directly instead. Below, two optional parts: tool packs, installed with oat tools install at project or user scope (the core pack is user-only), install skills and agents into .agents/ or ~/.agents/ along a dashed path; tracked projects, whose workflows-pack skills keep a record under .oat/projects/ by default, use one storage scope per project: synced (the default, its own Git ref pushed to origin, needs an origin remote), shared (committed on the current branch) or local (this machine only, gitignored). A footer says to use any part on its own and combine them when useful.</desc>
+  <desc id="glance-desc">Core path: canonical assets in .agents/ (skills, agents and rules) feed oat sync, which generates provider views under .claude/, .cursor/, .github/ and .codex/. A dashed path shows that some providers read .agents/ directly instead. Below, two optional parts: tool packs, installed with oat tools install at project or user scope (the core pack is user-only), install skills and agents into .agents/ or ~/.agents/ along a dashed path; tracked projects, whose workflows-pack skills keep a record under .oat/projects/ by default, use one storage scope per project: synced (the default with origin, its own Git ref pushed to origin), shared (committed on the current branch) or local (the default without origin, this machine only, gitignored). A footer says to use any part on its own and combine them when useful.</desc>
   <style>
     svg {
       --bg: #161d27;
@@ -93,9 +93,9 @@
 
   <!-- SYNCED -->
   <rect class="node" x="24" y="420" width="226" height="84" rx="8" ry="8"/>
-  <text class="mono t" x="137" y="448" text-anchor="middle">synced <tspan class="sans s">(default)</tspan></text>
+  <text class="mono t" x="137" y="448" text-anchor="middle">synced</text>
   <text class="sans s" x="137" y="470" text-anchor="middle">own Git ref, pushed to origin</text>
-  <text class="sans s" x="137" y="489" text-anchor="middle">needs an origin remote</text>
+  <text class="sans s" x="137" y="489" text-anchor="middle">default with origin</text>
 
   <!-- SHARED -->
   <rect class="node" x="267" y="420" width="226" height="84" rx="8" ry="8"/>
@@ -104,8 +104,9 @@
 
   <!-- LOCAL -->
   <rect class="node" x="510" y="420" width="226" height="84" rx="8" ry="8"/>
-  <text class="mono t" x="623" y="456" text-anchor="middle">local</text>
-  <text class="sans s" x="623" y="478" text-anchor="middle">this machine only, gitignored</text>
+  <text class="mono t" x="623" y="448" text-anchor="middle">local</text>
+  <text class="sans s" x="623" y="470" text-anchor="middle">this machine only, gitignored</text>
+  <text class="sans s" x="623" y="489" text-anchor="middle">default without origin</text>
 
   <!-- Footer -->
   <text class="sans s" x="380" y="546" text-anchor="middle">Use any part on its own; combine them when useful.</text>

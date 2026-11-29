@@ -1,7 +1,9 @@
 import { parseDispatchRunLine } from '@commands/project/dispatch/record';
+import { PROJECT_STATE_PHASES } from '@commands/shared/frontmatter';
 import {
   normalizePhaseId,
   normalizeTaskId,
+  recordLineMask,
   type FrontmatterMetadata,
   type JournalRecords,
   type JournalSectionRecord,
@@ -149,6 +151,55 @@ function frontmatterKeyLine(
 // Metadata and status agreement
 // ---------------------------------------------------------------------------
 
+// Initial labels and phases from the lifecycle state scaffold.
+const SCAFFOLD_STATUS = {
+  'spec-driven': { phase: 'discovery', label: 'Discovery' },
+  quick: { phase: 'discovery', label: 'Discovery' },
+  import: { phase: 'plan', label: 'Plan Import' },
+  lite: { phase: 'plan', label: 'Plan' },
+  brief: { phase: 'plan', label: 'Plan' },
+  goal: { phase: 'plan', label: 'Plan' },
+} as const;
+
+function checkScaffoldStatus(
+  context: RuleContext,
+  stateLines: readonly string[],
+  phase: unknown,
+): void {
+  if (!Object.hasOwn(SCAFFOLD_STATUS, context.workflowMode)) return;
+  const initial =
+    SCAFFOLD_STATUS[context.workflowMode as keyof typeof SCAFFOLD_STATUS];
+  const phaseIndex = PROJECT_STATE_PHASES.findIndex(
+    (candidate) => candidate === phase,
+  );
+  if (phaseIndex <= PROJECT_STATE_PHASES.indexOf(initial.phase)) return;
+
+  const bodyStart = frontmatterEndIndex(stateLines);
+  const body = stateLines.slice(bodyStart);
+  const mask = recordLineMask(body);
+  const firstSection = body.findIndex(
+    (line, index) => mask[index] && /^#{2,6}[ \t]/.test(line),
+  );
+  const statusLine = body.findIndex(
+    (line, index) =>
+      mask[index] &&
+      (firstSection === -1 || index < firstSection) &&
+      /^\*\*Status:\*\*[ \t]+/.test(line),
+  );
+  if (
+    body[statusLine]?.replace(/^\*\*Status:\*\*/, '').trim() === initial.label
+  ) {
+    push(context, {
+      code: 'state-scaffold-status-stale',
+      path: 'state.md',
+      line: bodyStart + statusLine + 1,
+      owner: IMPLEMENT,
+      message: `The state body still displays the scaffold status "${initial.label}" after oat_phase advanced to "${PROJECT_STATE_PHASES[phaseIndex]}".`,
+      severity: 'warn',
+    });
+  }
+}
+
 export function checkMetadata(
   context: RuleContext,
   stateLines: readonly string[],
@@ -171,6 +222,9 @@ export function checkMetadata(
       owner: RECONCILE,
       message: `The state frontmatter is not valid YAML: ${stateMeta.reason}`,
     });
+  }
+  if (stateMeta.state === 'ok') {
+    checkScaffoldStatus(context, stateLines, stateMeta.record.oat_phase);
   }
   if (context.boundary !== 'completion') {
     return;

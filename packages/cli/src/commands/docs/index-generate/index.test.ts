@@ -6,7 +6,9 @@ import {
   readlink,
   realpath,
   rm,
+  stat,
   symlink,
+  utimes,
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -958,6 +960,74 @@ describe('createDocsGenerateIndexCommand', () => {
 
       return { appRoot, authored, capture, command, readConfig, repoRoot };
     }
+
+    it('reports a stale manifest in check mode without rewriting it', async () => {
+      const { appRoot, capture, command } = await createRealRepo({
+        root: 'apps/docs',
+        tooling: 'fumadocs',
+      });
+      const outputPath = join(appRoot, 'index.md');
+      const stale = 'Stale manifest\n';
+      await writeFile(outputPath, stale, 'utf8');
+
+      await runCommand(command, ['--check']);
+
+      expect(process.exitCode).toBe(1);
+      const message = capture.error.join('\n');
+      expect(message).toContain(`stale: ${outputPath}`);
+      expect(message).toContain(
+        'The file at the default path is not a generated index.',
+      );
+      expect(message).not.toContain('Rerun without --check');
+      await expect(readFile(outputPath, 'utf8')).resolves.toBe(stale);
+    });
+
+    it('reports drift for a missing manifest in check mode without creating it', async () => {
+      const { appRoot, capture, command, readConfig } = await createRealRepo({
+        root: 'apps/docs',
+        tooling: 'fumadocs',
+      });
+      const outputPath = join(appRoot, 'index.md');
+
+      await runCommand(command, ['--check'], ['--json']);
+
+      expect(process.exitCode).toBe(1);
+      expect(capture.jsonPayloads).toEqual([
+        expect.objectContaining({ status: 'drift', check: true, outputPath }),
+      ]);
+      await expect(stat(outputPath)).rejects.toMatchObject({ code: 'ENOENT' });
+      expect((await readConfig()).documentation?.index).toBeUndefined();
+    });
+
+    it('checks a current manifest without touching it or recording it in config', async () => {
+      const { appRoot, capture, command, repoRoot } = await createRealRepo({
+        root: 'apps/docs',
+        tooling: 'fumadocs',
+      });
+      const configPath = join(repoRoot, '.oat', 'config.json');
+      const config = await readFile(configPath, 'utf8');
+      const outputPath = join(appRoot, 'manifest.md');
+      const outputArgs = ['--output', 'apps/docs/manifest.md'];
+      await runCommand(command, outputArgs);
+      expect(process.exitCode).toBe(0);
+      expect(await readFile(configPath, 'utf8')).not.toBe(config);
+      await writeFile(configPath, config, 'utf8');
+
+      const bytes = await readFile(outputPath);
+      expect(bytes.toString('utf8')).toContain('[Guide](docs/guide.md)');
+      const oldTime = new Date('2020-01-01T00:00:00Z');
+      await utimes(outputPath, oldTime, oldTime);
+
+      await runCommand(command, ['--check', ...outputArgs], ['--json']);
+
+      expect(process.exitCode).toBe(0);
+      expect(capture.jsonPayloads).toEqual([
+        expect.objectContaining({ status: 'ok', check: true, outputPath }),
+      ]);
+      await expect(readFile(outputPath)).resolves.toEqual(bytes);
+      expect((await stat(outputPath)).mtimeMs).toBe(oldTime.getTime());
+      await expect(readFile(configPath, 'utf8')).resolves.toBe(config);
+    });
 
     it.each([
       ['escaping', '- [Outside](../README.md)'],

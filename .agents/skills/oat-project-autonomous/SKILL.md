@@ -6,7 +6,7 @@ disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion, Task
 metadata:
-  version: 1.0.30
+  version: 1.0.31
 ---
 
 # Autonomous OAT Project
@@ -217,12 +217,12 @@ fi
 ```
 
 For a new goal, derive a safe project slug but do not hand-create the project.
-Mode selection in Step 2 chooses `oat-project-brief`,
-`oat-project-lite`, `oat-project-new`, or `oat-project-quick-start`, which owns
-scaffolding and pointer persistence. If
-the input is empty, ambiguous, collides with another project, or resolves
-outside the target repository, stop at the applicable product-judgment or
-repository-policy boundary.
+Mode selection in Step 2 chooses the entry skill that owns scaffolding and
+pointer persistence: `oat-project-brief`, `oat-project-lite`,
+`oat-project-spec-driven`, or
+`oat-project-quick-start`. If the input is empty, ambiguous, collides with another
+project, or resolves outside the target repository, stop at the applicable
+product-judgment or repository-policy boundary.
 
 ### Step 0.5: Capability Detection and Tier Selection
 
@@ -366,7 +366,7 @@ evidence-based review-density rationale in the first owned project artifact.
 If evidence cannot support the choice without changing product intent, stop at
 a product-judgment boundary.
 
-Invoke `oat-project-new` for spec-driven mode, `oat-project-quick-start` for quick, `oat-project-lite` for lite, or `oat-project-brief` for brief;
+Invoke `oat-project-spec-driven` for spec-driven mode, `oat-project-quick-start` for quick, `oat-project-lite` for lite, or `oat-project-brief` for brief;
 these four entry routes own new-project setup. Load the selected creation
 skill's current `SKILL.md` and follow it, or dispatch a child that carries it,
 never a remembered outcome. Existing projects retain their persisted workflow

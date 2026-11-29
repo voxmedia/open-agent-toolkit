@@ -31,7 +31,7 @@ For a one-page view of where people approve and what runs automatically in each 
 
 - What it does: explains the end-to-end lifecycle for tracked OAT projects, including alternate quick, lite, brief, goal, and import lanes.
 - When to use it: when you need the actual project execution model, not just a high-level overview of workflow mode.
-- Primary entry points: `oat-project-new`, `oat-project-quick-start`, `oat-project-lite`, `oat-project-brief`, `oat-project-goal`, `oat-project-import-plan`, `oat-project-implement`
+- Primary entry points: `oat-project-new` to choose a workflow, `oat-project-spec-driven`, `oat-project-quick-start`, `oat-project-lite`, `oat-project-brief`, `oat-project-goal`, `oat-project-import-plan`, `oat-project-implement`
 
 ## Lifecycle Map
 
@@ -51,7 +51,7 @@ For a one-page view of where people approve and what runs automatically in each 
       DOC --> C["Complete"]
     ```
 
-This map shows the spec-driven default. The quick, lite, brief, goal, import,
+This map shows the spec-driven lifecycle. The quick, lite, brief, goal, import,
 and capture lanes each skip part of it — see [Lane diagrams](#lane-diagrams)
 below. Lite, brief, and goal in particular have no discovery, spec, or design
 step at all. A freestyle project follows none of this map: it has no phases,
@@ -156,9 +156,9 @@ On completion, OAT treats archive handling as an explicit closeout choice:
 - A completed-only ref and a completed ref plus same-SHA active alias are both
   valid terminal shapes. The active alias is inert: list omits it and pull/open
   reject it. Differing SHAs are a hard mismatch with recovery guidance.
-- If `.oat/config.json` enables `archive.s3SyncOnComplete` and sets `archive.s3Uri`, completion requires the S3 upload of a dated snapshot such as `<archive.s3Uri>/<repo-slug>/projects/20260401-<project>/` to succeed before terminal record/ref cleanup. A failed configured upload leaves retry identity intact and does not claim closeout.
-- If `.oat/config.json` sets `archive.awsProfile` and/or `archive.awsRegion`, those values are forwarded to every `aws` invocation triggered by completion (preflight checks + `aws s3 sync`) and override any ambient shell `AWS_PROFILE` / `AWS_DEFAULT_PROFILE` / `AWS_REGION` / `AWS_DEFAULT_REGION` values. The repo's archive-scoped credentials are treated as deliberate intent so users don't have to unset shell env vars before running completion. See [`config-and-local-state.md`](../../reference/config-and-local-state.md) for the full precedence chain.
-- If `.oat/config.json` sets `archive.summaryExportPath`, completion copies `summary.md` to `<archive.summaryExportPath>/20260401-<project>.md`.
+- Archive settings resolve per key from local, shared, then user config. If the effective config enables `archive.s3SyncOnComplete` and sets `archive.s3Uri`, completion requires the S3 upload of a dated snapshot such as `<archive.s3Uri>/<repo-slug>/projects/20260401-<project>/` to succeed before terminal record/ref cleanup. A failed configured upload leaves retry identity intact and does not claim closeout.
+- If the effective config sets `archive.awsProfile` or `archive.awsRegion`, those values are forwarded to every `aws` invocation triggered by completion (preflight checks + `aws s3 sync`) and override any ambient shell `AWS_PROFILE` / `AWS_DEFAULT_PROFILE` / `AWS_REGION` / `AWS_DEFAULT_REGION` values. See [`config-and-local-state.md`](../../reference/config-and-local-state.md) for the full precedence chain.
+- If the effective config sets `archive.summaryExportPath`, completion copies `summary.md` to `<archive.summaryExportPath>/20260401-<project>.md`.
 - Missing or unusable AWS CLI configuration blocks synced terminal cleanup when S3 durability is configured; when S3 sync is not configured, it is not part of the durability requirement.
 - `oat repo archive sync` can later sync all archived projects, or one named archived project, back down from S3, materializing each snapshot into the local bare archive tree under its full local name (generation 2 of `<project>` restores to `<project>-g2`, never over generation 1). Archive names follow one contract, `<project>[-gN][-<scope>]` locally and `<YYYYMMDD>-<project>[-gN][-<scope>]` in S3, where `-<scope>` appears only when another scope's archive already held the unqualified name. An unnamed sync restores the latest dated snapshot of every local archive. A named sync takes an exact snapshot name first, then a full generation name such as `<project>-g2` or `<project>-g2-local`, then a generation family: `<project>-<scope>` restores that scope's latest generation, and the base `<project>` restores every family of the project (the unqualified one and each scope-qualified one) at its latest generation, then latest date. A project whose own name ends in `-gN` or `-<scope>` reads as that generation or qualifier, so its name can resolve to the same archive directory as a shorter-named project's; sync it by exact snapshot name to remove the ambiguity.
 - Persisted archive metadata binds the snapshot to the source-ref SHA, allowing
@@ -292,6 +292,21 @@ Probe failure, no qualifying target, non-interactive execution, or user decline
 leaves phase review disabled. Provider native plan mode inherits this behavior
 through the import-plan lane.
 
+## Proof across workflows
+
+Every managed workflow chooses proof proportionate to the risk of the task or
+phase. Test-first is one available strategy. Use characterization-first for a
+refactor unless existing tests already cover the behavior. Prose-only changes
+can use static or build checks. Behavioral changes need proof that fails
+without the change. Keep a pre-fix reproduction for bugs and negative and
+valid controls for assurance-sensitive changes. User-interface changes need
+visual proof. In autonomous runs, use available computer-use capability or
+stop at the required proof boundary.
+
+See [Project artifacts](../../reference/project-artifacts.md#core-artifacts) for where
+each mode records its strategy and evidence. Freestyle leaves proof to the
+owner.
+
 ## Implementation modes
 
 `oat-project-implement` v2.0 dispatches one subagent per phase (not per task). Capability detection at skill start selects a tier, locked for the run:
@@ -385,7 +400,7 @@ each lane's own diagram below.
     flowchart TD
       accTitle: Project lanes compared
       accDescr: One row per lane across the same stages. Spec-driven runs every stage; quick skips spec with optional design; lite, brief, goal and import start at plan; goal loops per milestone; capture joins at review or PR with work already done.
-      subgraph SDL["Spec-driven · oat-project-new"]
+      subgraph SDL["Spec-driven · oat-project-spec-driven"]
         direction LR
         SD1["Discovery"] --> SD2["Spec"] --> SD3["Design"] --> SD4["Plan"] --> SD5["Implement"] --> SD6["Review / PR"]
       end
@@ -498,14 +513,6 @@ implementation HiLL prompts, and routes a passed final review directly to PR
 creation. Summary and documentation run only when enabled through the
 lite-specific post-implementation sequence.
 
-Each task chooses evidence proportionate to its risk instead of requiring one
-test-first recipe. Behavioral changes need a proof that fails without the
-change; refactors default to characterization-first when existing coverage is
-insufficient; documentation-only work may use formatting, link, spelling, or
-build checks. UI changes require visual proof. In autonomous runs, available
-computer-use capability performs that proof; otherwise execution stops at an
-explicit proof boundary.
-
 ### Promoting a lite project to quick
 
 When lite work outgrows one sitting, `oat project promote <project-path> --to quick`
@@ -602,7 +609,8 @@ pending or provisional phases stay taskless. The command lists the phases that
 still need tasks in `oat_promotion_pending_phases`, and quick plan readiness
 stays false until `oat-project-quick-start` authors them. The brief's
 sections are rendered into `discovery.md` and the original is archived to
-`references/brief-archive.md`.
+`references/brief-archive.md`. A standalone Out of Scope section stays separate
+from Constraints in discovery.
 
 Promotion writes nothing and refuses with a categorical reason when
 `references/brief-archive.md` already exists (`brief-archive-exists`), a
@@ -774,7 +782,7 @@ Capture lane progression:
 - On arrival, run `oat project pull` before reading a synced project's state.
 - Stop at configured HiLL checkpoints.
 - Do not move lifecycle forward when required review gates are unresolved.
-- Project entry skills (`oat-project-new`, `oat-project-quick-start`, and `oat-project-import-plan`) surface inherited dirty git state before scaffolding. If the dirty list includes `.oat/sync/manifest.json`, `.claude/`, `.cursor/`, or `.codex/`, the skill calls out that those paths are typically sync output and offers Commit now, Proceed anyway, or Abort.
+- Project entry skills (`oat-project-spec-driven`, `oat-project-quick-start`, and `oat-project-import-plan`) surface inherited dirty git state before scaffolding. If the dirty list includes `.oat/sync/manifest.json`, `.claude/`, `.cursor/`, or `.codex/`, the skill calls out that those paths are typically sync output and offers Commit now, Proceed anyway, or Abort.
 
 ## Reducing lifecycle friction with workflow preferences
 

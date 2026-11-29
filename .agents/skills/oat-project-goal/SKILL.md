@@ -7,7 +7,7 @@ disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion, Task
 metadata:
-  version: 1.0.10
+  version: 1.0.11
 ---
 
 # Goal Project
@@ -340,6 +340,11 @@ exists, follow its routing into current state, decisions, and references.
 Settle facts from code, docs, and research before asking about them.
 
 ### Step 2: Alignment Interview
+
+On entry to this planning interview, apply `references/docs/knowledge-index-policy.md`
+(GOAL-14). On a direct resume into this step, read the repository instructions
+in Step 1 before applying the policy. Use the existing planning record in
+`plan.md` for any unattended note.
 
 Follow the readiness and design-strand rules in brief contract section 4
 (`GOAL-03`): readiness rounds with a recommendation and tradeoff per question,

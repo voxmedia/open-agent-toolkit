@@ -49,7 +49,7 @@ follow-up item (`BL-260904-add-recap-seam-config-keys`), not this plan.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260902-make-autonomous-project-recap — Make autonomous project recap capability-aware and non-blocking](../../pjm/backlog/items/BL-260902-make-autonomous-project-recap.md)
+  [BL-260902-make-autonomous-project-recap — Make autonomous project recap capability-aware and non-blocking](../../pjm/backlog/archived/BL-260902-make-autonomous-project-recap.md)
 - Source issue: [#230](https://github.com/voxmedia/open-agent-toolkit/issues/230)
 - Planned at: `origin/main` commit
   `49aeb5075971180b48c131bbd2b21b82d455bfc9` on `2026-09-02`.

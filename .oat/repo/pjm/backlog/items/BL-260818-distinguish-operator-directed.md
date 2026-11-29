@@ -109,6 +109,9 @@ shared authorization record.
 append-only authorization record and the extra-cycles, proceed-with-override
 and corrective-revision dispositions.
 
+**Owner note (2026-11-29):** exhaustion is not hurting at present, though few
+OAT projects have run in recent weeks. The item stays open and unscheduled.
+
 ## Acceptance Criteria
 
 - At review-cap or gate-budget exhaustion, the workflow presents one

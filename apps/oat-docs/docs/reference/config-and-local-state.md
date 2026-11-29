@@ -101,6 +101,9 @@ Use the `oat decision` group for file-per-record decisions under `.oat/repo/refe
 - `oat decision regenerate-index` - rebuild the managed decision index table from record frontmatter
 - `oat decision migrate` - convert a legacy single `decision-record.md` into file-per-record decisions, preserving each old `ADR-NNN`/`DR-NNN` ID as `legacy_id`; applies by default, so pass `--dry-run` to preview the legacy-to-new mappings without writing, and `--delete-legacy` to remove the source file after a verified migration (unlike `oat pjm migrate`, which defaults to dry-run)
 
+The `DR-YYMMDD` prefix and record `date` use the UTC calendar date of the
+creation timestamp, including a timestamp supplied with `--created-at`.
+
 Pass `--context`, `--decision`, and `--consequences` together when creating a resolved decision so every substantive template section is complete in the same atomic creation step. Callers that omit them retain the template's placeholder content for later editing.
 
 The decision index uses managed marker pairs and is deterministic, so an index merge conflict can be resolved by re-running `oat decision regenerate-index` and staging the result. Decision records replace the legacy single `decision-record.md`; repos still on the old layout migrate with `oat decision migrate` (or the broader `oat pjm migrate`).
@@ -119,7 +122,8 @@ block still needs manual action; OAT never rewrites existing guidance.
 Common examples:
 
 - `.oat/ideas/`
-- `.oat/**/reviews/archived/`
+- `.oat/projects/shared/*/reviews/`
+- `.oat/**/reviews/archived/` (the guided setup option for archived reviews)
 
 Available commands:
 
@@ -136,7 +140,7 @@ Use `oat config` for repo runtime config inspection and supported key mutation.
 
 - `oat config get <key>` - read one resolved config value
 - `oat config set <key> <value>` - update a supported shared, repo-local, or user key according to per-key restrictions
-- `oat config unset <key>` - remove a supported key from one surface, with the same `--shared`/`--local`/`--user` flags and per-key restrictions as `set`. Pruning removes any parent object the removal empties, and the resolved value falls back to the next surface or the built-in default. A key the surface does not hold reports an already-unset outcome and exits 0; `--json` adds a `removed` boolean that distinguishes that no-op from a real removal. Five classes are refused with exit 1: unknown keys, lifecycle state (`activeProject`, `lastPausedProject`, cleared with `oat config set <key> ''`), pack intent (`tools.*`, removed with `oat tools remove --pack <pack> --scope project`), the aggregate read views `workflow.dispatchCeiling` and `workflow.dispatchCeiling.providers`, and environment-shadowed keys with nothing stored on the target surface. See [CLI Reference](cli-reference.md#oat-config-surface-flags) for the full contract
+- `oat config unset <key>` - remove a supported key from one surface using the same flags and per-key restrictions as `set`. Removal prunes any parent object it empties, and the resolved value falls back through the remaining surfaces. A bare `unset` exits 1 if the default surface lacks the key and another surface supplies it. The error names the surface and the flag to pass. Without an environment variable override, a supported key that is absent everywhere or absent from an explicitly named surface exits 0 as already unset. Unknown keys, lifecycle state, pack intent, aggregate read views, read-only remote policy keys, and environment overrides with nothing stored on the target surface exit 1. Successful JSON output includes a `removed` boolean. See [CLI Reference](cli-reference.md#oat-config-surface-flags) for the full contract
 - `oat config list` - show the resolved command-surface values with source information
 - `oat config dump --json` - emit the full merged config payload with per-key source attribution, suitable for automation and debugging
 - `oat config describe` - list supported config surfaces and keys across shared repo, repo-local, user, and sync/provider config
@@ -164,6 +168,10 @@ oat config set updateNotifications false --user
 
 The preference defaults to `true`; run the same command with `true` to re-enable it. Cached check and notice timestamps live in `~/.oat/update-check.json`, separate from the user-authored preference in `~/.oat/config.json`.
 
+Use `oat config describe workflow.dispatchCeiling.providers.cursor.economy`
+to inspect one provider ladder cell. The tier is the final segment, so a
+provider name can contain dots.
+
 Dispatch policy keys are part of this surface, but provider-specific generation
 still belongs to provider commands. Use `oat config describe
 workflow.dispatchPolicy.policy` to inspect capped managed, managed uncapped,
@@ -171,16 +179,20 @@ inherit/default, and unresolved behavior; use `oat providers codex materialize`
 or `oat sync --scope project` to create materialized Codex roles from explicit
 model+effort targets.
 
-Archive lifecycle settings live here as shared repo config:
+Archive completion and sync read these five keys from local, shared, and user
+config. Each key resolves independently in that order. `oat config set` and
+`oat config unset` target shared config by default. Pass `--local` or `--user`
+to target one of those layers.
 
 - `archive.s3Uri`
 - `archive.s3SyncOnComplete`
 - `archive.summaryExportPath`
-- `archive.wrapUpExportPath`
 - `archive.awsProfile`
 - `archive.awsRegion`
 
-`archive.awsProfile` and `archive.awsRegion` are forwarded as `AWS_PROFILE` / `AWS_REGION` env vars into every `aws` spawn that runs during `oat-project-complete` and `oat repo archive sync`, and they override any values already set in the parent shell — the repo's archive-scoped declaration wins so users don't have to remember to unset `AWS_PROFILE` per shell. The per-invocation `oat repo archive sync --profile <profile>` and `--region <region>` flags then override the config for a single run, giving precedence `flag > config > shell env`. When neither flag nor config is set, the parent shell's `AWS_PROFILE` / `AWS_REGION` pass through unchanged. Raw access keys (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`) remain a shell-environment concern — there is no config plumbing for them.
+The wrap-up destination `archive.wrapUpExportPath` belongs in shared config.
+
+`archive.awsProfile` and `archive.awsRegion` are forwarded as `AWS_PROFILE` / `AWS_REGION` env vars into every `aws` spawn that runs during `oat-project-complete` and `oat repo archive sync`, and they override values already set in the parent shell. The per-invocation `oat repo archive sync --profile <profile>` and `--region <region>` flags then override the config for a single run, giving precedence `flag > config > shell env`. When neither flag nor config is set, the parent shell's `AWS_PROFILE` / `AWS_REGION` pass through unchanged. Raw access keys (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`) remain a shell-environment concern — there is no config plumbing for them.
 
 Project-scope tool-pack intent also lives here as shared repo config:
 
@@ -222,6 +234,14 @@ with `oat pjm init` as the recovery instead of treating absent
 [Install vs. initialize](../getting-started/tool-packs.md#install-vs-initialize).
 
 `oat pjm init` and `oat pjm migrate` update only their adoption markers; they preserve `pjm.remote` and other existing, unowned configuration fields.
+
+To require a fresh generated knowledge index before discovery or a brief or
+goal planning interview, run
+`oat config set workflow.requireKnowledgeIndex true --shared`. The setting
+lives in `.oat/config.json` and defaults to `false`. Use
+`oat config get workflow.requireKnowledgeIndex --json` to check its value and
+source, or `oat config describe workflow.requireKnowledgeIndex` to see its
+writable scope.
 
 Workflow automation preferences are also visible through `oat config` and can be set at local, shared, or user scope. Notable review-loop keys:
 
