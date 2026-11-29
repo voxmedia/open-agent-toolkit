@@ -23,6 +23,21 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - effort: high
 - last_observed: 2026-11-29T01:51:31Z
 
+### l12
+
+- state: dispatched
+- dispatch: d01 open
+- next: await report, then Opus and Astra review; edits the autonomy contract table, so l11 waits for it
+- owner: orchestrator
+- task: 10b9b86a-353d-4cac-8c34-8dd02a8f8ad9
+- branch: feat/reviews-local-only
+- base: 2cffefe55
+- wake: delegate completion
+- provider: codex_codex_proxy
+- model: gpt-6.2-sol
+- effort: high
+- last_observed: 2026-11-29T02:14:22Z
+
 ## Closed
 
 - l01 · merged · 2026-11-28T23:58:57Z · branch fix/backlog-burndown · head 3c77c855fc00e22dd78b2a8bba6ab679da2ba8b2 · report lane-reports/l01-d01.md
@@ -97,3 +112,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u057 · 2026-11-29T01:51:31Z · l10 d01 · created; d01 opened; next: await report, then Opus and Astra review; shares plan-and-resume.md with l08; owner: orchestrator; branch: feat/tracking-commit-cadence; base: de7dcf69e; wake: delegate completion; provider: codex_codex_proxy; model: gpt-6.2-sol; effort: high; state dispatched
 - u058 · 2026-11-29T02:03:05Z · l08 d02 · d02 reported (lane-reports/l08-d02.md); next: one Opus confirmation of aadb1deb6..cbf70537b, then merge (lane base predates the l09 merge); head: cbf70537b1649adf5ac6c1b2382faf23e3964083; review_round: 2; state dispatched → turn-finished
 - u059 · 2026-11-29T02:12:29Z · l08 d02 · next: merged; BL-261002 archived; head: 743934c45e1986239a4f7fd518b8ae0e9ecce589; state turn-finished → merged; closed
+- u060 · 2026-11-29T02:14:22Z · l12 d01 · created; d01 opened; next: await report, then Opus and Astra review; edits the autonomy contract table, so l11 waits for it; owner: orchestrator; branch: feat/reviews-local-only; base: 2cffefe55; wake: delegate completion; provider: codex_codex_proxy; model: gpt-6.2-sol; effort: high; state dispatched
