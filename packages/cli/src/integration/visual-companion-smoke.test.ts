@@ -214,6 +214,41 @@ async function rawHttpGet(
   });
 }
 
+async function requestUpgrade(
+  url: URL,
+  origin: string,
+): Promise<number | 'closed'> {
+  return await new Promise((resolve, reject) => {
+    const req = httpRequest(
+      url,
+      {
+        agent: false,
+        headers: {
+          Connection: 'Upgrade',
+          Upgrade: 'websocket',
+          Origin: origin,
+          'Sec-WebSocket-Key': 'dGhlIHNhbXBsZSBub25jZQ==',
+          'Sec-WebSocket-Version': '13',
+        },
+      },
+      (res) => {
+        res.resume();
+        resolve(res.statusCode ?? 0);
+      },
+    );
+    req.on('upgrade', (res, socket) => {
+      socket.destroy();
+      resolve(res.statusCode ?? 0);
+    });
+    req.on('error', (err: NodeJS.ErrnoException) => {
+      if (err.code === 'ECONNRESET') resolve('closed');
+      else reject(err);
+    });
+    req.setTimeout(5_000, () => req.destroy(new Error('Upgrade timed out')));
+    req.end();
+  });
+}
+
 function keyFromServerUrl(url: string): string {
   const key = new URL(url).searchParams.get('key');
   if (!key) {
@@ -315,6 +350,9 @@ describe('start-server.sh persistence-path resolution', () => {
       const expectedPrefix = join(projectDir, '.oat', 'brainstorm');
       expect(info.state_dir.startsWith(expectedPrefix)).toBe(true);
       expect(info.screen_dir.startsWith(expectedPrefix)).toBe(true);
+      expect(readFileSync(join(expectedPrefix, '.gitignore'), 'utf8')).toBe(
+        '*\n',
+      );
     } finally {
       const sessionDir = info.state_dir.replace(/\/state\/?$/, '');
       await stopServer(sessionDir);
@@ -399,6 +437,8 @@ describe('visual-companion server v6 security hardening', () => {
       // (not 401 — there is no WWW-Authenticate challenge, just a gate).
       const unauth = await rawHttpGet(info.url, '/');
       expect(unauth.status).toBe(403);
+      const wrongKey = await rawHttpGet(info.url, '/?key=wrong-key');
+      expect(wrongKey.status).toBe(403);
       expect(unauth.headers['cache-control']).toBe('no-store');
       expect(unauth.headers['x-frame-options']).toBe('DENY');
 
@@ -408,6 +448,31 @@ describe('visual-companion server v6 security hardening', () => {
       expect(auth.status).toBe(200);
       expect(auth.headers['cache-control']).toBe('no-store');
       expect(auth.headers['x-frame-options']).toBe('DENY');
+    } finally {
+      const sessionDir = info.state_dir.replace(/\/state\/?$/, '');
+      await stopServer(sessionDir);
+    }
+  }, 30_000);
+
+  it('requires a valid session key and matching origin for WebSocket upgrades', async () => {
+    const projectDir = await makeTempProjectDir();
+    const { info } = await startServer({ projectDir });
+
+    try {
+      const keyedUrl = new URL(info.url);
+      const bareUrl = new URL('/', keyedUrl);
+      expect(
+        await requestUpgrade(bareUrl, keyedUrl.origin),
+        'missing key',
+      ).toBe('closed');
+      expect(
+        await requestUpgrade(keyedUrl, 'http://foreign.invalid'),
+        'foreign origin',
+      ).toBe('closed');
+      expect(
+        await requestUpgrade(keyedUrl, keyedUrl.origin),
+        'valid upgrade',
+      ).toBe(101);
     } finally {
       const sessionDir = info.state_dir.replace(/\/state\/?$/, '');
       await stopServer(sessionDir);

@@ -38,7 +38,7 @@ The bundled `start-server.sh` resolves session paths through OAT-managed prefixe
 2. **Inside an OAT-initialized repo** (auto-detected by walking up from `pwd` looking for a `.oat/` directory) → `<repo-root>/.oat/brainstorm/<session-id>/`
 3. **Fallback** (no project dir, not inside an OAT repo) → `~/.oat/brainstorm/<session-id>/`
 
-OAT's repo-root `.gitignore` already covers `.oat/` so repo-scoped sessions are not tracked by default.
+`start-server.sh` writes a `.gitignore` containing `*` at the resolved brainstorm root when one is absent. This keeps new session files and saved keys out of Git by default. Existing ignore files keep their rules.
 
 The same resolved root also stores `.last-port` and `.last-token` (sibling to the session directories). See **Session Authentication and the Companion URL** below for how those get reused on restart.
 
@@ -73,7 +73,7 @@ Save `screen_dir` and `state_dir` from the response. Tell the user to open the f
 
 **Finding connection info:** The server writes its startup JSON to `$STATE_DIR/server-info`. If you launched the server in the background and didn't capture stdout, read that file to get the URL and port. Inside an OAT repo (without `--project-dir`), the session lives under `<repo-root>/.oat/brainstorm/`. Outside an OAT repo, check `~/.oat/brainstorm/`.
 
-**Note:** Repo-scoped sessions persist under `.oat/brainstorm/` (covered by OAT's default `.gitignore` for `.oat/`). User-scope fallback sessions persist under `~/.oat/brainstorm/`. There is no `/tmp` default — sessions are always recoverable.
+**Note:** Sessions persist in the [resolved location](#persistence-paths) after shutdown.
 
 **Idle timeout:** the server shuts itself down after **4 hours** of inactivity by default (`idle_timeout_ms` in the startup JSON). Pass `--idle-timeout-minutes <n>` to `start-server.sh` to override — useful for deliberately short-lived sessions or for extending past 4 hours on a long-running brainstorm.
 
@@ -132,7 +132,7 @@ The browser page shows a connection-status indicator (`connecting` / `connected`
 
 - **Brief disconnects reconnect automatically** using exponential backoff.
 - **Extended disconnects** (roughly 15+ seconds) show a "Companion paused" overlay telling the user the agent will bring it back. Expect this during a deliberate restart — it is not an error condition to react to.
-- **After the server comes back** on the same port (for example, you restarted it with the same `--project-dir`/repo context per Session Authentication above), the page detects the recovery and reloads through the keyed bootstrap automatically, so the open tab keeps working without a new URL.
+- **After the server comes back** on the same port with the same key, the tab reconnects. If the paused overlay appeared, the tab reloads through the keyed bootstrap. A brief outage reconnects without a reload.
 
 Because reconnection is automatic, you do not need to tell the user to refresh after a restart. Only send a new URL if the port or key actually changed.
 

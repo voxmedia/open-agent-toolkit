@@ -172,6 +172,15 @@ TOKEN_FILE="${BRAINSTORM_ROOT}/.last-token"
 # Create fresh session directory with content and state peers
 mkdir -p "${SESSION_DIR}/content" "$STATE_DIR"
 
+# Session metadata contains the key. Keep it out of Git by default.
+IGNORE_FILE="${BRAINSTORM_ROOT}/.gitignore"
+if [[ ! -e "$IGNORE_FILE" && ! -L "$IGNORE_FILE" ]]; then
+  (
+    set -o noclobber
+    printf '*\n' > "$IGNORE_FILE"
+  ) || [[ -e "$IGNORE_FILE" ]] || exit 1
+fi
+
 SERVER_ID=""
 if [[ -r /dev/urandom ]]; then
   SERVER_ID="$(od -An -N24 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n' || true)"

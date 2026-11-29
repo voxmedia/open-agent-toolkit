@@ -550,10 +550,13 @@ function maybeOpenBrowser() {
   if (clients.size > 0) return; // the user already opened it
   const url = companionUrl(); // must carry the key or the gate 403s it
   const cp = require('child_process');
-  // The operator can provide an executable to launch the browser.
+  // The operator can override the browser launch command.
   if (process.env.BRAINSTORM_OPEN_CMD) {
     try {
-      cp.execFile(process.env.BRAINSTORM_OPEN_CMD, [url], () => {});
+      cp.exec(
+        `${process.env.BRAINSTORM_OPEN_CMD} ${JSON.stringify(url)}`,
+        () => {},
+      );
     } catch {
       /* best effort */
     }
