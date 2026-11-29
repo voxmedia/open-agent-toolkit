@@ -26,6 +26,8 @@ These lanes edit the same planning skills, so each starts from the previous one'
 
 ## Wave 3: planning skills, second pass, one lane after another
 
+Changed on 2026-11-29: l09 started while l07 was in review, ahead of l08. Its edits are in different passages of the shared skills from l07's and l08's, and waiting would have left every remaining lane behind one serial chain. Whichever of l08 and l09 merges second takes the integration branch into its own first. l10 and l11 still follow in order.
+
 | Lane     | Delivers                                               | Backlog item                            |
 | -------- | ------------------------------------------------------ | --------------------------------------- |
 | l09 [P3] | Proportionate proof in every mode                      | BL-260906-re-evaluate-universal-plan    |
