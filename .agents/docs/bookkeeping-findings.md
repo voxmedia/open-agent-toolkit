@@ -161,35 +161,25 @@ Entries are separated by `·`. An `accepted-requirement` entry names its
 contract source and a `regression` entry names what broke, in parentheses;
 `bookkeeping` and `new-hardening` entries carry no citation.
 
-**Routing.** A finding becomes fix work (a fix task, an execution record or an
-artifact edit) only when its recorded class is `bookkeeping`, `regression`, or
-`accepted-requirement` with its source in parentheses. Every other finding (a
-`new-hardening` finding, an `accepted-requirement` that cites no source, or a
-finding with no recorded class) reaches the operator before any fix work,
-edit or deferral exists for it. With `FINDING_CLASSES` set to the record line's
-text after its label, this partition is exact:
+**Routing.** The receiver appends each later disposition for a finding to
+the same review's receipt and keeps the original `**Finding classes:**` line as
+history. On resume, read the latest disposition for that finding first. A
+finding routed to the operator still waits when it has no recorded decision.
+An acceptance that cites the operator's decision makes the finding fix work.
 
-```bash
-printf '%s\n' "$FINDING_CLASSES" | awk '{
-  n = split($0, entries, / · /)
-  for (i = 1; i <= n; i++) {
-    entry = entries[i]
-    sub(/^ +/, "", entry); sub(/ +$/, "", entry)
-    if (entry == "") continue
-    split(entry, words, " ")
-    if (entry ~ /^[^ ]+ bookkeeping$/ || entry ~ /^[^ ]+ regression( \(.+\))?$/ ||
-        entry ~ /^[^ ]+ accepted-requirement \(.+\)$/) print "fix " words[1]
-    else print "operator " words[1]
-  }
-}'
-```
+When there is no recorded operator decision, a finding becomes fix work (a fix
+task, an execution record or an artifact edit) only when its recorded class
+is `bookkeeping`, `regression`, or `accepted-requirement` with its source in
+parentheses. Every other finding (a `new-hardening` finding, an
+`accepted-requirement` that cites no source, or a finding with no recorded
+class) reaches the operator before any fix work, edit or deferral exists for it.
 
-The operator decides each finding routed to it: accept it as a requirement (it
-is then recorded `accepted-requirement` citing that decision and handled like
-any other), defer it (one `## Deferred Findings` line that names the
-operator), or reject it (recorded with the operator's reason). No receive mode
-decides such a finding by its own defaults. In an interactive run the receiver
-puts the question to the operator before creating fix work for it. Under
+The operator decides each finding routed to it: accept it as a requirement
+(cite that decision as the source in the disposition), defer it (one
+`## Deferred Findings` line that names the operator), or reject it (recorded
+with the operator's reason). No receive mode decides such a finding by its
+own defaults. In an interactive run the receiver puts the question to the
+operator before creating fix work for it. Under
 `OAT_AUTONOMOUS=1`, or with no operator channel, the receiver records the class
 and creates no fix work for that finding; what happens next depends on its
 severity:
@@ -203,8 +193,7 @@ severity:
   deferral, and the run lists it at its next stop or in its boundary report.
 
 The operator's decision is recorded when it is made, on resume or at that
-report; the classes line is never rewritten. The result's other findings
-follow their path unchanged.
+report. The result's other findings follow their path unchanged.
 
 Routing a finding to the operator changes no count, severity, verdict,
 Reviews status rule, review-cycle count or gate attempt, and adds no
@@ -217,4 +206,4 @@ operator decides the disposition (for example `proceed with override`); only
 accepting it as a requirement makes it fix work.
 
 When a review or gate budget runs out, the complexity review in
-`complexity-review-fallback.md` starts from these recorded classes.
+`complexity-review-fallback.md` uses these recorded classes and dispositions.

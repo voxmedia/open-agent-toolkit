@@ -553,12 +553,17 @@ The classes are one line in the receipt the path already writes, beside its
 **Finding classes:** H1 accepted-requirement (spec.md FR3) · M1 regression (first-run gate envelope) · M2 new-hardening · L1 bookkeeping
 ```
 
-**Routing.** Only a `bookkeeping` or `regression` finding, or an
-`accepted-requirement` finding that names its source, becomes fix work. The
-source is the passage that requires the specific behavior the finding asks
-for; a goal or outcome line the behavior would merely serve makes the finding
-`new-hardening`. A
-`new-hardening` finding, an `accepted-requirement` with no source, or an
+**Routing.** The receiver appends each later disposition for a finding to
+the same review's receipt and keeps the original `**Finding classes:**` line as
+history. On resume, read the latest disposition for that finding first. A
+finding routed to the operator still waits when it has no recorded decision.
+An acceptance that cites the operator's decision makes the finding fix work.
+
+When there is no recorded operator decision, only a `bookkeeping` or
+`regression` finding, or an `accepted-requirement` finding that names its
+source, becomes fix work. The source is the passage that requires the specific
+behavior the finding asks for. A goal or outcome line the behavior would
+merely serve makes the finding `new-hardening`. A `new-hardening` finding, an `accepted-requirement` with no source, or an
 unclassified finding goes to the operator first, who accepts it as a
 requirement, defers it, or rejects it. No receive mode decides it by default.
 Under `OAT_AUTONOMOUS=1` the run records the class and creates no fix work for
@@ -636,8 +641,8 @@ How it runs:
   than every review artifact of that scope is reused, so re-entering a capped
   receive does not dispatch a second review.
 - **OAT additions.** The report marks rows only the operator can settle as
-  `REQUIRES-OPERATOR`, carries over the class each open finding's receipt
-  recorded (classifying only a finding no receipt classified), lists the
+  `REQUIRES-OPERATOR`, reads each open finding's latest disposition before its
+  recorded class (classifying only a finding no receipt classified), lists the
   findings a simplification would dissolve, and recommends a disposition:
   extra cycles, proceed with override, corrective revision, or **simplify**.
 - **Decision message.** The root saves the report as

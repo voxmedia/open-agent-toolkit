@@ -64,29 +64,6 @@ function autonomyRow(contract: string, id: string): string {
   return normalize(row);
 }
 
-/** The routing partition, exactly as the shared doc ships it. */
-function routingSnippet(doc: string): string {
-  const routing = sliceBetween(
-    section(doc, 'Finding classes at receive'),
-    '**Routing.**',
-    'The operator decides each finding routed to it',
-  );
-  const match = /```bash\n([\s\S]*?)```/.exec(routing);
-  if (!match) {
-    throw new Error('Missing routing snippet');
-  }
-  return match[1]!;
-}
-
-function route(snippet: string, findingClasses: string): string[] {
-  return execFileSync('bash', ['-c', snippet], {
-    encoding: 'utf8',
-    env: { ...process.env, FINDING_CLASSES: findingClasses },
-  })
-    .trim()
-    .split('\n');
-}
-
 describe('shared finding classes (p14)', () => {
   const doc = readRepoFile(SHARED_DOC);
   const classes = normalize(section(doc, 'Finding classes at receive'));
@@ -148,7 +125,7 @@ describe('shared finding classes (p14)', () => {
       'reaches the operator before any fix work, edit or deferral exists for it.',
     );
     expect(classes).toContain(
-      "accept it as a requirement (it is then recorded `accepted-requirement` citing that decision and handled like any other), defer it (one `## Deferred Findings` line that names the operator), or reject it (recorded with the operator's reason).",
+      "accept it as a requirement (cite that decision as the source in the disposition), defer it (one `## Deferred Findings` line that names the operator), or reject it (recorded with the operator's reason).",
     );
     expect(classes).toContain(
       'No receive mode decides such a finding by its own defaults.',
@@ -165,7 +142,9 @@ describe('shared finding classes (p14)', () => {
     expect(classes).toContain(
       "- **Medium or Low:** the run does not stop. The finding's entry in the `**Finding classes:**` line ends with `, awaiting operator` (for example `L2 new-hardening, awaiting operator`), it gets no fix task, edit or deferral, and the run lists it at its next stop or in its boundary report.",
     );
-    expect(classes).toContain('the classes line is never rewritten.');
+    expect(classes).toContain(
+      "The receiver appends each later disposition for a finding to the same review's receipt and keeps the original `**Finding classes:**` line as history. On resume, read the latest disposition for that finding first.",
+    );
   });
 
   it('adds no allowance and leaves counts, verdicts, cycles and gate attempts unchanged', () => {
@@ -178,47 +157,6 @@ describe('shared finding classes (p14)', () => {
     expect(classes).toContain(
       "Nor does the operator's decision change them. Rejecting or deferring a Critical or High finding leaves the review's pass rule unmet and a blocking gate blocked, so the run continues through the path's existing retry limit and exhaustion stop, where the operator decides the disposition (for example `proceed with override`); only accepting it as a requirement makes it fix work.",
     );
-  });
-});
-
-describe('class routing fixture (p14 exit evidence)', () => {
-  const snippet = routingSnippet(readRepoFile(SHARED_DOC));
-
-  // Fixture derived from the incident BL-261013 records: the artifact-cleanup
-  // exit gate asked for safety between two simultaneous archive runs of one
-  // project, a guarantee no discovery, design or decision record named (root
-  // AGENTS.md, "Before turning a review or gate finding into a fix task").
-  // H1 is that finding, classed new-hardening because it cites no source; M1
-  // is the accepted-requirement control, which cites one.
-  const INCIDENT =
-    'H1 new-hardening · M1 accepted-requirement (discovery.md Requirements: archived projects move under .oat/projects/archived)';
-
-  it('routes the uncited new-hardening finding to the operator, never to a plan task', () => {
-    const routed = route(snippet, INCIDENT);
-
-    expect(routed).toContain('operator H1');
-    expect(routed).not.toContain('fix H1');
-  });
-
-  it('still turns the cited accepted-requirement control into fix work', () => {
-    const routed = route(snippet, INCIDENT);
-
-    expect(routed).toEqual(['operator H1', 'fix M1']);
-  });
-
-  it('treats an accepted-requirement that cites no source as uncited', () => {
-    expect(
-      route(snippet, 'M2 accepted-requirement · M3 accepted-requirement ()'),
-    ).toEqual(['operator M2', 'operator M3']);
-  });
-
-  it('sends regression and bookkeeping findings to fix work and anything unknown to the operator', () => {
-    expect(
-      route(
-        snippet,
-        'H2 regression (gate suite first-run envelope) · M4 regression · L1 bookkeeping · L2 nit · L3',
-      ),
-    ).toEqual(['fix H2', 'fix M4', 'fix L1', 'operator L2', 'operator L3']);
   });
 });
 
@@ -593,7 +531,7 @@ describe('complexity-review fallback starts from recorded classes and convergenc
       ),
     );
     expect(open).toContain(
-      "start from the class each finding's receipt recorded: `bookkeeping`, `accepted-requirement` (the contract requires it; carry its cited source), `regression` (the change broke something that worked), or `new-hardening` (a new demand beyond the contract).",
+      'When no disposition decides the finding, use the class its receipt recorded: `bookkeeping`, `accepted-requirement` (the contract requires it; carry its cited source), `regression` (the change broke something that worked), or `new-hardening` (a new demand beyond the contract).',
     );
     expect(open).toContain(
       'Classify only a finding no receipt classified, and mark it `unrecorded`.',

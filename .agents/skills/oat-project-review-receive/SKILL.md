@@ -446,13 +446,23 @@ included.
 one class per finding under the "Finding classes at receive" section of
 `references/docs/bookkeeping-findings.md`: `bookkeeping`, `regression`,
 `accepted-requirement` citing its contract source, or `new-hardening`. A
-bookkeeping-only result records every finding as `bookkeeping`. In every mode
-below, a finding becomes fix work (a fix task, an execution record or an
-artifact edit) only when that section's routing sends it there. A
-`new-hardening` finding, an `accepted-requirement` that cites no source, or a
-finding with no recorded class reaches the operator before any fix work, edit
-or deferral exists for it; the auto-disposition and judgment-sweep defaults
-never decide it. The operator accepts it as a requirement, defers it or
+bookkeeping-only result records every finding as `bookkeeping`.
+
+The receiver appends each later disposition for a finding to the same
+review's receipt and keeps the original `**Finding classes:**` line as
+history. On resume, read the latest disposition for that finding first. A
+finding routed to the operator still waits when it has no recorded decision.
+An acceptance that cites the operator's decision makes the finding fix work.
+When resuming routing, identify the receipt by its review artifact and use the
+existing finding IDs.
+
+For a finding with no recorded operator decision, apply the class and
+autonomy rules below. In every mode, a finding becomes fix work (a fix task, an
+execution record or an artifact edit) only when that section's routing sends
+it there. A `new-hardening` finding, an `accepted-requirement` that cites no
+source, or a finding with no recorded class reaches the operator before any
+fix work, edit or deferral exists for it; the auto-disposition and
+judgment-sweep defaults never decide it. The operator accepts it as a requirement, defers it or
 rejects it. Under `OAT_AUTONOMOUS=1` (`REVIEWRECEIVE-10`), create no fix work
 for it. When such a finding is Critical or High, finish and commit the receive
 bookkeeping (Steps 7 to 7.6) and stop at a `product-judgment` boundary that
@@ -677,8 +687,7 @@ into its Commit step; never infer ownership from the staged index.
 
 Only findings that Step 2.6's class routing sends to fix work become tasks. A
 finding routed to the operator gets no task until the operator accepts it as a
-requirement, after which its receipt entry reads `accepted-requirement` citing
-that decision.
+requirement. The appended disposition cites that decision as its source.
 
 **For each Critical, High, and Medium finding (default):**
 
@@ -869,6 +878,8 @@ routed to the operator records the operator's decision as its disposition
 the operator has not decided it yet: the run stopped at the `REVIEWRECEIVE-10`
 boundary, or, for a Medium or Low finding under autonomy, the run continued and
 the finding's `**Finding classes:**` entry ends with `, awaiting operator`.
+Record a later disposition by appending another per-finding bullet to this
+receipt as described in Step 2.6.
 
 After the fix tasks are complete:
 
