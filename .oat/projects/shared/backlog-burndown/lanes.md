@@ -43,6 +43,18 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - effort: high
 - last_observed: 2026-11-29T04:42:43Z
 
+### l16
+
+- state: dispatched
+- dispatch: d01 open
+- next: d01 running; merges feat/backlog-burndown before final gates; then Opus review and Astra advisory review
+- task: node:delegated-task:command%3Amcp%3A6db13c47-baa7-4d09-aef5-cf84ed99d082%3Adelegate-task%3Aead725f8-98b5-4bd1-9ae4-c3b6d51c0726
+- branch: feat/skill-authoring-cleanup
+- provider: codex
+- model: gpt-6.2-sol
+- effort: high
+- last_observed: 2026-11-29T04:43:39Z
+
 ## Closed
 
 - l01 · merged · 2026-11-28T23:58:57Z · branch fix/backlog-burndown · head 3c77c855fc00e22dd78b2a8bba6ab679da2ba8b2 · report lane-reports/l01-d01.md
@@ -139,3 +151,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u077 · 2026-11-29T04:31:58Z · l11 d02 · d02 opened; next: d02 running (round 1 fixes: six descriptions, gate wording, router handoff, reference misses, two tests); then one Opus confirmation (agent a86ec0f9cfee893dd); orchestrator edits the two live PJM pages at merge; state turn-finished → dispatched
 - u078 · 2026-11-29T04:42:40Z · l13 d01 · d01 reported (lane-reports/l13-d01.md)
 - u079 · 2026-11-29T04:42:43Z · l13 d02 · d02 opened; next: d02 running (round 1 fixes: completion keeps observed base, progress handoff, bump check guard and fetch, journal boundary, unset-setting test, PRFINAL-07 wording); then one Opus confirmation (agent ace59cf978e3f01dc); state turn-finished → dispatched
+- u080 · 2026-11-29T04:43:39Z · l16 d01 · created; d01 opened; next: d01 running; merges feat/backlog-burndown before final gates; then Opus review and Astra advisory review; branch: feat/skill-authoring-cleanup; provider: codex; model: gpt-6.2-sol; effort: high; state dispatched
