@@ -72,9 +72,7 @@ cat "$PROJECT_PATH/plan.md" | head -10 | grep "oat_status:"
 #### Recorded plan approval
 
 Run this block after the readiness check and before continuing to Step 1.5.
-Resolve `WORKFLOW_MODE` from the materialized project with
-`oat project status --project-path "$PROJECT_PATH" --field project.workflowMode`.
-If resolution fails, stop before running the block.
+Use `WORKFLOW_MODE` resolved by Step 0 against the materialized project.
 For `--dry-run`, pass `DRY_RUN=1`. Start without `PLAN_DECISION`; set it to
 `approve` only when rerunning the block after the user explicitly approves.
 

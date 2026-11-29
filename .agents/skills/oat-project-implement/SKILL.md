@@ -237,7 +237,7 @@ the remote ref when the current branch does not yet have a record.
   oat config set activeProject "$PROJECT_PATH"
   ```
 
-**If `PROJECT_PATH` is valid:** derive `{project-name}` as the directory name (basename of the path).
+**If `PROJECT_PATH` is valid:** derive `{project-name}` as the directory name and resolve `WORKFLOW_MODE` with `oat project status --project-path "$PROJECT_PATH" --field project.workflowMode` against the materialized checkout. Stop if mode resolution fails.
 
 ### Route Loading Contract
 
@@ -246,12 +246,12 @@ route when execution reaches it, complete that route, then return here to select
 the next route. The shared dispatch skill and its one active-provider reference
 remain mandatory before any launch.
 
-| When                                                                                     | Read                                    |
-| ---------------------------------------------------------------------------------------- | --------------------------------------- |
-| After resolving the active project (Step 1); after dispatch preflight (Step 1.5 onward)  | `references/plan-and-resume.md`         |
-| After Step 1, before capability, tier, or dispatch resolution                            | `references/dispatch-and-dry-run.md`    |
-| When the next incomplete phase or parallel group is ready                                | `references/phase-execution.md`         |
-| Only after phase execution completes, or when handling a terminal blocker/final closeout | `references/completion-and-closeout.md` |
+| When                                                                                            | Read                                    |
+| ----------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Before dispatch preflight for quick and spec-driven Step 1; after preflight for remaining steps | `references/plan-and-resume.md`         |
+| Before capability, tier, or dispatch resolution                                                 | `references/dispatch-and-dry-run.md`    |
+| When the next incomplete phase or parallel group is ready                                       | `references/phase-execution.md`         |
+| Only after phase execution completes, or when handling a terminal blocker/final closeout        | `references/completion-and-closeout.md` |
 
 Rules:
 
@@ -269,8 +269,8 @@ Rules:
 ### Execution Order
 
 1. Resolve the active project. For `--dry-run`, set `DRY_RUN=1` before Step 0 and stop if the checkout is unavailable.
-2. Run Step 1 of `references/plan-and-resume.md`.
-3. Load `references/dispatch-and-dry-run.md` and then return to Step 1.5, except for a dry run, which reports and stops.
+2. For quick and spec-driven only, run Step 1 of `references/plan-and-resume.md` before dispatch preflight.
+3. Load `references/dispatch-and-dry-run.md`. A dry run reports and stops. Otherwise continue in `references/plan-and-resume.md` from Step 1.5 if Step 1 already ran, or from Step 1 for other modes.
 4. Load `references/phase-execution.md` once per ready phase/group, returning to
    the plan/resume route until all phases complete.
 5. Load `references/completion-and-closeout.md` only for blockers, completion,
