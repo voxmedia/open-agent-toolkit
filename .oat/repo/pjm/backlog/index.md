@@ -502,7 +502,6 @@
 | BL-261002-make-explainer-kit-accept-or   | Make explainer-kit accept or reject source-code inputs explicitly                                | open   | medium   | task    | S        |
 | BL-260904-make-quick-the-default-oat     | Make quick the default and turn oat-project-new into a workflow router                           | open   | medium   | feature | L        |
 | BL-261002-make-the-copy-sync-strategy    | Make the copy sync strategy checkout-independent and settable from the CLI                       | open   | medium   | task    | M        |
-| BL-260830-make-documentation-aware       | Make the knowledge index optional by default for discovery and planning                          | open   | medium   | feature | M        |
 | BL-261003-persist-separate-review        | Persist separate review artifacts and validate plain-file ledger references                      | open   | medium   | bug     | M        |
 | BL-261002-port-the-complexity-review     | Port the complexity-review skill into an OAT pack                                                | open   | medium   | task    | M        |
 | BL-261002-re-review-a-phase-only-after   | Re-review a phase only after Critical or High findings                                           | open   | medium   | feature | M        |
