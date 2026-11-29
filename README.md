@@ -57,7 +57,7 @@ oat init --scope project
 oat status --scope project
 ```
 
-Initialization creates canonical directories and sync state; status reports provider assets and drift. Follow the provider prompts and skip optional guided setup if you only want sync. This does not create a tracked OAT project.
+Initialization creates canonical directories and sync state and installs the repository-wide gate-receipt ignore rule. Status reports provider assets and drift. Follow the provider prompts and skip optional guided setup if you only want sync. This does not create a tracked OAT project.
 
 Next, preview the sync or add a pack:
 

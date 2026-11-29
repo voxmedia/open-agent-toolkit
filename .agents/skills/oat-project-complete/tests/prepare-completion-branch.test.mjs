@@ -972,6 +972,100 @@ test('shared inputs missing from the updated base stop without silently retiring
   }
 });
 
+for (const state of ['OPEN', 'MERGED']) {
+  test(`shipped completion keeps the observed stack base for the ${state} PR body`, () => {
+    const f = fixture();
+    try {
+      f.git('branch', 'develop', 'feature^');
+      f.git('branch', 'stack/lower', 'release');
+      f.git('push', 'origin', 'develop', 'stack/lower');
+      f.git('remote', 'set-head', 'origin', 'develop');
+      const live = {
+        ...JSON.parse(f.env.P02_GH_PR),
+        state,
+        baseRefName: 'stack/lower',
+      };
+      const skill = readFileSync(
+        new URL('../SKILL.md', import.meta.url),
+        'utf8',
+      );
+      const blocks = [...skill.matchAll(/^```bash\n([\s\S]*?)^```/gm)].map(
+        (match) => match[1],
+      );
+      const observe = blocks.find((block) =>
+        block.includes('--action observe'),
+      );
+      const draft = blocks.find((block) =>
+        block.includes('# Resolution chain:'),
+      );
+      const create = blocks.find((block) => block.includes('FOLLOWUP_FIELDS='));
+      let preparation = observe;
+      if (state === 'MERGED') {
+        const prepared = f.invoke(['--format', 'shell'], {
+          P02_GH_PR: JSON.stringify(live),
+        });
+        assert.equal(prepared.status, 0, prepared.stderr);
+        preparation = prepared.stdout;
+      } else {
+        f.git('switch', '-c', 'stack/upper', 'stack/lower');
+        live.headRefName = 'stack/upper';
+      }
+      writeFileSync(join(f.repo, 'upper.txt'), 'Changes for this PR\n');
+      f.git('add', 'upper.txt');
+      f.git('commit', '-m', 'Upper layer change');
+      if (state === 'OPEN') live.headRefOid = f.git('rev-parse', 'HEAD');
+      const body = join(f.temp, 'body.md');
+      writeFileSync(body, '# Completion bookkeeping\n');
+      const result = spawnSync(
+        'bash',
+        [
+          '-c',
+          [
+            'oat() { node "$OAT_TEST_CLI" "$@"; }',
+            preparation,
+            draft.replace('{base_arg if provided}', ''),
+            'printf "Body base: %s\n" "$BASE_BRANCH"',
+            state === 'MERGED' ? create : '',
+          ].join('\n'),
+        ],
+        {
+          cwd: f.repo,
+          env: {
+            ...f.env,
+            P02_GH_PR: JSON.stringify(live),
+            OAT_TEST_CLI: cli,
+            SKILL_DIR: fileURLToPath(new URL('..', import.meta.url)),
+            PROJECT_PATH: f.projectRelative,
+            ACTIVE_PROJECT_PATH: f.projectRelative,
+            PROJECT_SCOPE: 'shared',
+            COMPLETION_BRANCH_SCRIPT: script,
+            COMPLETION_FOLLOWUP_AUTHORITY: 'Existing approved brief',
+            TMP_BODY: body,
+          },
+          encoding: 'utf8',
+        },
+      );
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(result.stdout, /Upper layer change/);
+      assert.doesNotMatch(result.stdout, /Updated base|Squash delivery/);
+      assert.match(result.stdout, /Body base: stack\/lower/);
+      if (state === 'MERGED') {
+        const calls = readFileSync(f.log, 'utf8')
+          .trim()
+          .split('\n')
+          .map(JSON.parse);
+        const invocation = calls.find((args) => args[1] === 'create');
+        assert.equal(
+          invocation[invocation.indexOf('--base') + 1],
+          'stack/lower',
+        );
+      }
+    } finally {
+      f.cleanup();
+    }
+  });
+}
+
 test('shipped Step 11 creates/reuses a separate bookkeeping PR and its body sync targets only the follow-up', () => {
   const f = fixture();
   try {

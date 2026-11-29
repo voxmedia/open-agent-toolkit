@@ -22,6 +22,7 @@ const CORE_ENTRIES = [
   '.oat/projects/local/**',
   '.oat/projects/archived/**',
   '.oat/projects/synced/*/',
+  '**/gate-receipts/',
   '!.oat/projects/local/.gitkeep',
   '!.oat/projects/archived/.gitkeep',
 ];

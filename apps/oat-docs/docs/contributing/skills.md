@@ -238,6 +238,12 @@ higher than the old top-level value. `pnpm run check:skill-bumps` runs locally
 (root `AGENTS.md` Definition of Done) and in CI. A changed skill whose version
 matches `origin/main` fails the gate.
 
+For a stacked PR, `oat-project-pr-final` also runs
+`oat internal validate-skill-version-bumps --base-ref <ref>` against the
+selected base before creating the PR. The additional check catches changes
+in the upper layer when the lower layer already bumped the same skill. A
+failed check stops PR creation.
+
 ## Practical Authoring Flow
 
 1. Decide whether you are adding a general reusable skill or an OAT-specific lifecycle skill.
