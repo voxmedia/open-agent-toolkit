@@ -6,6 +6,7 @@ import {
   type GlobalOptions,
   type ScopeSelectionMode,
 } from '@app/command-context';
+import { projectReviewsLocalPath } from '@commands/init/gitignore';
 import { copyDirWithStatus } from '@commands/init/tools/shared/copy-helpers';
 import { applyGitignore } from '@commands/local/apply';
 import { addLocalPaths } from '@commands/local/manage';
@@ -16,6 +17,7 @@ import {
   formatAgentsMdMutationFailure,
   upsertAgentsMdSection,
 } from '@commands/shared/agents-md';
+import { resolveProjectsRoot } from '@commands/shared/oat-paths';
 import { withScopeOption } from '@commands/shared/scope-option';
 import {
   confirmAction,
@@ -1385,10 +1387,13 @@ export async function runInitTools(
       ) {
         const repoRoot = scopeRoot('project');
         const existingConfig = await dependencies.readOatConfig(repoRoot);
-        const paths = [
-          '.oat/projects/**/pr',
-          '.oat/projects/**/reviews/archived',
-        ];
+        const projectsRoot = await resolveProjectsRoot(
+          repoRoot,
+          process.env,
+          async () => existingConfig,
+        );
+        const reviews = projectReviewsLocalPath(repoRoot, projectsRoot);
+        const paths = ['.oat/projects/**/pr', ...(reviews ? [reviews] : [])];
         const existing = new Set(
           dependencies.resolveLocalPaths(existingConfig),
         );
@@ -1527,61 +1532,59 @@ export async function runInitTools(
           if (targetScope === 'project') {
             const resolvedRoot =
               workflowsResult.resolvedProjectsRoot || '.oat/projects/shared';
+            const repoRoot = scopeRoot('project');
             const projectsBase = resolvedRoot.replace(/\/[^/]+$/, '');
-            const PR_ARCHIVE_LOCAL_PATHS = [
-              `${projectsBase}/**/pr`,
-              `${projectsBase}/**/reviews/archived`,
-            ];
-
-            const existingConfig = await dependencies.readOatConfig(
-              scopeRoot('project'),
+            const prPath = `${projectsBase}/**/pr`;
+            const existingConfig = await dependencies.readOatConfig(repoRoot);
+            const projectsRoot = await resolveProjectsRoot(
+              repoRoot,
+              process.env,
+              async () => ({
+                ...existingConfig,
+                projects: { ...existingConfig.projects, root: resolvedRoot },
+              }),
             );
+            const reviews = projectReviewsLocalPath(repoRoot, projectsRoot);
             const existingLocalPaths = new Set(
               dependencies.resolveLocalPaths(existingConfig),
             );
-            const alreadyConfigured = PR_ARCHIVE_LOCAL_PATHS.every((p) =>
-              existingLocalPaths.has(p),
-            );
-
-            if (!alreadyConfigured) {
-              let makeLocal = true;
+            const paths =
+              reviews && !existingLocalPaths.has(reviews) ? [reviews] : [];
+            if (!existingLocalPaths.has(prPath)) {
+              let makePrLocal = true;
               if (context.interactive) {
                 const selected = await dependencies.selectWithAbort(
-                  'Should shared-project PR directories and archived review history be local-only (gitignored) or version-controlled?',
+                  'Should shared-project PR directories be local-only (gitignored) or version-controlled?',
                   [
                     {
                       label: 'Local only (recommended)',
                       value: 'local',
-                      description:
-                        'PR artifacts and archived reviews stay local; active reviews remain tracked until received',
+                      description: 'PR artifacts stay local',
                     },
                     {
                       label: 'Version controlled',
                       value: 'tracked',
-                      description:
-                        'PR artifacts and archived reviews are committed to the repo too',
+                      description: 'PR artifacts are committed to the repo too',
                     },
                   ],
                   { interactive: context.interactive },
                 );
-                makeLocal = selected !== 'tracked';
+                makePrLocal = selected !== 'tracked';
               }
+              if (makePrLocal) paths.push(prPath);
+            }
 
-              if (makeLocal) {
-                const addResult = await dependencies.addLocalPaths(
-                  scopeRoot('project'),
-                  PR_ARCHIVE_LOCAL_PATHS,
+            if (paths.length > 0) {
+              const addResult = await dependencies.addLocalPaths(
+                repoRoot,
+                paths,
+              );
+              if (addResult.added.length > 0) {
+                const config = await dependencies.readOatConfig(repoRoot);
+                await dependencies.applyGitignore(
+                  repoRoot,
+                  dependencies.resolveLocalPaths(config),
                 );
-                if (addResult.added.length > 0) {
-                  const config = await dependencies.readOatConfig(
-                    scopeRoot('project'),
-                  );
-                  const allPaths = dependencies.resolveLocalPaths(config);
-                  await dependencies.applyGitignore(
-                    scopeRoot('project'),
-                    allPaths,
-                  );
-                }
               }
             }
           }

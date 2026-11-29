@@ -205,7 +205,9 @@ Notable commands introduced in the current CLI surface:
   prune and retains both refs.
 - `oat project migrate <path> --to synced [--no-commit]` - migrate an existing
   shared project to synced storage while preserving its artifacts and
-  retargeting the active project pointer. `--no-commit` leaves the parent
+  retargeting the active project pointer. If the source has ignored review
+  files under `reviews/`, move them aside before retrying the migration.
+  `--no-commit` leaves the parent
   record and source-tree transition uncommitted for a library caller.
 - `oat project list --scope shared|local|synced` - filter tracked projects by
   scope. Add `--remote` to discover project refs that do not yet have a local

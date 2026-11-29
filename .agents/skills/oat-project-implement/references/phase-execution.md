@@ -1231,7 +1231,7 @@ Write the review-outcome bookkeeping that Step 7a leaves out:
 - record the review result in the phase section: when review-receive ran,
   its `### Review Received: pNN` receipt is that record (finding identity and
   substance, disposition and rationale, the fix task or approved deferral it
-  links to, final outcome; the review path is a local-only citation);
+  links to, final outcome. The receipt stands without the review file);
   otherwise write one line with the reviewer's request ID, verdict and
   severity counts. Either record carries the round's `**Finding classes:**`
   line whenever the round has findings. Write one terminal line per gate run

@@ -2141,6 +2141,25 @@ export async function migrateSharedToSynced(
   const readLocal = options.readOatLocalConfig ?? readOatLocalConfig;
   const writeLocal = options.writeOatLocalConfig ?? writeOatLocalConfig;
   const originalLocalConfig = await readLocal(target.repoRoot);
+  const ignoredReviews = await git.run(
+    [
+      '--literal-pathspecs',
+      'ls-files',
+      '--others',
+      '--ignored',
+      '--exclude-standard',
+      '-z',
+      '--',
+      `${sourceRelative}/reviews/`,
+    ],
+    { cwd: target.repoRoot },
+  );
+  if (ignoredReviews.stdout !== '') {
+    throw new CliError(
+      `Shared project ${sourceRelative} has ignored review files. Move them aside from reviews/ and retry migration.`,
+      1,
+    );
+  }
   const sourceStatus = await git.run(
     ['status', '--porcelain', '--untracked-files=all', '--', sourceRelative],
     { cwd: target.repoRoot },

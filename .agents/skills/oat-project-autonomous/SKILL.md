@@ -219,9 +219,10 @@ fi
 For a new goal, derive a safe project slug but do not hand-create the project.
 Mode selection in Step 2 chooses the entry skill that owns scaffolding and
 pointer persistence: `oat-project-brief`, `oat-project-lite`,
-`oat-project-spec-driven`, or `oat-project-quick-start`. If the input is empty,
-ambiguous, collides with another project, or resolves outside the target
-repository, stop at the applicable product-judgment or repository-policy boundary.
+`oat-project-spec-driven`, or
+`oat-project-quick-start`. If the input is empty, ambiguous, collides with another
+project, or resolves outside the target repository, stop at the applicable
+product-judgment or repository-policy boundary.
 
 ### Step 0.5: Capability Detection and Tier Selection
 

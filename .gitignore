@@ -72,6 +72,7 @@ yarn-error.log*
 .oat/projects/local/**
 .oat/projects/archived/**
 .oat/projects/synced/*/
+/.oat/projects/shared/*/reviews/
 !.oat/projects/local/.gitkeep
 !.oat/projects/archived/.gitkeep
 # END OAT core
@@ -82,7 +83,7 @@ yarn-error.log*
 # OAT local paths
 .oat/**/analysis/
 .oat/**/pr/
-.oat/**/reviews/archived/
+.oat/projects/shared/*/reviews/
 .oat/repo/reviews/**
 .oat/brainstorm/
 .oat/ideas/
