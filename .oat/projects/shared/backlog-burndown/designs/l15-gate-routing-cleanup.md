@@ -29,3 +29,15 @@ The first design also replaced the copied rule with a pointer and trimmed tests.
 ## Complexity pass
 
 The first design was partially compliant. This one is compliant: one observed contradiction, fixed where the three texts disagree, plus the deletion of a block the fix would otherwise have to rewrite.
+
+## Review round 1
+
+Lane head `505671457`. Opus and GPT 6.2 Astra both said fix first; neither found a defect. Both confirmed that once the receipt is read, the undecided, accepted, deferred and rejected cases are unambiguous, that nothing was lost from the four Markdown files, that the deleted example had one reader, and that no gate behavior changed.
+
+**Accepted (gap):**
+
+1. A receive that stopped for an operator decision has already archived its review, so re-entering `oat-project-review-receive` stops at "no active review" before it reaches the new rule. Both reviewers reproduced it. One passage at the start of Step 1 sends an operator decision on an already-received review to that review's receipt. The entry restriction predates the lane; it is accepted because the contract's outcome is not reachable on that path without it. Implement's own phase rounds already reach the rule through the shared document.
+2. Most of the new rule is unpinned, and the backlog criterion says the routing rule stays pinned as prose. The old contradiction in Step 5 could return with no test failing. Pins are added for each rule sentence, the fix-side partition, and the Step 1, 2.6 and 5 passages.
+3. Step 7 records an acceptance with a reason but no source, while the rule needs a cited decision. The value gains the source.
+
+**Complexity pass on item 1.** One short passage in an existing step; no new mode, flag, argument or CLI change. Compliant.
