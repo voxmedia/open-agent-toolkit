@@ -95,7 +95,7 @@ Run the `oat-project-pr-final` skill and it fills these from the defaults below 
 - PR title
   - default when a known ticket is associated: `[{TICKET-NUM}] {Descriptive Project Title}`
   - otherwise default: `{type}: {project description}` using conventional-commit style (for example `feat: add review loop` or `docs: reorganize documentation for discoverability`)
-- base branch (resolved from: explicit `base=` arg → `git.defaultBranch` in `.oat/config.json` → `git rev-parse --abbrev-ref origin/HEAD` → fallback `main`)
+- base branch (resolved from: explicit `base=` arg → configured `git.defaultBranch` → `origin/HEAD` → fallback `main`)
 
 ## Artifact Hygiene
 
@@ -231,6 +231,11 @@ registration owner, not a second project PR (brief contract sections 12.7 and
    comma list. A `PRFINAL-06` stop or a user's stop registers nothing and
    creates no pull request.
 
+   Before drafting a new terminal PR, run Step 3's journal check and resolve
+   its base with Step 3.1. Run the Step 5 stacked base version check before
+   registration for a new PR. Carry the resolved `BASE_BRANCH` into the
+   progress skill's create command.
+
 4. **Same registration contract.** Load the current
    `oat-project-pr-progress/SKILL.md` and, for each terminal delivery, run its
    Step 5.5 steps 1–3 and 4–7 as written (never step 3a, which
@@ -353,6 +358,29 @@ row (`unapplied: unparsed-row`); fix that row, then re-run the listing.
 
 ### Step 3: Collect Project Summary
 
+**Journal check before drafting.** Read the YAML frontmatter of
+`implementation.md` and `state.md`. Populate `JOURNAL_STATUS` and
+`PHASE_STATUS` from their `oat_status` and `oat_phase_status` fields,
+respectively. Leave a missing or unreadable field empty.
+
+```bash
+JOURNAL_BOUNDARY=implement-preflight
+if [ "$JOURNAL_STATUS" = complete ] && { [ "$PHASE_STATUS" = complete ] || [ "$PHASE_STATUS" = pr_open ]; }; then
+  JOURNAL_BOUNDARY=completion
+fi
+JOURNAL_CHECK_EXIT=0
+JOURNAL_CHECK_OUTPUT=$(oat project journal check --project "$PROJECT_PATH" --at "$JOURNAL_BOUNDARY" 2>&1) || JOURNAL_CHECK_EXIT=$?
+printf '%s\n' "$JOURNAL_CHECK_OUTPUT"
+```
+
+Show all findings, including warnings when the command succeeds. If the check
+reports any findings or exits nonzero, ask whether to continue with the PR
+body or pause. Proceed on the user's choice to continue even if findings
+remain. In an autonomous or non-interactive run, report the output at
+`PRFINAL-07` and return for the user's decision before drafting. Resume on
+the operator's explicit instruction to continue past the reported findings.
+With a clean check, proceed directly.
+
 Before generating a summary, inspect `oat_post_implement_sequence`. Reuse a
 completed `summary` step instead of regenerating it; when no completed sequence
 summary exists, retain normal summary generation. Every state update in this
@@ -424,11 +452,26 @@ If `implementation.md` exists, check for a filled `## Final Summary (for PR/docs
   - Run the `oat-project-implement` skill to finalize the summary (if implementation just completed), or
   - Manually fill in the Final Summary section before proceeding.
 
-Collect git context:
+Resolve the PR base once and collect git context. Use this base for both creation paths:
 
 ```bash
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
-MERGE_BASE=$(git merge-base origin/main HEAD 2>/dev/null || git merge-base main HEAD 2>/dev/null || echo "")
+# Resolution chain: explicit arg > configured OAT value > origin/HEAD > main
+DEFAULT_BRANCH=$(oat config get git.defaultBranch --json 2>/dev/null | node -pe '
+  const { status, source, value } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+  status === "ok" && source !== "default" ? value : ""
+' 2>/dev/null) || DEFAULT_BRANCH=""
+if [ -z "$DEFAULT_BRANCH" ] && REMOTE_HEAD=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null); then
+  DEFAULT_BRANCH="${REMOTE_HEAD#origin/}"
+fi
+DEFAULT_BRANCH="${DEFAULT_BRANCH:-main}"
+BASE_BRANCH="{base_arg if provided}"
+BASE_BRANCH="${BASE_BRANCH:-$DEFAULT_BRANCH}"
+BASE_REF="refs/remotes/origin/$BASE_BRANCH"
+if ! git show-ref --verify --quiet "$BASE_REF"; then
+  BASE_REF="refs/heads/$BASE_BRANCH"
+fi
+MERGE_BASE=$(git merge-base "$BASE_REF" HEAD 2>/dev/null || true)
 ```
 
 If merge-base is available, collect:
@@ -852,12 +895,24 @@ fi
 
 On `PRFINAL-05`, stop and repair the offending ledger row — usually a `reviews/` path whose artifact Step 0.5 moved into `reviews/archived/` — then re-run. Never create the PR with an unresolved ledger path.
 
+**Stacked base version check (both PR paths).** Use the ref selected in Step 3.1.
+This check supplements the repository's usual version-bump checks. Run it
+before either push/create flow when the chosen PR base differs from the
+resolved default branch. If the validator fails, stop creation and show its
+output.
+
+```bash
+if [ "$BASE_BRANCH" != "$DEFAULT_BRANCH" ]; then
+  oat internal validate-skill-version-bumps --base-ref "$BASE_REF" || exit $?
+fi
+```
+
 For a synced project, use this ordered flow; do not reorder it:
 
 1. Finish or refresh `summary.md` and the PR artifact.
 2. Run `oat project push "$PROJECT_PATH" --message "chore(oat): prepare final PR artifacts" --json` so the ref contains both files; a nonzero exit stops the flow until the reported pull/conflict recovery is resolved and the push is retried.
 3. Render `oat project links "$PROJECT_PATH" --format markdown` and insert or replace its delimited block in the stripped PR body. The initial body must already contain the freshly pushed summary link when `summary.md` exists.
-4. Push the code branch, then run `gh pr create`; capture the returned URL.
+4. Push the code branch, then run `gh pr create --base "$BASE_BRANCH" --title "{title}" --body-file "$TMP_BODY"` with the stripped body from item 3. Capture the returned URL.
 5. Set `oat_pr_status: open`, `oat_pr_url`, `oat_phase_status: pr_open`, and the existing routing prose in `state.md`.
 
    After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
@@ -880,28 +935,14 @@ Steps:
 
 1. Write the stripped body to a temporary file (remove all lines from the opening `---` through the closing `---`, inclusive).
 2. Verify the temp file does not start with YAML frontmatter keys.
-3. Resolve the base branch:
-
-```bash
-# Resolution chain: explicit arg > OAT config > git remote > fallback
-BASE_BRANCH="{base_arg if provided}"
-if [ -z "$BASE_BRANCH" ]; then
-  BASE_BRANCH=$(oat config get git.defaultBranch 2>/dev/null || true)
-fi
-if [ -z "$BASE_BRANCH" ]; then
-  BASE_BRANCH=$(git rev-parse --abbrev-ref origin/HEAD 2>/dev/null | sed 's|origin/||' || true)
-fi
-BASE_BRANCH="${BASE_BRANCH:-main}"
-```
-
-4. Push and create the PR:
+3. Push and create the PR with the base resolved in Step 3.1:
 
 ```bash
 git push -u origin "$(git rev-parse --abbrev-ref HEAD)"
 gh pr create --base "$BASE_BRANCH" --title "{title}" --body-file "$TMP_BODY"
 ```
 
-5. Clean up the temp file.
+4. Clean up the temp file.
 
 Do not assume `gh` is installed; if missing, instruct manual PR creation using the file contents and note the resolved base branch.
 

@@ -842,7 +842,8 @@ JOURNAL_CHECK_EXIT=0
 JOURNAL_CHECK_JSON=$(oat project journal check --project "$PROJECT_PATH" --at completion --json) || JOURNAL_CHECK_EXIT=$?
 ```
 
-Continue only when `status` is `ok`. On `refused` (or a command error), stop
+Show every warning, including when `status` is `ok`. Continue only when
+`status` is `ok`. On `refused` (or a command error), stop
 completion: report each reason's `code`, `path:line` and `owner`, and route the
 correction to that owner. The prose refresh above may remain; nothing else
 happens: no `resume: roll-up`, no deferred promotion append, no roll-up, no
@@ -1382,16 +1383,21 @@ carries the same Steps 0.5 through 4 contract:
 1. **Archive residual review artifacts** — already handled in Step 4.
 2. **Validate required artifacts** — read available project artifacts (`plan.md`, `implementation.md`, `spec.md`, `design.md`, `discovery.md`) based on workflow mode from `state.md`.
 3. **Check final review status** — already checked in Step 3.1. Use the result, don't re-check.
-4. **Collect project summary** — if `summary.md` exists (from Step 3.5), use it as the primary source for the PR description's Summary section (per `oat-project-pr-final` Step 3.0). Read remaining artifacts and collect git context. Resolve `BASE_BRANCH` here with the same chain the final PR skill uses (this skill takes no base argument); Step 11 reuses it:
+4. **Collect project summary** — if `summary.md` exists (from Step 3.5), use it as the primary source for the PR description's Summary section (per `oat-project-pr-final` Step 3.0). Read remaining artifacts and collect git context. Resolve `BASE_BRANCH` here with the same chain the final PR skill uses (honor an explicit `base=<branch>` argument when given); Step 11 reuses it:
 
 ```bash
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
-# Resolution chain: OAT config > git remote > fallback
-BASE_BRANCH="${BASE_BRANCH:-$(oat config get git.defaultBranch 2>/dev/null || true)}"
-if [ -z "$BASE_BRANCH" ]; then
-  BASE_BRANCH=$(git rev-parse --abbrev-ref origin/HEAD 2>/dev/null | sed 's|origin/||' || true)
+# Resolution chain: explicit arg > configured OAT value > origin/HEAD > main
+DEFAULT_BRANCH=$(oat config get git.defaultBranch --json 2>/dev/null | node -pe '
+  const { status, source, value } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+  status === "ok" && source !== "default" ? value : ""
+' 2>/dev/null) || DEFAULT_BRANCH=""
+if [ -z "$DEFAULT_BRANCH" ] && REMOTE_HEAD=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null); then
+  DEFAULT_BRANCH="${REMOTE_HEAD#origin/}"
 fi
-BASE_BRANCH="${BASE_BRANCH:-main}"
+DEFAULT_BRANCH="${DEFAULT_BRANCH:-main}"
+BASE_BRANCH="{base_arg if provided}"
+BASE_BRANCH="${BASE_BRANCH:-$DEFAULT_BRANCH}"
 MERGE_BASE=$(git merge-base "origin/$BASE_BRANCH" HEAD 2>/dev/null || git merge-base "$BASE_BRANCH" HEAD 2>/dev/null || echo "")
 
 if [[ -n "$MERGE_BASE" ]]; then

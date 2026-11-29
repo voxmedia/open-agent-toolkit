@@ -23,6 +23,7 @@ import {
   PACK_MANIFEST,
 } from '@commands/tools/shared/pack-manifest';
 import { CURSOR_MODEL_PIN_MAPPINGS } from '@providers/cursor/codec/catalog';
+import { initMainRepo, git, runOat } from '@test-support/run-oat';
 import { expectDispatchStampFieldContract } from '@test-support/skills/dispatch-stamp-contract';
 import {
   readDeclaredVersion,
@@ -11824,6 +11825,93 @@ describe('skill version resolution across both validators', () => {
       },
     };
   }
+
+  it('stops final PR creation when only the lower stack layer bumped a skill', async () => {
+    const root = await createRoot();
+    await initMainRepo(root);
+    const name = 'oat-stack-test';
+    for (const [branch, version] of [
+      ['main', '1.0.0'],
+      ['stack/lower', '1.0.1'],
+      ['stack/upper', '1.0.1'],
+    ] as const) {
+      if (branch !== 'main') git(root, ['switch', '-c', branch]);
+      await createSkillFile(
+        root,
+        name,
+        skillContent(
+          name,
+          ['metadata:', `  version: ${version}`],
+          `Instructions for ${branch}.`,
+        ),
+      );
+      git(root, ['add', '.agents/skills']);
+      git(root, ['commit', '-qm', `Update ${branch}`]);
+    }
+    for (const branch of ['main', 'stack/lower']) {
+      git(root, ['update-ref', `refs/remotes/origin/${branch}`, branch]);
+    }
+    const main = await runOat(root, [
+      'internal',
+      'validate-skill-version-bumps',
+      '--base-ref',
+      'origin/main',
+    ]);
+    expect(main.stdout).toContain('validated 1 changed canonical skill');
+    expect(main.exitCode, main.stderr).toBe(0);
+
+    const skill = await readFile(
+      new URL(
+        '../../../../.agents/skills/oat-project-pr-final/SKILL.md',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    const cli = fileURLToPath(new URL('../../dist/index.js', import.meta.url));
+    const blocks = [...skill.matchAll(/^```bash\n([\s\S]*?)^```/gm)].map(
+      (match) => match[1]!,
+    );
+    const base = blocks.find((block) => block.includes('# Resolution chain:'))!;
+    const check = blocks.find((block) =>
+      block.includes('oat internal validate-skill-version-bumps'),
+    )!;
+    const create = blocks
+      .find((block) => block.includes('gh pr create --base "$BASE_BRANCH"'))!
+      .split('\n')
+      .find((line) => line.startsWith('gh pr create'))!;
+    const script = `oat() { node "$OAT_TEST_CLI" "$@"; }
+gh() { printf 'Reached create: %s\\n' "$*"; }
+${base.replace('{base_arg if provided}', 'stack/lower')}
+${check}
+${create}`;
+    const createPr = () =>
+      execFileAsync('bash', ['-c', script], {
+        cwd: root,
+        env: { ...process.env, OAT_TEST_CLI: cli },
+      });
+    await expect(createPr()).rejects.toMatchObject({
+      code: 1,
+      stdout: '',
+      stderr: expect.stringContaining(
+        'must bump its version relative to refs/remotes/origin/stack/lower (still 1.0.1)',
+      ),
+    });
+
+    await createSkillFile(
+      root,
+      name,
+      skillContent(
+        name,
+        ['metadata:', '  version: 1.0.2'],
+        'Instructions for stack/upper.',
+      ),
+    );
+    git(root, ['add', '.agents/skills']);
+    git(root, ['commit', '--amend', '--no-edit', '--quiet']);
+    expect((await createPr()).stdout).toContain(
+      'Reached create: pr create --base stack/lower',
+    );
+  });
 
   it('requires every shared-doc symlink vendor to bump through real Git diffs', async () => {
     const root = await createRoot();
