@@ -7,7 +7,7 @@ Four small changes the owner asked for on 2026-11-29 after reading the pull requ
 - **Outcome 1, router (dr11):** when nobody can answer, `oat-project-new` picks the workflow that fits the request, using its own recommendation heuristic, says which one and why, and hands off. It no longer always takes quick.
 - **Outcome 2, `oat tools update --pack`:** a copy that is already installed is reported as updated or current, never as "Would install" or "Installed".
 - **Outcome 3, `oat-project-complete`:** the skill does not mention an argument it does not declare.
-- **Outcome 4, links:** `.agents/docs/agent-instruction.md`, `rules-files.md` and `subagents-guide.md` carry no dead `developers.openai.com/codex/*` link, and no tracked document outside the project records points at a `backlog/items/` path for an item that now lives in `backlog/archived/`.
+- **Outcome 4, links:** `.agents/docs/agent-instruction.md`, `rules-files.md` and `subagents-guide.md` carry no dead `developers.openai.com/codex/*` link, and no relative Markdown link in a tracked document outside the project records points at a `backlog/items/` file that now lives in `backlog/archived/` (narrowed in review round 1 from every mention to clickable links).
 - **Hard constraints:** an attended run of the router is unchanged: it still presents all nine options and asks. The router's unattended handoff still authorizes entry only. Goal stays unavailable to autonomous runs.
 - **Minimum proof:** the router's contract test pins the new unattended rule and fails on the old sentence; a test drives the pack update path with an installed copy and checks the wording; a fetch loop records the exit code for each replaced link.
 
@@ -31,3 +31,14 @@ Skill bumps: only skills this release has not already bumped. `pnpm run check:sk
 ## Complexity pass
 
 Done by the orchestrator, 2026-11-29. Compliant: each change has a named source (an owner decision or a reproduced defect), none adds a mechanism, and the router change removes a special case by reusing the heuristic the skill already carries. The one risk is the router rule growing a table of which options an unattended run may take; the design forbids that and leans on the entry skills' own rules.
+
+## Review round 1
+
+Independent review by Claude Opus 5.5 (approve with fixes) and advisory review by GPT 6.2 Astra, both on `91b12fae4`. The pack update fix and the router wording were found correct. Fix round d02 takes these:
+
+- **Import and provider plan mode when nobody can answer.** Astra: the router can select import on a request that only mentions a plan, and the import skill can switch or scaffold a project before it finds no plan file. Opus: provider plan mode is not an entry skill and needs a person to leave it. The router excludes provider plan mode as it excludes goal, and selects import only when the request names a plan the run can read. This is one sentence, not a table of allowed options.
+- **Docs still say completion accepts `base=`.** `closeout-skills.md` and `configuration.md` are corrected.
+- **Outcome 4.** The first dispatch stopped at 68 references. The outcome is narrowed to relative Markdown links, which are broken on GitHub; plain-text mentions of an item's old path stay as written. The links are corrected mechanically.
+- **Dead test line.** A completion test still substitutes the removed placeholder.
+
+Not taken: a stop for plan approval when an unattended request declines tracking and the router ends with no project workflow. The request itself declined tracking, so nothing is added.
