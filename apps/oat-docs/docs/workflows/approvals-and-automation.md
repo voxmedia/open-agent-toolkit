@@ -34,13 +34,15 @@ review; with `workflow.postImplementSequence` set to `pr` or `docs-pr`, the pull
 request opens before that approval.
 
 **Quick and spec-driven projects record plan approval at implementation start.**
-Planning records the artifact review outcome, including a skip if the review
-was disabled, and resolves any configured exit gate before marking the plan
-ready. On first execution, `/oat-project-implement` shows the plan summary and
-asks you to approve or revise. Approve records the date and actor in `plan.md`,
+Planning runs artifact review when enabled and resolves any configured exit
+gate before marking the plan ready. Without a recorded approval,
+`/oat-project-implement` shows the plan summary and asks you to approve or
+revise. Approve records the date and actor in `plan.md`,
 plus the plan commit when the file is tracked. Revise returns the plan to
 planning. This applies when you enter through `/oat-project-next` or resume a
-ready quick project with `/oat-project-quick-start`. Imported plans proceed
+ready quick project with `/oat-project-quick-start`. A quick or spec-driven
+project already mid-implementation with no approval line is asked once on
+resume. Imported plans proceed
 from review to implementation without this approval step.
 
 The diagram follows an interactive quick, spec-driven, or imported project,
@@ -106,8 +108,12 @@ What does and does not give a person a say on the plan:
   recorded as that milestone's `plan` gate carrier in `state.md`. The goal ends
   only when you declare it met, and the declaration records an audit of every
   outcome. Autonomous runs never start or continue a goal project.
-- **Quick and spec-driven:** the approval is recorded at first execution,
-  after planning has resolved its review and gate. A dry run reports a missing
+- **Spec-driven planning:** `/oat-project-plan` asks "Does this breakdown make
+  sense? Any tasks missing?" in chat and revises the plan until you confirm.
+  Artifact review can still change the plan before implementation asks for
+  recorded approval.
+- **Quick and spec-driven approval:** implementation requests approval after
+  planning has resolved its review and gate. A dry run reports a missing
   approval without writing it. With `OAT_AUTONOMOUS=1`, the record names the
   autonomous run as the actor. Other unattended runs stop until approval is
   recorded.

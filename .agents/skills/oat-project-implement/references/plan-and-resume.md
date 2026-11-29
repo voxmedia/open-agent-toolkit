@@ -2,9 +2,8 @@
 
 This reference preserves the route-specific implementation contract. Load it only when the entry skill routes execution here.
 
-Outside a dry run, Step 0 of the entry skill has already pulled and materialized any discoverable
-synced project before this route validates or reads its artifacts. A dry run
-previews the materialized checkout as it stands.
+Step 0 of the entry skill has already pulled and materialized any discoverable
+synced project before this route validates or reads its artifacts.
 
 ### Freestyle Projects
 
@@ -72,30 +71,22 @@ cat "$PROJECT_PATH/plan.md" | head -10 | grep "oat_status:"
 #### Recorded plan approval
 
 Run this block after the readiness check and before continuing to Step 1.5.
+A quick or spec-driven project already mid-implementation with no approval
+line is asked once on resume.
 Use `WORKFLOW_MODE` resolved by Step 0 against the materialized project.
 For `--dry-run`, pass `DRY_RUN=1`. Start without `PLAN_DECISION`; set it to
 `approve` only when rerunning the block after the user explicitly approves.
 
 ```bash
 (
-  case "${WORKFLOW_MODE:?resolve the workflow mode first}" in
+  case "${WORKFLOW_MODE:-}" in
     quick|spec-driven) ;;
-    *) exit 0 ;;
+    import|lite|brief|goal) exit 0 ;;
+    *)
+      echo "Could not resolve the workflow mode." >&2
+      exit 1
+      ;;
   esac
-
-  # Step 1.5 uses actual run or phase evidence, not a scaffold's status.
-  JOURNAL="$PROJECT_PATH/implementation.md"
-  if [ -f "$JOURNAL" ] && awk '
-    /^## / { runs = ($0 == "## Orchestration Runs"); phase = /^## Phase / }
-    runs && /^(- )?run\/v1 / && / · launch=accepted · / { started = 1 }
-    /^### Run [0-9]+([: .]|$)/ { started = 1 }
-    phase && (/^\*\*Executor:\*\* (root|phase-implementer:|inline:)/ ||
-              /^\*\*Started:\*\* [0-9]{4}-[0-9]{2}-[0-9]{2}/ ||
-              /^\*\*Status:\*\* completed[[:space:]]*$/) { started = 1 }
-    END { exit !started }
-  ' "$JOURNAL"; then
-    exit 0
-  fi
 
   APPROVAL_PATTERN='^- \*\*Plan approved:\*\* [0-9]{4}-[0-9]{2}-[0-9]{2} by (user|autonomous run \(IMPLEMENT-22\))'
   TRACKED=0
@@ -177,9 +168,7 @@ For `--dry-run`, pass `DRY_RUN=1`. Start without `PLAN_DECISION`; set it to
 
 ### Step 1.5: Resumption Detection
 
-An accepted run under `## Orchestration Runs`, a legacy run entry, or a
-recorded phase start or completion means implementation has already started.
-The scaffold's placeholder dates and initial in-progress status alone do not.
+If `{PROJECT_PATH}/implementation.md` already contains run lines under `## Orchestration Runs`, we may be resuming an interrupted run.
 
 1. Read `implementation.md`: the run lines under `## Orchestration Runs` (one `run/v1` line per request ID) and each phase section's `**Status:**`. A journal written before run lines existed carries `### Run N` entries instead; read the most recent one.
 2. A run line with `terminal=no` is a live or interrupted launch: reconcile its handle (below) before any new launch.
@@ -227,7 +216,7 @@ handle and never redispatched; a record with neither stays open for its phase's
 next executor. Records never change phase totals, so this reconciliation never
 writes a phase's `**Status:** completed`.
 
-**On first-ever invocation** (no recorded run or phase work), skip resumption detection and proceed to Step 2.
+**On first-ever invocation** (no prior run entries), skip resumption detection and proceed to Step 2.
 
 ### Step 2: Read Plan Document
 

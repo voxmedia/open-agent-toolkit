@@ -64,13 +64,15 @@ plan to run: the skill stops before reading it and dispatches nothing.
 
 The first invocation resolves the project, checks which subagents are
 available, reads the plan and prints the proposed schedule and the worktrees it
-would create. It does not dispatch phases, merge, commit or write project
-artifacts, although it may still set the active project pointer or pull a
-synced project. It is not proof that implementation or its tests have passed.
+would create. For a quick or spec-driven plan without recorded approval, the
+preview reports that the plan awaits approval and leaves the plan as it is.
+Project arrival may still set the active project pointer or pull a synced
+project. The preview ends before phase dispatch, merges, or implementation
+bookkeeping.
 The second begins execution. These are agent skill invocations, not `oat`
 terminal subcommands; use the invocation syntax your host supports.
 
-The skill is model-invokable when you ask to implement an approved plan, or
+The skill is model-invokable when you ask to implement a plan, or
 when you accept an offered implementation step. A ready `plan.md` is not that
 ask. The agent does not start implementation on its own just because the plan
 is ready.
@@ -79,8 +81,9 @@ The number of fix attempts after a failed review comes from
 `oat_orchestration_retry_limit` in the project's `state.md` (default 2, range
 0–5).
 
-**Prerequisites:** Select an existing project with an approved, complete
-`plan.md` whose readiness points to `oat-project-implement`. The lifecycle
+**Prerequisites:** Select an existing project with a complete `plan.md` whose
+readiness points to `oat-project-implement`. Quick and spec-driven projects
+record approval at implementation start when it is missing. The lifecycle
 artifacts needed by its workflow mode must be available. Finish a quick plan
 that is not implementation-ready through quick-start planning; having task
 headings alone does not make it ready. The dispatch skills it relies on

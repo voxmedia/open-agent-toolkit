@@ -1,6 +1,6 @@
 ---
 name: oat-project-implement
-description: Use when the user explicitly asks to implement an OAT plan — e.g. "implement the plan", "start implementation", or accepts a previously offered implementation step. Do NOT auto-invoke just because plan.md is ready. Records first-run plan approval for quick and spec-driven projects. Dispatches one phase implementer per phase, owns independent phase review and bounded fix routing, and supports plan-declared worktree-isolated parallel phases.
+description: Use when the user explicitly asks to implement an OAT plan — e.g. "implement the plan", "start implementation", or accepts a previously offered implementation step. Do NOT auto-invoke just because plan.md is ready. Records plan approval before phase work for quick and spec-driven projects. Dispatches one phase implementer per phase, owns independent phase review and bounded fix routing, and supports plan-declared worktree-isolated parallel phases.
 oat_gateable: true
 argument-hint: '[--dry-run]'
 disable-model-invocation: false
@@ -186,8 +186,8 @@ if [ -n "$PROJECT_PATH" ]; then
   PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat: cannot resolve project scope for $PROJECT_PATH; refusing project arrival" >&2; exit 1; }
   PROJECT_SLUG=$(basename "$PROJECT_PATH")
   if [ -f "$PROJECT_PATH/state.md" ]; then
-    WORKFLOW_MODE=$(oat project status --project-path "$PROJECT_PATH" --field project.workflowMode 2>/dev/null || echo null)
-  elif [ "$PROJECT_SCOPE" = "synced" ] && [ "${DRY_RUN:-0}" != 1 ]; then
+    WORKFLOW_MODE=$(oat project status --project-path "$PROJECT_PATH" --field project.workflowMode 2>/dev/null) || { echo "Could not resolve the workflow mode." >&2; exit 1; }
+  elif [ "$PROJECT_SCOPE" = "synced" ]; then
     # Exit 2 means origin has no such ref: arrival continues as before. Any
     # other failure, or a ref whose mode cannot be read, stops before the pull.
     REF_LINE=$(git ls-remote --exit-code origin "refs/oat/projects/$PROJECT_SLUG" 2>/dev/null)
@@ -213,7 +213,7 @@ if [ -n "$PROJECT_PATH" ]; then
     echo "oat: $PROJECT_SLUG is a freestyle project; stopping before arrival" >&2
     exit 0
   fi
-  if [ "$PROJECT_SCOPE" = "synced" ] && [ "${DRY_RUN:-0}" != 1 ]; then
+  if [ "$PROJECT_SCOPE" = "synced" ]; then
     if [ -f "$PROJECT_PATH.json" ] || git ls-remote --exit-code origin "refs/oat/projects/$PROJECT_SLUG" >/dev/null 2>&1; then
       oat project pull "$PROJECT_PATH" || { echo "oat: project pull failed for $PROJECT_PATH; resolve the reported state before continuing" >&2; exit 1; }
     fi
@@ -237,7 +237,7 @@ the remote ref when the current branch does not yet have a record.
   oat config set activeProject "$PROJECT_PATH"
   ```
 
-**If `PROJECT_PATH` is valid:** derive `{project-name}` as the directory name and resolve `WORKFLOW_MODE` with `oat project status --project-path "$PROJECT_PATH" --field project.workflowMode` against the materialized checkout. Stop if mode resolution fails.
+**If `PROJECT_PATH` is valid:** derive `{project-name}` as the directory name and resolve `WORKFLOW_MODE` with `oat project status --project-path "$PROJECT_PATH" --field project.workflowMode` against the materialized checkout. If the command fails or returns an empty or unrecognized mode, stop and report "Could not resolve the workflow mode."
 
 ### Route Loading Contract
 
@@ -268,7 +268,7 @@ Rules:
 
 ### Execution Order
 
-1. Resolve the active project. For `--dry-run`, set `DRY_RUN=1` before Step 0 and stop if the checkout is unavailable.
+1. Resolve the active project. For `--dry-run`, set `DRY_RUN=1` before Step 0.
 2. For quick and spec-driven only, run Step 1 of `references/plan-and-resume.md` before dispatch preflight.
 3. Load `references/dispatch-and-dry-run.md`. A dry run reports and stops. Otherwise continue in `references/plan-and-resume.md` from Step 1.5 if Step 1 already ran, or from Step 1 for other modes.
 4. Load `references/phase-execution.md` once per ready phase/group, returning to

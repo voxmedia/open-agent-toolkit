@@ -267,7 +267,7 @@ enabling an extra phase gate review, and keeping or disabling configured gates
 for this project.
 
 **Next step:** Follow the reported handoff to `oat-project-implement` once the
-quick plan is ready. On first execution, approve the plan or choose **Revise**
+quick plan is ready. If approval is missing, approve the plan or choose **Revise**
 to return to quick-start. If interrupted before readiness, run quick-start
 again to continue in place. Do not use `oat-project-plan` to finish a quick plan.
 

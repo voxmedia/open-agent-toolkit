@@ -163,13 +163,15 @@ capabilities, and permission for the Git operations listed below. The default
 concurrency ceiling is three worktrees at a time, and the operator can change
 it.
 
-**What it does without asking:** running this skill authorizes all of the
-following. It creates the `wave-N-execution` branch from `main`, installs
+**Execution:** Running this skill starts wave setup. It creates the
+`wave-N-execution` branch from `main`, installs
 dependencies, and runs the repository's build and type checks. It scaffolds
-the wrapper project and commits it. It dispatches a read-only recon subagent,
-creates one worktree per parallel lane on a `wave-N/pNN` branch, and, through
-`oat-project-implement`, dispatches implementer and reviewer subagents in
-those worktrees. It merges passing lane branches into `wave-N-execution` with
+the wrapper project and commits it. It dispatches a read-only recon subagent
+and creates one worktree per parallel lane on a `wave-N/pNN` branch. At
+implementation start, the wrapper plan stops for approval unless the run uses
+`OAT_AUTONOMOUS=1`, which records autonomous approval. After approval,
+`oat-project-implement` dispatches implementer and reviewer subagents in those
+worktrees. It merges passing lane branches into `wave-N-execution` with
 `git merge --no-ff`, then deletes the merged worktrees and their branches. At
 closeout it archives the wave's backlog items with `oat backlog archive` and
 runs the configured closeout sequence (which can open the PR). It then stops

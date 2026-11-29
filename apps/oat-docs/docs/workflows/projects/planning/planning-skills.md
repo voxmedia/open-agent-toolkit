@@ -317,8 +317,8 @@ breakdown; declaring parallel phase groups; adopting a dispatch ladder into
 config; choosing the dispatch policy; enabling an extra phase gate review; and
 keeping or disabling configured gates for this project.
 
-**Next step:** Run `oat-project-implement` after the plan is ready. On first
-execution it asks you to approve or revise the plan. It records approval in
+**Next step:** Run `oat-project-implement` after the plan is ready. If approval
+is missing, it asks you to approve or revise the plan. It records approval in
 `plan.md` before phase work begins. Choose **Revise** to return the draft to
 planning. If task decomposition exposes a missing design decision, resolve it in design instead
 of making that decision inside the plan.

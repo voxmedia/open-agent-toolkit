@@ -549,7 +549,7 @@ describe('review skill contracts', () => {
       'A valid persisted `oat_project_explainer` decision prevents another prompt.',
     );
     expect(content).toContain(
-      'Generate only after the plan artifact review disposition, the configured plan gate, and the plan commit have been recorded.',
+      'Generate only after plan artifact review, the configured plan gate, and the plan commit have completed successfully.',
     );
     expect(content).toMatch(
       /invoke\s+`oat-explainer-kit` § Generate with recipe `project-explainer`/,
