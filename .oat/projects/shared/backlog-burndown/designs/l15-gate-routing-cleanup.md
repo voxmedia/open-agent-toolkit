@@ -41,3 +41,16 @@ Lane head `505671457`. Opus and GPT 6.2 Astra both said fix first; neither found
 3. Step 7 records an acceptance with a reason but no source, while the rule needs a cited decision. The value gains the source.
 
 **Complexity pass on item 1.** One short passage in an existing step; no new mode, flag, argument or CLI change. Compliant.
+
+## Review round 2 (confirmation)
+
+Lane head `2a7a99e35`, merged as `740f7cd60`. Opus walked the three resume cases with the review already archived (sourced acceptance becomes a fix task; no decision waits; deferral or rejection is bookkeeping only), neutralized three pins and saw each fail for its own reason, and said merge. No code parses the acceptance value, and nothing under `packages/cli/src/commands/gate/` changed.
+
+**Fixed by the orchestrator at merge:** the Step 1 passage now says to set `REVIEW_FILENAME` and `SOURCE_REVIEW_FILENAME` from the archived file instead of running the archive block, which would otherwise invent a new timestamped name. The pin carries the sentence.
+
+**Recorded, not built:**
+
+- The rule's copies in `complexity-review-fallback.md` (beyond one sentence) and the docs page `reviews/index.md` have no pins.
+- The passage does not say which status the existing Reviews row takes. The monotonic rule already gives a safe answer in both cases.
+
+BL-261108-simplify-m03-gate-convergence stays open, narrowed to its three unmet criteria.

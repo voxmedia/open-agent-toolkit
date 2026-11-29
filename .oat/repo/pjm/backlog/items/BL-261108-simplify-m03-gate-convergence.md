@@ -23,7 +23,20 @@ The PR #407 (review-gate-integrity m03) self-review found machinery that no obse
 
 Planned in the freestyle project backlog-burndown, lane S4, with BL-260927-detect-unfilled-placeholders, BL-260927-give-gate-receipts-portable, BL-261002-gitignore-project-review, BL-261011-validate-skill-bumps-against, BL-260726-validate-cursor-pin-effort, BL-260908-remove-the-top-level-skill, BL-260909-re-source-the-surviving-codex, and BL-261102-let-pr-skills-fall-back.
 
+**Delivery status (2026-11-29):** Landed in backlog-burndown lane l15: the
+example shell block and its tests are gone, the routing rule is pinned as
+prose, and a later operator decision is appended to the receipt and read
+first on resume, with `bookkeeping-findings.md`, review-receive and the
+complexity fallback stating the same rule. Remaining: the list below. The
+plan-gate linking change is held by decision dr07 in that project.
+
 ## Acceptance Criteria
+
+- Plan-gate sequence linking no longer infers amendments from approval dates and carriers: either the gate records its subject at dispatch and links only matching runs, or plan-gate linking is removed; the milestone exit-gate and scope sequences keep their current results on the m02 fixtures.
+- The finding-routing paragraph appears once, in `.agents/docs/bookkeeping-findings.md`; the planning skills and autonomy-contract rows point to it, and their contract pins check the pointer.
+- Each convergence failure is tested at one layer, and the stuck and reworded fixtures are derived in-test from the captured m02 run.
+
+Original acceptance criteria, kept for reference (only the list above is tracked):
 
 - Plan-gate sequence linking no longer infers amendments from approval dates and carriers: either the gate records its subject at dispatch and links only matching runs, or plan-gate linking is removed; the milestone exit-gate and scope sequences keep their current results on the m02 fixtures.
 - The finding-routing paragraph appears once, in `.agents/docs/bookkeeping-findings.md`; the planning skills and autonomy-contract rows point to it, and their contract pins check the pointer.
