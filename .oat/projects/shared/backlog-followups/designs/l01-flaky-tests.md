@@ -24,3 +24,7 @@ Reconnaissance (GPT 6.2 Sol, 2026-11-29) screened 44 CI runs from the last 72 ho
 ## Complexity pass
 
 Done by the orchestrator, 2026-11-29. Compliant. Outcome 1 is a reproduced defect (the reconnaissance forced the ordering and observed `nlink=0` and the blocked result) fixed by one condition. Outcome 2 is the smallest change that removes the observed failure. Nothing here adds a mechanism.
+
+## Design review
+
+GPT 6.2 Astra, 2026-11-29: proceed. It reproduced the refusal on macOS: after the owner removes the last name, `fstat` on the contender's open descriptor reports a regular file with `nlink === 0`; a rename keeps the count and a surviving hard link keeps it positive, so the existing refusal for more than one link is untouched. The retry neither removes nor writes through the old descriptor, and acquisition still needs a fresh exclusive create. Taken into the brief: the proof wraps `node:fs/promises.open` in the test for the contender's read-only inspection, awaits the real open, releases the owner's lock, then returns the real handle, so production's own `stat()` sees the unlinked file. No production hook.

@@ -34,3 +34,13 @@ The owner asked for this on 2026-11-29. Since 0.3.62, `oat-project-pr-final` run
 ## Complexity pass
 
 Done by the orchestrator, 2026-11-29. Compliant. The change removes a special case: it makes the third consumer of the check follow the rule the other two already follow, using the status the CLI already returns. The only bulk is the version bumps the bump rule requires for a shared document.
+
+## Design review
+
+GPT 6.2 Astra, 2026-11-29: proceed with changes. All taken:
+
+- **Decide on the exit code, not on the text `status: ok`.** Step 3 asks for the human-readable output, so the rule is: exit 0 means show any warnings and continue; a nonzero exit means report at `PRFINAL-07` and stop. This replaces the wording in Approach step 1.
+- **`closeout-skills.md:239`** says the skill "asks whether to proceed" without qualification. It is updated to say what an unattended run does.
+- **`PRFINAL-07`'s boundary classification** is qualified so the row stays true for the warning-only case.
+- **Version assertions.** The required skill bumps break exact version assertions in `packages/cli/src/validation/skills.test.ts`; the lane updates each one it breaks and nothing else in that file.
+- Goal Step 1.5 keeps its existing reference to Step 3; one paragraph carries the rule for both routes.
