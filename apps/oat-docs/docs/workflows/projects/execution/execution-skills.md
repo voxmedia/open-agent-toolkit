@@ -66,9 +66,9 @@ The first invocation resolves the project, checks which subagents are
 available, reads the plan and prints the proposed schedule and the worktrees it
 would create. For a quick or spec-driven plan without recorded approval, the
 preview reports that the plan awaits approval and leaves the plan as it is.
-Project arrival may still set the active project pointer or pull a synced
-project. The preview ends before phase dispatch, merges, or implementation
-bookkeeping.
+It does not dispatch phases, merge, commit or write project artifacts,
+although project arrival may still set the active project pointer or pull a
+synced project. It is not proof that implementation or its tests have passed.
 The second begins execution. These are agent skill invocations, not `oat`
 terminal subcommands; use the invocation syntax your host supports.
 
