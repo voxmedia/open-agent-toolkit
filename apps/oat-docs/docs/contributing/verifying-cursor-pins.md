@@ -325,7 +325,8 @@ For a bracket mapping, update the family and rung table in
 `mapping-validation.ts` when adding a newly verified family or rung. Keep the
 table independent of the selector strings in `catalog.ts`. During `oat sync`,
 an unknown bracket family or a rung outside that family's OAT catalog entries
-stops role generation. The error names the selector and explains the refusal.
+stops role generation. The error names the selector and explains the refusal; for an unsupported
+value it lists the family's valid values.
 Use native probes to verify how Cursor resolves a new mapping.
 
 For an exact-ID mapping, use the `explicit-model-id` syntax family and a

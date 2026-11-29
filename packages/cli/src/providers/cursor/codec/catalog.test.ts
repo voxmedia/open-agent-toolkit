@@ -84,7 +84,7 @@ describe('cursor model pin catalogue', () => {
     ['claude-opus-9[effort=high]', 'unknown model family "claude-opus-9"'],
     [
       'claude-sonnet-5[effort=medium]',
-      'unsupported effort for model family "claude-sonnet-5"',
+      'unsupported effort for model family "claude-sonnet-5" (valid: high)',
     ],
     [
       'composer-2.5[fast=true,effort=ultra]',
@@ -96,7 +96,7 @@ describe('cursor model pin catalogue', () => {
     ],
     [
       'grok-4.5[effort=high,fast=ture]',
-      'unsupported fast for model family "grok-4.5"',
+      'unsupported fast for model family "grok-4.5" (valid: true, false)',
     ],
     ['grok-4.5[effort=high,]', 'empty bracket parameter'],
   ])(

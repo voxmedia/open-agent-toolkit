@@ -142,7 +142,8 @@ outcome as `shape.md` says."
 **Decision on an already-received review.** For an explicit follow-up on an
 operator-routed finding from a review that was already received, skip review
 discovery. Find the receipt in `implementation.md` by its `**Review artifact:**`
-line and use the existing finding ID. Set `REVIEW_FILENAME` and
+line (`**Review artifact (local-only):**` in a receipt an earlier release wrote)
+and use the existing finding ID. Set `REVIEW_FILENAME` and
 `SOURCE_REVIEW_FILENAME` to that archived file's basename instead of running
 this step's archive block. Append any new disposition as Steps 2.6
 and 7 describe. If the finding still has no recorded decision, leave it waiting.

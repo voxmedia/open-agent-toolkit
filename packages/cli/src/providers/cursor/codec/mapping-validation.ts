@@ -106,7 +106,7 @@ export function assertApprovedCursorModelPinMapping(
     }
     if (separator < 0 || !values.includes(parameter.slice(separator + 1))) {
       throw new CliError(
-        `${errorPrefix} unsupported ${key} for model family "${family}".`,
+        `${errorPrefix} unsupported ${key} for model family "${family}" (valid: ${values.join(', ')}).`,
       );
     }
     seen.add(key);

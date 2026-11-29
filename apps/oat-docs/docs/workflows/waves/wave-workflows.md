@@ -164,7 +164,7 @@ concurrency ceiling is three worktrees at a time, and the operator can change
 it.
 
 **What it does without asking:** running this skill authorizes all of the
-following, with one stop. It creates the `wave-N-execution` branch from `main`,
+following, with two stops. It creates the `wave-N-execution` branch from `main`,
 installs dependencies, and runs the repository's build and type checks. It
 scaffolds the wrapper project and commits it, and dispatches a read-only recon
 subagent. At implementation start, the wrapper plan stops for approval unless

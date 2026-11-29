@@ -492,7 +492,7 @@ const CONFIG_CATALOG: ConfigCatalogEntry[] = [
     mutability: 'read/write',
     owningCommand: 'oat config set git.defaultBranch <value>',
     description:
-      'Default branch used by lifecycle PR flows when base branch auto-detection is unavailable.',
+      'Base branch for lifecycle PR flows when no explicit base is given. When unset, they use origin/HEAD, then main.',
   },
   {
     key: 'instructions.claude.shims',
