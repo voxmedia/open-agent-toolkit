@@ -2226,7 +2226,7 @@ describe('validateOatSkills', () => {
       },
       {
         skillName: 'oat-project-design',
-        version: '2.3.13',
+        version: '2.3.14',
         finalizedHeading:
           '### Step 6: User-Review Gate (commit-first ordering)',
         gateHeading: '### Step 7: Gate Execution',
@@ -2236,7 +2236,7 @@ describe('validateOatSkills', () => {
       },
       {
         skillName: 'oat-project-plan',
-        version: '1.4.24',
+        version: '1.4.25',
         finalizedHeading: '### Step 12.5: Run Plan Artifact Review Loop',
         gateHeading: '### Gate Execution',
         completionHeading: '### Step 13: Mark Plan Complete',
@@ -6623,7 +6623,7 @@ describe('validateOatSkills', () => {
   it('tracks the p04 planning skill contract versions', async () => {
     const expectedVersions = [
       ['oat-project-plan-writing', '1.2.45'],
-      ['oat-project-plan', '1.4.24'],
+      ['oat-project-plan', '1.4.25'],
       ['oat-project-quick-start', '2.3.30'],
       ['oat-project-import-plan', '1.4.26'],
       ['oat-project-lite', '1.1.18'],
@@ -7727,7 +7727,7 @@ describe('validateOatSkills', () => {
     expect(
       readDeclaredVersion(skillContent),
       'oat-project-design selective-mode contract version must stay explicit',
-    ).toBe('2.3.13');
+    ).toBe('2.3.14');
     expect(
       skillContent,
       'Step 4a heading must remain present for selective review-pass flow',
@@ -9566,6 +9566,170 @@ describe('freestyle mode skill contracts', () => {
     for (const [path, pattern] of checks) {
       expect(await readRepoFile(path), path).toMatch(pattern);
     }
+  });
+
+  it('accepts the discovery design handoff and the explicit spec handoff in standalone spec', async () => {
+    const discover = await readRepoFile(
+      '.agents/skills/oat-project-discover/SKILL.md',
+    );
+    const spec = await readRepoFile('.agents/skills/oat-project-spec/SKILL.md');
+    const discoveryTarget =
+      /oat project complete-discovery [^\n]+ --ready-for (\S+)/.exec(
+        discover,
+      )?.[1];
+    expect(discoveryTarget).toBe('oat-project-design');
+    const readiness = spec.slice(
+      spec.indexOf('### Step 1: Check Discovery Complete'),
+      spec.indexOf('### Step 2: Read Discovery Document'),
+    );
+    expect(readiness).toContain('- `oat_status: complete`');
+    expect(readiness).toContain(
+      `- \`oat_ready_for\`: either \`${discoveryTarget}\` or \`oat-project-spec\``,
+    );
+  });
+
+  it('advertises no project selector for active-project promotion', async () => {
+    const promote = await readRepoFile(
+      '.agents/skills/oat-project-promote-spec-driven/SKILL.md',
+    );
+    expect(getFrontmatterBlock(promote)).not.toMatch(/^argument-hint:/m);
+  });
+
+  it('normalizes the split conversation handoff to a document accepted by the CLI reader', async () => {
+    const split = await readRepoFile(
+      '.agents/skills/oat-project-split/SKILL.md',
+    );
+    const input = split.slice(
+      split.indexOf('### Step 1: Resolve Split Plan'),
+      split.indexOf('### Step 2: Run Split Orchestrator'),
+    );
+    const instructions = input
+      .slice(0, input.indexOf('```json'))
+      .replace(/\s+/g, ' ');
+    expect(instructions).toContain(
+      'normalize the confirmed in-conversation `SplitPayload`',
+    );
+    expect(instructions).toContain('active discovery project when no path was');
+    expect(instructions).toContain(
+      'Ask for the parent slug if it is still missing.',
+    );
+    expect(instructions).toContain(
+      'If the list is missing or unclear, ask the user to confirm the child projects.',
+    );
+    expect(instructions).toContain(
+      'Copy `origin` and `interactive` as top-level fields.',
+    );
+    expect(instructions).toContain(
+      'Set `plan.parentSlug` to the resolved parent slug.',
+    );
+    expect(instructions).toContain(
+      'Write the resolved child list to `plan.children` in dependency order',
+    );
+    expect(instructions).toContain(
+      'Save the resulting JSON to a file the user can access across turns and pass that path to Step 2.',
+    );
+
+    const run = split
+      .slice(
+        split.indexOf('### Step 2: Run Split Orchestrator'),
+        split.indexOf('### Step 3: Write Coordination Parent'),
+      )
+      .replace(/\s+/g, ' ');
+    expect(run).toContain('oat project split run --plan-file "{plan-file}"');
+    expect(run).toContain(
+      'use `--non-interactive` or honor `OAT_NON_INTERACTIVE=1`',
+    );
+    expect(run).toContain(
+      'a confirmed split with `origin: detected-mid-stream` or `origin: detected-convergence` must run from an interactive terminal.',
+    );
+    expect(run).toContain(
+      "If the agent's shell has no TTY, keep the saved plan at a path the user can access across turns.",
+    );
+    expect(run).toContain(
+      "Give the user the exact command with the file's absolute path",
+    );
+    expect(run).toContain('Continue after they report the result.');
+    expect(split).toContain('scaffolds each child as a quick project');
+
+    const example = /```json\n([\s\S]+?)\n```/.exec(input)?.[1];
+    if (!example) throw new Error('Split skill has no plan document example');
+    const root = await mkdtemp(join(tmpdir(), 'oat-split-example-'));
+    try {
+      const planFile = join(root, 'split-plan.json');
+      await writeFile(planFile, example);
+      const { stdout } = await execFileAsync(
+        process.execPath,
+        [
+          join(process.cwd(), 'dist', 'index.js'),
+          '--json',
+          'project',
+          'split',
+          'validate-plan',
+          '--plan-file',
+          planFile,
+        ],
+        { env: { ...process.env, OAT_PROJECTS_ROOT: root } },
+      );
+      expect(JSON.parse(stdout)).toEqual({ ok: true });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('takes project paths and the scaffold scope from the CLI', async () => {
+    const scaffold = await readRepoFile(
+      '.agents/skills/oat-project-new/SKILL.md',
+    );
+    expect(scaffold).toContain(
+      "Use the CLI's reported `Project path` and `Scope` in the summary.",
+    );
+    const confirmation = scaffold.slice(
+      scaffold.indexOf('### Step 3: Confirm + Next Step'),
+      scaffold.indexOf('## Success Criteria'),
+    );
+    expect(confirmation).toContain('Scope reported by the scaffold command');
+    expect(confirmation).not.toContain('projects.defaultScope');
+    expect(scaffold).not.toContain('.oat/projects/shared');
+
+    for (const skill of ['spec', 'design', 'plan', 'promote-spec-driven']) {
+      const content = await readRepoFile(
+        `.agents/skills/oat-project-${skill}/SKILL.md`,
+      );
+      const resolve = content.slice(
+        content.indexOf('### Step 0: Resolve Active Project'),
+        content.indexOf(
+          '### Step 1:',
+          content.indexOf('### Step 0: Resolve Active Project'),
+        ),
+      );
+      expect(resolve, skill).toContain('oat project list --json');
+      expect(resolve, skill).toContain(
+        "Use the selected entry's `path` as `PROJECT_PATH`",
+      );
+      expect(resolve, skill).not.toContain('.oat/projects/shared');
+    }
+  });
+
+  it('includes spec in the exact-path plan commit only when planning changed it', async () => {
+    const plan = await readRepoFile('.agents/skills/oat-project-plan/SKILL.md');
+    const requirementIndex = plan.slice(
+      plan.indexOf('### Step 10: Update Requirement Index'),
+      plan.indexOf('### Step 10.1:'),
+    );
+    expect(requirementIndex).toContain(
+      'whether you changed `spec.md` in this step as `SPEC_CHANGED=true`',
+    );
+    const commit = plan.slice(
+      plan.indexOf('### Step 15: Commit Plan'),
+      plan.indexOf('### Step 15.5:'),
+    );
+    expect(commit).toContain(
+      'PROJECT_OUTPUT_PATHS=("$PROJECT_PATH/plan.md" "$PROJECT_PATH/state.md")',
+    );
+    expect(commit).toMatch(
+      /if \[ "\$SPEC_CHANGED" = true \]; then\s+PROJECT_OUTPUT_PATHS\+=\("\$PROJECT_PATH\/spec\.md"\)\s+fi\s+OWNED_COMMIT_PATHS=\("\$\{PROJECT_OUTPUT_PATHS\[@\]\}"\)/,
+    );
+    expect(commit).toContain('-- "${OWNED_COMMIT_PATHS[@]}" || exit 1');
   });
 
   it('places each freestyle stop before the first step that writes or checks lifecycle artifacts', async () => {

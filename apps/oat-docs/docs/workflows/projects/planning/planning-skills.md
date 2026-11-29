@@ -98,8 +98,8 @@ design for the next phase.
 approaches, decisions, constraints, success criteria, and exclusions. Deferred
 ideas and open questions stay visible. The skill also evaluates whether the
 scope is one cohesive project or needs a confirmed split. If you confirm a
-split, `oat-project-split` still needs a saved split-plan JSON file. Discovery
-does not write one. See [oat-project-split](starting-projects.md#oat-project-split).
+split, `oat-project-split` turns the discovery handoff into the saved JSON
+document that the CLI needs. See [oat-project-split](starting-projects.md#oat-project-split).
 
 By default, discovery is a HiLL checkpoint: the skill stops and asks you to
 approve discovery before it continues. If you do not approve yet, discovery
@@ -123,8 +123,8 @@ continuing on a stale knowledge index, choosing an approach, the scope check
 (always shown in interactive runs), and the HiLL approval.
 
 **Next step:** Run `oat-project-design` for requirements confirmation and full
-design. If you want a standalone requirements review first, check
-[oat-project-spec's readiness requirement](#oat-project-spec) before invoking it.
+design. For a separate requirements review first, run
+[oat-project-spec](#oat-project-spec).
 
 ## oat-project-spec
 
@@ -142,28 +142,14 @@ Formalize the webhook delivery requirements and acceptance criteria before we de
 **Prerequisites:** Needs an active OAT project: yes. If none is active, the
 skill asks for a project name and sets it as the active project. The existing
 project's `discovery.md` must record `oat_status: complete` and
-`oat_ready_for: oat-project-spec`. Discovery content must include the chosen
-approach with rationale, constraints, measurable success criteria, and scope
-boundaries. Relevant repository knowledge provides additional context.
-
-Current behavior: standalone spec refuses any discovery completed the normal
-way. Discovery records `oat_ready_for: oat-project-design`, and spec requires
-`oat-project-spec`. There are two ways forward:
-
-1. **Recommended:** skip standalone spec and run `oat-project-design`, which
-   confirms requirements and writes `spec.md` for you.
-2. **If you need a separate requirements review:** re-mark discovery as ready
-   for spec, commit the change (with `oat project push` for a synced project),
-   and then invoke spec. This command sets `oat_ready_for` in `discovery.md`'s
-   frontmatter after validating the project:
-
-   ```bash
-   oat project complete-discovery <project-path> --ready-for oat-project-spec
-   ```
+set `oat_ready_for` to `oat-project-design` or `oat-project-spec`. Discovery
+content must include the chosen approach with rationale, constraints, measurable
+success criteria, and scope boundaries. Relevant repository knowledge provides
+additional context.
 
 **Example scenario:** Stakeholders need to agree on retention and delivery
-guarantees before you choose infrastructure. With discovery complete and
-re-marked as ready for spec, spec translates those outcomes into functional and
+guarantees before you choose infrastructure. Once discovery is complete, spec
+translates those outcomes into functional and
 non-functional requirements, priorities, and testable acceptance criteria.
 Choose it instead of design because the immediate decision is what the system
 must do, not how its components work.
@@ -312,8 +298,9 @@ and may launch a separate reviewer agent when the current model is unknown or
 below the reviewer tier. It applies unambiguous Critical and High fixes to
 `plan.md`. It runs any configured exit gate and passes an eligible result to
 `oat-project-review-receive`. It then marks the plan complete and commits
-`plan.md` and `state.md` (an `oat project push` to `origin` in synced scope). If
-you chose a project explainer, it generates one after the commit. It does not
+`plan.md`, `state.md`, and `spec.md` if planning changed the requirement index.
+In synced scope it publishes those artifacts with `oat project push` to
+`origin`. If you chose a project explainer, it generates one after the commit. It does not
 write `implementation.md`. It asks before: resuming, viewing, or overwriting an
 existing plan; generating a project explainer (once); accepting the phase
 breakdown; declaring parallel phase groups; adopting a dispatch ladder into
@@ -330,10 +317,8 @@ Use promotion when an existing quick or imported project needs more lifecycle
 rigor. Promotion works in place and preserves the plan and implementation
 history. It is not a project reset or a fresh discovery run.
 
-**Invocation:** Make the intended project active first (for example with
-`oat-project-open`), then invoke the skill without a project-selector flag. The
-skill's argument hint lists `--project`, but the skill currently ignores it and
-always acts on the active project.
+**Invocation:** Make the intended project active with `oat-project-open`,
+then invoke the skill to promote that project.
 
 ```text
 /oat-project-promote-spec-driven

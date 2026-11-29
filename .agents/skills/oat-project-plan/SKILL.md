@@ -6,7 +6,7 @@ disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash(git:*), Bash(oat project check-state:*), Bash(oat template:*), Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.4.24
+  version: 1.4.25
 ---
 
 # Planning Phase
@@ -99,21 +99,23 @@ OAT stores active project context in `.oat/config.local.json` (`activeProject`, 
 
 ```bash
 PROJECT_PATH=$(oat config get activeProject 2>/dev/null || true)
-PROJECTS_ROOT="${OAT_PROJECTS_ROOT:-$(oat config get projects.root 2>/dev/null || echo ".oat/projects/shared")}"
-PROJECTS_ROOT="${PROJECTS_ROOT%/}"
 ```
 
 **If `PROJECT_PATH` is missing/invalid:**
 
 - Ask the user for `{project-name}`
-- Set `PROJECT_PATH` to `${PROJECTS_ROOT}/{project-name}`
+- Run `oat project list --json` and find the named entry in `projects`. If
+  several scopes have that name, get the intended scope from the user.
+- Use the selected entry's `path` as `PROJECT_PATH`. If its synced checkout is
+  absent, run `oat project pull "$PROJECT_PATH"` first. Stop if no matching
+  project exists or its `state.md` is unavailable.
 - Write it for future phases:
   ```bash
   mkdir -p .oat
   oat config set activeProject "$PROJECT_PATH"
   ```
 
-**If `PROJECT_PATH` is valid:** derive `{project-name}` as the directory name (basename of the path).
+Once `PROJECT_PATH` is resolved, derive `{project-name}` as the directory name (basename of the path).
 
 ### Step 1: Determine Workflow Mode and Route
 
@@ -397,6 +399,9 @@ For each requirement (FR/NFR):
 - Example: "p01-t03, p02-t01, p02-t05"
 
 This creates traceability: Requirement → Tasks → Implementation
+
+Record whether you changed `spec.md` in this step as `SPEC_CHANGED=true` or
+`SPEC_CHANGED=false`. Carry that value through Step 15 and any commit retry.
 
 ### Step 10.1: Keep Reviews Table Rows
 
@@ -797,6 +802,9 @@ Total: {N} tasks
 Ready for implementation" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
   PROJECT_OUTPUT_PATHS=("$PROJECT_PATH/plan.md" "$PROJECT_PATH/state.md")
+  if [ "$SPEC_CHANGED" = true ]; then
+    PROJECT_OUTPUT_PATHS+=("$PROJECT_PATH/spec.md")
+  fi
   OWNED_COMMIT_PATHS=("${PROJECT_OUTPUT_PATHS[@]}")
   oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-plan:2" --message "docs: complete implementation plan for {project-name}
 
