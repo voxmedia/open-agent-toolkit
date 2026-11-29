@@ -23,15 +23,16 @@ The entry skill's sentence that makes the pre-review ledger commit unconditional
 **3. Resume a committed task.** This goes in the resume branch that has no instruction today: a run line that is not terminal for a phase, and no phase report (the existing reconciliation starts from "verify the original phase report").
 
 - The root finds the phase's task commits since the last bookkeeping commit by the commit convention the plan gives each task (and the operation trailer the exact-path commit helper writes).
-- If the original implementer's handle can be resumed, resume it. Otherwise dispatch a fresh implementer whose phase base is the parent of the first of those commits, not the current head, so the root's range check still covers the whole phase. The scope names the tasks that already have a commit.
+- If the original implementer's handle can be resumed, resume it. Otherwise dispatch a fresh implementer for the same target as a continuation. Its scope carries two heads: the original phase base (from the original Phase Scope when it is still available, else the parent of the first of those commits) and the current head. The implementer checks its clean checkout against the current head, where today it requires the checkout to equal the phase base; the root validates the full report range from the original base. The scope names the tasks that already have a commit.
 - For each of those tasks the implementer does not redo the work: it reruns the task's declared verification at the current head and reports the task in its normal Task Outcomes with the existing commit. A failed rerun goes to the existing post-commit defect recovery path.
 - The root writes rows as it does today, by filling the task's one existing block in `implementation.md`. A block that already holds that commit is left as it is, which keeps a second resume at one row.
+- Brief and goal: resume already closes an open execution record whose commit landed, from the commit alone. The record holds its proof command, so resume reruns it before closing the record. No row is added.
 
-Skill and role bumps: `oat-project-implement`, `oat-phase-implementer`, and `oat-wave-execute` only if it states the same cleanup-before-commit order. Docs: `workflows/projects/execution/implementation-execution.md`, `picking-up-projects.md`.
+Skill and role bumps: `oat-project-implement`, `oat-phase-implementer`, `oat-project-brief` (its contract states the record-closing rule), and `oat-wave-execute` only if it states the same cleanup-before-commit order. Docs: `workflows/projects/execution/implementation-execution.md`, `picking-up-projects.md`.
 
 ## Proof
 
-- **Walk-through, recorded in the lane report.** In a scratch repository with a two-task phase and the branch build: start the phase, make the first task's commit, and stop before any report. Follow the updated resume text literally through the end of the phase. Follow it a second time. After each pass record: the number of commits for the interrupted task (one), the number of completed blocks for it (one), that the block's commit equals the original, the output of the rerun verification, and `oat project journal check --at review --scope p01` exiting 0.
+- **Walk-through, recorded in the lane report.** In a scratch repository with a two-task phase and the branch build: start the phase, make the first task's commit, and stop before any report. Follow the updated resume text literally through the end of the phase, with no original handle to resume, so the fresh-implementer branch runs. Follow it a second time. After each pass record: the number of commits for the interrupted task (one), the number of completed blocks for it (one), that the block's commit equals the original, the output of the rerun verification, and `oat project journal check --at review --scope p01` exiting 0.
 - Contract tests pin the cadence sentence, the absence of the per-commit rule, the new order after fan-in, and the resume rule in both the skill and the role. Each new assertion is shown failing before the change.
 - The existing Step 7a and 7b pins stay green apart from the two updated sentences.
 
@@ -39,7 +40,6 @@ Skill and role bumps: `oat-project-implement`, `oat-phase-implementer`, and `oat
 
 - Squashing tracking commits, or surviving a lost worktree (out of scope in the item).
 - A file-backed copy of task outcomes inside the worker's worktree, or any ledger written by the CLI.
-- Rerunning proof when a brief or goal execution record is closed from its commit on resume. That path exists, is pinned, and no report names it; the item's evidence is the planned-task flow.
 - Scripting the interruption in the deterministic smoke provider: it replays its own script, not the skill.
 - Rewriting the checkpoint, exit-gate and closeout commit rules: they already agree with the cadence.
 
@@ -49,8 +49,13 @@ Partially compliant as filed, compliant as edited. The item asks that rows be "t
 
 ## Design review
 
-Reviewed by GPT 6.2 Astra on 2026-11-29: rework. Two points accepted in full and one in part; this is the reworked design.
+Reviewed by GPT 6.2 Astra on 2026-11-29: rework, then sound with changes on the second pass. Every point is now accepted.
 
-1. **Resume (accepted in part).** The first draft did not say which resume branch holds the rule, and a fresh dispatch takes the current head as its base, which would put the interrupted task's commit outside the range the root validates. Both are fixed above. Not accepted: applying the same rerun to brief and goal records. It widens a path the item does not name.
+1. **Resume (accepted in part).** The first draft did not say which resume branch holds the rule, and a fresh dispatch takes the current head as its base, which would put the interrupted task's commit outside the range the root validates. Both are fixed above. I first left brief and goal record closing unchanged as a widening; the second pass pointed out that the criterion's wording ("a task with a source commit but no recorded outcome has its verification rerun") covers an open execution record, and the change is one sentence, so it is in.
 2. **Fan-in order (accepted).** Step 10 also launches the external gates, so swapping the two steps whole would run the gates before cleanup. The order is now stated step by step, both transfers stay, and the entry skill's unconditional pre-review sentence is qualified.
 3. **Proof (accepted).** The walk-through must run normal resume twice and count commits and blocks; `journal check` needs `--at review --scope`. The hand-made duplicate control is dropped: that refusal already has a test and would not show that resume ran.
+
+Second pass, 2026-11-29, two changes:
+
+4. **Two heads on a continuation.** The implementer role requires its checkout to equal the phase base exactly. After the first task's commit it never will, so a continuation checks the current head and reports against the original base.
+5. **Walk-through.** The first resume runs with no resumable handle, so it exercises the fresh-implementer branch.
