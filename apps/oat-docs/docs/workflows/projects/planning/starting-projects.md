@@ -104,7 +104,8 @@ in a fresh repository.
      freestyle one. It rewrites that project's `plan.md` and switches it to
      import mode. With a freestyle project active, or named with `--project`,
      it stops before any write, because OAT has no promotion from freestyle.
-   - `oat-project-split` makes its first child the active project.
+   - `oat-project-split` activates the child named by `initialActiveChild` in
+     the split plan.
 
    To start fresh work, run `/oat-project-clear-active` (or switch with
    `/oat-project-open`) first.
@@ -649,11 +650,16 @@ file.
 /oat-project-split --plan-file ./split-plan.json
 ```
 
-The corresponding terminal command is:
+Run a confirmed discovery split from an interactive terminal at the repository
+root.
 
 ```bash
 oat project split run --plan-file ./split-plan.json
 ```
+
+If your agent's shell has no TTY, it saves the plan at a path you can access
+and gives you the exact command with that path. Run the command in your
+terminal, then tell the agent the result so it can continue.
 
 **Prerequisites:** An explicit multi-project declaration, a confirmed discovery
 recommendation, or the brainstorm split destination can supply the trigger. You
@@ -701,9 +707,8 @@ oat project split validate-plan --plan-file ./split-plan.json
 **Example scenario:** Discovery identifies a billing-service migration and an
 independent reporting redesign. You confirm that each needs its own project
 while keeping their integration context. The split skill records the parent,
-children, and ordering in a JSON file and passes it to the CLI. Split creates a
-coordination parent, seeds the quick projects in order, and activates the
-initial child.
+children, and ordering in a JSON file. The split command creates a coordination
+parent, seeds the quick projects in order, and activates the initial child.
 
 **Expected output:** The parent has `oat_kind: coordination`, ordered child
 links, `references/split-plan.json`, and complete decomposition status. It has
@@ -712,10 +717,10 @@ created as quick projects. They retain parent, sibling, and dependency links, bu
 their discovery remains in progress. Inherited context needs revalidation, and
 child plans remain template placeholders rather than implementation-ready plans.
 
-**What it does without asking:** It runs `oat project split run`, which creates
-the parent and every child in the active project's scope (`shared` when no
-project is active). In synced scope it pushes each project to `origin`; in
-shared and local scope it does not commit. It writes the parent's `state.md`,
+**What the split command does:** `oat project split run` creates the parent
+and every child in the active project's scope (`shared` when no project is
+active). In synced scope it pushes each project to `origin`. In shared and
+local scope it does not commit. It writes the parent's `state.md`,
 `discovery.md`, and `references/split-plan.json`, removes the parent's
 executable phase files, seeds each child, makes the initial child active, and
 refreshes `.oat/state.md`. It asks for any missing parent or child details in a

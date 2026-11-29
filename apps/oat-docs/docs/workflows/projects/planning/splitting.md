@@ -7,7 +7,7 @@ description: 'How OAT splits broad discoveries or brainstorms into a coordinatio
 
 Use project splitting when one discovery or brainstorming thread turns into several independently shippable projects that should keep shared context but execute separately.
 
-`oat-project-split` is the handoff skill for that moment. It creates a durable coordination parent, scaffolds flat sibling child projects, seeds each child with focused discovery context, and activates the first child by dependency or value order.
+`oat-project-split` is the handoff skill for that moment. It creates a durable coordination parent, scaffolds flat sibling child projects, seeds each child with focused discovery context, and activates the child named by `initialActiveChild` in the split plan.
 
 ## When To Split
 
@@ -23,7 +23,11 @@ Splitting can start from either discovery or brainstorming:
 - **Detected mid-stream:** `oat-project-discover` evaluates codified split signals during solution-space exploration and prompts when the threshold is crossed.
 - **Detected at convergence:** `oat-project-discover` performs an end-of-discovery scope check, and `oat-brainstorm` can expose a split destination when the accumulated scope is large.
 
-Declared non-interactive runs can proceed. Detected non-interactive runs record the split recommendation and fail fast rather than silently creating projects.
+Declared non-interactive runs can proceed. Detected non-interactive runs record
+the split recommendation and stop. After confirming a detected split, run the
+saved plan from an interactive terminal. If your agent's shell has no TTY, the
+agent gives you the command to run in your terminal. See
+[oat-project-split](starting-projects.md#oat-project-split).
 
 ## Coordination Parent
 

@@ -59,16 +59,17 @@ or brainstorm into a `SplitPlanDocument`:
    `priorDiscovery.children`, or the confirmed conversation. If the list is
    missing or unclear, ask the user to confirm the child projects. Stop before
    writing a plan if you cannot resolve the parent or children.
-3. Copy `origin` and `interactive` as top-level fields. In `plan`, record
-   `parentSlug` and put children in dependency order, preferring the foundation
-   child among children whose dependencies are satisfied. Give each child a
-   one-based `order`, its `slug`, its `description` when present, relevant
-   `inheritedContext` from the handoff, and `knownDependencies` (use `[]`
-   when it has none). Carry over `integrationSketch` and `foundationChild`
-   when known. Set `initialActiveChild` to the selected child, defaulting to the
-   foundation child or the first ordered child.
-4. Save the resulting JSON to a scratch file and pass that path to Step 2.
-   Keep the file available until the run has finished.
+3. Copy `origin` and `interactive` as top-level fields. Set `plan.parentSlug`
+   to the resolved parent slug. Write the resolved child list to `plan.children`
+   in dependency order, preferring the foundation child among children whose
+   dependencies are satisfied. Give each child a one-based `order`, its `slug`,
+   its `description` when present, relevant `inheritedContext` from the handoff,
+   and `knownDependencies` (use `[]` when it has none). Carry over
+   `integrationSketch` and `foundationChild` when known. Set `initialActiveChild`
+   to the selected child, defaulting to the foundation child or the first
+   ordered child.
+4. Save the resulting JSON to a file the user can access across turns and pass
+   that path to Step 2. Keep the file available until the run has finished.
 
 For example, a discovery handoff from `billing-platform/discovery.md` with two
 inferred children becomes:
@@ -101,13 +102,21 @@ inferred children becomes:
 
 ### Step 2: Run Split Orchestrator
 
-Invoke the CLI to validate and run the saved document:
+In unattended runs, use `--non-interactive` or honor `OAT_NON_INTERACTIVE=1`.
+For a detected origin, the CLI records the recommendation and stops in this mode.
+
+In an interactive workflow, a confirmed split with `origin: detected-mid-stream`
+or `origin: detected-convergence` must run from an interactive terminal.
+If the agent's shell has no TTY, keep the saved plan at a path the user can
+access across turns. Give the user the exact command with the file's absolute
+path and ask them to run it from the repository root in their terminal.
+Continue after they report the result.
+
+Use the saved plan path in this command.
 
 ```bash
 oat project split run --plan-file "{plan-file}"
 ```
-
-Use `--non-interactive` only when the caller is running without a human confirmation path.
 
 ### Step 3: Write Coordination Parent
 

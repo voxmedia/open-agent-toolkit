@@ -9580,16 +9580,52 @@ describe('freestyle mode skill contracts', () => {
       split.indexOf('### Step 1: Resolve Split Plan'),
       split.indexOf('### Step 2: Run Split Orchestrator'),
     );
-    expect(input).toContain(
+    const instructions = input
+      .slice(0, input.indexOf('```json'))
+      .replace(/\s+/g, ' ');
+    expect(instructions).toContain(
       'normalize the confirmed in-conversation `SplitPayload`',
     );
-    expect(input).toContain('active discovery project when no path was');
-    expect(input).toContain('Ask for the parent slug if it is still missing.');
-    expect(input).toContain('ask the user to confirm the child projects.');
-    expect(input).toContain(
-      'Save the resulting JSON to a scratch file and pass that path to Step 2.',
+    expect(instructions).toContain('active discovery project when no path was');
+    expect(instructions).toContain(
+      'Ask for the parent slug if it is still missing.',
     );
-    expect(split).toContain('oat project split run --plan-file "{plan-file}"');
+    expect(instructions).toContain(
+      'If the list is missing or unclear, ask the user to confirm the child projects.',
+    );
+    expect(instructions).toContain(
+      'Copy `origin` and `interactive` as top-level fields.',
+    );
+    expect(instructions).toContain(
+      'Set `plan.parentSlug` to the resolved parent slug.',
+    );
+    expect(instructions).toContain(
+      'Write the resolved child list to `plan.children` in dependency order',
+    );
+    expect(instructions).toContain(
+      'Save the resulting JSON to a file the user can access across turns and pass that path to Step 2.',
+    );
+
+    const run = split
+      .slice(
+        split.indexOf('### Step 2: Run Split Orchestrator'),
+        split.indexOf('### Step 3: Write Coordination Parent'),
+      )
+      .replace(/\s+/g, ' ');
+    expect(run).toContain('oat project split run --plan-file "{plan-file}"');
+    expect(run).toContain(
+      'use `--non-interactive` or honor `OAT_NON_INTERACTIVE=1`',
+    );
+    expect(run).toContain(
+      'a confirmed split with `origin: detected-mid-stream` or `origin: detected-convergence` must run from an interactive terminal.',
+    );
+    expect(run).toContain(
+      "If the agent's shell has no TTY, keep the saved plan at a path the user can access across turns.",
+    );
+    expect(run).toContain(
+      "Give the user the exact command with the file's absolute path",
+    );
+    expect(run).toContain('Continue after they report the result.');
     expect(split).toContain('scaffolds each child as a quick project');
 
     const example = /```json\n([\s\S]+?)\n```/.exec(input)?.[1];

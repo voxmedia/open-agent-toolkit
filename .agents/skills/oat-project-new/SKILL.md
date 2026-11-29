@@ -1,6 +1,6 @@
 ---
 name: oat-project-new
-description: Use when starting a spec-driven OAT project from scratch. Scaffolds a new project under PROJECTS_ROOT and sets it active.
+description: Use when starting a spec-driven OAT project from scratch. Scaffolds a project in the scope resolved by the CLI and sets it active.
 argument-hint: '<project-name> [--scope shared|local|synced] [--force]'
 disable-model-invocation: true
 user-invocable: true
