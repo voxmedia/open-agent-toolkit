@@ -12,7 +12,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 - state: turn-finished
 - dispatch: d01 reported
-- next: Opus and Astra review of 11d185bd0...59f91133a
+- next: await Opus and Astra review round 1
 - owner: orchestrator
 - task: a7a58265-f899-4216-bc75-519597063940
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-afdf3a82-4244761e0d3e4c3e
@@ -26,7 +26,22 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T00:41:56Z
+- last_observed: 2026-11-29T00:43:10Z
+
+### l07
+
+- state: dispatched
+- dispatch: d01 open
+- next: await report, then Opus and Astra review
+- owner: orchestrator
+- task: 931a8c68-a9b9-4cbe-836c-a24a4fcda157
+- branch: feat/optional-knowledge-index
+- base: 40087d258
+- wake: delegate completion
+- provider: codex_codex_proxy
+- model: gpt-6.2-sol
+- effort: high
+- last_observed: 2026-11-29T00:43:10Z
 
 ## Closed
 
@@ -75,3 +90,5 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u034 · 2026-11-29T00:41:55Z · l06 d02 · next cleared; state turn-finished → merged; closed
 - u035 · 2026-11-29T00:41:56Z · l03 d02 · next cleared; state turn-finished → merged; closed
 - u036 · 2026-11-29T00:41:56Z · l14 d01 · d01 reported (lane-reports/l14-d01.md); next: Opus and Astra review of 11d185bd0...59f91133a; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-afdf3a82-4244761e0d3e4c3e; head: 59f91133a68ec5aceb006015c0e40352304b0b9b; review_round: 1; placement: own-worktree; state dispatched → turn-finished
+- u037 · 2026-11-29T00:43:10Z · l07 d01 · created; d01 opened; next: await report, then Opus and Astra review; owner: orchestrator; branch: feat/optional-knowledge-index; base: 40087d258; wake: delegate completion; provider: codex_codex_proxy; model: gpt-6.2-sol; effort: high; state dispatched
+- u038 · 2026-11-29T00:43:10Z · l14 d01 · next: await Opus and Astra review round 1
