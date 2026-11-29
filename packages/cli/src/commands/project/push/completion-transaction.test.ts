@@ -989,7 +989,13 @@ describe('non-archive synced completion transaction', () => {
           projectRefCommit: publishedReceipts.finalArtifactCommit,
         });
         expect(retryRecordCommit).toBe(recordCommit);
-        expect(git(target.projectPath, ['status', '--porcelain'])).toBe('');
+        expect(
+          git(target.projectPath, [
+            'status',
+            '--porcelain',
+            '--untracked-files=all',
+          ]),
+        ).toBe('?? reviews/archived/final-review.md');
         expect(
           git(fixture.cloneA, [
             'diff',

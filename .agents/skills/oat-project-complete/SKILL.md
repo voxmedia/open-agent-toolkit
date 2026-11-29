@@ -1034,8 +1034,10 @@ if [[ "$PROJECT_SCOPE" == "synced" && "$SHOULD_ARCHIVE" == "false" ]]; then
 fi
 ```
 
-A recognized candidate must be clean and validate completely; dirty,
-malformed, mixed, or contradictory candidates exit before the router returns.
+A recognized candidate must be clean and validate completely. Untracked
+files under the project's `reviews/` directory can stay in the checkout.
+Dirty tracked files, other untracked files, and malformed, mixed, or
+contradictory candidates cause the router to exit.
 When the result is `route: "normal"`, follow the ordinary flow without
 changing its existing dirty-worktree guarantees. When it is
 `route: "recovery"`, the executable has already restored the final receipts.
