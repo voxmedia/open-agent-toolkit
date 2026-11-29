@@ -8,60 +8,25 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ## Active
 
-### l03
-
-- state: turn-finished
-- dispatch: d02 reported
-- next: Opus confirmation review of a34679a21..5f156e9cc
-- owner: orchestrator
-- task: 0d2ff625-0f5d-4557-9f54-ae81644b00e4
-- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-d1f10909-a897953279aab4d3
-- placement: own-worktree
-- branch: feat/backlog-burndown-tools
-- base: ccdc7caf18d59605c2e93021dcec5118ceddf999
-- head: 5f156e9cc1be6750d68987743fd531e80b6c89cf
-- review_round: 2
-- report: lane-reports/l03-d02.md
-- wake: delegate completion
-- provider: codex_codex_proxy
-- model: gpt-6.2-sol
-- effort: high
-- last_observed: 2026-11-29T00:37:15Z
-
-### l06
-
-- state: turn-finished
-- dispatch: d02 reported
-- next: Opus confirmation review of 1ee1923c4..f4a2b8a52
-- owner: orchestrator
-- task: 2df3c5ad-b088-408c-8598-5b8653ed3891
-- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-aead4c21-de0ef168c8f15ae0
-- placement: own-worktree
-- branch: fix/planning-handoff-mismatches
-- base: 4cae31b5fb92ffae8a6313cfdd2bef3d4b67c097
-- head: f4a2b8a522aae0825194265ce7aca8d3a44a41fc
-- review_round: 2
-- report: lane-reports/l06-d02.md
-- wake: delegate completion
-- provider: codex_codex_proxy
-- model: gpt-6.2-sol
-- effort: high
-- last_observed: 2026-11-29T00:37:14Z
-
 ### l14
 
-- state: dispatched
-- dispatch: d01 open
-- next: await report, then Opus and Astra review
+- state: turn-finished
+- dispatch: d01 reported
+- next: Opus and Astra review of 11d185bd0...59f91133a
 - owner: orchestrator
 - task: a7a58265-f899-4216-bc75-519597063940
+- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-afdf3a82-4244761e0d3e4c3e
+- placement: own-worktree
 - branch: fix/cursor-pin-effort-validation
 - base: 11d185bd0
+- head: 59f91133a68ec5aceb006015c0e40352304b0b9b
+- review_round: 1
+- report: lane-reports/l14-d01.md
 - wake: delegate completion
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T00:25:58Z
+- last_observed: 2026-11-29T00:41:56Z
 
 ## Closed
 
@@ -69,6 +34,8 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - l05 · merged · 2026-11-29T00:24:58Z · branch feat/docs-tooling-nav · head 10535dcda30e15a4ba61f91dff240b5ce97f528b · report lane-reports/l05-d02.md
 - l04 · merged · 2026-11-29T00:32:50Z · branch fix/version-only-sync-writes · head b9d99c08b9e4aa01687efaaedf186715cabb0251 · report lane-reports/l04-d03.md
 - l02 · merged · 2026-11-29T00:37:14Z · branch fix/layered-archive-config · head aaaea47f45105b04c13766b678c2ea76fb2c1ed7 · report lane-reports/l02-d02.md
+- l06 · merged · 2026-11-29T00:41:55Z · branch fix/planning-handoff-mismatches · head f4a2b8a522aae0825194265ce7aca8d3a44a41fc · report lane-reports/l06-d02.md
+- l03 · merged · 2026-11-29T00:41:56Z · branch feat/backlog-burndown-tools · head 5f156e9cc1be6750d68987743fd531e80b6c89cf · report lane-reports/l03-d02.md
 
 ## History
 
@@ -105,3 +72,6 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u031 · 2026-11-29T00:37:14Z · l02 d02 · next cleared; state turn-finished → merged; closed
 - u032 · 2026-11-29T00:37:14Z · l06 d02 · d02 reported (lane-reports/l06-d02.md); next: Opus confirmation review of 1ee1923c4..f4a2b8a52; head: f4a2b8a522aae0825194265ce7aca8d3a44a41fc; review_round: 2; state dispatched → turn-finished
 - u033 · 2026-11-29T00:37:15Z · l03 d02 · d02 reported (lane-reports/l03-d02.md); next: Opus confirmation review of a34679a21..5f156e9cc; head: 5f156e9cc1be6750d68987743fd531e80b6c89cf; review_round: 2; state dispatched → turn-finished
+- u034 · 2026-11-29T00:41:55Z · l06 d02 · next cleared; state turn-finished → merged; closed
+- u035 · 2026-11-29T00:41:56Z · l03 d02 · next cleared; state turn-finished → merged; closed
+- u036 · 2026-11-29T00:41:56Z · l14 d01 · d01 reported (lane-reports/l14-d01.md); next: Opus and Astra review of 11d185bd0...59f91133a; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-afdf3a82-4244761e0d3e4c3e; head: 59f91133a68ec5aceb006015c0e40352304b0b9b; review_round: 1; placement: own-worktree; state dispatched → turn-finished
