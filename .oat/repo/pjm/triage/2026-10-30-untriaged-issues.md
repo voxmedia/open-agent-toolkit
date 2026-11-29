@@ -154,7 +154,7 @@ Proposed post-merge comment:
 - Acceptance proposal: Record a decision on what `oatVersion` means. If it becomes "last version that changed managed content", skip the save when only the version differs, keep the skew advisory and `versionSkew` JSON, and update the restamp message, docs and pinned tests at every save site. Otherwise document the expected restamp in worktree setup. Either way, preserve tracked sync records and ownership/removal safety, and demonstrate fresh-worktree, repeated no-op and CLI-version-change behavior. No storage migration.
 - Priority and size rationale: Bookkeeping noise with a documented cause; the cleanup problem is already handled outside OAT. S once the semantics decision is made.
 - Approval: approved by the user on 2026-10-30.
-- Applied backlog reference: [BL-261030-decide-whether-a-no-op-sync — Decide whether a no-op sync should restamp the manifest oatVersion](../backlog/items/BL-261030-decide-whether-a-no-op-sync.md).
+- Applied backlog reference: [BL-261030-decide-whether-a-no-op-sync — Decide whether a no-op sync should restamp the manifest oatVersion](../backlog/archived/BL-261030-decide-whether-a-no-op-sync.md).
 - Post-merge result: not started.
 
 Proposed post-merge comment:

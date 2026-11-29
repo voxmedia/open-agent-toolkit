@@ -1,7 +1,7 @@
 ---
 id: BL-261002-decide-whether-an-existing
 title: Decide whether an existing provider folder should activate sync without opt-in
-status: open
+status: closed
 priority: medium
 scope: idea
 scope_estimate: XS
@@ -12,7 +12,7 @@ labels:
   - docs-overhaul-followup
 assignee: null
 created: 2026-10-02T18:40:55.303Z
-updated: 2026-11-28T23:08:16.307Z
+updated: '2026-11-29T00:32:38Z'
 associated_issues: []
 external_plans: []
 ---

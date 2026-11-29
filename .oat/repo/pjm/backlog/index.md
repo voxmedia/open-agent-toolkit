@@ -493,7 +493,6 @@
 | BL-260902-append-only-lifecycle-history  | Append-only lifecycle history after completion                                                   | open   | medium   | feature | M        |
 | BL-261002-commit-a-headless-rendered     | Commit a headless rendered-site QA tour for the docs app                                         | open   | medium   | task    | M        |
 | BL-261002-decide-first-run-defaults      | Decide first-run defaults for project scope without origin and non-interactive pack install      | open   | medium   | idea    | M        |
-| BL-261002-decide-whether-an-existing     | Decide whether an existing provider folder should activate sync without opt-in                   | open   | medium   | idea    | XS       |
 | BL-260927-derive-current-lifecycle-state | Derive current lifecycle state from one authority for review, phase, and publication status      | open   | medium   | feature | L        |
 | BL-260818-distinguish-operator-directed  | Design the budget-exhausted decision point for reviews and gates review-cycle cap                | open   | medium   | task    | L        |
 | BL-260927-detect-unfilled-placeholders   | Detect unfilled placeholders and frontmatter-body drift at PR-final and completion               | open   | medium   | task    | S        |
@@ -527,7 +526,6 @@
 | BL-261128-close-the-remaining-docs-skill | Close the remaining docs skill workflow gaps from the rollout                                    | open   | low      | feature |          |
 | BL-261120-evaluate-project-links         | Evaluate project links for goal and milestone modes                                              | open   | low      | task    | S        |
 | BL-261102-let-pr-skills-fall-back        | Let PR skills fall back to origin/HEAD when git.defaultBranch is unset                           | open   | low      | task    | S        |
-| BL-261030-decide-whether-a-no-op-sync    | Preserve the last content-writing CLI version on no-op sync                                      | open   | low      | task    | S        |
 | BL-260909-re-source-the-surviving-codex  | Re-source the surviving Codex provider claims and repair the dead provider-reference URLs        | open   | low      | task    | S        |
 
 <!-- END OAT BACKLOG-INDEX -->

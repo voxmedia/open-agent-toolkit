@@ -8,6 +8,8 @@
 
 ## Completed Items
 
+- 2026-11-29 — BL-261002-decide-whether-an-existing — Decide whether an existing provider folder should activate sync without opt-in — PR #439 (backlog-burndown l04) warns when sync detects an existing provider directory that is not enabled, in apply and dry-run.
+- 2026-11-29 — BL-261030-decide-whether-a-no-op-sync — Preserve the last content-writing CLI version on no-op sync — PR #439 (backlog-burndown l04) writes the sync manifest only when its content changes, so a no-op sync at a different CLI version leaves the tracked file untouched (DR-261128-preserve-manifest-producer).
 - 2026-11-29 — BL-261025-close-docs-skill-workflow-gaps — Close docs skill workflow gaps found in the consumer rollout — PR #439 (backlog-burndown l05) made oat-docs-analyze recommend a navigation owner for the configured Fumadocs app and documented the upgrade path.
 - 2026-11-29 — BL-261025-make-oat-docs-generators — Add a stale-index check to oat docs generate-index — PR #439 (backlog-burndown l05) added oat docs generate-index --check and runs it in CI before the test step.
 - 2026-11-29 — BL-261102-align-oat-project-complete — Align oat-project-complete recap skip guidance with the terminal-outcome guard — PR #439 (backlog-burndown l01) passes --project-root to the recap guard only for failed-attempt skips, matching the guard.
