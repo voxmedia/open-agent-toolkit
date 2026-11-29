@@ -27,10 +27,10 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ### l15
 
-- state: turn-finished
-- dispatch: d01 reported
-- next: Opus review and Astra advisory review, round 1
-- task: node:delegated-task:command%3Amcp%3Aff58e731-9fd6-4cb8-981e-734a2211ed17%3Adelegate-task%3Aeb51208e-6293-41f4-8c01-433ef823d709
+- state: dispatched
+- dispatch: d02 open
+- next: d02 fix round running (three items); then one Opus confirmation
+- task: node:delegated-task:command%3Amcp%3A0e0b39f8-86e3-4d8a-b41f-84f2042f2ba1%3Athread-send%3A1ee2e351-094a-4ef4-bad0-edab5212324f
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-a79d987f-966a36ee4fcd6fd5
 - placement: own-worktree
 - branch: feat/gate-routing-cleanup
@@ -41,7 +41,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - provider: codex
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T05:32:39Z
+- last_observed: 2026-11-29T05:39:52Z
 
 ## Closed
 
@@ -150,3 +150,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u086 · 2026-11-29T05:23:33Z · l16 d01 · d01 reported (lane-reports/l16-d01.md); next: Opus review and Astra advisory review, round 1; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-7402d4dc-4947e4dc10da797f; head: c2dbbb525bc6a8b9db52fc0ce3de733159824a07; review_round: 1; placement: own-worktree; state dispatched → turn-finished
 - u087 · 2026-11-29T05:32:39Z · l15 d01 · d01 reported (lane-reports/l15-d01.md); next: Opus review and Astra advisory review, round 1; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-a79d987f-966a36ee4fcd6fd5; head: 505671457c28dc3e07e08e1d66dbbb8a02bec9bd; review_round: 1; placement: own-worktree; state dispatched → turn-finished
 - u088 · 2026-11-29T05:36:01Z · l16 d02 · d02 opened; next: d02 fix round running (five items); then one Opus confirmation; state turn-finished → dispatched
+- u089 · 2026-11-29T05:39:52Z · l15 d02 · d02 opened; next: d02 fix round running (three items); then one Opus confirmation; state turn-finished → dispatched
