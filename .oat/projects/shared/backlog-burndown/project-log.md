@@ -103,6 +103,20 @@ l08 round 1: the approval guard admitted every project made by oat project new, 
 
 Merged l09 (proportionate proof in every mode) after two review rounds. d01 left one failing test (a stale Lite autonomy mapping); d02 took the integration branch and retired it. Round 1: Opus said merge with two test gaps; the advisory review reproduced a defect, the template's worked examples counted as authored tasks and routed an untouched template to implementation. Five findings fixed in d03 (placeholder titles, the prose-proof sentence limited to ordinary wording, plan review accepts manual proof, oat-repo-improve's external plan template, four pins) and confirmed clean. Rejected: moving the plan-writing load in quick-start and import-plan, which already load it in the step that writes the plan. Focused suites (39 files, 1,640 tests), control-plane readiness, tsc, docs index, format, skill validation, skill bumps and a no-op provider sync pass at the merge. key:log-9721d28612b4
 
+### 2026-11-29 · structural · orchestrator · 743934c45
+
+**Subject:** l08
+
+Merged lane l08 (recorded plan approval) at 743934c45 after an Opus confirmation that re-ran the real-scaffold control. dr09 removed the started exemption. Two doc statements restored at merge (f0c1c735f). Recorded, not built: approval committed under a live child on a legacy resume. Focused suites (3,542 tests), tsc, docs index, format, markdownlint, skill validation and skill bumps pass at the merge. key:log-f4d8546a9f53
+
+### 2026-11-29 · project · worked-well · process
+
+**Category:** decision
+**Source:** checkpoint-wave-4
+**Recorded:** 2026-11-29T02:13:25Z
+
+Reshape checkpoint before wave 4 (l01 to l09 and l14 merged, l10 running): the shape stays unchanged. Round-1 review by two reviewers keeps paying: l08 passed every gate and 19 mutations and still had a total bypass that both reviewers reproduced. One change in practice, already in memories: guard lanes build their negative control from the real producer. Wave 4 runs as planned: l12, then l13, then l15 and l16. key:log-e3ca3e389917
+
 ## End-of-run synthesis (pending — do not skip at project completion)
 
 Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.

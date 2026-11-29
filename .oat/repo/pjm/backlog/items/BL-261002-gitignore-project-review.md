@@ -40,16 +40,25 @@ Planned in the freestyle project backlog-burndown, lane S4, with BL-260927-detec
 
 ## Acceptance Criteria
 
-- `oat init` and the repository's own `.gitignore` and `localPaths` ignore
-  every project `reviews/` directory, not only `reviews/archived/`.
+Rewritten 2026-11-29 to the reviewed design
+(`.oat/projects/shared/backlog-burndown/designs/l12-reviews-local-only.md`).
+
+- Active review files under project folders are ignored, scoped to the
+  configured project roots: in this repository's `.gitignore`, in the entry
+  `oat init` manages, and in the local-paths list.
 - `oat-project-review-provide`, `oat-project-review-receive`,
-  `oat-project-pr-final`, and `oat-project-implement` no longer stage or
-  commit review artifacts; their ledger and bookkeeping commits still happen,
-  and no step runs `git add` on an ignored review path.
-- Retro, receive, and the review resolver (`oat review latest`) still find
-  review artifacts locally; synced and cloud project flows are checked and any
-  cross-environment handoff that relied on committed reviews is documented.
-- Existing repositories get a migration path (for example, a doctor or init
-  check that offers to stop tracking already-committed review files).
-- Docs and contract pins updated; skill version bumps and the lockstep bump
-  in the same PR.
+  `oat-project-review-receive-remote` and `oat-project-pr-final` no longer
+  stage or commit review files. Their ledger commits still happen, no step
+  runs `git add` on an ignored review path, and no commit call is left empty.
+- A synced project's push excludes review files at the staging step, for
+  existing synced checkouts too. Proof: a real push whose published tree has
+  `plan.md` and no review file.
+- `oat-project-pr-final` passes in a fresh checkout with no local review
+  file. A ledger row that points at the old active path while the archived
+  file exists keeps its existing failure.
+- Docs say that a review is received in the checkout that produced it, or
+  rerun, and give the one-time, project-scoped command that stops tracking
+  already-committed review files. No doctor check, migration command or
+  substitute transport.
+- Docs, the progress-PR link guidance, the autonomy contract rows and contract
+  pins are updated, with one version bump per changed skill.

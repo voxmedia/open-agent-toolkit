@@ -270,8 +270,8 @@ must use spec-driven mode, with `design.md` recording `oat_status: complete` and
 
 Quick, import, lite, brief, and goal projects never use this skill to author a plan, and on
 a freestyle project it stops, because there is no lifecycle plan. On a
-quick project, it resumes quick-start if the plan is not ready, and **starts
-`oat-project-implement` immediately** if the plan is ready. On an import project
+quick project, it resumes quick-start if the plan is not ready, and hands off to
+`oat-project-implement` if the plan is ready. On an import project
 with a plan, it points you to `oat-project-implement`. On a lite project, it
 points you to `oat-project-lite`. On a brief project, it stops and points you
 to `oat-project-brief`, which owns the Project Brief. On a goal project, it
@@ -317,8 +317,10 @@ breakdown; declaring parallel phase groups; adopting a dispatch ladder into
 config; choosing the dispatch policy; enabling an extra phase gate review; and
 keeping or disabling configured gates for this project.
 
-**Next step:** Run `oat-project-implement` after the plan is ready. If task
-decomposition exposes a missing design decision, resolve it in design instead
+**Next step:** Run `oat-project-implement` after the plan is ready. If approval
+is missing, it asks you to approve or revise the plan. It records approval in
+`plan.md` before phase work begins. Choose **Revise** to return the draft to
+planning. If task decomposition exposes a missing design decision, resolve it in design instead
 of making that decision inside the plan.
 
 ## oat-project-promote-spec-driven

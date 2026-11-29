@@ -41,3 +41,4 @@ One bullet per item, each with its date and source (a dispatch ID such as
 <!-- Other facts that are still true and not obvious from the code or the documents. -->
 
 - The evidence behind each scope is machine-local scratch under `.oat/repo/analysis/2026-11-28-backlog-organize/` in the orchestrator's checkout: `complexity-review.md`, the `cr-evidence-*.md` files and `backlog-edit-sheet.md`. (2026-11-28, the orchestrator)
+- 2026-11-29 · gotcha · An assurance control proved on a hand-written fixture passed 19 mutations and still missed a total bypass (l08: the scaffolder dates a line the fixture left as a placeholder). Lane briefs for guards say: build the negative-control fixture with the real producer.

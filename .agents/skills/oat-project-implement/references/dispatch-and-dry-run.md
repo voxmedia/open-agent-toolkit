@@ -767,7 +767,10 @@ defaults.
 
 When the skill is invoked with `--dry-run`:
 
-1. Perform Steps 0–2 fully (resolve project, capability detection, read plan, validate metadata, build schedule).
+1. Use any read-only results already available from Step 1, including whether
+   the plan awaits approval. Resolve capability and dispatch policy without
+   asking or writing anything, check readiness if Step 1 has yet to run,
+   and build the schedule from the validated plan (Steps 2–2.2).
 2. Skip all phase dispatches, merges, and artifact writes.
 3. Output the execution plan:
 
@@ -775,6 +778,7 @@ When the skill is invoked with `--dry-run`:
    OAT ▸ IMPLEMENT (dry-run)
 
    Project:   {PROJECT_PATH}
+   Plan:      {awaits approval | ready}
    Tier:      {1 | 2}
    Retry:     {N}
    Phase recovery: default={0-20}; overrides={pNN: 0-20 | none}

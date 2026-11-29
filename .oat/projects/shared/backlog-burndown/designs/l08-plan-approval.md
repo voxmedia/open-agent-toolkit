@@ -70,3 +70,22 @@ Complexity pass on the fix. Repairing the "started" test would need a definition
 Accepted: remove the exemption; build the negative control from real scaffolder output; refuse an unresolved mode instead of admitting it; remove the autonomy mappings that mark gated prompts as not a gate; undo the dry-run sync change and the explainer timing change, which the design did not ask for; correct the execution and wave docs and restore one dropped sentence.
 
 Recorded, not built (no contract source, or an edge case): an approval line inside a code fence or comment, an impossible date or a hash that names no commit; a plan commit made while the prompt is open; a synced approval publishing other pending project records (a synced push publishes the project's records as a unit); a dry run saving the active project pointer in Step 0; the smoke preset command pointed at a real project by mistake; `DRY_RUN` values other than `1`.
+
+## Review round 2 (confirmation)
+
+Opus confirmed the seven accepted fixes at `cbf70537b` and re-ran the
+real-scaffold control independently: a fresh quick or spec-driven project is
+refused with "Plan awaits approval." and nothing is written; a committed
+approval admits it; import, lite, brief and goal are admitted; an empty or
+unknown mode stops. Verdict: merge.
+
+Fixed by the orchestrator at merge (docs only): the dry-run paragraph in
+`execution-skills.md` again says the preview does not commit and is not proof
+that implementation passed; the wave page again says what the skill does
+without asking, and puts lane worktree creation after the approval stop.
+
+Recorded, not built: a project that was mid-run before this change and is
+resumed while a phase implementer from the interrupted run is still alive can
+have the approval committed under that child, whose clean-tree check then
+fails. It can happen once per project, only on upgrade, and only with a live
+child at resume; preventing it would put journal reading back into the guard.
