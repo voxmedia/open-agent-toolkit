@@ -50,23 +50,23 @@ update ID. Filed lane reports are in `lane-reports/`.
 
 ### l04
 
-- state: dispatched
-- dispatch: d02 open
-- next: await d02 fix report, then one confirmation review
+- state: turn-finished
+- dispatch: d02 reported
+- next: Opus confirmation review of 93221c7c7..58d0fc4cf
 - owner: orchestrator
 - task: 4e06612b-759b-4309-9adc-07cd396adb35
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-66c672f5-ab5430e846875b01
 - placement: own-worktree
 - branch: fix/version-only-sync-writes
 - base: ccdc7caf18d59605c2e93021dcec5118ceddf999
-- head: 93221c7c71f757cb193339691011af4270dc513f
-- review_round: 1
-- report: lane-reports/l04-d01.md
+- head: 58d0fc4cf95d9490d8cc83433c85a232aa85e1c4
+- review_round: 2
+- report: lane-reports/l04-d02.md
 - wake: delegate completion
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-28T23:43:18Z
+- last_observed: 2026-11-29T00:01:47Z
 
 ### l05
 
@@ -119,3 +119,4 @@ update ID. Filed lane reports are in `lane-reports/`.
 - u015 · 2026-11-28T23:55:59Z · l02 d01 · next: Astra review in (6 findings); await Opus review, then d02 fixes
 - u016 · 2026-11-28T23:58:57Z · l01 d01 · next cleared; state turn-finished → merged; closed
 - u017 · 2026-11-28T23:59:11Z · l02 d02 · d02 opened; next: await d02 fix report, then one confirmation review; state turn-finished → dispatched
+- u018 · 2026-11-29T00:01:47Z · l04 d02 · d02 reported (lane-reports/l04-d02.md); next: Opus confirmation review of 93221c7c7..58d0fc4cf; head: 58d0fc4cf95d9490d8cc83433c85a232aa85e1c4; review_round: 2; state dispatched → turn-finished
