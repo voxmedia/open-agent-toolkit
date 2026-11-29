@@ -14,7 +14,7 @@ import {
 } from '@fs/io';
 import { computeContentHash, computeStringHash } from '@manifest/hash';
 import {
-  isManifestVersionOnlyWrite,
+  isManifestContentUnchanged,
   saveManifest as persistManifest,
 } from '@manifest/manager';
 import type {
@@ -1021,7 +1021,7 @@ export async function executeSyncPlan(
     operations.length === 0 && !collectionTransaction.attempted;
   const shouldSaveManifest =
     (entryApplySucceeded || successfulNoOperationApply) &&
-    !(await isManifestVersionOnlyWrite(manifestPath, nextManifest));
+    !(await isManifestContentUnchanged(manifestPath, nextManifest));
   if (shouldSaveManifest) {
     await saveManifest(manifestPath, nextManifest);
   }

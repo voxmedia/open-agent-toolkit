@@ -96,7 +96,7 @@ import type { Manifest } from '@manifest/index';
 import {
   detectManifestVersionRestamp,
   formatManifestVersionRestampWarning,
-  isManifestVersionOnlyWrite,
+  isManifestContentUnchanged,
   loadManifest,
   type ManifestVersionRestamp,
   saveManifest,
@@ -277,6 +277,7 @@ interface StatusDependencies {
     context: CommandContext,
   ) => Promise<string>;
   loadManifest: (manifestPath: string) => Promise<Manifest>;
+  isManifestContentUnchanged: typeof isManifestContentUnchanged;
   loadSyncConfig: (configPath: string) => Promise<SyncConfig>;
   resolveUserSyncConfig: (userConfigDir: string) => Promise<SyncConfig>;
   saveManifest: (manifestPath: string, manifest: Manifest) => Promise<void>;
@@ -462,6 +463,7 @@ const DEFAULT_DEPENDENCIES: StatusDependencies = {
     return resolveScopeRoot(scope, context.cwd, context.home);
   },
   loadManifest,
+  isManifestContentUnchanged,
   async loadSyncConfig(configPath) {
     return loadSyncConfig(configPath, DEFAULT_SYNC_CONFIG);
   },
@@ -1549,7 +1551,7 @@ async function runStatusCommand(
         // Native adoption can move a skill without changing manifest entries.
         if (
           manifestChanged &&
-          !(await isManifestVersionOnlyWrite(
+          !(await dependencies.isManifestContentUnchanged(
             scopeCollection.manifestPath,
             scopeCollection.manifest,
           ))

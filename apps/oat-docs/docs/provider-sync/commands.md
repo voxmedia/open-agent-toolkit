@@ -93,10 +93,13 @@ Key behavior:
   `versionSkew` array (`{ scope, producingVersion, invokingVersion }`) in both
   `--dry-run` and apply envelopes. The array lists scopes with skew.
 - `oatVersion` records the CLI version that produced the stored manifest.
-  Sync records the invoking version when it first saves the manifest or
-  updates its contents, including schema upgrades, ownership changes, and
-  hash repairs. If only `oatVersion` would change, sync preserves the file
-  byte for byte and reports `No changes required.`.
+  Sync writes the manifest when it is missing or its contents change, including
+  schema upgrades, ownership changes, and hash repairs. It records the invoking
+  version on those writes. Sync preserves the file byte for byte when the
+  contents match after ignoring `oatVersion` and `lastUpdated`. With no provider
+  operations, sync reports `No changes required.` if it preserves the manifest.
+  For a manifest-only write, sync reports `Manifest written.` or the
+  hash-repair summary below.
 - A faithful copy-strategy entry whose manifest row records a stale
   `contentHash` (a pre-framing legacy digest or a tampered value) is planned as
   `skip` with the reason

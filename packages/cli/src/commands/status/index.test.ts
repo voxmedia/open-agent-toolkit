@@ -41,6 +41,7 @@ import {
   type ManifestEntry,
   type ManifestV1,
 } from '@manifest/index';
+import { isManifestContentUnchanged } from '@manifest/manager';
 import { buildCodexMaterializedTargetRoleName } from '@providers/codex/codec/shared';
 import {
   computeCodexProjectExtensionPlan as computeCodexExtensionPlanFromDisk,
@@ -546,6 +547,9 @@ function createHarness(options: TestHarnessOptions = {}): {
       : vi.fn(async () =>
           createManifest(manifestEntries, options.manifestOatVersion),
         ),
+    isManifestContentUnchanged: options.useDiskManifestPersistence
+      ? isManifestContentUnchanged
+      : async () => false,
     loadSyncConfig: vi.fn(async () => syncConfig),
     resolveUserSyncConfig: vi.fn(async () => userSyncConfig),
     saveManifest,

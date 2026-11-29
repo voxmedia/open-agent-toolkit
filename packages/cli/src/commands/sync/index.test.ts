@@ -4,6 +4,7 @@ import {
   readFile,
   readdir,
   rm,
+  stat,
   symlink,
   writeFile,
 } from 'node:fs/promises';
@@ -1610,6 +1611,26 @@ describe('createSyncCommand', () => {
 
     expect(executeSyncPlan).toHaveBeenCalledTimes(1);
     expect(capture.info).toContain('\nNo changes required.');
+  });
+
+  it('apply no-op: preserves the manifest on a second sync at the current version', async () => {
+    const project = await mkdtemp(join(tmpdir(), 'oat-sync-settled-'));
+    try {
+      const manifestPath = join(project, '.oat', 'sync', 'manifest.json');
+      await seedClaudeSkill(project);
+      await runDiskSync(project);
+      const before = await readFile(manifestPath, 'utf8');
+      expect(JSON.parse(before)).toMatchObject({ oatVersion: OAT_VERSION });
+      const beforeStat = await stat(manifestPath);
+
+      const capture = await runDiskSync(project);
+
+      expect(capture.info.at(-1)).toBe('\nNo changes required.');
+      expect(await readFile(manifestPath, 'utf8')).toBe(before);
+      expect((await stat(manifestPath)).ino).toBe(beforeStat.ino);
+    } finally {
+      await rm(project, { recursive: true, force: true });
+    }
   });
 
   it('apply no-op: keeps a version-skewed manifest byte-identical', async () => {

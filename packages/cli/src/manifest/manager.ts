@@ -165,17 +165,14 @@ export async function loadManifest(manifestPath: string): Promise<Manifest> {
 }
 
 /**
- * Check the stored record directly so a missing file or a schema upgrade
- * produced by loadManifest still needs a save.
+ * Compare against the stored record so first writes and schema upgrades are
+ * detected. The producing version and update timestamp describe a write and
+ * do not trigger one by themselves.
  */
-export async function isManifestVersionOnlyWrite(
+export async function isManifestContentUnchanged(
   manifestPath: string,
   manifest: ManifestV2,
 ): Promise<boolean> {
-  if (manifest.oatVersion === OAT_VERSION) {
-    return false;
-  }
-
   let stored: unknown;
   try {
     stored = JSON.parse(await readFile(manifestPath, 'utf8'));
@@ -196,8 +193,13 @@ export async function isManifestVersionOnlyWrite(
     stored !== null &&
     'oatVersion' in stored &&
     typeof stored.oatVersion === 'string' &&
-    stored.oatVersion !== OAT_VERSION &&
-    isDeepStrictEqual(stored, { ...manifest, oatVersion: stored.oatVersion })
+    'lastUpdated' in stored &&
+    typeof stored.lastUpdated === 'string' &&
+    isDeepStrictEqual(stored, {
+      ...manifest,
+      oatVersion: stored.oatVersion,
+      lastUpdated: stored.lastUpdated,
+    })
   );
 }
 
