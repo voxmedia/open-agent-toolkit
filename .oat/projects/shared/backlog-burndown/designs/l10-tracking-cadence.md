@@ -1,12 +1,12 @@
 # Design: l10, tracking commit cadence
 
-Delivers BL-261003-reconcile-oat-tracking-commit (issue #349). Starts from l09's merge. Line references are from `82fbd0004`; find anchors by content.
+Delivers BL-261003-reconcile-oat-tracking-commit (issue #349). Starts from l09's merge. Line references are from `82fbd0004`; find anchors by content. Second design, after design review asked for rework (see the end).
 
 ## Contract
 
 - **Outcome:** `oat-project-implement` states one cadence for tracking commits, a parallel group's outcomes are committed before its worktrees are removed, and a resumed phase records an already-committed task once instead of redoing it.
-- **Hard constraints:** Step 7a and 7b keep their order and commit subjects. Brief and goal execution records keep their own per-record commits. No new persistence mechanism and no CLI change.
-- **Minimum proof:** one interrupted run, resumed twice, ends with exactly one row for the interrupted task.
+- **Hard constraints:** Step 7a and 7b keep their order and commit subjects. Both existing transfers at fan-in stay: planned outcomes arrive in the worker's report, brief and goal records arrive through the merge. External phase gates still run after the group's bookkeeping. No new persistence mechanism and no CLI change.
+- **Minimum proof:** one interrupted run, resumed twice through the normal resume path, ends with one source commit and one completed block for the interrupted task.
 
 ## Approach
 
@@ -16,27 +16,41 @@ Delivers BL-261003-reconcile-oat-tracking-commit (issue #349). Starts from l09's
 - a parallel group commits once after fan-in;
 - tracking files are also committed before any checkpoint, pause, stop, handoff or closeout step; if they are dirty at one of those, commit first.
 
-The Step 7 introduction in `references/phase-execution.md` ("after each phase or parallel group … each with its own commit") is corrected to match its own parallel exception.
+The entry skill's sentence that makes the pre-review ledger commit unconditional is qualified as the sequential case, and its exact-text pin in `post-implement-sequence-contracts.test.ts` is updated. The Step 7 introduction in `references/phase-execution.md` ("after each phase or parallel group … each with its own commit") is corrected to match its own parallel exception.
 
-**2. Commit before cleanup.** Parallel group execution cleans merged worktrees and then creates the group's bookkeeping commit. A planned task's outcome exists only in the worker's report until that commit, so an interruption between the two loses it. Swap the two steps: integrate, verify, commit the group bookkeeping, then clean. Update every reference to the step number, including the pinned sentence in `post-implement-sequence-contracts.test.ts`. The resume prompt for leftover worktrees ("resume or clean up?") gains one condition: clean up only after their outcomes are in the root ledger.
+**2. Commit before cleanup.** Parallel group execution cleans merged worktrees (step 9) and then creates the bookkeeping commit and runs the external gates (step 10). A planned task's outcome exists only in the worker's report until that commit. New order after fan-in: integration verification, the group bookkeeping commit, cleanup of merged worktrees, then the external phase gates. References to the step numbers, including the pinned parallel-group sentence, follow. The resume prompt for leftover worktrees ("resume or clean up?") gains one condition: clean up only after their outcomes are in the root ledger.
 
-**3. Resume a committed task.** Today a phase interrupted after a task's commit and before the phase report has no rows, and resume has no instruction for it. Add to `references/plan-and-resume.md` and the phase implementer role: before implementing a task, look for its commit in the phase's range (task commits carry the task id). If one exists and the task has no recorded outcome, do not redo it: rerun the task's declared verification at the current head and report the task with the existing commit. A failed rerun goes to the existing post-commit defect recovery path. The root writes rows by filling the task's one existing block in `implementation.md`; a block that already holds that commit is left as it is, which is what keeps a second resume at one row. `oat project journal check` already refuses a duplicate block.
+**3. Resume a committed task.** This goes in the resume branch that has no instruction today: a run line that is not terminal for a phase, and no phase report (the existing reconciliation starts from "verify the original phase report").
+
+- The root finds the phase's task commits since the last bookkeeping commit by the commit convention the plan gives each task (and the operation trailer the exact-path commit helper writes).
+- If the original implementer's handle can be resumed, resume it. Otherwise dispatch a fresh implementer whose phase base is the parent of the first of those commits, not the current head, so the root's range check still covers the whole phase. The scope names the tasks that already have a commit.
+- For each of those tasks the implementer does not redo the work: it reruns the task's declared verification at the current head and reports the task in its normal Task Outcomes with the existing commit. A failed rerun goes to the existing post-commit defect recovery path.
+- The root writes rows as it does today, by filling the task's one existing block in `implementation.md`. A block that already holds that commit is left as it is, which keeps a second resume at one row.
 
 Skill and role bumps: `oat-project-implement`, `oat-phase-implementer`, and `oat-wave-execute` only if it states the same cleanup-before-commit order. Docs: `workflows/projects/execution/implementation-execution.md`, `picking-up-projects.md`.
 
 ## Proof
 
-- **Walk-through, recorded in the lane report.** In a scratch repository with a two-task plan: make the first task's commit, stop before any report, then follow the updated resume text literally with the branch build. Expected: the verification is rerun, no second commit, one filled block, `oat project journal check` exits 0. Follow the resume text a second time: same block, same exit. Control: duplicate the block by hand and confirm the check exits non-zero with `task-duplicate-block`.
-- Contract tests pin the cadence sentence, the absence of the per-commit rule, the commit-before-cleanup order, and the resume rule in both the skill and the role. Each new assertion is shown failing before the change.
-- The existing Step 7a and 7b pins stay green apart from the renumbered step.
+- **Walk-through, recorded in the lane report.** In a scratch repository with a two-task phase and the branch build: start the phase, make the first task's commit, and stop before any report. Follow the updated resume text literally through the end of the phase. Follow it a second time. After each pass record: the number of commits for the interrupted task (one), the number of completed blocks for it (one), that the block's commit equals the original, the output of the rerun verification, and `oat project journal check --at review --scope p01` exiting 0.
+- Contract tests pin the cadence sentence, the absence of the per-commit rule, the new order after fan-in, and the resume rule in both the skill and the role. Each new assertion is shown failing before the change.
+- The existing Step 7a and 7b pins stay green apart from the two updated sentences.
 
 ## Not doing
 
 - Squashing tracking commits, or surviving a lost worktree (out of scope in the item).
 - A file-backed copy of task outcomes inside the worker's worktree, or any ledger written by the CLI.
-- Scripting the interruption in the deterministic smoke provider: it replays its own script, not the skill, so it would test the fixture.
+- Rerunning proof when a brief or goal execution record is closed from its commit on resume. That path exists, is pinned, and no report names it; the item's evidence is the planned-task flow.
+- Scripting the interruption in the deterministic smoke provider: it replays its own script, not the skill.
 - Rewriting the checkpoint, exit-gate and closeout commit rules: they already agree with the cadence.
 
 ## Complexity pass
 
-Partially compliant as filed, compliant as edited. The item asks that rows be "transferred from a worker's worktree"; for planned tasks there is nothing in the worktree to transfer, so the fix is the order of two existing steps. The resume rule reuses the one-block-per-task template and the existing duplicate check, and adds no state.
+Partially compliant as filed, compliant as edited. The item asks that rows be "transferred from a worker's worktree"; for planned tasks there is nothing in the worktree to transfer, so the fix is the order of existing steps. The resume rule reuses the plan's commit convention, the one-block-per-task template and the existing range check, and adds no state. The rework added precision, not mechanism: where the rule sits, which base a fresh dispatch uses, and where the gates go.
+
+## Design review
+
+Reviewed by GPT 6.2 Astra on 2026-11-29: rework. Two points accepted in full and one in part; this is the reworked design.
+
+1. **Resume (accepted in part).** The first draft did not say which resume branch holds the rule, and a fresh dispatch takes the current head as its base, which would put the interrupted task's commit outside the range the root validates. Both are fixed above. Not accepted: applying the same rerun to brief and goal records. It widens a path the item does not name.
+2. **Fan-in order (accepted).** Step 10 also launches the external gates, so swapping the two steps whole would run the gates before cleanup. The order is now stated step by step, both transfers stay, and the entry skill's unconditional pre-review sentence is qualified.
+3. **Proof (accepted).** The walk-through must run normal resume twice and count commits and blocks; `journal check` needs `--at review --scope`. The hand-made duplicate control is dropped: that refusal already has a test and would not show that resume ran.

@@ -32,7 +32,7 @@ These lanes edit the same planning skills, so each starts from the previous one'
 | l10 [P3] | Tracking commit cadence                                | BL-261003-reconcile-oat-tracking-commit |
 | l11 [P3] | Quick as the default and `oat-project-new` as a router | BL-260904-make-quick-the-default-oat    |
 
-l11 follows l08 because the router sends people to quick by default, and quick needs its approval step first.
+l11 follows l08 because the router sends people to quick by default, and quick needs its approval step first. It also starts after l12, because both edit the autonomy contract table.
 
 ## Wave 4: stretch
 
@@ -46,7 +46,7 @@ Each lane ships only if its design survives the complexity pass and design revie
 | l15 [S4] | Operator decisions on findings are honored on resume        | BL-261108-simplify-m03-gate-convergence (one part; the item stays open)                                                                                                     | l11 and l13  |
 | l16 [S4] | Skill version alias removal and sourced provider claims     | BL-260908-remove-the-top-level-skill, BL-260909-re-source-the-surviving-codex                                                                                               | l01 and l13  |
 
-Lanes that edit the autonomy contract table (l07, l08, l12, l15) run one after another: the formatter re-pads the whole table, so parallel edits conflict.
+Lanes that edit the autonomy contract table (l07, l08, l12, l11, l15) run one after another: the formatter re-pads the whole table, so parallel edits conflict.
 
 ## Not in this project
 

@@ -12,7 +12,7 @@ Delivers BL-260906-re-evaluate-universal-plan. Starts from l08's merge. Line ref
 
 **One decision record.** Created with `oat decision new`: proportionate proof is the default in every mode. It supersedes the "recommended default" sentence of DR-260714-flexible-plan-task-bodies (flexible task bodies stay) and widens DR-260906-use-proportionate-proof from lite to all modes. Freestyle is named as owner-defined.
 
-**One statement of the rule.** Lite's five strategies and their tiebreakers (`oat-project-lite/SKILL.md`, "For each task, name the strategy") move to `oat-project-plan-writing`, which lite, quick-start, plan, import-plan and brief already load. Lite keeps one sentence pointing there. The tiebreakers already hold the one-line mappings the item asks for: bug fix, user-interface change, assurance contract, refactor.
+**One statement of the rule.** Lite's five strategies and their tiebreakers (`oat-project-lite/SKILL.md`, "For each task, name the strategy") move to `oat-project-plan-writing`, which lite, quick-start, plan, import-plan and brief already load. Lite replaces its copy with an explicit load of plan-writing at the step where it writes the plan (today it first loads plan-writing after the plan is committed). Brief and goal get one pointer beside Exit evidence in `oat-project-brief/references/brief-contract.md`, which both already read while authoring. The tiebreakers already hold the one-line mappings the item asks for: bug fix, user-interface change, assurance contract, refactor.
 
 **Where a task states it.** In the existing field: the Verify step of a task (`.oat/templates/plan.md`), or Exit evidence of a brief or goal phase. One line: the strategy and why it fits, then the command or `manual:` proof. Lite's template keeps its existing strategy block.
 
@@ -30,9 +30,10 @@ Skill bumps: plan, plan-writing, import-plan, implement, lite, and the reviewer 
 ## Proof
 
 - `scaffold.test.ts` pins the new template sentence and both samples; the old "recommended default" pins go.
-- `skills.test.ts` pins the rule in plan-writing (the tiebreaker sentences it pins in lite today move with the text), the pointer in lite, and the absence of "TDD discipline" in plan, import-plan and implement.
+- `skills.test.ts` pins the rule in plan-writing (the tiebreaker sentences it pins in lite today move with the text), the load in lite, the pointer in the brief contract, and the absence of the old prescriptions: "TDD discipline" in plan and implement, and the `RED/GREEN/Refactor/Verify/Commit` step structure in import-plan.
 - The existing reviewer fixtures stay green unchanged: a lite plan with no strategy is a finding, a quick task with only a verification command is not.
-- A scaffolded quick, spec-driven and import plan from the new template passes `oat project validate-plan`.
+- The new shared template passes `oat project validate-plan` once; quick, spec-driven and import share one profile.
+- The generated skill catalog is regenerated; the docs build fails on a stale one.
 
 ## Not doing
 
@@ -44,3 +45,11 @@ Skill bumps: plan, plan-writing, import-plan, implement, lite, and the reviewer 
 ## Complexity pass
 
 Deletion-rule compliant. The change removes a default and moves one paragraph; it adds one decision record and no field, validator or shared document. The first draft linked a new shared document into every mode's skill; plan-writing is already loaded by all of them, so the rule goes there.
+
+## Design review
+
+Reviewed by GPT 6.2 Astra on 2026-11-29: sound with changes. All three points accepted; the text above is updated.
+
+1. **The rule must reach the author before the plan is written.** Lite, brief and goal load plan-writing only after they commit their plan. Lite loads it at its authoring step; brief and goal get a pointer in the brief contract.
+2. **Two prescriptions the first draft missed.** `oat-project-plan` Step 9 requires test files and test descriptions for every task: make that conditional on the chosen strategy. The shared template names all five strategies, as the item requires. The import-plan assertion must pin the step structure it removes; an absence check for "TDD discipline" there passes today.
+3. **Reviewer.** The reviewer role says where a task states its strategy (Verify, Exit evidence, or lite's block) and checks the evidence against it. A task that has only a command is reviewed on that evidence and is not a finding for the missing line; the existing quick fixture stays as the legacy case.
