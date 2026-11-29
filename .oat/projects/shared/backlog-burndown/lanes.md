@@ -10,11 +10,11 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ### l07
 
-- state: turn-finished
-- dispatch: d01 reported
-- next: await Opus and Astra review round 1
+- state: dispatched
+- dispatch: d02 open
+- next: await d02 fix report (3 fixes), then one confirmation review
 - owner: orchestrator
-- task: 931a8c68-a9b9-4cbe-836c-a24a4fcda157
+- task: 9647251a-6459-4353-8085-403aea6369ab
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-ac842451-140d0e7e7ad77ac7
 - placement: own-worktree
 - branch: feat/optional-knowledge-index
@@ -26,7 +26,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T01:00:28Z
+- last_observed: 2026-11-29T01:04:01Z
 
 ### l09
 
@@ -99,3 +99,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u042 · 2026-11-29T00:59:01Z · l07 d01 · d01 reported (lane-reports/l07-d01.md); next: Opus and Astra review of 40087d258...0e9a113ad; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-ac842451-140d0e7e7ad77ac7; head: 0e9a113adfd14fc9f0f82d41a802b99cbdf24eb4; review_round: 1; placement: own-worktree; state dispatched → turn-finished
 - u043 · 2026-11-29T01:00:28Z · l09 d01 · created; d01 opened; next: await report, then Opus and Astra review; owner: orchestrator; branch: feat/proportionate-proof-all-modes; base: 8d0db59da; wake: delegate completion; provider: codex_codex_proxy; model: gpt-6.2-sol; effort: high; state dispatched
 - u044 · 2026-11-29T01:00:28Z · l07 d01 · next: await Opus and Astra review round 1
+- u045 · 2026-11-29T01:04:01Z · l07 d02 · d02 opened; next: await d02 fix report (3 fixes), then one confirmation review; state turn-finished → dispatched
