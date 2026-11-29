@@ -8,65 +8,45 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ## Active
 
-### l02
+### l03
 
 - state: turn-finished
 - dispatch: d02 reported
-- next: Opus confirmation review of a72315d2c..aaaea47f4
-- owner: orchestrator
-- task: e6871cd5-e7c8-4250-984a-d80f1d8269ab
-- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-520d5368-956bec84a67d525f
-- placement: own-worktree
-- branch: fix/layered-archive-config
-- base: ccdc7caf18d59605c2e93021dcec5118ceddf999
-- head: aaaea47f45105b04c13766b678c2ea76fb2c1ed7
-- review_round: 2
-- report: lane-reports/l02-d02.md
-- wake: delegate completion
-- provider: codex_codex_proxy
-- model: gpt-6.2-sol
-- effort: high
-- last_observed: 2026-11-29T00:33:45Z
-
-### l03
-
-- state: dispatched
-- dispatch: d02 open
-- next: await d02 fix report, then one confirmation review
+- next: Opus confirmation review of a34679a21..5f156e9cc
 - owner: orchestrator
 - task: 0d2ff625-0f5d-4557-9f54-ae81644b00e4
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-d1f10909-a897953279aab4d3
 - placement: own-worktree
 - branch: feat/backlog-burndown-tools
 - base: ccdc7caf18d59605c2e93021dcec5118ceddf999
-- head: a34679a21970135b8f43a1713d02ffd73d5f7cd0
-- review_round: 1
-- report: lane-reports/l03-d01.md
+- head: 5f156e9cc1be6750d68987743fd531e80b6c89cf
+- review_round: 2
+- report: lane-reports/l03-d02.md
 - wake: delegate completion
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-28T23:55:57Z
+- last_observed: 2026-11-29T00:37:15Z
 
 ### l06
 
-- state: dispatched
-- dispatch: d02 open
-- next: await d02 fix report (4 fixes), then one confirmation review
+- state: turn-finished
+- dispatch: d02 reported
+- next: Opus confirmation review of 1ee1923c4..f4a2b8a52
 - owner: orchestrator
 - task: 2df3c5ad-b088-408c-8598-5b8653ed3891
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-aead4c21-de0ef168c8f15ae0
 - placement: own-worktree
 - branch: fix/planning-handoff-mismatches
 - base: 4cae31b5fb92ffae8a6313cfdd2bef3d4b67c097
-- head: 1ee1923c4587ecf7a35dacd674906851e82018c2
-- review_round: 1
-- report: lane-reports/l06-d01.md
+- head: f4a2b8a522aae0825194265ce7aca8d3a44a41fc
+- review_round: 2
+- report: lane-reports/l06-d02.md
 - wake: delegate completion
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T00:29:26Z
+- last_observed: 2026-11-29T00:37:14Z
 
 ### l14
 
@@ -88,6 +68,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - l01 · merged · 2026-11-28T23:58:57Z · branch fix/backlog-burndown · head 3c77c855fc00e22dd78b2a8bba6ab679da2ba8b2 · report lane-reports/l01-d01.md
 - l05 · merged · 2026-11-29T00:24:58Z · branch feat/docs-tooling-nav · head 10535dcda30e15a4ba61f91dff240b5ce97f528b · report lane-reports/l05-d02.md
 - l04 · merged · 2026-11-29T00:32:50Z · branch fix/version-only-sync-writes · head b9d99c08b9e4aa01687efaaedf186715cabb0251 · report lane-reports/l04-d03.md
+- l02 · merged · 2026-11-29T00:37:14Z · branch fix/layered-archive-config · head aaaea47f45105b04c13766b678c2ea76fb2c1ed7 · report lane-reports/l02-d02.md
 
 ## History
 
@@ -121,3 +102,6 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u028 · 2026-11-29T00:30:57Z · l04 d03 · d03 reported (lane-reports/l04-d03.md); next: Opus round 3 confirmation of 58d0fc4cf..b9d99c08b; head: b9d99c08b9e4aa01687efaaedf186715cabb0251; review_round: 3; state dispatched → turn-finished
 - u029 · 2026-11-29T00:32:50Z · l04 d03 · next cleared; state turn-finished → merged; closed
 - u030 · 2026-11-29T00:33:45Z · l02 d02 · d02 reported (lane-reports/l02-d02.md); next: Opus confirmation review of a72315d2c..aaaea47f4; head: aaaea47f45105b04c13766b678c2ea76fb2c1ed7; review_round: 2; state dispatched → turn-finished
+- u031 · 2026-11-29T00:37:14Z · l02 d02 · next cleared; state turn-finished → merged; closed
+- u032 · 2026-11-29T00:37:14Z · l06 d02 · d02 reported (lane-reports/l06-d02.md); next: Opus confirmation review of 1ee1923c4..f4a2b8a52; head: f4a2b8a522aae0825194265ce7aca8d3a44a41fc; review_round: 2; state dispatched → turn-finished
+- u033 · 2026-11-29T00:37:15Z · l03 d02 · d02 reported (lane-reports/l03-d02.md); next: Opus confirmation review of a34679a21..5f156e9cc; head: 5f156e9cc1be6750d68987743fd531e80b6c89cf; review_round: 2; state dispatched → turn-finished
