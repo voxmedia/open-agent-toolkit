@@ -10,6 +10,7 @@
 
 | ID                                       | Date       | Status     | Title                                                                                                  | Legacy  |
 | ---------------------------------------- | ---------- | ---------- | ------------------------------------------------------------------------------------------------------ | ------- |
+| DR-261129-proportionate-proof-in-every   | 2026-11-29 | accepted   | Proportionate proof in every workflow                                                                  | -       |
 | DR-261128-preserve-manifest-producer     | 2026-11-28 | accepted   | Preserve manifest producer version on no-op sync                                                       | -       |
 | DR-261122-contributing-guidance-covers   | 2026-11-22 | accepted   | Contributing guidance covers every docs capability                                                     | -       |
 | DR-261122-docs-prefixed-figure           | 2026-11-22 | accepted   | Docs-prefixed figure components via withDocsFigures                                                    | -       |
