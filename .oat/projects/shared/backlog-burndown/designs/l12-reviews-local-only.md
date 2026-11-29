@@ -62,3 +62,9 @@ Lane head `e336f4c36` on base `2cffefe55`. Opus and GPT 6.2 Astra both said fix 
 9. The `oat init` core-block entry gets a pin.
 
 **Recorded, not built (new-hardening or outside the design):** glob characters in a configured project root; the `./reviews/` spelling and a regular file named `reviews/archived` in the final-PR exception; a general refusal for other ignored files during migration (the base already loses an ignored `analysis/` folder the same way, unverified).
+
+## Review round 2 (confirmation)
+
+Lane head `e137fd141`. Opus: merge. It reproduced the migration refusal, the legacy tracked-review commit, the four final-PR outcomes and the guided setup choice with the branch build, and confirmed the synced paths are back to base apart from the migration check. Two notes, both fixed by the orchestrator at merge (`48a8ea273`): one dropped docs sentence restored, and an unused tracked-source branch removed from the remote receive skill (a remote receive writes straight to the archive, so nothing is ever moved; the round 1 disposition asked for it in error). Merged as `97aecdafa`.
+
+Not built: the migration test covers an active ignored review only; the archived case was checked by hand.
