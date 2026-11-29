@@ -875,7 +875,7 @@ writes all of them after the review returns, so their absence at the reviewed
 head is not a finding. The task ledger itself stays in scope and must be
 current at the reviewed head, because Step 7a committed it before dispatch.
 In a parallel group the phase worktree under review does not carry the root
-ledger (step 10 of Parallel Group Execution commits it once after fan-in), so
+ledger (step 9 of Parallel Group Execution commits it once after fan-in), so
 that phase's Review Scope also names the task ledger as out of scope.
 
 For a managed capped review, bind the exact provider argument to the actual
@@ -1111,7 +1111,7 @@ Head`, `Invocation`, and `Gate Target`) to the header and separator, then pad
 
 For a multi-phase schedule entry:
 
-In brief modes, step 6 merges passing phases in document order, and step 10's
+In brief modes, step 6 merges passing phases in document order, and step 9's
 bookkeeping writes every member's anchors and phase-local records as the
 Brief-Mode Phase Execution subsection describes. Step 5's per-phase review
 still runs before the merge: For a parallel-group member the per-phase Review Scope range is
@@ -1136,9 +1136,13 @@ the fan-in `**Base:**`/`**Head:**` written afterwards govern `pNN-pMM` and
    dispatch a bounded conflict-resolution child; do not reinterpret phase work
    in the root context.
 8. Run integration verification after each fan-in.
-9. Clean merged worktrees; preserve excluded worktrees with recorded paths.
-10. Create one bookkeeping commit after the group, then run selected external
-    phase gates in plan order.
+9. Create one group bookkeeping commit in the orchestration checkout. Record
+   the planned task outcomes from the phase reports, or reconcile the brief
+   and goal execution records brought in by the merges, along with the group's
+   review outcomes and tracking updates.
+10. Clean merged worktrees after the bookkeeping commit succeeds. Preserve
+    excluded worktrees with recorded paths.
+11. Run selected external phase gates in plan order.
 
 Smoke containment, ownership registration, base verification, or fixture
 readiness failure invokes known-invalid run abort immediately. Outside smoke
@@ -1147,8 +1151,9 @@ target-preserving execution and must be recorded.
 
 ### Step 7: Artifact Updates After Each Phase (or Group)
 
-After each phase or parallel group, Step 7 runs in two halves around the
-per-phase review, each with its own commit.
+For a sequential phase, Step 7 runs in two halves around the per-phase review,
+each with its own commit. For a parallel group, step 9 of Parallel Group
+Execution commits both halves together after fan-in.
 The split exists so the reviewer never evaluates a head whose task ledger is
 stale by construction, while the tree stays clean for a bounded fix child.
 
@@ -1208,7 +1213,7 @@ fi
 ```
 
 A parallel group makes this commit once after fan-in, together with Step 7b
-(step 10 of Parallel Group Execution), because its phase worktrees do not carry
+(step 9 of Parallel Group Execution), because its phase worktrees do not carry
 the root ledger.
 
 #### Step 7b: Post-Review Bookkeeping

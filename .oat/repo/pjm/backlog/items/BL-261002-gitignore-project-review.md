@@ -50,11 +50,12 @@ Rewritten 2026-11-29 to the reviewed design
   `oat-project-review-receive-remote` and `oat-project-pr-final` no longer
   stage or commit review files. Their ledger commits still happen, no step
   runs `git add` on an ignored review path, and no commit call is left empty.
-- A synced project's push excludes review files at the staging step, for
-  existing synced checkouts too. Proof: a real push whose published tree has
-  `plan.md` and no review file.
-- `oat-project-pr-final` passes in a fresh checkout with no local review
-  file. A ledger row that points at the old active path while the archived
+- Synced projects are unchanged (decision dr10 of backlog-burndown, not yet
+  confirmed by the owner): their review files keep travelling in the project
+  ref, which never appears in a pull request. Migrating a shared project to
+  synced refuses while it holds ignored review files.
+- For a shared project, `oat-project-pr-final` passes in a fresh checkout
+  with no local review file. A ledger row that points at the old active path while the archived
   file exists keeps its existing failure.
 - Docs say that a review is received in the checkout that produced it, or
   rerun, and give the one-time, project-scoped command that stops tracking

@@ -8,20 +8,25 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ## Active
 
-### l10
+### l12
 
-- state: dispatched
-- dispatch: d01 open
-- next: await report, then Opus and Astra review; shares plan-and-resume.md with l08
+- state: turn-finished
+- dispatch: d01 reported
+- next: both round-1 reviews say fix first; complexity pass proposes leaving synced projects unchanged (review files stay in the project ref); awaiting an Astra consult on that before the fix dispatch
 - owner: orchestrator
-- task: f39f65b7-6043-4473-8a56-6afbb158c5e6
-- branch: feat/tracking-commit-cadence
-- base: de7dcf69e
+- task: 10b9b86a-353d-4cac-8c34-8dd02a8f8ad9
+- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-b03ac7e2-941a3629f9750a0b
+- placement: own-worktree
+- branch: feat/reviews-local-only
+- base: 2cffefe55
+- head: e336f4c3645fea3d9587e277bccc9a38b5e595f2
+- review_round: 1
+- report: lane-reports/l12-d01.md
 - wake: delegate completion
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T01:51:31Z
+- last_observed: 2026-11-29T03:14:26Z
 
 ## Closed
 
@@ -35,6 +40,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - l07 · merged · 2026-11-29T01:11:59Z · branch feat/optional-knowledge-index · head 6331a1d46 · report lane-reports/l07-d02.md
 - l09 · merged · 2026-11-29T01:50:39Z · branch feat/proportionate-proof-all-modes · head b4ba9d64b · report lane-reports/l09-d03.md
 - l08 · merged · 2026-11-29T02:12:29Z · branch feat/plan-approval-guard · head 743934c45e1986239a4f7fd518b8ae0e9ecce589 · report lane-reports/l08-d02.md
+- l10 · merged · 2026-11-29T02:57:57Z · branch feat/tracking-commit-cadence · head 25dd50cf3 · report lane-reports/l10-d02.md
 
 ## History
 
@@ -97,3 +103,12 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u057 · 2026-11-29T01:51:31Z · l10 d01 · created; d01 opened; next: await report, then Opus and Astra review; shares plan-and-resume.md with l08; owner: orchestrator; branch: feat/tracking-commit-cadence; base: de7dcf69e; wake: delegate completion; provider: codex_codex_proxy; model: gpt-6.2-sol; effort: high; state dispatched
 - u058 · 2026-11-29T02:03:05Z · l08 d02 · d02 reported (lane-reports/l08-d02.md); next: one Opus confirmation of aadb1deb6..cbf70537b, then merge (lane base predates the l09 merge); head: cbf70537b1649adf5ac6c1b2382faf23e3964083; review_round: 2; state dispatched → turn-finished
 - u059 · 2026-11-29T02:12:29Z · l08 d02 · next: merged; BL-261002 archived; head: 743934c45e1986239a4f7fd518b8ae0e9ecce589; state turn-finished → merged; closed
+- u060 · 2026-11-29T02:14:22Z · l12 d01 · created; d01 opened; next: await report, then Opus and Astra review; edits the autonomy contract table, so l11 waits for it; owner: orchestrator; branch: feat/reviews-local-only; base: 2cffefe55; wake: delegate completion; provider: codex_codex_proxy; model: gpt-6.2-sol; effort: high; state dispatched
+- u061 · 2026-11-29T02:23:17Z · l10 d01 · d01 reported (lane-reports/l10-d01.md); next: Opus and Astra round-1 reviews; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-0deaa561-8cb17401e59b4e51; head: 87392a1a18b9517f2783dccd2a0ed9d5667e15cc; review_round: 1; placement: own-worktree; state dispatched → turn-finished
+- u062 · 2026-11-29T02:23:58Z · l10 d01 · next: await Opus and Astra round-1 reviews, then disposition; takes the integration branch (l08 merged) before merge
+- u063 · 2026-11-29T02:33:33Z · l10 d02 · d02 opened; next: await d02 (ten accepted findings, all in the resume rule; lane merges the integration branch first), then one Opus confirmation; state turn-finished → dispatched
+- u064 · 2026-11-29T02:47:05Z · l10 d02 · d02 reported (lane-reports/l10-d02.md); next: one Opus confirmation of 87392a1a1..e9ee8b118, then merge; head: e9ee8b118f37c8ad40b4faaa9cee642898fa181d; review_round: 2; state dispatched → turn-finished
+- u065 · 2026-11-29T02:52:01Z · l12 d01 · d01 reported (lane-reports/l12-d01.md); next: Opus and Astra round-1 reviews; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-b03ac7e2-941a3629f9750a0b; head: e336f4c3645fea3d9587e277bccc9a38b5e595f2; review_round: 1; placement: own-worktree; state dispatched → turn-finished
+- u066 · 2026-11-29T02:54:18Z · l10 d02 · next: await narrow Opus check of 3b3a92068 (orchestrator-made R1-R3 corrections), then merge; head: 3b3a92068; review_round: 3
+- u067 · 2026-11-29T02:57:57Z · l10 d02 · next: merged; BL-261003 archived; head: 25dd50cf3; state turn-finished → merged; closed
+- u068 · 2026-11-29T03:14:26Z · l12 d01 · next: both round-1 reviews say fix first; complexity pass proposes leaving synced projects unchanged (review files stay in the project ref); awaiting an Astra consult on that before the fix dispatch

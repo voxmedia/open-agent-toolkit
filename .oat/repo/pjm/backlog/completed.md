@@ -8,6 +8,7 @@
 
 ## Completed Items
 
+- 2026-11-29 — BL-261003-reconcile-oat-tracking-commit — Reconcile OAT tracking commit cadence with resumable phase/group batching — oat-project-implement states one tracking-commit cadence, commits group bookkeeping before cleaning merged worktrees, and resumes an interrupted phase by rerunning verification for committed tasks instead of redoing them.
 - 2026-11-29 — BL-261002-add-an-explicit-plan-approval — Add an explicit plan-approval step to quick and spec-driven projects — Quick and spec-driven plans need a dated approval line before implementation starts; the guard asks whenever the line is missing, a dry run writes nothing, and OAT_AUTONOMOUS=1 records an autonomous approval.
 - 2026-11-29 — BL-260906-re-evaluate-universal-plan — Re-evaluate universal plan proof strategy and test-first guidance — Delivered by backlog-burndown lane l09 (merge b4ba9d64b): proportionate proof is the default in every managed mode (DR-261129-proportionate-proof-in-every); the five strategies and tiebreakers live in oat-project-plan-writing; test-first is one strategy, not the default.
 - 2026-11-29 — BL-260830-make-documentation-aware — Make the knowledge index optional by default for discovery and planning — Delivered by backlog-burndown lane l07 (merge 6331a1d46): the knowledge index is optional by default; workflow.requireKnowledgeIndex restores the strict requirement; the dashboard compares from the index's recorded source head.

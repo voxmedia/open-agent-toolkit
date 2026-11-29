@@ -59,3 +59,47 @@ Second pass, 2026-11-29, two changes:
 
 4. **Two heads on a continuation.** The implementer role requires its checkout to equal the phase base exactly. After the first task's commit it never will, so a continuation checks the current head and reports against the original base.
 5. **Walk-through.** The first resume runs with no resumable handle, so it exercises the fresh-implementer branch.
+
+## Review round 1
+
+Opus and Astra both returned fix first on `87392a1a1`. The cadence and the fan-in order are correct and their pins fail when neutralized. The defects are all in the resume rule (Approach item 3), two of them in wording this design specified.
+
+**Complexity pass.** Eleven findings on one rule is the signal to check the rule, not to add a branch per finding. The rule stays: the alternative (the root reruns verification itself and dispatches the remaining tasks from the current head) would still need every root-side condition below and would only remove two role sentences. The fixes are therefore corrections to the rule's conditions, each one clause or sentence, and the trigger becomes the criterion's own words: a task with a source commit and no recorded outcome.
+
+Accepted:
+
+1. **Where commits are searched (defect, this design's wording).** "Since the last bookkeeping commit" hides a task commit as soon as tracking files are committed for a pause or a handoff, and the task is redone. Search the whole phase range by the plan's task commit convention. Drop the trailer: it holds a hash of the IDs and cannot be searched by ID.
+2. **When the rule fires (defect).** The lane narrowed the existing in-flight branch to "with a phase report"; reports are not persisted, so an interruption during review sent a finished phase back to an implementer. The existing branch returns to its base text. The new rule fires only when the phase has a task without a completed block.
+3. **A live continuation (gap).** A later resume continues the latest linked continuation before any new launch.
+4. **Dirty tree (gap).** The common interruption leaves a half-edited task. The rule points at the existing lost-child capture, and the role verifies committed tasks before it applies a recovered patch.
+5. **Parallel group interrupted after its merges and before the bookkeeping commit (gap).** Resume at integration verification and the group commit; merged members are not dispatched or reviewed again.
+6. **Inline brief phase (gap).** An open execution record triggers reconciliation even when there are no run entries.
+7. **Dropped statements (defect).** The entry skill lost the remedy for dirty core artifacts, the definition of tracking files and "as a separate bookkeeping commit". The docs changed "integration verification after each merge" to "after fan-in".
+8. **Flush rule and a live child (defect).** The flush rule gains the condition Step 8 already states: once no child owns the head.
+9. **Pins (gap).** Three new assertions pass when the behavior is removed (the no-report condition, the outcome transfer in step 9, closing a brief record regardless of proof). Tighten those and pin items 1 and 2.
+10. **Proof.** Two more walk-through passes: a second interruption before the phase completes, and an interruption during review.
+
+Recorded, not built:
+
+- The run line written after launch acceptance can dirty a shared checkout before the child's clean-tree check. Every dispatch has this, not only a continuation.
+- A first dispatch that carries a stale `current_head`, and a child-side ancestry check of `phase_base_head` and the `committed_tasks` SHAs. The root never sends that scope and validates the range afterwards.
+- The leftover-worktree prompt offering cleanup of an excluded member. The prompt is the operator's choice and predates this lane.
+
+## Review round 2 (confirmation)
+
+Opus confirmed the ten items at `e9ee8b118` and that both blocking scenarios are closed, then found three wording errors in the fix itself:
+
+- **R1 (defect).** The search was bounded by `phase_base_head`, which is derived from the search's own result when the original scope is lost. Without a bound an agent searches all history, where other projects' commits carry the same task IDs.
+- **R2 (defect).** Capture ran before handle selection, so a resumable child would have its edits captured and reset underneath it.
+- **R3 (gap).** Two cases could match more than one bullet.
+
+**Complexity pass before a third round.** The three are clause-level corrections to conditions, not new mechanism, so the orchestrator made them directly (`3b3a92068`) instead of a third dispatch: one search bound for every phase (commits on the project branch that are not on its base branch) instead of a per-phase rule; capture only before a fresh launch; and "apply the first case that matches" instead of exclusions on each bullet. Each has a pin shown to fail. The third round is a narrow check of that 20-line change by the same reviewer.
+
+## Review round 3 (narrow check)
+
+Opus confirmed `3b3a92068` closes R1, R2 and R3. Verdict: merge. Merged at `25dd50cf3`.
+
+Recorded, not built:
+
+- **Stale base ref.** If the branch merged `origin/main` mid-phase and the agent compares against an outdated local `main`, another project's commit carrying the same task ID can become the earliest match. Root range validation fails closed, so the cost is a stop.
+- **Leftover worktrees wait one resume.** With "apply the first case", leftover worktrees from an earlier group are offered only when no other case matches; they are kept and offered on the next resume.

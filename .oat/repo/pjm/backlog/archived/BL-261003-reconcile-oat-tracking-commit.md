@@ -1,14 +1,14 @@
 ---
 id: BL-261003-reconcile-oat-tracking-commit
 title: Reconcile OAT tracking commit cadence with resumable phase/group batching
-status: open
+status: closed
 priority: medium
 scope: bug
 scope_estimate: M
 labels: []
 assignee: null
 created: 2026-10-03T19:13:38.702Z
-updated: 2026-11-28T23:08:16.307Z
+updated: '2026-11-29T02:57:53Z'
 associated_issues:
   - type: github
     ref: https://github.com/voxmedia/open-agent-toolkit/issues/349

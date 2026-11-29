@@ -101,6 +101,25 @@ without `OAT_AUTONOMOUS=1` stops once.
 Source: `designs/l08-plan-approval.md`, Review round 1; the orchestrator's
 choice after a complexity pass, not yet confirmed by the owner.
 
+### dr10 · Synced projects keep their review files in the project ref
+
+2026-11-29. The l12 design review had the synced push exclude review files.
+Round 1 showed the cost: every synced command that checks for a clean
+checkout then has to tolerate leftover local reviews, and the reviewers found
+defects in pull, prune, completion and migration recovery, one of which can
+delete the only copy of a review. A synced project's records live in
+`refs/oat/projects/<slug>` and never appear in a pull request, so the
+operator's complaint (pull requests carrying review files) is already met
+for them. The lane reverts every synced-path change and changes shared-scope
+projects only. Cost: the request also said "never version them", and a synced
+project's reviews stay versioned in its own ref, where another checkout can
+fetch them. One addition: migrating a shared project to synced refuses up
+front while the project holds ignored review files, because a failed
+migration cannot recover them.
+Source: `designs/l12-reviews-local-only.md`, Review round 1, and an Astra
+consult; the orchestrator's choice after a complexity pass, not yet confirmed
+by the owner. It narrows the request as recorded in the backlog item.
+
 ## Superseded
 
 _None yet._

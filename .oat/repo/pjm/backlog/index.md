@@ -503,7 +503,6 @@
 | BL-261003-persist-separate-review        | Persist separate review artifacts and validate plain-file ledger references                      | open   | medium   | bug     | M        |
 | BL-261002-port-the-complexity-review     | Port the complexity-review skill into an OAT pack                                                | open   | medium   | task    | M        |
 | BL-261002-re-review-a-phase-only-after   | Re-review a phase only after Critical or High findings                                           | open   | medium   | feature | M        |
-| BL-261003-reconcile-oat-tracking-commit  | Reconcile OAT tracking commit cadence with resumable phase/group batching                        | open   | medium   | bug     | M        |
 | BL-261109-recover-invalid-review         | Recover invalid review artifacts under bounded autonomous authority                              | open   | medium   | feature | M        |
 | BL-260908-remove-the-top-level-skill     | Remove the top-level skill version read after the alias error has been quiet                     | open   | medium   | task    | S        |
 | BL-261030-report-gate-project-log        | Report gate project-log finalization in the terminal JSON envelope                               | open   | medium   | feature | M        |
