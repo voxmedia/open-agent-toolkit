@@ -169,6 +169,12 @@ Lane l16 merged after one fix round and one Opus confirmation. Skill version res
 
 Lane l15 merged after one fix round and one Opus confirmation. A later operator decision on a routed finding is appended to the receipt and read first on resume, including for a review that was already received; the example shell block and its tests are deleted. The orchestrator added one clause at merge naming the filename variables on the resume path. Merge gates passed (4,493 focused CLI tests, skill tests, type-check, docs index, format, markdownlint, validate-skills, skill bumps, oxlint). All 16 lanes are merged. key:log-955cf9d55d2d
 
+### 2026-11-29 · structural · orchestrator · 3c5b097d7
+
+**Subject:** reshape-checkpoint
+
+Reshape checkpoint before the pull request leaves draft: all 16 lanes are merged, 27 backlog items are archived and three stay open by design (BL-260909, BL-260927-give-gate-receipts-portable, BL-261108). No agreement in shape.md needs to change. Remaining before handoff: the pull request self-review for lenses the lane reviews did not apply, the description, and CI on the final head. key:log-09d5cae5e746
+
 ## End-of-run synthesis (pending — do not skip at project completion)
 
 Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.
