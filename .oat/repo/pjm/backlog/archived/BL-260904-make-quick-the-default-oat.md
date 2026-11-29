@@ -1,7 +1,7 @@
 ---
 id: BL-260904-make-quick-the-default-oat
 title: Make quick the default and turn oat-project-new into a workflow router
-status: open
+status: closed
 priority: medium
 scope: feature
 scope_estimate: L
@@ -12,7 +12,7 @@ labels:
   - docs
 assignee: null
 created: 2026-09-04T20:35:55.819Z
-updated: 2026-11-28T23:08:16.307Z
+updated: '2026-11-29T04:53:40Z'
 associated_issues: []
 external_plans: []
 ---

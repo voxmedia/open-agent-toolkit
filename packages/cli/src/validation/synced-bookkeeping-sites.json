@@ -246,7 +246,7 @@
     "guard": "materialized-arrival"
   },
   {
-    "file": ".agents/skills/oat-project-new/SKILL.md",
+    "file": ".agents/skills/oat-project-spec-driven/SKILL.md",
     "anchor": "oat project new \"{project-name}\" --mode spec-driven [--scope shared|local|synced]",
     "kind": "resolve",
     "guard": "canonical-resolution"

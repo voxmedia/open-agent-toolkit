@@ -8,23 +8,6 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ## Active
 
-### l11
-
-- state: dispatched
-- dispatch: d02 open
-- next: d02 running (round 1 fixes: six descriptions, gate wording, router handoff, reference misses, two tests); then one Opus confirmation (agent a86ec0f9cfee893dd); orchestrator edits the two live PJM pages at merge
-- task: node:delegated-task:command%3Amcp%3A6db13c47-baa7-4d09-aef5-cf84ed99d082%3Athread-send%3A53c4fe6e-d9e7-4a20-b5d0-9c083ff42aa8
-- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-4e815c7b-000274a01bf53124
-- placement: own-worktree
-- branch: feat/quick-default-router
-- head: fa9b57311ff61dff284dd6b9f58f16807356fcbd
-- review_round: 1
-- report: lane-reports/l11-d01.md
-- provider: codex
-- model: gpt-6.2-sol
-- effort: high
-- last_observed: 2026-11-29T04:31:58Z
-
 ### l13
 
 - state: dispatched
@@ -43,6 +26,18 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - effort: high
 - last_observed: 2026-11-29T04:42:43Z
 
+### l16
+
+- state: dispatched
+- dispatch: d01 open
+- next: d01 running; merges feat/backlog-burndown before final gates; then Opus review and Astra advisory review
+- task: node:delegated-task:command%3Amcp%3A6db13c47-baa7-4d09-aef5-cf84ed99d082%3Adelegate-task%3Aead725f8-98b5-4bd1-9ae4-c3b6d51c0726
+- branch: feat/skill-authoring-cleanup
+- provider: codex
+- model: gpt-6.2-sol
+- effort: high
+- last_observed: 2026-11-29T04:43:39Z
+
 ## Closed
 
 - l01 · merged · 2026-11-28T23:58:57Z · branch fix/backlog-burndown · head 3c77c855fc00e22dd78b2a8bba6ab679da2ba8b2 · report lane-reports/l01-d01.md
@@ -57,6 +52,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - l08 · merged · 2026-11-29T02:12:29Z · branch feat/plan-approval-guard · head 743934c45e1986239a4f7fd518b8ae0e9ecce589 · report lane-reports/l08-d02.md
 - l10 · merged · 2026-11-29T02:57:57Z · branch feat/tracking-commit-cadence · head 25dd50cf3 · report lane-reports/l10-d02.md
 - l12 · merged · 2026-11-29T04:04:28Z · branch feat/reviews-local-only · head 97aecdafa · report lane-reports/l12-d01.md
+- l11 · merged · 2026-11-29T04:53:46Z · branch feat/quick-default-router · head 96620ccfc · report lane-reports/l11-d02.md
 
 ## History
 
@@ -139,3 +135,6 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u077 · 2026-11-29T04:31:58Z · l11 d02 · d02 opened; next: d02 running (round 1 fixes: six descriptions, gate wording, router handoff, reference misses, two tests); then one Opus confirmation (agent a86ec0f9cfee893dd); orchestrator edits the two live PJM pages at merge; state turn-finished → dispatched
 - u078 · 2026-11-29T04:42:40Z · l13 d01 · d01 reported (lane-reports/l13-d01.md)
 - u079 · 2026-11-29T04:42:43Z · l13 d02 · d02 opened; next: d02 running (round 1 fixes: completion keeps observed base, progress handoff, bump check guard and fetch, journal boundary, unset-setting test, PRFINAL-07 wording); then one Opus confirmation (agent ace59cf978e3f01dc); state turn-finished → dispatched
+- u080 · 2026-11-29T04:43:39Z · l16 d01 · created; d01 opened; next: d01 running; merges feat/backlog-burndown before final gates; then Opus review and Astra advisory review; branch: feat/skill-authoring-cleanup; provider: codex; model: gpt-6.2-sol; effort: high; state dispatched
+- u081 · 2026-11-29T04:43:58Z · l11 d02 · d02 reported (lane-reports/l11-d02.md); next: d02 reported; one Opus confirmation running (agent a86ec0f9cfee893dd); then merge, edit the two live PJM pages, archive BL-260904; head: e1d1dfac1713094cae3aea4faa4b798d4624d671; review_round: 2; state dispatched → turn-finished
+- u082 · 2026-11-29T04:53:46Z · l11 d02 · next: merged; BL-260904-make-quick-the-default-oat archived; head: 96620ccfc; state turn-finished → merged; closed

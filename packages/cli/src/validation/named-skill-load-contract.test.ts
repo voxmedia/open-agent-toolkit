@@ -916,12 +916,12 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
       'The skill name is a retained commit operation identity; the command invokes the CLI helper.',
   },
   {
-    file: '.agents/skills/oat-project-new/SKILL.md',
+    file: '.agents/skills/oat-project-spec-driven/SKILL.md',
     anchor: 'Step 0 (Preflight): Inherited Git State',
     match:
-      'oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-new:1"',
+      'oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-spec-driven:1"',
     classification: 'non-executing',
-    skills: ['oat-project-new'],
+    skills: ['oat-project-spec-driven'],
     reason:
       'The skill name is a retained commit operation identity; the command invokes the CLI helper.',
   },
@@ -1178,7 +1178,7 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
       'Records which earlier skill wrote the journal; nothing is invoked.',
   },
   {
-    file: '.agents/skills/oat-project-new/SKILL.md',
+    file: '.agents/skills/oat-project-spec-driven/SKILL.md',
     anchor: 'Step 2: Scaffold Project (Deterministic)',
     match: 'start from their entry skills',
     classification: 'non-executing',
@@ -1704,12 +1704,12 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
   {
     file: '.agents/skills/oat-project-autonomous/SKILL.md',
     anchor: 'Step 2: Select Workflow Mode by Review Density',
-    match: 'Invoke `oat-project-new` for spec-driven mode',
+    match: 'Invoke `oat-project-spec-driven` for spec-driven mode',
     classification: 'load-required',
     skills: [
       'oat-project-brief',
       'oat-project-lite',
-      'oat-project-new',
+      'oat-project-spec-driven',
       'oat-project-quick-start',
     ],
     requires: [
@@ -1760,6 +1760,7 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
       'oat-project-import-plan',
       'oat-project-lite',
       'oat-project-new',
+      'oat-project-spec-driven',
       'oat-project-plan',
       'oat-project-quick-start',
     ],
@@ -1800,6 +1801,7 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
       'oat-project-import-plan',
       'oat-project-lite',
       'oat-project-new',
+      'oat-project-spec-driven',
       'oat-project-plan',
       'oat-project-pr-final',
       'oat-project-quick-start',
@@ -1824,6 +1826,7 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
       'oat-project-import-plan',
       'oat-project-lite',
       'oat-project-new',
+      'oat-project-spec-driven',
       'oat-project-plan',
       'oat-project-pr-final',
       'oat-project-quick-start',
@@ -1845,7 +1848,7 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
       'oat-project-freestyle',
       'oat-project-goal',
       'oat-project-lite',
-      'oat-project-new',
+      'oat-project-spec-driven',
       'oat-project-quick-start',
       'oat-project-reconcile',
     ],
@@ -2068,9 +2071,13 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
   {
     file: '.agents/skills/oat-project-discover/SKILL.md',
     anchor: 'Prerequisites',
-    match: 'route to `oat-project-new` for spec-driven setup',
+    match: 'route to `oat-project-spec-driven` for spec-driven setup',
     classification: 'non-executing',
-    skills: ['oat-project-lite', 'oat-project-new', 'oat-project-quick-start'],
+    skills: [
+      'oat-project-lite',
+      'oat-project-spec-driven',
+      'oat-project-quick-start',
+    ],
     reason:
       'Terminal handoff: this skill declines and stops; the named skill is the next entry point.',
   },
@@ -2095,7 +2102,7 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
     anchor: 'Step 1: Resolve Active Spec-Driven Project',
     match: 'Stop here until the user has selected/created the intended project',
     classification: 'non-executing',
-    skills: ['oat-project-new', 'oat-project-open'],
+    skills: ['oat-project-spec-driven', 'oat-project-open'],
     reason: 'User-facing instructions printed before this skill stops.',
   },
   {
@@ -2103,7 +2110,7 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
     anchor: 'Step 1: Resolve Active Spec-Driven Project',
     match: 'Stop here until `activeProject` in `.oat/config.local.json` is set',
     classification: 'non-executing',
-    skills: ['oat-project-new', 'oat-project-open'],
+    skills: ['oat-project-spec-driven', 'oat-project-open'],
     reason: 'User-facing instructions printed before this skill stops.',
   },
   {
@@ -2495,7 +2502,7 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
   {
     file: '.agents/skills/oat-project-next/SKILL.md',
     anchor: 'Step 0: Resolve Active Project',
-    match: '— Create a spec-driven project',
+    match: '— Choose a workflow and start a project',
     classification: 'non-executing',
     skills: [
       'oat-project-brief',
@@ -3075,13 +3082,49 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
     reason: 'Usage documentation addressed to the user.',
   },
 
+  // --------------------------------------------------------------------- new
+  {
+    file: '.agents/skills/oat-project-new/SKILL.md',
+    anchor: 'Choose an OAT Project Workflow',
+    match: 'If no user-response channel is available',
+    classification: 'load-required',
+    skills: ['oat-project-quick-start'],
+    requires: ['then invoke `oat-project-quick-start`'],
+  },
+  ...[
+    'oat-project-spec-driven',
+    'oat-project-quick-start',
+    'oat-project-lite',
+    'oat-project-brief',
+    'oat-project-goal',
+    'oat-project-freestyle',
+    'oat-project-import-plan',
+  ].map(
+    (skill): CallSiteRow => ({
+      file: '.agents/skills/oat-project-new/SKILL.md',
+      anchor: 'Workflow Options',
+      match: `→ Invoke \`${skill}\``,
+      classification: 'load-required',
+      skills: [skill],
+      requires: [`Invoke \`${skill}\``],
+    }),
+  ),
+  {
+    file: '.agents/skills/oat-project-new/SKILL.md',
+    anchor: 'Workflow Options',
+    match: 'then invoke `oat-project-import-plan` with the resulting plan',
+    classification: 'load-required',
+    skills: ['oat-project-import-plan'],
+    requires: ['Use the provider’s plan mode, then invoke'],
+  },
+
   // --------------------------------------------------------------- quick-start
   {
     file: '.agents/skills/oat-project-quick-start/SKILL.md',
     anchor: 'Step 0.5: Resolve Active Project',
     match: 'Create project via the same scaffolding path used by',
     classification: 'non-executing',
-    skills: ['oat-project-new'],
+    skills: ['oat-project-spec-driven'],
     reason:
       'Names the shared `oat project new` CLI scaffolding path shown below, not a directive to execute the named skill.',
   },
@@ -3838,6 +3881,43 @@ describe('named-skill execution contract', () => {
     expect(normalized).toContain('**explicit capability fallback**');
   });
 
+  it('offers all nine workflows without scaffolding from the router', async () => {
+    const repoRoot = resolve(process.cwd(), '..', '..');
+    const router = await readFile(
+      join(repoRoot, '.agents/skills/oat-project-new/SKILL.md'),
+      'utf8',
+    );
+    expect(router).toContain('disable-model-invocation: true');
+    expect(router).not.toMatch(/\boat project new\b/);
+    const labels = [...router.matchAll(/^\d+\. \*\*(.+?)\*\*/gm)].map(
+      (match) => match[1],
+    );
+    expect(labels).toEqual([
+      'Full spec-driven workflow',
+      'Quick workflow',
+      'Lite workflow',
+      'Brief workflow',
+      'Goal workflow',
+      'Freestyle project',
+      'Import external plan',
+      'Provider plan mode → import',
+      'No project workflow',
+    ]);
+    expect(normalize(router)).toContain(
+      'preselect **Quick workflow** as the default',
+    );
+    expect(normalize(router)).toContain('**Which workflow should I use?**');
+    expect(router).toMatch(
+      /^allowed-tools: Read, Glob, Grep, AskUserQuestion, Skill$/m,
+    );
+    expect(normalize(router)).toContain(
+      'Invoke the selected entry skill using the Skill tool so its tool allowances apply.',
+    );
+    expect(normalize(router)).toContain(
+      "Read the selected skill's current `SKILL.md` and follow it directly only if the provider cannot invoke skills.",
+    );
+  });
+
   it('routes quick-mode discovery rows straight to oat-project-quick-start', async () => {
     const repoRoot = resolve(process.cwd(), '..', '..');
     const read = (skill: string): Promise<string> =>
@@ -3853,7 +3933,7 @@ describe('named-skill execution contract', () => {
             .map((cell) => cell.trim()),
         );
 
-    // next: the quick-mode discovery rows past tier 3 name quick-start, not
+    // next: the quick-mode discovery rows name quick-start, not
     // `oat-project-plan` (which only forwards to quick-start in quick mode).
     const next = await read('oat-project-next');
     const nextQuick = next.slice(
@@ -3861,7 +3941,7 @@ describe('named-skill execution contract', () => {
       next.indexOf('**Import Mode:**'),
     );
     expect(tableRows(nextQuick, 'discovery')).toEqual([
-      ['discovery', 'in_progress', 'tier 3', '—', '`oat-project-discover`'],
+      ['discovery', 'in_progress', 'tier 3', '—', '`oat-project-quick-start`'],
       ['discovery', 'in_progress', 'tier 2', '—', '`oat-project-quick-start`'],
       ['discovery', 'complete', 'tier 1', '—', '`oat-project-quick-start`'],
     ]);
@@ -3873,7 +3953,7 @@ describe('named-skill execution contract', () => {
       progress.indexOf('**Import mode'),
     );
     expect(tableRows(progressQuick, 'discovery')).toEqual([
-      ['discovery', 'in_progress', 'Continue `oat-project-discover`'],
+      ['discovery', 'in_progress', 'Continue `oat-project-quick-start`'],
       ['discovery', 'complete', '`oat-project-quick-start`'],
     ]);
   });

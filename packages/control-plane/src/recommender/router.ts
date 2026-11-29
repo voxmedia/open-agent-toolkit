@@ -99,7 +99,7 @@ const SPEC_DRIVEN_ROUTES: Partial<Record<EarlyPhaseKey, string>> = {
 // oat-project-progress tables; the spec-driven planning skill is a two-hop
 // route for a quick project.
 const QUICK_ROUTES: Partial<Record<EarlyPhaseKey, string>> = {
-  'discovery:in_progress:3': 'oat-project-discover',
+  'discovery:in_progress:3': 'oat-project-quick-start',
   'discovery:in_progress:2': 'oat-project-quick-start',
   'discovery:complete:1': 'oat-project-quick-start',
   'plan:in_progress:3': 'oat-project-plan',

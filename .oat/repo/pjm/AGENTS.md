@@ -116,7 +116,7 @@ convention.
   - the backlog item reference — its ID **and** human-readable title **and**
     path (never a bare ID);
   - the recommended project mode (`oat-project-lite`, `oat-project-quick-start`,
-    or `oat-project-new`), including which artifacts (spec/design/plan) to
+    or `oat-project-spec-driven`), including which artifacts (spec/design/plan) to
     pre-populate from existing research when it exists;
   - authoritative input pointers (research directories, decision records, code
     paths);

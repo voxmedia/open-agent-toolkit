@@ -497,7 +497,6 @@
 | BL-260706-front-load-recurring-gate      | Front-load recurring gate-finding classes into implementer briefs                                | open   | medium   | feature | M        |
 | BL-261002-offer-a-strict-gate-reviewer   | Keep failed planning gates blocking and align gate wording and decision records                  | open   | medium   | feature | S        |
 | BL-261002-make-explainer-kit-accept-or   | Make explainer-kit accept or reject source-code inputs explicitly                                | open   | medium   | task    | S        |
-| BL-260904-make-quick-the-default-oat     | Make quick the default and turn oat-project-new into a workflow router                           | open   | medium   | feature | L        |
 | BL-261002-make-the-copy-sync-strategy    | Make the copy sync strategy checkout-independent and settable from the CLI                       | open   | medium   | task    | M        |
 | BL-261003-persist-separate-review        | Persist separate review artifacts and validate plain-file ledger references                      | open   | medium   | bug     | M        |
 | BL-261002-port-the-complexity-review     | Port the complexity-review skill into an OAT pack                                                | open   | medium   | task    | M        |

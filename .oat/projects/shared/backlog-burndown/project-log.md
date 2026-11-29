@@ -145,6 +145,12 @@ Lane l12 merged after one fix round and one confirmation. Decision dr10 left syn
 
 A design-review point (exclude review files from the synced push) cost a full implementation round before round 1 showed it was unneeded: synced records never reach a pull request. Check a blocking design-review point against the operator's stated problem before accepting it, not only against consistency. key:log-72b7bc95fae5
 
+### 2026-11-29 · structural · orchestrator · 96620ccfc
+
+**Subject:** l11
+
+Lane l11 merged after one fix round and one confirmation. Quick is the new-project default, oat-project-new is a router, oat-project-spec-driven carries the spec-driven start, six entry skills are model-invocable behind a gate. key:log-400e0db34354
+
 ## End-of-run synthesis (pending — do not skip at project completion)
 
 Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.

@@ -31,6 +31,7 @@ import {
 import { Command, Option } from 'commander';
 
 import {
+  DEFAULT_NEW_PROJECT_MODE,
   resolveCreationScope as defaultResolveCreationScope,
   scaffoldProject as defaultScaffoldProject,
   type ScaffoldProjectResult,
@@ -45,7 +46,7 @@ const COMMIT_STATUS_MESSAGES = {
 } as const;
 
 interface ProjectNewCommandOptions {
-  mode: WorkflowMode;
+  mode?: WorkflowMode;
   force: boolean;
   setActive: boolean;
   dashboard: boolean;
@@ -70,7 +71,7 @@ interface ProjectNewDependencies {
   scaffoldProject: (options: {
     repoRoot: string;
     projectName: string;
-    mode: WorkflowMode;
+    mode?: WorkflowMode;
     force: boolean;
     setActive: boolean;
     refreshDashboard: boolean;
@@ -352,9 +353,10 @@ export function createProjectNewCommand(
     .description('Create or update an OAT project scaffold')
     .argument('<name>', 'Project name (letters, numbers, dash, underscore)')
     .addOption(
-      new Option('--mode <mode>', 'Scaffold mode')
-        .choices([...WORKFLOW_MODES])
-        .default('spec-driven'),
+      new Option(
+        '--mode <mode>',
+        `Scaffold mode for new projects (default: ${DEFAULT_NEW_PROJECT_MODE}); updates reuse the existing mode when omitted`,
+      ).choices([...WORKFLOW_MODES]),
     )
     .addOption(
       new Option('--scope <scope>', 'Project scope').choices(PROJECT_SCOPES),

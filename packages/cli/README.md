@@ -60,7 +60,8 @@ Framework starters expose `docs:check` and run it before build; MkDocs `test` is
 
 ## Freestyle setup and records
 
-`oat project new` uses local scope in repositories without `origin` when
+`oat project new` scaffolds a quick project by default and reuses the recorded
+mode when updating an existing project without `--mode`. The command uses local scope in repositories without `origin` when
 using the built-in scope default. Selecting synced scope through a flag,
 configuration, or the environment requires `origin`.
 

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import {
+  type WorkflowMode,
   isFreestyleState as isControlPlaneFreestyleState,
   parseStateWorkflowMode as parseControlPlaneStateWorkflowMode,
 } from '@open-agent-toolkit/control-plane';
@@ -191,7 +192,7 @@ export function getFrontmatterBlock(content: string): string | null {
  * frontmatter, YAML quotes and comments handled, the value trimmed, body text
  * never read. Null when there is no frontmatter, no field, or an unknown mode.
  */
-export function parseStateWorkflowMode(content: string): string | null {
+export function parseStateWorkflowMode(content: string): WorkflowMode | null {
   return parseControlPlaneStateWorkflowMode(content);
 }
 
@@ -223,7 +224,7 @@ export function freestyleStateLineEndings(raw: string): {
 /** {@link parseStateWorkflowMode} for a file; null when it cannot be read. */
 export async function readStateWorkflowModeFile(
   filePath: string,
-): Promise<string | null> {
+): Promise<WorkflowMode | null> {
   try {
     return parseStateWorkflowMode(await readFile(filePath, 'utf8'));
   } catch {
