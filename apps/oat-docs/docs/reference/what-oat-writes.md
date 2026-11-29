@@ -358,8 +358,11 @@ commit, and piping output into `head` exits quietly.
 
 - `oat tools install workflows --scope project` does not add the
   `# OAT local paths` block to `.gitignore`, but
-  `oat tools install --scope project` does, so `pr/` and `reviews/archived/`
-  folders are committable in one setup and ignored in the other.
+  `oat tools install --scope project` does, so `pr/` can be committable in
+  one setup and ignored in the other. Shared project reviews are ignored by
+  the core block. Synced projects publish their reviews in the project ref.
+  Project archive snapshots omit review files and the synced ref retains
+  the published commit.
 - Removing a pack leaves its generated Cursor model variants until the next
   `oat sync --scope project` removes them. Its agents' generated Codex roles
   and `config.toml` tables are removed with the pack (0.3.39 and later).

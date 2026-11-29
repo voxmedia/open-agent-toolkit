@@ -133,33 +133,34 @@ describe('project review bookkeeping commits', () => {
     );
     const step = provide.split('### Step 9.5:')[1]?.split('### Step 10:')[0];
     expect(step?.match(/^.*OWNED_COMMIT_PATHS(?:=|\+=).*$/gm)).toEqual([
-      'OWNED_COMMIT_PATHS=()',
-      '[ -f "$PROJECT_PATH/plan.md" ] && OWNED_COMMIT_PATHS+=("$PROJECT_PATH/plan.md")',
-      '[ "${GOAL_RECOVERY_ADVANCED:-false}" = true ] && OWNED_COMMIT_PATHS+=("$PROJECT_PATH/state.md")',
+      '  OWNED_COMMIT_PATHS=()',
+      '  [ -f "$PROJECT_PATH/plan.md" ] && OWNED_COMMIT_PATHS+=("$PROJECT_PATH/plan.md")',
+      '  [ "${GOAL_RECOVERY_ADVANCED:-false}" = true ] && OWNED_COMMIT_PATHS+=("$PROJECT_PATH/state.md")',
     ]);
   });
 
-  it('skips both commit routes when the review was provided before planning', () => {
+  it('always pushes synced reviews and skips empty branch bookkeeping commits', () => {
     const provide = readRepoFile(
       '.agents/skills/oat-project-review-provide/SKILL.md',
     );
     const step = provide.split('### Step 9.5:')[1]?.split('### Step 10:')[0];
     expect(step).toMatch(
-      /if \[ "\$\{#OWNED_COMMIT_PATHS\[@\]\}" -gt 0 \]; then\n[\s\S]*?oat project push[\s\S]*?oat internal commit-paths[\s\S]*?\n  fi\nfi\n/,
+      /if \[ "\$PROJECT_SCOPE" = "synced" \]; then\n  oat project push[^\n]*record \{scope\} review artifact[^\n]*\nelse\n[\s\S]*?if \[ "\$\{#OWNED_COMMIT_PATHS\[@\]\}" -gt 0 \]; then\n    oat internal commit-paths/,
     );
   });
 
-  it('receives a review with a commit list limited to the project tracking files', () => {
+  it('receives a review with a commit list limited to tracking files and tracked removals', () => {
     const receive = readRepoFile(
       '.agents/skills/oat-project-review-receive/SKILL.md',
     );
     const step = receive.split('### Step 7.6:')[1]?.split('### Step 8:')[0];
     expect(step?.match(/^.*OWNED_COMMIT_PATHS(?:=|\+=).*$/gm)).toEqual([
       '  OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md" "$PROJECT_PATH/implementation.md" "$PROJECT_PATH/state.md")',
+      '    OWNED_COMMIT_PATHS+=("${REVIEW_ARCHIVE_PATHS[@]}")',
     ]);
   });
 
-  it('records only the plan for a clean remote review', () => {
+  it('starts shared clean remote bookkeeping with the plan only', () => {
     const receive = readRepoFile(
       '.agents/skills/oat-project-review-receive-remote/SKILL.md',
     );
@@ -167,17 +168,18 @@ describe('project review bookkeeping commits', () => {
       .split('If no unresolved comments:')[1]
       ?.split('### Step 3:')[0];
     expect(clean).toContain(
-      'with\n   `OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md")`',
+      'start with `OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md")`',
     );
   });
 
-  it('records remote findings with a commit list limited to the project tracking files', () => {
+  it('records remote findings with tracking files and a tracked source removal if any', () => {
     const receive = readRepoFile(
       '.agents/skills/oat-project-review-receive-remote/SKILL.md',
     );
     const findings = receive.split('### Step 6.5:')[1]?.split('### Step 7:')[0];
     expect(findings?.match(/^.*OWNED_COMMIT_PATHS(?:=|\+=).*$/gm)).toEqual([
       '  OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md" "$PROJECT_PATH/implementation.md" "$PROJECT_PATH/state.md")',
+      '    OWNED_COMMIT_PATHS+=("$REMOTE_REVIEW_SOURCE")',
     ]);
   });
 });
@@ -3239,6 +3241,20 @@ printf 'artifact-read\\n'`,
       };
 
       for (const projectPath of projectPaths) {
+        const absentActive = runGuard(
+          projectPath,
+          'reviews/final-review-2026-11-29T120000Z.md',
+        );
+        if (projectPath.includes('/shared/')) {
+          expect(absentActive.status, absentActive.stderr).toBe(0);
+          expect(absentActive.stdout).toContain(
+            'local-only active review artifact is absent',
+          );
+        } else {
+          expect(absentActive.status, projectPath).toBe(1);
+          expect(absentActive.stderr).toContain('artifact file does not exist');
+        }
+
         // `reviews/archived/` does not exist here at all — a fresh clone, a
         // remote workspace, or a lane worktree — so an absent path inside it
         // is local-only and accepted.

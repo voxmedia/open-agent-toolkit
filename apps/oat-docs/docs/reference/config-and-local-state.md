@@ -123,6 +123,7 @@ Common examples:
 
 - `.oat/ideas/`
 - `.oat/projects/shared/*/reviews/`
+- `.oat/**/reviews/archived/` (the guided setup option for archived reviews)
 
 Available commands:
 

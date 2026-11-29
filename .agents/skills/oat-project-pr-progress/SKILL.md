@@ -376,7 +376,7 @@ Local path exclusion:
 
 - Read `.oat/config.json` and extract `localPaths` (glob patterns for gitignored directories).
 - Do **not** include References links to any path that matches a `localPaths` pattern — those paths are gitignored and will not exist on the remote.
-- Common matches: `.oat/projects/shared/*/reviews`, `.oat/projects/**/pr`. Omit project review paths from References, including active and archived review files.
+- Common matches: the configured shared project root’s `*/reviews` and `.oat/projects/**/pr`. Omit active and archived review files for shared projects.
 
 Example link context:
 
@@ -446,6 +446,7 @@ Only include links to artifacts that actually exist in the project. Omit any tha
 - Implementation: `[implementation.md]({REPO_WEB}/blob/{BRANCH}/{PROJECT_REL}/implementation.md)` (fallback: `{PROJECT_PATH}/implementation.md`)
 - Discovery: `[discovery.md]({REPO_WEB}/blob/{BRANCH}/{PROJECT_REL}/discovery.md)`
 - Imported Source: `[references/imported-plan.md]({REPO_WEB}/blob/{BRANCH}/{PROJECT_REL}/references/imported-plan.md)`
+- Reviews: `[reviews/]({REPO_WEB}/tree/{BRANCH}/{PROJECT_REL}/reviews)` (fallback: `{PROJECT_PATH}/reviews/`) — for scopes other than shared, include when active `reviews/` is tracked; omit archived review paths and any target that still matches a `localPaths` pattern
 ```
 
 ### Step 5.5: Goal Delivery Registration (`goal` only)

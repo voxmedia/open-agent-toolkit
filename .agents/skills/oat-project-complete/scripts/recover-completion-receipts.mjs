@@ -61,18 +61,6 @@ async function commitSubject(projectPath, commit) {
   return git(projectPath, ['show', '-s', '--format=%s', commit]);
 }
 
-async function hasSyncedCheckoutChanges(projectPath) {
-  const status = await git(projectPath, [
-    'status',
-    '--porcelain=v1',
-    '--untracked-files=all',
-    '-z',
-  ]);
-  return status
-    .split('\0')
-    .some((entry) => entry && !entry.startsWith('?? reviews/'));
-}
-
 async function singleParent(projectPath, commit, label) {
   const line = await git(projectPath, [
     'rev-list',
@@ -407,10 +395,17 @@ export async function detectCompletionReceiptCandidate({
     headSubject === PIN_SOURCE_MESSAGE ||
     retainedSubject === PIN_SOURCE_MESSAGE;
   const candidate = receiptCandidate || pinSourceCandidate;
-  if (candidate && (await hasSyncedCheckoutChanges(projectPath))) {
-    throw completionReceiptError(
-      'Recognized completion receipt candidate requires a clean synced checkout.',
-    );
+  if (candidate) {
+    const status = await git(projectPath, [
+      'status',
+      '--porcelain=v1',
+      '--untracked-files=all',
+    ]);
+    if (status !== '') {
+      throw completionReceiptError(
+        'Recognized completion receipt candidate requires a clean synced checkout.',
+      );
+    }
   }
   return {
     status: candidate ? 'candidate' : 'none',
@@ -450,7 +445,12 @@ export async function recoverCompletionPinSource({
       `Project checkout basename must match retained project ${expectedSlug}.`,
     );
   }
-  if (await hasSyncedCheckoutChanges(projectPath)) {
+  const status = await git(projectPath, [
+    'status',
+    '--porcelain=v1',
+    '--untracked-files=all',
+  ]);
+  if (status !== '') {
     throw completionReceiptError(
       'Recognized pin-source candidate requires a clean synced checkout.',
     );
@@ -534,7 +534,12 @@ export async function recoverCompletionReceipts({
       `Project checkout basename must match retained project ${expectedSlug}.`,
     );
   }
-  if (await hasSyncedCheckoutChanges(projectPath)) {
+  const status = await git(projectPath, [
+    'status',
+    '--porcelain=v1',
+    '--untracked-files=all',
+  ]);
+  if (status !== '') {
     throw completionReceiptError(
       'Synced project checkout must be clean before receipt recovery.',
     );

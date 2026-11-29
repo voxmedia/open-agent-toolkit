@@ -1034,10 +1034,8 @@ if [[ "$PROJECT_SCOPE" == "synced" && "$SHOULD_ARCHIVE" == "false" ]]; then
 fi
 ```
 
-A recognized candidate must be clean and validate completely. Untracked
-files under the project's `reviews/` directory can stay in the checkout.
-Dirty tracked files, other untracked files, and malformed, mixed, or
-contradictory candidates cause the router to exit.
+A recognized candidate must be clean and validate completely; dirty,
+malformed, mixed, or contradictory candidates exit before the router returns.
 When the result is `route: "normal"`, follow the ordinary flow without
 changing its existing dirty-worktree guarantees. When it is
 `route: "recovery"`, the executable has already restored the final receipts.
@@ -1433,7 +1431,7 @@ When archiving, the project artifacts at `{PROJECT_PATH}/{plan,implementation,di
   - Anti-pattern: do **not** point this link at the base branch (`main` / resolved default branch). The export does not exist on the base branch until the PR merges, so a `blob/main/...` link 404s for the entire window the PR is open — the same class of broken link this whole step exists to prevent.
   - When `archive.summaryExportPath` is unset or `summary.md` is missing, omit this bullet rather than emit a broken link.
 - **Keep References bullets** that resolve independently of the archive: backlog item links under `.oat/repo/pjm/backlog/`, decision record links under `.oat/repo/reference/decisions/`, repo-reference docs, ticket URLs, and anything else under tracked paths outside the project directory.
-- Apply the existing `localPaths`-based exclusion rule from `oat-project-pr-final` Step 4 on top of these rules — it already covers `.oat/**/pr` and project `reviews/` directories and may catch additional patterns configured per repo.
+- Apply the existing `localPaths`-based exclusion rule from `oat-project-pr-final` Step 4 on top of these rules — it already covers `.oat/**/pr` and `.oat/**/reviews/archived` and may catch additional patterns configured per repo.
 - Do not add a durable reference for any `project-explainer` run. Only the selected final `project-recap` can enter the tracked completion export path.
 - When a final project recap is selected, defer its summary and PR link until
   Step 8 returns `projectRecapExport.exportRoot`. Do not predict that path from

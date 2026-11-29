@@ -474,10 +474,12 @@ a policy by using the current session's model.
 it dispatches an `oat-reviewer` subagent when the host supports one (on Codex
 it may first ask you to authorize that). It writes the review artifact to
 `reviews/`, adds a `received` row to the Reviews table in `plan.md`, and
-commits the changed tracking files as `chore(oat): record {scope} review bookkeeping`.
-A synced project pushes its project ref instead. Before planning, the skill
-can write a local review without any tracking files to commit. You can also
-explicitly defer a bookkeeping commit. If the project's branch is checked out in another
+commits the changed tracking files for a shared project as
+`chore(oat): record {scope} review artifact`. A synced project pushes both the
+review and the bookkeeping to its project ref. Before planning, a shared
+project may have no tracking files to commit. It skips a needed bookkeeping
+commit only if you explicitly ask to defer it and confirm. If the project's
+branch is checked out in another
 worktree, the artifact and commit land there; if the branch differs from
 yours and has no worktree, the skill stops and offers to `git checkout` that
 branch, review inline only, or cancel. A review started by a gate runs with no
@@ -525,9 +527,9 @@ discovery of an ad-hoc review routes to the ad-hoc receive skill instead.
 decide each finding, then applies your decisions without further prompts: it
 adds
 fix tasks to `plan.md`, updates `implementation.md` and `state.md`, moves the
-local review artifact to `reviews/archived/`, and commits the tracking files as
+review artifact to `reviews/archived/`, and commits the shared project’s tracking files as
 `chore(oat): record review findings and add fix tasks ({scope})`. A synced
-project pushes its project ref instead. The commit is required; it is
+project pushes its project ref including the review file. The commit is required; it is
 deferred only if you explicitly approve. Reviews started by checkpoint
 auto-review or by a gate are dispositioned with no prompts at all, and after a
 passing gate it may apply small, contained fixes directly and commit them with
@@ -551,8 +553,9 @@ dispositions belong in the project ledger.
 tracking and the review artifact moved to `reviews/archived/` under a name that
 does not overwrite earlier reviews. For a code review, the skill then commits
 `plan.md`,
-`implementation.md`, and `state.md` together (synced projects
-push the project ref instead). The outcome reports added tasks or artifact
+`implementation.md`, and `state.md` together for a shared project. It also
+commits the removal of a legacy tracked source when moving that review. Synced
+projects push the tracking updates and archive move to the project ref. The outcome reports added tasks or artifact
 dispositions, the review cycle count out of 3, and the next route. Reviews
 started automatically or by a gate have their own disposition rules; findings
 below a passing gate's threshold are still recorded, not silently erased, and
@@ -656,8 +659,8 @@ implementation and re-review connected to the same event.
 **Expected output:** Findings and dispositions, created `pNN-tNN` task IDs when
 needed, a review artifact for this receive (each receive gets its own
 timestamped file), and `plan.md`, `implementation.md` and `state.md` updated
-and committed separately from the local artifact (synced projects push the project
-ref). A PR with no unresolved comments is still recorded and committed as a
+and committed for a shared project. Its review stays local. Synced projects
+publish the updates and review file together to the project ref. A PR with no unresolved comments is still recorded and committed as a
 passed review. After 3 receive cycles on the same scope, the skill stops and
 asks how to proceed rather than silently repeating ingestion. Optional GitHub
 replies require explicit approval and describe the actual disposition.

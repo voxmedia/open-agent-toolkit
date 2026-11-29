@@ -5655,7 +5655,7 @@ describe('validateOatSkills', () => {
     expect(summary).toContain('REVIEW_FILENAME');
   });
 
-  it('records clean remote receives as distinct ledger events', async () => {
+  it('records clean remote receives as atomic event-distinct artifacts', async () => {
     const remoteReceive = await readRepoFile(
       '.agents/skills/oat-project-review-receive-remote/SKILL.md',
     );
@@ -5670,6 +5670,9 @@ describe('validateOatSkills', () => {
     );
     expect(cleanPath).toMatch(/unbound `pending` placeholder/i);
     expect(cleanPath).toMatch(/otherwise append/i);
+    expect(cleanPath).toMatch(
+      /publish `plan\.md` and the clean review artifact atomically/i,
+    );
     expect(cleanPath).not.toMatch(
       /update `plan\.md` review row for scoped entry/i,
     );

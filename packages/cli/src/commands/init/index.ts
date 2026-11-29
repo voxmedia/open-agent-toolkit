@@ -621,6 +621,11 @@ const LOCAL_PATH_CHOICES: MultiSelectChoice[] = [
     checked: true,
   },
   {
+    label: '.oat/**/reviews/archived — Archived review artifacts',
+    value: '.oat/**/reviews/archived',
+    checked: true,
+  },
+  {
     label: '.oat/ideas — Ideas and brainstorms',
     value: '.oat/ideas',
     checked: true,

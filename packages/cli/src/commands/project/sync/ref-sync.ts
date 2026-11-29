@@ -565,24 +565,7 @@ export async function pushSynced(
       conflicts: pendingConflicts,
     };
   }
-  const stagedReviews = await git.run(
-    ['diff', '--cached', '--quiet', '--diff-filter=d', '--', 'reviews/'],
-    { cwd: target.projectPath, allowFailure: true },
-  );
-  assertExpectedGitResult(
-    'git diff --cached for review files',
-    stagedReviews,
-    [0, 1],
-  );
-  if (stagedReviews.code === 1) {
-    throw new CliError(
-      'Synced project review files stay local. Unstage the review additions or changes before pushing.',
-      1,
-    );
-  }
-  await git.run(['add', '-A', '--', '.', ':(top,exclude)reviews/'], {
-    cwd: target.projectPath,
-  });
+  await git.run(['add', '-A'], { cwd: target.projectPath });
   const staged = await git.run(['diff', '--cached', '--quiet'], {
     cwd: target.projectPath,
     allowFailure: true,
@@ -679,28 +662,15 @@ async function pathExists(path: string): Promise<boolean> {
   }
 }
 
-async function hasSyncedCheckoutChanges(
-  target: SyncTarget,
-  git: GitRunner,
-  allowLocalReviews: boolean,
-): Promise<boolean> {
-  const { stdout } = await git.run(['status', '--porcelain', '-z'], {
-    cwd: target.projectPath,
-  });
-  return stdout
-    .split('\0')
-    .some(
-      (entry) =>
-        entry && !(allowLocalReviews && entry.startsWith('?? reviews/')),
-    );
-}
-
 async function reconcilePulledRef(
   target: SyncTarget,
   git: GitRunner,
 ): Promise<PullResult> {
   await assertNestedWorktree(target, git);
-  if (await hasSyncedCheckoutChanges(target, git, true)) {
+  const status = await git.run(['status', '--porcelain'], {
+    cwd: target.projectPath,
+  });
+  if (status.stdout !== '') {
     const conflicts = await listConflicts(target, git);
     if (conflicts.length > 0) {
       return {
@@ -1224,7 +1194,6 @@ export async function commitRecordChange(
 export async function preflightSyncedCheckout(
   target: SyncTarget,
   git: GitRunner,
-  options: { allowLocalReviews?: boolean } = {},
 ): Promise<CheckoutPreflight> {
   const checkoutExists = await assertCanonicalSyncTargetIdentity(target);
   const remoteExists = await fetchRemoteRefIfPresent(target, git);
@@ -1235,13 +1204,10 @@ export async function preflightSyncedCheckout(
 
   await assertNestedWorktree(target, git);
   const sha = await headSha(target, git);
-  if (
-    await hasSyncedCheckoutChanges(
-      target,
-      git,
-      options.allowLocalReviews ?? false,
-    )
-  ) {
+  const status = await git.run(['status', '--porcelain'], {
+    cwd: target.projectPath,
+  });
+  if (status.stdout !== '') {
     return { status: 'dirty', sha };
   }
   if (!remoteExists) {
@@ -2055,7 +2021,7 @@ async function verifyPendingMigration(
   if (
     remote.code !== 0 ||
     remote.stdout.split(/\s+/)[0] !== sha ||
-    (await hasSyncedCheckoutChanges(target, git, true)) ||
+    (await run(['status', '--porcelain'], target.projectPath)) !== '' ||
     (await run(['rev-parse', `${receipt.parent}:${sourceRelative}`])) !==
       (await run(['rev-parse', 'HEAD^{tree}'], target.projectPath))
   )
@@ -2175,6 +2141,25 @@ export async function migrateSharedToSynced(
   const readLocal = options.readOatLocalConfig ?? readOatLocalConfig;
   const writeLocal = options.writeOatLocalConfig ?? writeOatLocalConfig;
   const originalLocalConfig = await readLocal(target.repoRoot);
+  const ignoredReviews = await git.run(
+    [
+      '--literal-pathspecs',
+      'ls-files',
+      '--others',
+      '--ignored',
+      '--exclude-standard',
+      '-z',
+      '--',
+      `${sourceRelative}/reviews/`,
+    ],
+    { cwd: target.repoRoot },
+  );
+  if (ignoredReviews.stdout !== '') {
+    throw new CliError(
+      `Shared project ${sourceRelative} has ignored review files. Move them aside from reviews/ and retry migration.`,
+      1,
+    );
+  }
   const sourceStatus = await git.run(
     ['status', '--porcelain', '--untracked-files=all', '--', sourceRelative],
     { cwd: target.repoRoot },

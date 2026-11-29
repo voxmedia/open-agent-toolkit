@@ -66,15 +66,15 @@ cross-lane synthesis, the end-of-run synthesis, and all user checkpoints.
 3. **Clean orchestrator tree before group merges** — a dirty unrelated file leaves
    `git merge --no-ff` uncommitted and drags the full hook chain into recovery.
    When a gate reviewer runs in the primary checkout, it MUST COMMIT its own
-   artifact.
+   bookkeeping. Keep a shared project's review file local.
    From a linked worktree, `.git` points to metadata outside the review sandbox and
-   that commit can fail silently; the ORCHESTRATOR commits the gate artifact on
+   that commit can fail silently. The orchestrator commits the bookkeeping on
    the reviewer's behalf. Keep the tree clean around either path (both consumers:
-   stoa waves 2–3; Orc W1–W4).
+   stoa waves 2–3 and Orc W1–W4).
    Before persisting a gate artifact, resolve the wrapper project's scope with
    `oat project scope "$PROJECT_PATH" --format value` and fail closed. A synced
-   wrapper uses `oat project push`; other scopes retain the existing gate-artifact
-   branch commit.
+   wrapper uses `oat project push` to publish the gate artifact. A shared
+   wrapper commits only the tracking updates and any tracked source deletion.
 4. **Pre-declare CUMULATIVE churn in every brief:** declarations cover everything
    landed since each source plan's AUTHORED COMMIT (drift checks compare against
    that commit, not the group base), naming files + rough regions. Zero false
@@ -267,9 +267,11 @@ Persist the gate artifact and its dispositions through the wrapper project's
 scope-aware bookkeeping route:
 
 Before running the gate, initialize `WAVE_GATE_OUTPUT_PATHS=()` and append the
-exact plan, state, implementation, review and receive-receipt files each gate
-producer actually writes. Include tracked removals and both rename sides, omit
-ignored outputs, and retain the list through retries. Do not discover ownership
+exact plan, state, implementation, and receive-receipt files each gate
+producer actually writes. For shared projects omit new review files and
+include only tracked review removals. Keep the existing review-file list for
+other branch scopes. Include both sides of other tracked renames, omit ignored
+outputs, and retain the list through retries. Do not discover ownership
 from a project-directory or staged-index diff.
 
 ```bash
