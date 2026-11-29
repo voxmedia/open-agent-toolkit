@@ -117,6 +117,14 @@ Merged lane l08 (recorded plan approval) at 743934c45 after an Opus confirmation
 
 Reshape checkpoint before wave 4 (l01 to l09 and l14 merged, l10 running): the shape stays unchanged. Round-1 review by two reviewers keeps paying: l08 passed every gate and 19 mutations and still had a total bypass that both reviewers reproduced. One change in practice, already in memories: guard lanes build their negative control from the real producer. Wave 4 runs as planned: l12, then l13, then l15 and l16. key:log-e3ca3e389917
 
+### 2026-11-29 · project · friction · design
+
+**Category:** gotcha
+**Source:** l10
+**Recorded:** 2026-11-29T02:33:38Z
+
+l10 round 1: both reviewers returned fix first, and every defect was in the resume rule. Two came from the design's own wording (search since the last bookkeeping commit; trailer search by ID), which a design review had passed twice. A text-following walk-through that only resumed after the phase completed did not exercise the second-interruption path. Fix round keeps the rule and corrects its conditions; see designs/l10-tracking-cadence.md Review round 1. key:log-f7ff2d2a46d2
+
 ## End-of-run synthesis (pending — do not skip at project completion)
 
 Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.
