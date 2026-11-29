@@ -20,6 +20,19 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - effort: high
 - last_observed: 2026-11-29T04:43:39Z
 
+### l15
+
+- state: dispatched
+- dispatch: d01 open
+- next: d01 running; then Opus review and Astra advisory review
+- task: node:delegated-task:command%3Amcp%3Aff58e731-9fd6-4cb8-981e-734a2211ed17%3Adelegate-task%3Aeb51208e-6293-41f4-8c01-433ef823d709
+- branch: feat/gate-routing-cleanup
+- base: 40ec44af0
+- provider: codex
+- model: gpt-6.2-sol
+- effort: high
+- last_observed: 2026-11-29T05:18:08Z
+
 ## Closed
 
 - l01 · merged · 2026-11-28T23:58:57Z · branch fix/backlog-burndown · head 3c77c855fc00e22dd78b2a8bba6ab679da2ba8b2 · report lane-reports/l01-d01.md
@@ -123,3 +136,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u082 · 2026-11-29T04:53:46Z · l11 d02 · next: merged; BL-260904-make-quick-the-default-oat archived; head: 96620ccfc; state turn-finished → merged; closed
 - u083 · 2026-11-29T05:02:30Z · l13 d02 · d02 reported (lane-reports/l13-d02.md); next: Opus confirmation of the d02 fixes, then merge; head: 66ac8db78dd77ae2fd8bc406e317fde30f0e9b13; review_round: 2; state dispatched → turn-finished
 - u084 · 2026-11-29T05:17:15Z · l13 d02 · next: Merged. BL-260927-give-gate-receipts-portable stays open: ignore rule delivered, relative receipt paths wait on dr06.; head: 431d1c2ac; state turn-finished → merged; closed
+- u085 · 2026-11-29T05:18:08Z · l15 d01 · created; d01 opened; next: d01 running; then Opus review and Astra advisory review; branch: feat/gate-routing-cleanup; base: 40ec44af0; provider: codex; model: gpt-6.2-sol; effort: high; state dispatched
