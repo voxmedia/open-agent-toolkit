@@ -26,16 +26,20 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ### l13
 
-- state: dispatched
+- state: turn-finished
 - dispatch: d01 open
-- next: d01 running; then Opus review and Astra advisory review
+- next: d01 reported (20 files, lane-reported gates green); round 1 running: Opus review (agent ace59cf978e3f01dc) and Astra advisory review; adds autonomy row PRFINAL-07, reconcile with l11 at merge
 - task: node:delegated-task:command%3Amcp%3Af5571b2c-12c2-4503-aeea-a872f809a541%3Adelegate-task%3A84a65bdb-2adb-414f-8f12-54e37b81b00f
+- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-afc119ef-a30eb82565161a4d
+- placement: own-worktree
 - branch: feat/final-pr-checks
 - base: dfb88784c
+- head: 854c66fc931435e3fd0d78aac6cbf6839ca7ef2d
+- review_round: 1
 - provider: codex
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T04:05:19Z
+- last_observed: 2026-11-29T04:31:43Z
 
 ## Closed
 
@@ -128,3 +132,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u072 · 2026-11-29T04:04:28Z · l12 d02 · next: merged; BL-261002-gitignore-project-review archived; head: 97aecdafa; state turn-finished → merged; closed
 - u073 · 2026-11-29T04:05:19Z · l13 d01 · created; d01 opened; next: d01 running; then Opus review and Astra advisory review; branch: feat/final-pr-checks; base: dfb88784c; provider: codex; model: gpt-6.2-sol; effort: high; state dispatched
 - u074 · 2026-11-29T04:13:18Z · l11 d01 · next: d01 reported (60 files, lane-reported gates green); round 1 running: Opus review and Astra advisory review; open: live PJM mirrors .oat/repo/pjm/AGENTS.md and handoffs/README.md still name the old entry (orchestrator edits at merge); worktree: ~/.t3/worktrees/open-agent-toolkit/t3-4e815c7b-000274a01bf53124; head: fa9b57311ff61dff284dd6b9f58f16807356fcbd; review_round: 1; placement: own-worktree; state dispatched → turn-finished
+- u075 · 2026-11-29T04:31:43Z · l13 d01 · next: d01 reported (20 files, lane-reported gates green); round 1 running: Opus review (agent ace59cf978e3f01dc) and Astra advisory review; adds autonomy row PRFINAL-07, reconcile with l11 at merge; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-afc119ef-a30eb82565161a4d; head: 854c66fc931435e3fd0d78aac6cbf6839ca7ef2d; review_round: 1; placement: own-worktree; state dispatched → turn-finished
