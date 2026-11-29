@@ -837,6 +837,8 @@ Key behavior:
 - Compares installed versions and canonical content against bundled assets and
   copies updates; equal version metadata does not hide content drift
 - For `--pack <pack>` and `--all`, an already-installed pack is reconciled to the **current** release membership in the scopes where it is installed, adding newly bundled skills, agents, templates, and scripts
+- Pack update output identifies changes to installed skills and agents as
+  updates and additions of missing skills and agents as installs.
 - Pack dependencies are reconciled at the same scope without converting a
   transitive-only dependency into direct pack intent
 - A pack whose managed assets are all missing but whose intent is still declared is repaired from intent rather than skipped
