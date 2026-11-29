@@ -6,7 +6,7 @@ import type { CursorModelPinMapping } from './catalog';
 // Deriving this table from catalog.ts would let a typo validate itself.
 const BRACKET_FAMILIES = new Map<
   string,
-  { key: string; values: readonly string[] }
+  { key: string; values: readonly string[]; fast?: readonly string[] }
 >([
   ['composer-2.5', { key: 'fast', values: ['true'] }],
   ['claude-sonnet-5', { key: 'effort', values: ['high'] }],
@@ -25,8 +25,15 @@ const BRACKET_FAMILIES = new Map<
     'gpt-5.6-sol',
     { key: 'reasoning', values: ['medium', 'high', 'xhigh', 'max'] },
   ],
-  ['grok-4.5', { key: 'effort', values: ['high'] }],
-  ['grok-4.6', { key: 'effort', values: ['low', 'medium', 'high', 'xhigh'] }],
+  ['grok-4.5', { key: 'effort', values: ['high'], fast: ['true', 'false'] }],
+  [
+    'grok-4.6',
+    {
+      key: 'effort',
+      values: ['low', 'medium', 'high', 'xhigh'],
+      fast: ['true', 'false'],
+    },
+  ],
 ]);
 
 /** Validate at both target collection and rendering, before any role writes. */
@@ -76,17 +83,38 @@ export function assertApprovedCursorModelPinMapping(
     );
   }
 
-  const prefix = `${rule.key}=`;
-  const [parameter, duplicate] = options
-    .split(',')
-    .filter((part) => part.startsWith(prefix));
-  if (
-    !parameter ||
-    duplicate ||
-    !rule.values.includes(parameter.slice(prefix.length))
-  ) {
+  const errorPrefix = `Cannot materialize Cursor selector "${selector}":`;
+  const seen = new Set<string>();
+  for (const parameter of options.split(',')) {
+    const separator = parameter.indexOf('=');
+    const key = separator < 0 ? parameter : parameter.slice(0, separator);
+    if (!key) {
+      throw new CliError(`${errorPrefix} empty bracket parameter.`);
+    }
+
+    let values = key === rule.key ? rule.values : undefined;
+    if (!values && key === 'fast') {
+      values = rule.fast;
+    }
+    if (!values) {
+      throw new CliError(
+        `${errorPrefix} unknown parameter "${key}" for model family "${family}".`,
+      );
+    }
+    if (seen.has(key)) {
+      throw new CliError(`${errorPrefix} duplicate parameter "${key}".`);
+    }
+    if (separator < 0 || !values.includes(parameter.slice(separator + 1))) {
+      throw new CliError(
+        `${errorPrefix} unsupported ${key} for model family "${family}".`,
+      );
+    }
+    seen.add(key);
+  }
+
+  if (!seen.has(rule.key)) {
     throw new CliError(
-      `Cannot materialize Cursor selector "${selector}": unsupported ${rule.key} for model family "${family}".`,
+      `${errorPrefix} missing parameter "${rule.key}" for model family "${family}".`,
     );
   }
 }

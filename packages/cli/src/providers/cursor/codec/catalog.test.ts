@@ -86,6 +86,19 @@ describe('cursor model pin catalogue', () => {
       'claude-sonnet-5[effort=medium]',
       'unsupported effort for model family "claude-sonnet-5"',
     ],
+    [
+      'composer-2.5[fast=true,effort=ultra]',
+      'unknown parameter "effort" for model family "composer-2.5"',
+    ],
+    [
+      'grok-4.5[effort=high,efort=low]',
+      'unknown parameter "efort" for model family "grok-4.5"',
+    ],
+    [
+      'grok-4.5[effort=high,fast=ture]',
+      'unsupported fast for model family "grok-4.5"',
+    ],
+    ['grok-4.5[effort=high,]', 'empty bracket parameter'],
   ])(
     'rejects invalid bracket selector %s through the sync guard',
     (selector, reason) => {
