@@ -349,9 +349,9 @@ oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for
 ```
 ````
 
-### Step 8: Choose Proof Per Task
+### Step 8: Set the Proof Strategy for Each Task
 
-Apply the proportionate proof rule in `oat-project-plan-writing/SKILL.md`.
+The `oat-project-plan-writing/SKILL.md` contract defines proportionate proof.
 Put the strategy and why it fits in Verify with the command or manual proof.
 Order the steps to suit the chosen strategy.
 
