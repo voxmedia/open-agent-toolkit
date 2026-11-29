@@ -59,24 +59,20 @@ Every change runs the checks CI gates on, in this order:
 
 1. `pnpm check`
 2. `pnpm type-check`
-3. `pnpm test`
-4. `pnpm build`
-5. `pnpm run check:skill-bumps`
-6. `pnpm release:check-versions` (fetch `origin/main` first: the gate also requires every lockstep version to be strictly greater than current `origin/main`)
-7. `pnpm release:validate`
-8. `pnpm build:docs`
-9. Check generated docs manifest freshness by running these commands sequentially:
+3. `pnpm run cli:source -- docs generate-index --check --docs-dir apps/oat-docs/docs --output apps/oat-docs/index.md`
+4. `pnpm test`
+5. `pnpm build`
+6. `pnpm run check:skill-bumps`
+7. `pnpm release:check-versions` (fetch `origin/main` first: the gate also requires every lockstep version to be strictly greater than current `origin/main`)
+8. `pnpm release:validate`
+9. `pnpm build:docs`
 
-   ```bash
-   pnpm run cli:source -- docs generate-index --docs-dir apps/oat-docs/docs --output apps/oat-docs/index.md
-   git diff --exit-code -- apps/oat-docs/index.md
-   ```
-
-Run step 9 directly even when Turborepo replays a cached `pnpm build:docs`
-result. A docs-build cache hit does not check the current generated manifest.
+Run the read-only manifest check in step 3 before `pnpm test`. The docs tests
+depend on the site's build, whose `prebuild` step rewrites the manifest whenever
+that build runs.
 
 This list mirrors CI's gate steps exactly, in CI's order, so that running it
-locally implies CI green. Steps 5 and 6 are the two version-lockstep gates;
+locally implies CI green. Steps 6 and 7 are the two version-lockstep gates;
 they earned their place here because while the skill gate ran only in CI,
 changes reached review twice with a version bump no local gate would have
 surfaced.
