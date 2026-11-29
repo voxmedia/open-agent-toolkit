@@ -28,7 +28,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 ### l13
 
 - state: turn-finished
-- dispatch: d01 open
+- dispatch: d01 reported
 - next: d01 reported (20 files, lane-reported gates green); round 1 running: Opus review (agent ace59cf978e3f01dc) and Astra advisory review; adds autonomy row PRFINAL-07, reconcile with l11 at merge
 - task: node:delegated-task:command%3Amcp%3Af5571b2c-12c2-4503-aeea-a872f809a541%3Adelegate-task%3A84a65bdb-2adb-414f-8f12-54e37b81b00f
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-afc119ef-a30eb82565161a4d
@@ -37,10 +37,11 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - base: dfb88784c
 - head: 854c66fc931435e3fd0d78aac6cbf6839ca7ef2d
 - review_round: 1
+- report: lane-reports/l13-d01.md
 - provider: codex
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T04:31:43Z
+- last_observed: 2026-11-29T04:42:40Z
 
 ## Closed
 
@@ -136,3 +137,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u075 · 2026-11-29T04:31:43Z · l13 d01 · next: d01 reported (20 files, lane-reported gates green); round 1 running: Opus review (agent ace59cf978e3f01dc) and Astra advisory review; adds autonomy row PRFINAL-07, reconcile with l11 at merge; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-afc119ef-a30eb82565161a4d; head: 854c66fc931435e3fd0d78aac6cbf6839ca7ef2d; review_round: 1; placement: own-worktree; state dispatched → turn-finished
 - u076 · 2026-11-29T04:31:54Z · l11 d01 · d01 reported (lane-reports/l11-d01.md)
 - u077 · 2026-11-29T04:31:58Z · l11 d02 · d02 opened; next: d02 running (round 1 fixes: six descriptions, gate wording, router handoff, reference misses, two tests); then one Opus confirmation (agent a86ec0f9cfee893dd); orchestrator edits the two live PJM pages at merge; state turn-finished → dispatched
+- u078 · 2026-11-29T04:42:40Z · l13 d01 · d01 reported (lane-reports/l13-d01.md)
