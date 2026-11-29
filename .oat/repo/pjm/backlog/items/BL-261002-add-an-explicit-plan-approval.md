@@ -58,7 +58,7 @@ Rewritten on 2026-11-29 to the reviewed design (backlog-burndown `designs/l08-pl
 
 - `oat-project-implement`'s start guard, for quick and spec-driven projects, requires a dated approval line in `plan.md` naming the actor, and the reviewed plan commit when `plan.md` is tracked. A ready plan with no line is not implemented; this is also how projects that were ready before this change qualify (one prompt, no migration).
 - On a first execution with no line, the implement skill shows the plan summary and asks the user to approve or revise. Approve writes the line and continues. Revise takes the plan out of the ready state and sends the user to the authoring skill.
-- A project whose implementation is already recorded as started is not asked. A dry run reports that the plan awaits approval and writes nothing.
+- The guard asks whenever the approval line is missing, so a project already mid-implementation is asked once on its next resume. A dry run reports that the plan awaits approval and writes nothing.
 - Under `OAT_AUTONOMOUS=1` the line records an autonomous actor. Any other run with nobody to answer stops and reports that the plan awaits approval.
 - `oat-project-quick-start` and `oat-project-plan` end by saying approval is asked when implementation starts, and report a skipped artifact review as skipped.
 - Proof: a ready, review-passed, unapproved plan (admitted today) is refused, and the same plan with the line is admitted, in quick and spec-driven modes; an unapproved import-mode plan is still admitted.
