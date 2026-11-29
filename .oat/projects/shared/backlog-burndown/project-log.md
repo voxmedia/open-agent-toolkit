@@ -175,6 +175,12 @@ Lane l15 merged after one fix round and one Opus confirmation. A later operator 
 
 Reshape checkpoint before the pull request leaves draft: all 16 lanes are merged, 27 backlog items are archived and three stay open by design (BL-260909, BL-260927-give-gate-receipts-portable, BL-261108). No agreement in shape.md needs to change. Remaining before handoff: the pull request self-review for lenses the lane reviews did not apply, the description, and CI on the final head. key:log-09d5cae5e746
 
+### 2026-11-29 · structural · orchestrator · 9048296f4
+
+**Subject:** pr-self-review
+
+Self-review of the pull request to main, for the lenses the lane reviews did not apply. Three fresh Opus reviewers read the merged diff for testing, complexity, and documentation plus cross-lane consistency; none found a blocking issue. Fixed in 9048296f4 and confirmed by the reviewer: five documentation statements that contradicted the merged code, and the Cursor selector error now lists a family's valid values, which the backlog criterion asks for and the l14 design had left out. Recorded, not built: six complexity simplifications, seven test-pin findings, and an undeclared base= argument on oat-project-complete. The l12 fix-round report, missing from lane-reports, was filed by hand because the lane was already closed. key:log-968fb3126bd4
+
 ## End-of-run synthesis (pending — do not skip at project completion)
 
 Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.
