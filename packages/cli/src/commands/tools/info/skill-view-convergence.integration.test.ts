@@ -44,7 +44,7 @@ const SKILL = 'convergence-probe';
  */
 async function createProjectRoot(
   strategy: 'symlink' | 'copy' = 'symlink',
-  frontmatter = `name: ${SKILL}\ndescription: Convergence probe skill\nversion: 1.4.2`,
+  frontmatter = `name: ${SKILL}\ndescription: Convergence probe skill\nmetadata:\n  version: 1.4.2`,
 ): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'oat-skill-view-'));
   temporaryRoots.push(root);
@@ -462,6 +462,9 @@ describe('oat tools info provider-view convergence', () => {
       const unusableSibling = await writeView(
         '---\nname: x\nversion: 1.10\nmetadata:\n  version: 2.0.0\n---\n',
       );
+      const retiredAlias = await writeView(
+        '---\nname: x\nversion: 1.2.3\n---\n',
+      );
       const unusableOnly = await writeView(
         '---\nname: x\nversion: 1.10\n---\n',
       );
@@ -485,6 +488,10 @@ describe('oat tools info provider-view convergence', () => {
       await expect(readProjectedSkillVersion(unusableSibling)).resolves.toEqual(
         { version: '2.0.0', state: 'resolved' },
       );
+      await expect(readProjectedSkillVersion(retiredAlias)).resolves.toEqual({
+        version: null,
+        state: 'absent',
+      });
       await expect(readProjectedSkillVersion(unusableOnly)).resolves.toEqual({
         version: null,
         state: 'unusable',
@@ -521,7 +528,7 @@ describe('oat tools info provider-view convergence', () => {
       await mkdir(join(home, '.agents', 'skills', SKILL), { recursive: true });
       await writeFile(
         join(home, '.agents', 'skills', SKILL, 'SKILL.md'),
-        `---\nname: ${SKILL}\ndescription: Convergence probe skill\nversion: 1.4.2\n---\n`,
+        `---\nname: ${SKILL}\ndescription: Convergence probe skill\nmetadata:\n  version: 1.4.2\n---\n`,
         'utf8',
       );
 

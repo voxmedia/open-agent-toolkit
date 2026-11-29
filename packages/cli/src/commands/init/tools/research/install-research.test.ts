@@ -21,17 +21,17 @@ async function seedAssets(assetsRoot: string): Promise<void> {
   await mkdir(join(assetsRoot, 'agents'), { recursive: true });
   await writeFile(
     join(assetsRoot, 'skills', 'analyze', 'SKILL.md'),
-    '---\nname: analyze\nversion: 1.0.0\n---\n',
+    '---\nname: analyze\nmetadata:\n  version: 1.0.0\n---\n',
     'utf8',
   );
   await writeFile(
     join(assetsRoot, 'skills', 'recon', 'SKILL.md'),
-    '---\nname: recon\nversion: 1.0.0\n---\n',
+    '---\nname: recon\nmetadata:\n  version: 1.0.0\n---\n',
     'utf8',
   );
   await writeFile(
     join(assetsRoot, 'skills', 'deep-research', 'SKILL.md'),
-    '---\nname: deep-research\nversion: 1.0.0\n---\n',
+    '---\nname: deep-research\nmetadata:\n  version: 1.0.0\n---\n',
     'utf8',
   );
   await writeFile(
@@ -198,7 +198,7 @@ describe('installResearch', () => {
 
     await writeFile(
       join(assetsRoot, 'skills', 'analyze', 'SKILL.md'),
-      '---\nname: analyze\nversion: 1.1.0\n---\n',
+      '---\nname: analyze\nmetadata:\n  version: 1.1.0\n---\n',
       'utf8',
     );
 

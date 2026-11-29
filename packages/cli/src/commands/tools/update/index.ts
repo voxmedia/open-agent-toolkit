@@ -407,11 +407,13 @@ export function formatUpdatedToolMessage(
   tool: ToolInfo,
   dryRun: boolean,
 ): string {
-  if (tool.version === null) {
+  // Synthesized pack results carry neither version. A scanned outdated tool
+  // has a bundled version even if its installed version cannot be read.
+  if (tool.version === null && tool.bundledVersion === null) {
     return `${dryRun ? 'Would install' : 'Installed'}: ${tool.name}`;
   }
 
-  return `${dryRun ? 'Would update' : 'Updated'}: ${tool.name} (${tool.version} -> ${tool.bundledVersion ?? '?'})`;
+  return `${dryRun ? 'Would update' : 'Updated'}: ${tool.name} (${tool.version ?? '?'} -> ${tool.bundledVersion ?? '?'})`;
 }
 
 type TargetResolution = { target: UpdateTarget } | { error: string };

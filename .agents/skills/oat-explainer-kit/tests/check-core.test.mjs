@@ -20,7 +20,7 @@ afterEach(async () => {
   );
 });
 
-async function createInstalledLayout(version, { shape = 'top-level' } = {}) {
+async function createInstalledLayout(version, { shape = 'metadata' } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'oat-explainer-core-'));
   tempDirs.push(root);
   const skillsRoot = join(root, '.agents', 'skills');
@@ -95,7 +95,7 @@ test('resolves a user-scoped core independently from a project-scoped adapter', 
   await mkdir(coreRoot, { recursive: true });
   await writeFile(
     join(coreRoot, 'SKILL.md'),
-    '---\nname: explainer-kit\nversion: 1.3.0\n---\n',
+    '---\nname: explainer-kit\nmetadata:\n  version: 1.3.0\n---\n',
     'utf8',
   );
 
@@ -154,7 +154,7 @@ test('does not treat a source checkout core as installed', async () => {
   await mkdir(sourceCore, { recursive: true });
   await writeFile(
     join(sourceCore, 'SKILL.md'),
-    '---\nname: explainer-kit\nversion: 9.0.0\n---\n',
+    '---\nname: explainer-kit\nmetadata:\n  version: 9.0.0\n---\n',
     'utf8',
   );
 
@@ -168,9 +168,9 @@ test('does not treat a source checkout core as installed', async () => {
   assert.equal(result.coreRoot, join(skillsRoot, 'explainer-kit'));
 });
 
-test('accepts a core that declares its version under metadata', async () => {
+test('rejects an installed core with only a retired top-level version', async () => {
   const { adapterRoot, skillsRoot } = await createInstalledLayout('1.4.2', {
-    shape: 'metadata',
+    shape: 'top-level',
   });
 
   const result = await checkCoreCompatibility({
@@ -179,30 +179,40 @@ test('accepts a core that declares its version under metadata', async () => {
     minimumVersion: '1.2.0',
   });
 
-  assert.equal(result.ok, true);
-  assert.equal(result.code, 'compatible');
-  assert.equal(result.installedVersion, '1.4.2');
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'incompatible');
+  assert.equal(result.installedVersion, null);
 });
 
-test('reads the version with metadata.version taking precedence', () => {
+test('reads the version from metadata.version', () => {
   for (const [label, block, expected] of [
     ['metadata only', 'metadata:\n  version: 1.2.3', '1.2.3'],
-    ['top-level alias only', 'version: 1.2.3', '1.2.3'],
+    ['top-level alias only', 'version: 1.2.3', null],
     ['both agreeing', 'version: 1.2.3\nmetadata:\n  version: 1.2.3', '1.2.3'],
     [
       'metadata wins over an unrelated key',
       'metadata:\n  author: someone\n  version: 1.2.3',
       '1.2.3',
     ],
-    ['double-quoted alias', 'version: "1.2.3"', '1.2.3'],
+    ['double-quoted metadata', 'metadata:\n  version: "1.2.3"', '1.2.3'],
     ['single-quoted metadata', "metadata:\n  version: '1.2.3'", '1.2.3'],
-    ['trailing comment', 'version: 1.2.3 # pinned', '1.2.3'],
+    ['trailing comment', 'metadata:\n  version: 1.2.3 # pinned', '1.2.3'],
     ['both conflicting', 'version: 1.2.3\nmetadata:\n  version: 9.9.9', null],
     ['no declaration', 'name: explainer-kit', null],
-    ['duplicate declaration', 'version: 1.2.3\nversion: 1.2.4', null],
-    ['tagged scalar', 'version: !!str 1.2.3', null],
-    ['non-string scalar', 'version: 1.10', null],
-    ['unterminated quote', 'version: "1.2.3', null],
+    [
+      'duplicate declaration',
+      'metadata:\n  version: 1.2.3\n  version: 1.2.4',
+      null,
+    ],
+    ['tagged scalar', 'metadata:\n  version: !!str 1.2.3', null],
+    ['anchored scalar', 'metadata:\n  version: &pin 1.2.3', null],
+    ['non-string scalar', 'metadata:\n  version: 1.10', null],
+    ['unterminated quote', 'metadata:\n  version: "1.2.3', null],
+    [
+      'quoted value with an unspaced comment',
+      'metadata:\n  version: "1.2.3"#note',
+      null,
+    ],
   ]) {
     assert.equal(
       readFrontmatterVersion(`---\nname: explainer-kit\n${block}\n---\n`),
@@ -214,7 +224,7 @@ test('reads the version with metadata.version taking precedence', () => {
   assert.equal(readFrontmatterVersion('no frontmatter here\n'), null);
   assert.equal(
     readFrontmatterVersion(
-      '---\r\nname: explainer-kit\r\nversion: 1.2.3\r\n---\r\n',
+      '---\r\nname: explainer-kit\r\nmetadata:\r\n  version: 1.2.3\r\n---\r\n',
     ),
     null,
     'CRLF frontmatter',

@@ -25,7 +25,7 @@ async function seedAssets(assetsRoot: string): Promise<void> {
     await mkdir(join(assetsRoot, 'skills', skill), { recursive: true });
     await writeFile(
       join(assetsRoot, 'skills', skill, 'SKILL.md'),
-      `---\nname: ${skill}\nversion: 1.0.0\n---\n`,
+      `---\nname: ${skill}\nmetadata:\n  version: 1.0.0\n---\n`,
       'utf8',
     );
   }
@@ -258,7 +258,7 @@ describe('installProjectManagement', () => {
     await installProjectManagement({ assetsRoot, targetRoot });
     await writeFile(
       join(assetsRoot, 'skills', 'oat-pjm-add-backlog-item', 'SKILL.md'),
-      '---\nname: oat-pjm-add-backlog-item\nversion: 1.1.0\n---\n',
+      '---\nname: oat-pjm-add-backlog-item\nmetadata:\n  version: 1.1.0\n---\n',
       'utf8',
     );
 

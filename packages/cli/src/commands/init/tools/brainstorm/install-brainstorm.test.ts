@@ -23,7 +23,7 @@ async function seedAssets(assetsRoot: string): Promise<void> {
     await mkdir(skillDir, { recursive: true });
     await writeFile(
       join(skillDir, 'SKILL.md'),
-      `---\nname: ${skill}\nversion: 1.0.0\n---\n`,
+      `---\nname: ${skill}\nmetadata:\n  version: 1.0.0\n---\n`,
       'utf8',
     );
 
@@ -153,7 +153,7 @@ describe('installBrainstorm', () => {
 
     await writeFile(
       join(assetsRoot, 'skills', 'oat-brainstorm', 'SKILL.md'),
-      `---\nname: oat-brainstorm\nversion: 1.1.0\n---\n`,
+      `---\nname: oat-brainstorm\nmetadata:\n  version: 1.1.0\n---\n`,
       'utf8',
     );
 

@@ -190,7 +190,7 @@ function resolveRoleIdentity(
     const block = getFrontmatterBlock(content);
     const parsed = block === null ? null : parseSkillFrontmatter(block);
     const resolvedVersion =
-      parsed === null ? null : resolveSkillVersion(parsed);
+      parsed === null ? null : resolveSkillVersion(parsed, 'agent-role');
     // An identity needs one unambiguous version. A conflict, unreadable
     // frontmatter, or a declaration the resolver cannot read (empty, a
     // non-string scalar, or a tagged, anchored, or aliased value) disqualify it

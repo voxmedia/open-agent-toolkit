@@ -406,7 +406,7 @@ describe('scanTools version resolution with real dependencies', () => {
     );
   }
 
-  it('compares installed and bundled skills across both version forms', async () => {
+  it('reports installed alias-only skills as outdated without a version', async () => {
     // No injected `getSkillVersion`: this exercises the default dependency, so
     // the production resolver is what reads these files.
     const root = await mkdtemp(join(tmpdir(), 'oat-scan-tools-'));
@@ -450,7 +450,7 @@ describe('scanTools version resolution with real dependencies', () => {
         name: 'oat-mixed-forms',
         type: 'skill',
         scope: 'project',
-        version: '1.1.0',
+        version: null,
         bundledVersion: '1.2.0',
         pack: 'custom',
         status: 'outdated',

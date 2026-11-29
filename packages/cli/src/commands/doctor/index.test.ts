@@ -2304,7 +2304,7 @@ describe('checkSkillVersionsDefault', () => {
     );
   }
 
-  it('compares installed and bundled skills across both version forms', async () => {
+  it('reports an installed alias-only skill as outdated without a version', async () => {
     const root = await mkdtemp(join(tmpdir(), 'oat-doctor-versions-'));
     tempDirs.push(root);
     const scopeRoot = join(root, 'scope');
@@ -2343,7 +2343,7 @@ describe('checkSkillVersionsDefault', () => {
       outdatedSkills: [
         {
           skill: 'oat-alias-installed',
-          installedVersion: '1.1.0',
+          installedVersion: null,
           bundledVersion: '1.2.0',
         },
       ],

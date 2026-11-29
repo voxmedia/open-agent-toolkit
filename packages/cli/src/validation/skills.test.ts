@@ -129,7 +129,8 @@ function currentSkillContent(
   return [
     '---',
     `name: ${skillName}`,
-    `version: ${version}`,
+    'metadata:',
+    `  version: ${version}`,
     'description: Use when validating oat skill structure. Provides a valid fixture for validator tests.',
     'disable-model-invocation: true',
     'user-invocable: true',
@@ -148,14 +149,13 @@ function currentSkillContent(
   ].join('\n');
 }
 
-// The alias finding is an error since step 1 of the retirement schedule in
-// `DR-260908-bundled-skills-declare`; it is no longer a non-blocking warning.
-function aliasFinding(file: string, version: string) {
+function retiredAliasFinding(file: string) {
   return {
     file,
-    code: 'skill-version-alias',
+    code: 'skill-version-unusable',
     severity: 'error',
-    message: `Frontmatter version ${version} uses the deprecated top-level alias; move it to metadata.version (metadata.version wins when both are present)`,
+    message:
+      'Top-level version no longer resolves for skills. Declare a valid semver string in metadata.version and remove the top-level version',
   };
 }
 
@@ -1326,7 +1326,8 @@ describe('validateOatSkills', () => {
       [
         '---',
         'name: oat-semver-valid',
-        'version: 1.2.3',
+        'metadata:',
+        '  version: 1.2.3',
         'description: Use when validating optional semver version metadata in frontmatter.',
         'disable-model-invocation: true',
         'user-invocable: true',
@@ -1344,17 +1345,7 @@ describe('validateOatSkills', () => {
     );
 
     const result = await validateOatSkills(root);
-    // A top-level `version` still resolves, but it is the deprecated alias and
-    // is now reported as a blocking error rather than a warning.
-    expect(result.findings).toEqual([
-      {
-        file: join(root, '.agents', 'skills', 'oat-semver-valid', 'SKILL.md'),
-        code: 'skill-version-alias',
-        severity: 'error',
-        message:
-          'Frontmatter version 1.2.3 uses the deprecated top-level alias; move it to metadata.version (metadata.version wins when both are present)',
-      },
-    ]);
+    expect(result.findings).toEqual([]);
   });
 
   it('reports invalid semver version frontmatter', async () => {
@@ -1368,7 +1359,8 @@ describe('validateOatSkills', () => {
         'name: oat-semver-invalid',
         // Quoted: an unquoted 1.2 is the *number* 1.2, which is an unusable
         // declaration rather than an invalid semver string.
-        "version: '1.2'",
+        'metadata:',
+        "  version: '1.2'",
         'description: Use when validating invalid semver version metadata in frontmatter.',
         'disable-model-invocation: true',
         'user-invocable: true',
@@ -1391,8 +1383,6 @@ describe('validateOatSkills', () => {
         file: skillPath,
         message: 'Frontmatter version must be valid semver (e.g., 1.0.0)',
       }),
-      // The value is usable, just not semver, so the alias error fires too.
-      aliasFinding(skillPath, '1.2'),
     ]);
   });
 
@@ -1579,6 +1569,7 @@ describe('validateOatSkills', () => {
       }
       const resolved = resolveDeclaredVersion(
         await readFile(absolutePath, 'utf8'),
+        relativePath.startsWith('.agents/agents/') ? 'agent-role' : 'skill',
       );
       if (resolved?.version !== pinned) {
         stale.push(
@@ -1593,7 +1584,7 @@ describe('validateOatSkills', () => {
   it('tracks the current explainer skill family versions', async () => {
     for (const [skillName, expectedVersion] of [
       ['explainer-kit', '3.0.3'],
-      ['oat-explainer-kit', '1.0.11'],
+      ['oat-explainer-kit', '1.0.12'],
     ]) {
       const content = await readRepoFile(
         `.agents/skills/${skillName}/SKILL.md`,
@@ -1626,7 +1617,7 @@ describe('validateOatSkills', () => {
       '.agents/skills/oat-agent-instructions-analyze/SKILL.md',
     );
 
-    expect(readDeclaredVersion(content)).toBe('1.13.0');
+    expect(readDeclaredVersion(content)).toBe('1.13.1');
     expect(content).toMatch(
       /coverage gap assessment \(Step 4\)[^\n]*affected directories/,
     );
@@ -1728,7 +1719,7 @@ describe('validateOatSkills', () => {
     const content = await readRepoFile('.agents/agents/oat-reviewer.md');
     const tools = content.match(/^tools:\s*(.+)$/m)?.[1] ?? '';
 
-    expect(readDeclaredVersion(content)).toBe('1.2.17');
+    expect(readDeclaredVersion(content, 'agent-role')).toBe('1.2.17');
     expect(tools).toContain('Task');
     for (const broadReview of [
       'final code reviews',
@@ -3411,7 +3402,13 @@ describe('validateOatSkills', () => {
         extractArtifactHygieneContract(content),
         `${path} complete hygiene block`,
       ).toBe(artifactHygieneContract);
-      expect(readDeclaredVersion(content), path).toBe(expectedVersion);
+      expect(
+        readDeclaredVersion(
+          content,
+          path.startsWith('.agents/agents/') ? 'agent-role' : 'skill',
+        ),
+        path,
+      ).toBe(expectedVersion);
     }
 
     const phaseImplementer = await readRepoFile(
@@ -3711,7 +3708,7 @@ describe('validateOatSkills', () => {
       '.agents/skills/oat-project-implement/SKILL.md',
     );
 
-    expect(readDeclaredVersion(agent)).toBe('1.1.12');
+    expect(readDeclaredVersion(agent, 'agent-role')).toBe('1.1.12');
     expect(agent.match(/^description:\s*(.+)$/m)?.[1]).toMatch(
       /implements one plan phase end-to-end/i,
     );
@@ -6852,7 +6849,9 @@ describe('validateOatSkills', () => {
     for (const [path, expectedVersion] of agents) {
       const content = await readRepoFile(path);
 
-      expect(readDeclaredVersion(content), path).toBe(expectedVersion);
+      expect(readDeclaredVersion(content, 'agent-role'), path).toBe(
+        expectedVersion,
+      );
       // Materialized agents have no portable loaded-agent root, so the order is
       // user scope then project scope with no invented loaded candidate.
       expect(content, `${path} candidate order`).toMatch(
@@ -7834,7 +7833,8 @@ describe('validateOatSkills', () => {
       [
         '---',
         'name: oat-project-quick-start',
-        'version: 1.0.0',
+        'metadata:',
+        '  version: 1.0.0',
         'description: Use when validating quick-start specific guardrails.',
         'disable-model-invocation: true',
         'user-invocable: true',
@@ -7859,14 +7859,7 @@ describe('validateOatSkills', () => {
     );
 
     const result = await validateOatSkills(root);
-    // The fixture keeps the deprecated top-level version alias, so that
-    // blocking alias error is the only finding expected.
-    expect(result.findings).toEqual([
-      aliasFinding(
-        join(root, '.agents', 'skills', 'oat-project-quick-start', 'SKILL.md'),
-        '1.0.0',
-      ),
-    ]);
+    expect(result.findings).toEqual([]);
   });
 
   it('requires changed canonical skills to bump version relative to base ref', async () => {
@@ -8021,14 +8014,7 @@ describe('validateOatSkills', () => {
       },
     );
 
-    // The bumped fixture still uses the deprecated top-level alias, so that
-    // alias error is the only finding expected.
-    expect(result.findings).toEqual([
-      aliasFinding(
-        join(root, '.agents', 'skills', 'oat-version-bumped', 'SKILL.md'),
-        '1.2.4',
-      ),
-    ]);
+    expect(result.findings).toEqual([]);
   });
 
   it('allows brand-new canonical skills that do not exist at the base ref', async () => {
@@ -9019,7 +9005,7 @@ describe('lite mode skill contracts', () => {
     expect(proofDisposition(false, false)).toBe('NEEDS_CONTEXT');
     expect(proofDisposition(true, true)).toBe('performed');
     expect(readDeclaredVersion(implementWorkflow)).toBe('2.3.34');
-    expect(readDeclaredVersion(implementer)).toBe('1.1.12');
+    expect(readDeclaredVersion(implementer, 'agent-role')).toBe('1.1.12');
   });
 
   it('keeps lite review and PR prerequisites reduced but explicit', async () => {
@@ -12189,27 +12175,19 @@ ${create}`);
 
     const result = await validateOatSkills(root);
 
-    expect(result.findings).toEqual([
-      {
-        file: aliasSkillPath,
-        code: 'skill-version-alias',
-        severity: 'error',
-        message:
-          'Frontmatter version 1.5.2 uses the deprecated top-level alias; move it to metadata.version (metadata.version wins when both are present)',
-      },
-    ]);
+    expect(result.findings).toEqual([retiredAliasFinding(aliasSkillPath)]);
     expect(result.validatedSkillCount).toBe(1);
   });
 
-  it('keeps the alias finding out of the bump result for a non-oat-* skill', async () => {
+  it('reports the retired alias once when both validators run', async () => {
     const root = await createRoot();
-    await createSkillFile(
+    const skillPath = await createSkillFile(
       root,
       'create-oat-skill',
       skillContent('create-oat-skill', ['version: 1.5.2']),
     );
 
-    const result = await validateChangedSkillVersionBumps(
+    const result = await validateOatSkills(
       root,
       { baseRef: 'origin/main' },
       changedSkillGit(
@@ -12218,11 +12196,7 @@ ${create}`);
       ),
     );
 
-    // `validate-skill-version-bumps.ts` sets exit 1 on any finding regardless
-    // of severity, so an alias finding here would fail the bump gate for every
-    // changed skill in the repository. The alias is an error since step 1 of
-    // the retirement schedule, which makes the separation matter more.
-    expect(result.findings).toEqual([]);
+    expect(result.findings).toEqual([retiredAliasFinding(skillPath)]);
   });
 
   it('reports a version conflict as an error from the structural validator', async () => {
@@ -12551,13 +12525,10 @@ ${create}`);
 
   it('does not let an unusable version bypass bump enforcement', async () => {
     const root = await createRoot();
-    // The base code's line regex read `1.10` as a string and enforced the
-    // bump ("still 1.10"). The strict resolver reads no version at all, so
-    // without this guard the changed skill would pass the gate untouched.
     const skillPath = await createSkillFile(
       root,
       'oat-unusable-bypass',
-      skillContent('oat-unusable-bypass', ['version: 1.10']),
+      skillContent('oat-unusable-bypass', ['metadata:', '  version: 1.10']),
     );
 
     const result = await validateChangedSkillVersionBumps(
@@ -12565,7 +12536,11 @@ ${create}`);
       { baseRef: 'origin/main' },
       changedSkillGit(
         'oat-unusable-bypass',
-        skillContent('oat-unusable-bypass', ['version: 1.10'], 'Base.'),
+        skillContent(
+          'oat-unusable-bypass',
+          ['metadata:', '  version: 1.1.0'],
+          'Base.',
+        ),
       ),
     );
 
@@ -12592,15 +12567,7 @@ ${create}`);
 
     const result = await validateOatSkills(root);
 
-    expect(result.findings).toEqual([
-      {
-        file: skillPath,
-        code: 'skill-version-unusable',
-        severity: 'error',
-        message:
-          'Frontmatter declares a version that cannot be read; use a quoted semver string (unquoted, version: 1.10 is the number 1.1)',
-      },
-    ]);
+    expect(result.findings).toEqual([retiredAliasFinding(skillPath)]);
   });
 
   it('does not let malformed base frontmatter bypass bump enforcement', async () => {
@@ -12611,7 +12578,7 @@ ${create}`);
     const skillPath = await createSkillFile(
       root,
       'oat-malformed-base',
-      skillContent('oat-malformed-base', ['version: 1.2.3']),
+      skillContent('oat-malformed-base', ['metadata:', '  version: 1.2.3']),
     );
 
     const result = await validateChangedSkillVersionBumps(
@@ -12646,7 +12613,7 @@ ${create}`);
     const skillPath = await createSkillFile(
       root,
       'oat-conflicting-base',
-      skillContent('oat-conflicting-base', ['version: 1.1.0']),
+      skillContent('oat-conflicting-base', ['metadata:', '  version: 1.1.0']),
     );
 
     const result = await validateChangedSkillVersionBumps(
@@ -12678,7 +12645,7 @@ ${create}`);
     const skillPath = await createSkillFile(
       root,
       'oat-unusable-base',
-      skillContent('oat-unusable-base', ['version: 1.2.3']),
+      skillContent('oat-unusable-base', ['metadata:', '  version: 1.2.3']),
     );
 
     const result = await validateChangedSkillVersionBumps(
@@ -12711,13 +12678,7 @@ ${create}`);
 
     const result = await validateOatSkills(root);
 
-    expect(result.findings).toContainEqual({
-      file: skillPath,
-      code: 'skill-version-unusable',
-      severity: 'error',
-      message:
-        'Frontmatter declares a version that cannot be read; use a quoted semver string (unquoted, version: 1.10 is the number 1.1)',
-    });
+    expect(result.findings).toEqual([retiredAliasFinding(skillPath)]);
   });
 
   // ---------------------------------------------------------------------
@@ -13073,7 +13034,7 @@ ${create}`);
   });
 
   // ---------------------------------------------------------------------
-  // Clause C: the alias finding is an error, and stays out of the bump gate.
+  // Clause C: the bundled skills pass version-source validation.
   // ---------------------------------------------------------------------
 
   it('keeps the bundled tree free of alias findings', async () => {
@@ -13081,15 +13042,6 @@ ${create}`);
 
     const result = await validateOatSkills(repoRoot);
 
-    // The schedule precondition for promoting the alias to an error: the
-    // bundled tree carries none. A regression that reintroduced a top-level
-    // `version:` under `.agents/skills` now fails here rather than in CI's
-    // `oat:validate-skills` step.
-    expect(
-      result.findings.filter(
-        (finding) => finding.code === 'skill-version-alias',
-      ),
-    ).toEqual([]);
     expect(result.findings).toEqual([]);
   });
 
