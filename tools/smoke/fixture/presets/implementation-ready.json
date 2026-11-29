@@ -14,7 +14,8 @@
       "oat_ready_for": "oat-project-implement",
       "oat_template": "false"
     },
-    "planReviewRow": "| plan   | artifact | passed  | -    | -        |"
+    "planReviewRow": "| plan   | artifact | passed  | -    | -        |",
+    "planApprovalLine": "- **Plan approved:** 2026-11-28 by user at 8fa49472424300ec6f004feb450f1aa422846b4b"
   },
   "implementation": {
     "frontmatter": {

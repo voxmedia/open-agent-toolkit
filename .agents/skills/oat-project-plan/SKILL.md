@@ -826,8 +826,9 @@ Phases:
 - Phase 2: {description} ({N} tasks)
 
 Total: {N} tasks
+Plan artifact review: {recorded outcome, or skipped if disabled}
 
-Next: Run oat-project-implement to begin execution.
+Next: Run oat-project-implement. It asks for plan approval before phase work if no approval is recorded.
 ```
 
 ## Success Criteria

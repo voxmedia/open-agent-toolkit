@@ -149,7 +149,8 @@ a phase complete. Projects created by `oat-project-new` have checkpoints on
 discovery and design by default. Quick, lite, brief, goal, import, and
 captured projects have no workflow-phase checkpoints before implementation,
 and a freestyle project has no checkpoints at all.
-Lite still asks you to approve its plan once, brief asks you to approve its
+Quick and spec-driven ask for recorded plan approval when implementation starts.
+Lite asks you to approve its plan once, brief asks you to approve its
 reviewed brief once, and goal asks for that approval and then one per later
 milestone. See [HiLL checkpoints](hill-checkpoints.md).
 
@@ -266,8 +267,9 @@ enabling an extra phase gate review, and keeping or disabling configured gates
 for this project.
 
 **Next step:** Follow the reported handoff to `oat-project-implement` once the
-quick plan is ready. If interrupted before readiness, run quick-start again to
-continue in place. Do not use `oat-project-plan` to finish a quick plan.
+quick plan is ready. If approval is missing, approve the plan or choose **Revise**
+to return to quick-start. If interrupted before readiness, run quick-start
+again to continue in place. Do not use `oat-project-plan` to finish a quick plan.
 
 ## oat-project-lite
 

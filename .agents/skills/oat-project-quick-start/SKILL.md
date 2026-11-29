@@ -1371,8 +1371,9 @@ Report:
 - total phases/tasks generated
 - first task ID
 - execution shape summary (sequential or declared parallel groups)
+- the recorded plan artifact review outcome, reporting an explicit skip as skipped
 - next options:
-  - `oat-project-implement`
+  - `oat-project-implement` asks for plan approval before phase work if no approval is recorded
 - dashboard location: `.oat/state.md` (confirm it was regenerated locally)
 
 ## Success Criteria

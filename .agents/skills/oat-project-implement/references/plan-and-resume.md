@@ -68,6 +68,104 @@ cat "$PROJECT_PATH/plan.md" | head -10 | grep "oat_status:"
 
 **If not complete:** Block and ask user to finish plan first.
 
+#### Recorded plan approval
+
+Run this block after the readiness check and before continuing to Step 1.5.
+A quick or spec-driven project already mid-implementation with no approval
+line is asked once on resume.
+Use `WORKFLOW_MODE` resolved by Step 0 against the materialized project.
+For `--dry-run`, pass `DRY_RUN=1`. Start without `PLAN_DECISION`; set it to
+`approve` only when rerunning the block after the user explicitly approves.
+
+```bash
+(
+  case "${WORKFLOW_MODE:-}" in
+    quick|spec-driven) ;;
+    import|lite|brief|goal) exit 0 ;;
+    *)
+      echo "Could not resolve the workflow mode." >&2
+      exit 1
+      ;;
+  esac
+
+  APPROVAL_PATTERN='^- \*\*Plan approved:\*\* [0-9]{4}-[0-9]{2}-[0-9]{2} by (user|autonomous run \(IMPLEMENT-22\))'
+  TRACKED=0
+  if git -C "$PROJECT_PATH" ls-files --error-unmatch -- plan.md >/dev/null 2>&1; then
+    TRACKED=1
+    APPROVAL_PATTERN="$APPROVAL_PATTERN"' at [0-9a-f]{40}'
+  fi
+  APPROVAL_PATTERN="$APPROVAL_PATTERN"'[[:space:]]*$'
+  if grep -Eq "$APPROVAL_PATTERN" "$PROJECT_PATH/plan.md"; then
+    if [ "$TRACKED" = 0 ] || (
+      set -o pipefail
+      git -C "$PROJECT_PATH" show HEAD:./plan.md |
+        grep -E "$APPROVAL_PATTERN" |
+        grep -Fx -f - "$PROJECT_PATH/plan.md" >/dev/null
+    ); then
+      exit 0
+    fi
+    echo "Plan approval awaits a commit. Save the existing record before implementing." >&2
+    exit 1
+  fi
+
+  if [ "${DRY_RUN:-0}" = 1 ]; then
+    echo "Plan awaits approval."
+    exit 3
+  fi
+  if [ "${OAT_AUTONOMOUS:-0}" = 1 ]; then
+    ACTOR='autonomous run (IMPLEMENT-22)'
+  elif [ "${OAT_NON_INTERACTIVE:-0}" != 1 ] && [ "${PLAN_DECISION:-}" = approve ]; then
+    ACTOR=user
+  else
+    echo "Plan awaits approval." >&2
+    exit 3
+  fi
+
+  REVIEWED_COMMIT=
+  if [ "$TRACKED" = 1 ]; then
+    : "${PROJECT_SCOPE:?resolve the project scope first}"
+    # Name the commit that contains the plan the actor just approved.
+    git -C "$PROJECT_PATH" diff --quiet HEAD -- plan.md || {
+      echo "Commit the current plan before recording approval." >&2
+      exit 1
+    }
+    REVIEWED_COMMIT=$(git -C "$PROJECT_PATH" log -1 --format=%H -- plan.md) || exit 1
+    [ -n "$REVIEWED_COMMIT" ] || exit 1
+  fi
+  DECIDED_ON=$(date -u +%F) || exit 1
+  printf '\n- **Plan approved:** %s by %s%s\n' \
+    "$DECIDED_ON" "$ACTOR" "${REVIEWED_COMMIT:+ at $REVIEWED_COMMIT}" >> "$PROJECT_PATH/plan.md" || exit 1
+
+  if [ "$TRACKED" = 1 ]; then
+    if [ "$PROJECT_SCOPE" = synced ]; then
+      oat project push "$PROJECT_PATH" --message "chore(oat): record plan approval" || exit 1
+    else
+      PLAN_PREFIX=$(git -C "$PROJECT_PATH" rev-parse --show-prefix) || exit 1
+      oat internal commit-paths --identity "oat-project-implement:plan-approval:${PLAN_PREFIX}plan.md:$REVIEWED_COMMIT" \
+        --message "chore(oat): record plan approval" -- "${PLAN_PREFIX}plan.md" || exit 1
+    fi
+  fi
+)
+```
+
+- Exit 0 admits the plan. Exit 1 stops at the reported error.
+- Exit 3 means the plan awaits approval. In a dry run, include that status in
+  the report and continue the read-only preview. Never write the record.
+- On exit 3 in a normal run, stop if `OAT_NON_INTERACTIVE=1` or nobody can
+  answer. Otherwise show the plan summary and link to `plan.md`. Report the
+  recorded artifact review disposition, including an explicit skip. Use
+  `AskUserQuestion` to offer **Approve** or **Revise**, or ask in chat if
+  the tool is unavailable.
+  Wait for their choice. Approve reruns the block as described above and
+  continues only on exit 0.
+- Revise sets `oat_status: in_progress`, `oat_ready_for: null` and
+  `oat_phase_status: in_progress` in `plan.md`. Set `oat_phase: plan` and
+  `oat_phase_status: in_progress` in `state.md` and run
+  `oat project check-state "$PROJECT_PATH"`. Save these changes using the
+  project's usual scope-aware bookkeeping. Stop implementation and send the
+  user to `oat-project-quick-start` for quick or `oat-project-plan` for
+  spec-driven. Preserve the draft and its review history.
+
 ### Step 1.5: Resumption Detection
 
 If `{PROJECT_PATH}/implementation.md` already contains run lines under `## Orchestration Runs`, we may be resuming an interrupted run.

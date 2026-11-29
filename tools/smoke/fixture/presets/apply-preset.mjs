@@ -46,6 +46,11 @@ function applyPlanReviewRow(source, row) {
   return source.replace(reviewRow, row);
 }
 
+function applyPlanApproval(source, line) {
+  const plan = source.replace(/\n\n- \*\*Plan approved:\*\* [^\n]+\n$/, '\n');
+  return line ? `${plan.trimEnd()}\n\n${line}\n` : plan;
+}
+
 export function applyPreset(artifacts, preset) {
   if (
     !preset?.state?.frontmatter ||
@@ -60,9 +65,12 @@ export function applyPreset(artifacts, preset) {
       artifacts.implementation,
       preset.implementation.frontmatter,
     ),
-    plan: applyPlanReviewRow(
-      applyFrontmatter(artifacts.plan, preset.plan.frontmatter),
-      preset.plan.planReviewRow,
+    plan: applyPlanApproval(
+      applyPlanReviewRow(
+        applyFrontmatter(artifacts.plan, preset.plan.frontmatter),
+        preset.plan.planReviewRow,
+      ),
+      preset.plan.planApprovalLine,
     ),
     state: applyFrontmatter(artifacts.state, preset.state.frontmatter),
   };
