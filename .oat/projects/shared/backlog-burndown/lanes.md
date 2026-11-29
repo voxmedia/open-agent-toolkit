@@ -10,18 +10,23 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ### l07
 
-- state: dispatched
-- dispatch: d01 open
-- next: await report, then Opus and Astra review
+- state: turn-finished
+- dispatch: d01 reported
+- next: Opus and Astra review of 40087d258...0e9a113ad
 - owner: orchestrator
 - task: 931a8c68-a9b9-4cbe-836c-a24a4fcda157
+- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-ac842451-140d0e7e7ad77ac7
+- placement: own-worktree
 - branch: feat/optional-knowledge-index
 - base: 40087d258
+- head: 0e9a113adfd14fc9f0f82d41a802b99cbdf24eb4
+- review_round: 1
+- report: lane-reports/l07-d01.md
 - wake: delegate completion
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T00:43:10Z
+- last_observed: 2026-11-29T00:59:01Z
 
 ## Closed
 
@@ -76,3 +81,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u039 · 2026-11-29T00:45:47Z · l14 d02 · d02 opened; next: await d02 fix (reject parameters outside the family rule), then one confirmation review; state turn-finished → dispatched
 - u040 · 2026-11-29T00:48:38Z · l14 d02 · d02 reported (lane-reports/l14-d02.md); next: Opus confirmation review of 59f91133a..1c43bb50f; head: 1c43bb50f4894b42a66a4401289256ee4f11ef45; review_round: 2; state dispatched → turn-finished
 - u041 · 2026-11-29T00:49:45Z · l14 d02 · next cleared; state turn-finished → merged; closed
+- u042 · 2026-11-29T00:59:01Z · l07 d01 · d01 reported (lane-reports/l07-d01.md); next: Opus and Astra review of 40087d258...0e9a113ad; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-ac842451-140d0e7e7ad77ac7; head: 0e9a113adfd14fc9f0f82d41a802b99cbdf24eb4; review_round: 1; placement: own-worktree; state dispatched → turn-finished
