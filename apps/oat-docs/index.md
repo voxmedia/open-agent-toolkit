@@ -76,6 +76,7 @@
   - [Instruction Sync](docs/provider-sync/instruction-sync.md) — Project-scoped AGENTS.md and CLAUDE.md validation, the no-shim default, opt-in shim strategies, and Claude-only adoption.
   - [Manifest and Drift](docs/provider-sync/manifest-and-drift.md) — Manifest tracking, drift states, and stray adoption for canonical-to-provider reconciliation.
   - [Providers](docs/provider-sync/providers.md) — Provider-specific path mappings for Claude, Cursor, Copilot, Gemini, and Codex adapters.
+  - [Use OAT Skills in Hosted Amp](docs/provider-sync/amp-hosted-skills.md) — Copy selected bundled OAT skills into Amp personal or workspace repositories while preserving their source owner and execution prerequisites.
   - [Provider Interop CLI Scope and Surface](docs/provider-sync/scope-and-surface.md) — Scope boundaries and design principles for canonical-to-provider asset management.
 - Docs Tooling
   - [Docs Tooling](docs/docs-tooling/index.md) — Standalone adoption lane for Markdown and docs app setup, docs commands, and docs maintenance workflows.
