@@ -44,3 +44,10 @@ GPT 6.2 Astra, 2026-11-29: proceed with changes. All taken:
 - **`PRFINAL-07`'s boundary classification** is qualified so the row stays true for the warning-only case.
 - **Version assertions.** The required skill bumps break exact version assertions in `packages/cli/src/validation/skills.test.ts`; the lane updates each one it breaks and nothing else in that file.
 - Goal Step 1.5 keeps its existing reference to Step 3; one paragraph carries the rule for both routes.
+
+## Review round 1
+
+Head `3a8699102`, 2026-11-29. Both reviewers accepted with no findings; no fix round.
+
+- **Independent review (Claude Opus 5.5):** accept. Put the base version of the skill back and saw the new contract test fail, then restored it. Resolved every symlink under `.agents/skills` and confirmed nine skills each carry exactly one bump. Checked the archive clause against `archive.ts` and `rewrite-references.ts`. It noted that the test pins only the continue sentence, which is the design's minimum proof.
+- **Advisory review (GPT 6.2 Astra):** accept. Confirmed Step 3, the `PRFINAL-07` row and the closeout guide state the same rule, that Goal Step 1.5 reaches it, and that no other statement of the old rule remains.

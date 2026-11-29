@@ -10,7 +10,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ### l03
 
-- state: turn-finished
+- state: review-accepted
 - dispatch: d01 reported
 - next: d01 running; then Opus review and Astra advisory review
 - thread: delegate-task:9098e114-051c-4904-a289-a54ce9df66a9
@@ -25,7 +25,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - provider: codex
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T16:21:53Z
+- last_observed: 2026-11-29T16:26:25Z
 
 ## Closed
 
@@ -39,3 +39,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u004 · 2026-11-29T16:20:04Z · l01 d01 · state turn-finished → review-accepted
 - u005 · 2026-11-29T16:20:31Z · l01 d01 · state review-accepted → merged; closed
 - u006 · 2026-11-29T16:21:53Z · l03 d01 · d01 reported (lane-reports/l03-d01.md); worktree: ~/.t3/worktrees/open-agent-toolkit/t3-b0809a0b-8065ebf1fbd0cc42; head: 3a86991021b5ae4c67f0d9f8b666e89deb9e64ad; review_round: 1; placement: own-worktree; state dispatched → turn-finished
+- u007 · 2026-11-29T16:26:25Z · l03 d01 · state turn-finished → review-accepted
