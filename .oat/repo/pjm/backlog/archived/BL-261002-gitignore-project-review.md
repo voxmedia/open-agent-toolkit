@@ -41,7 +41,7 @@ Planned in the freestyle project backlog-burndown, lane S4, with BL-260927-detec
 ## Acceptance Criteria
 
 Rewritten 2026-11-29 to the reviewed design
-(`.oat/projects/shared/backlog-burndown/designs/l12-reviews-local-only.md`).
+(`.oat/projects/archived/backlog-burndown/designs/l12-reviews-local-only.md`).
 
 - Active review files under project folders are ignored, scoped to the
   configured project roots: in this repository's `.gitignore`, in the entry
