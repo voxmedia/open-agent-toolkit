@@ -87,6 +87,27 @@ describe('applyOatCoreGitignore', () => {
     expect(core?.split('\n')).toContain('/.oat/projects/shared/*/reviews/');
   });
 
+  it('ignores gate receipts in a custom project root after oat init', async () => {
+    const root = await makeTempDir();
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    const config = await runOat(root, [
+      'config',
+      'set',
+      'projects.root',
+      'delivery/projects',
+      '--shared',
+    ]);
+    expect(config.exitCode, config.stderr).toBe(0);
+    const result = await runOat(root, ['init', '--scope', 'project']);
+    expect(result.exitCode, result.stderr).toBe(0);
+    const receipt = 'delivery/projects/sample/gate-receipts/run.json';
+    const match = execFileSync('git', ['check-ignore', '-v', receipt], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+    expect(match).toMatch(/^\.gitignore:\d+:\*\*\/gate-receipts\/\t/);
+  });
+
   it('returns no-change on idempotent re-run', async () => {
     const root = await makeTempDir();
 

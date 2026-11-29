@@ -3,9 +3,9 @@ name: oat-agent-instructions-apply
 description: Run when you have an agent instructions analysis artifact and want to generate or update instruction files. Creates a branch, generates files from templates, and optionally opens a PR.
 disable-model-invocation: true
 user-invocable: true
-allowed-tools: Read, Write, Edit, Bash(git:*), Bash(gh:*), Glob, Grep, AskUserQuestion
+allowed-tools: Read, Write, Edit, Bash(git:*), Bash(gh:*), Bash(oat:*), Bash(node:*), Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.8.0
+  version: 1.8.1
 ---
 
 # Agent Instructions Apply
@@ -437,7 +437,7 @@ Use host-specific question handling:
 - Codex: use structured user-input tooling when available in the current host/runtime
 - Fallback: ask in plain text
 
-**If creating PR:**
+**If creating PR:** Honor an explicit `base=<branch>` argument when given.
 
 The PR body must include:
 
@@ -446,8 +446,22 @@ The PR body must include:
 3. **Full Analysis Artifact** — the complete analysis in a collapsible `<details>` section at the bottom so reviewers can see the evidence behind every change.
 
 ```bash
+# Resolution chain: explicit arg > configured OAT value > origin/HEAD > main
+DEFAULT_BRANCH=$(oat config get git.defaultBranch --json 2>/dev/null | node -pe '
+  const { status, source, value } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+  status === "ok" && source !== "default" ? value : ""
+' 2>/dev/null) || DEFAULT_BRANCH=""
+if [ -z "$DEFAULT_BRANCH" ] && REMOTE_HEAD=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null); then
+  DEFAULT_BRANCH="${REMOTE_HEAD#origin/}"
+fi
+DEFAULT_BRANCH="${DEFAULT_BRANCH:-main}"
+BASE_BRANCH="{base_arg if provided}"
+BASE_BRANCH="${BASE_BRANCH:-$DEFAULT_BRANCH}"
+```
+
+```bash
 git push -u origin "$(git rev-parse --abbrev-ref HEAD)"
-gh pr create --base main \
+gh pr create --base "$BASE_BRANCH" \
   --title "chore: update agent instruction files" \
   --body "$(cat <<'PRBODY'
 ## Overview

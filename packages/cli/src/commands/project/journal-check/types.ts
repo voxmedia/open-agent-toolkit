@@ -29,6 +29,7 @@ export type JournalReasonCode =
   | 'journal-status-not-terminal'
   | 'journal-pointer-not-cleared'
   | 'state-status-disagrees'
+  | 'state-scaffold-status-stale'
   | 'state-pointer-not-cleared'
   // task and execution records
   | 'task-block-missing'

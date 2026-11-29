@@ -253,6 +253,12 @@ the gate. The alias finding above is deliberately not part of that gate:
 an alias finding routed through it would fail every changed skill that still
 carried one.
 
+For a stacked PR, `oat-project-pr-final` also runs
+`oat internal validate-skill-version-bumps --base-ref <ref>` against the
+selected base before creating the PR. The additional check catches changes
+in the upper layer when the lower layer already bumped the same skill. A
+failed check stops PR creation.
+
 ## Practical Authoring Flow
 
 1. Decide whether you are adding a general reusable skill or an OAT-specific lifecycle skill.
