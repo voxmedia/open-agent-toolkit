@@ -127,9 +127,9 @@ cross-lane synthesis, the end-of-run synthesis, and all user checkpoints.
     verification chain under `set -o pipefail`, or capture the raw command's exit
     code before filtering. In Orc W4, `pnpm test | grep` returned the filter's zero
     while the test run contained one failure.
-13. **Review artifacts are single-writer until committed:** an uncommitted review
+13. **Review artifacts are single-writer:** an uncommitted or local review
     artifact is exclusively owned by whichever agent is live on it. Orchestrator
-    dispositions land as immediate commits or wait until every agent touching the
+    dispositions land as immediate bookkeeping commits or wait until every agent touching the
     artifact terminates. Do not use lock or timestamp-suffix conventions; they
     fragment the review chain that final gates audit (Orc W4 final-gate evidence).
 

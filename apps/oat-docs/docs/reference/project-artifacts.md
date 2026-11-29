@@ -236,9 +236,10 @@ promotion of the goal to quick refuses any extracted phase.
 
 A receipt carries the finding identity and substance, the disposition and its
 rationale, the fix task or approved deferral it links to, and the final
-outcome, so the journal and plan stand without the review file. Review paths
-are local-only citations: reviews are not archived, so an unresolved review
-path is never a completion defect. `oat project journal check` validates these
+outcome, so the journal and plan stand without the review file. Shared review
+paths cite local files. Synced reviews are published in the project ref. Project
+archive snapshots omit review files, so an unresolved review path is never a
+completion defect. `oat project journal check` validates these
 slots at implement's pre-Step-16 boundary, at review with an explicit phase
 scope, and at completion; see the [CLI reference](cli-reference.md).
 
