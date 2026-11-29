@@ -38,7 +38,7 @@
   "localPaths": [
     ".oat/**/analysis",
     ".oat/**/pr",
-    ".oat/**/reviews/archived",
+    ".oat/projects/shared/*/reviews",
     ".oat/brainstorm",
     ".oat/ideas",
     ".oat/repo/reviews"

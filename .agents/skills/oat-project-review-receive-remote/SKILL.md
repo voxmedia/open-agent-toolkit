@@ -5,7 +5,7 @@ disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.5.8
+  version: 1.5.9
 ---
 
 # Project Remote Review Receive
@@ -172,9 +172,10 @@ If no unresolved comments:
      never mutate another row by scope alone.
    - Populate `Reviewed Head`, `Invocation`, and `Gate Target` only from the
      validated source-review provenance above; use `-` when it is unknown.
-4. Commit `plan.md` and the clean review artifact atomically with
-   `chore(oat): record clean remote review (pr-#<N>)`. Do not stop with
-   uncommitted bookkeeping.
+4. Commit only `plan.md` with `chore(oat): record clean remote review (pr-#<N>)`.
+   Use the fail-closed scope routing in Step 6.5, with
+   `OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md")` and the clean review
+   message. Keep the review file local and finish the bookkeeping commit.
 5. Report clean status and stop.
 
 ### Step 3: Classify and Normalize Findings
@@ -282,7 +283,7 @@ On nonzero, stop; repair and recheck before committing or continuing.
 
 ### Step 6.5: Commit Review Bookkeeping (Required)
 
-**CRITICAL — DO NOT SKIP.** This skill modifies the event-distinct review artifact, `plan.md`, `implementation.md`, and `state.md` when processing GitHub PR comments. When it runs in a separate agent session (subagent, fresh session, or different conversation), uncommitted bookkeeping updates cause state drift for the original agent. The commit below is the safety net.
+**CRITICAL — DO NOT SKIP.** This skill writes a local review artifact and updates `plan.md`, `implementation.md`, and `state.md` when processing GitHub PR comments. When it runs in a separate agent session (subagent, fresh session, or different conversation), uncommitted bookkeeping updates cause state drift for the original agent. The commit below is the safety net.
 
 Commit all modified OAT tracking files atomically:
 
@@ -291,13 +292,13 @@ PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat
 # fail closed: never fall back to branch bookkeeping when scope resolution fails
 if [ "$PROJECT_SCOPE" = "synced" ]; then
   oat project push "$PROJECT_PATH" --message "chore(oat): record remote review findings and add fix tasks (pr-#$PR_NUMBER)" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
-else
-  OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md" "$PROJECT_PATH/implementation.md" "$PROJECT_PATH/state.md" "$REMOTE_REVIEW_PATH")
+elif [ "$PROJECT_SCOPE" = "shared" ]; then
+  OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md" "$PROJECT_PATH/implementation.md" "$PROJECT_PATH/state.md")
   oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-review-receive-remote:1" --message "chore(oat): record remote review findings and add fix tasks (pr-#$PR_NUMBER)" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```
 
-Do not use `git add -A` or glob patterns. Do not include unrelated implementation or code files. Do not defer this commit without explicit user approval.
+Keep review paths out of the commit. Do not use `git add -A` or glob patterns. Do not include unrelated implementation or code files. Do not defer this commit without explicit user approval.
 
 **Worktree handling:** If the project was resolved via a worktree in Step 0, run the git commands scoped to the worktree (`git -C "$WORKTREE_PATH" ...`) so the commit lands on the worktree branch.
 

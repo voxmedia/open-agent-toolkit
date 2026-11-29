@@ -122,7 +122,7 @@ block still needs manual action; OAT never rewrites existing guidance.
 Common examples:
 
 - `.oat/ideas/`
-- `.oat/**/reviews/archived/`
+- `.oat/projects/shared/*/reviews/`
 
 Available commands:
 

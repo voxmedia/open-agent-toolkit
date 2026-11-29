@@ -565,7 +565,24 @@ export async function pushSynced(
       conflicts: pendingConflicts,
     };
   }
-  await git.run(['add', '-A'], { cwd: target.projectPath });
+  const stagedReviews = await git.run(
+    ['diff', '--cached', '--quiet', '--diff-filter=d', '--', 'reviews/'],
+    { cwd: target.projectPath, allowFailure: true },
+  );
+  assertExpectedGitResult(
+    'git diff --cached for review files',
+    stagedReviews,
+    [0, 1],
+  );
+  if (stagedReviews.code === 1) {
+    throw new CliError(
+      'Synced project review files stay local. Unstage the review additions or changes before pushing.',
+      1,
+    );
+  }
+  await git.run(['add', '-A', '--', '.', ':(top,exclude)reviews/'], {
+    cwd: target.projectPath,
+  });
   const staged = await git.run(['diff', '--cached', '--quiet'], {
     cwd: target.projectPath,
     allowFailure: true,
@@ -662,15 +679,28 @@ async function pathExists(path: string): Promise<boolean> {
   }
 }
 
+async function hasSyncedCheckoutChanges(
+  target: SyncTarget,
+  git: GitRunner,
+  allowLocalReviews: boolean,
+): Promise<boolean> {
+  const { stdout } = await git.run(['status', '--porcelain', '-z'], {
+    cwd: target.projectPath,
+  });
+  return stdout
+    .split('\0')
+    .some(
+      (entry) =>
+        entry && !(allowLocalReviews && entry.startsWith('?? reviews/')),
+    );
+}
+
 async function reconcilePulledRef(
   target: SyncTarget,
   git: GitRunner,
 ): Promise<PullResult> {
   await assertNestedWorktree(target, git);
-  const status = await git.run(['status', '--porcelain'], {
-    cwd: target.projectPath,
-  });
-  if (status.stdout !== '') {
+  if (await hasSyncedCheckoutChanges(target, git, true)) {
     const conflicts = await listConflicts(target, git);
     if (conflicts.length > 0) {
       return {
@@ -1194,6 +1224,7 @@ export async function commitRecordChange(
 export async function preflightSyncedCheckout(
   target: SyncTarget,
   git: GitRunner,
+  options: { allowLocalReviews?: boolean } = {},
 ): Promise<CheckoutPreflight> {
   const checkoutExists = await assertCanonicalSyncTargetIdentity(target);
   const remoteExists = await fetchRemoteRefIfPresent(target, git);
@@ -1204,10 +1235,13 @@ export async function preflightSyncedCheckout(
 
   await assertNestedWorktree(target, git);
   const sha = await headSha(target, git);
-  const status = await git.run(['status', '--porcelain'], {
-    cwd: target.projectPath,
-  });
-  if (status.stdout !== '') {
+  if (
+    await hasSyncedCheckoutChanges(
+      target,
+      git,
+      options.allowLocalReviews ?? false,
+    )
+  ) {
     return { status: 'dirty', sha };
   }
   if (!remoteExists) {

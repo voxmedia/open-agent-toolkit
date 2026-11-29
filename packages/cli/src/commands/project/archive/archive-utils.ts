@@ -2887,7 +2887,7 @@ export async function archiveProjectOnCompletion(
     } else {
       const preflight = await (
         dependencies.preflightSyncedCheckout ?? preflightSyncedCheckout
-      )(syncTarget, git);
+      )(syncTarget, git, { allowLocalReviews: true });
       const isBoundTerminalRetry = Boolean(
         preflight.sha &&
         activeRecord?.archiveSourceRefSha === preflight.sha &&

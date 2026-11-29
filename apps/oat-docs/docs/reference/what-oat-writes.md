@@ -186,13 +186,14 @@ is anything that differs between machines.
 
 ### Projects
 
-| Path                                                         | What it is                               | Ignored?                                        | Machine data?                   | Commit it?                                                |
-| ------------------------------------------------------------ | ---------------------------------------- | ----------------------------------------------- | ------------------------------- | --------------------------------------------------------- |
-| `.oat/projects/shared/<name>/`                               | A shared project's files                 | No                                              | Dates only                      | OAT commits it for you                                    |
-| `.oat/projects/synced/<name>.json`                           | Pointer to the synced project's ref      | No                                              | A creation timestamp            | OAT commits it for you                                    |
-| `.oat/projects/synced/<name>/`                               | Linked Git worktree                      | Yes                                             | Yes: an absolute `gitdir:` path | No: contains an absolute path; ignored by OAT's own rules |
-| `.oat/projects/local/<name>/`                                | A local project's files                  | Yes                                             | Dates only                      | Ignored by OAT's own rules                                |
-| `.oat/projects/**/pr/`, `.oat/projects/**/reviews/archived/` | Project PR material and archived reviews | Only if the `# OAT local paths` block was added | No                              | Team choice (see below)                                   |
+| Path                                   | What it is                          | Ignored?                                        | Machine data?                   | Commit it?                                                |
+| -------------------------------------- | ----------------------------------- | ----------------------------------------------- | ------------------------------- | --------------------------------------------------------- |
+| `.oat/projects/shared/<name>/`         | A shared project's files            | No                                              | Dates only                      | OAT commits it for you                                    |
+| `.oat/projects/synced/<name>.json`     | Pointer to the synced project's ref | No                                              | A creation timestamp            | OAT commits it for you                                    |
+| `.oat/projects/synced/<name>/`         | Linked Git worktree                 | Yes                                             | Yes: an absolute `gitdir:` path | No: contains an absolute path; ignored by OAT's own rules |
+| `.oat/projects/local/<name>/`          | A local project's files             | Yes                                             | Dates only                      | Ignored by OAT's own rules                                |
+| `.oat/projects/shared/<name>/reviews/` | Local project review files          | Yes, including active and archived files        | No                              | OAT keeps them local                                      |
+| `.oat/projects/**/pr/`                 | Project PR material                 | Only if the `# OAT local paths` block was added | No                              | Team choice (see below)                                   |
 
 **Where "Team choice" applies:**
 
@@ -217,9 +218,8 @@ is anything that differs between machines.
   under each reader's home directory).
 - **A hook inside the working tree.** Committed, everyone using that hooks path
   gets the drift warning. A hook in `.git/hooks` is never committed.
-- **`pr/` and `reviews/archived/` folders.** Whether PR material and archived
-  reviews are shared through Git or stay on each machine. Whether OAT ignores
-  them depends on which install command you ran; see
+- **`pr/` folders.** Whether PR material is shared through Git or stays on
+  each machine depends on the install command or local-path configuration. See
   [surprises](#known-surprises-in-0314).
 
 ## A new teammate after cloning

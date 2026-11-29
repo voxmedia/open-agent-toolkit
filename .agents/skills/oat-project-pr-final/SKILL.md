@@ -168,7 +168,7 @@ For each archive-eligible artifact:
    In `plan.md`, select the ledger event by `Scope` + `Type` + `Artifact` filename and rewrite only that event's Artifact cell. Duplicate scope/type rows keep their own identity; never rewrite a sibling row that merely shares the scope and type.
 
 4. Move the review artifact to `reviews/archived/{destination}` only after those references are rewritten.
-5. Report the archived paths before continuing.
+5. Report the archived paths before continuing. Keep the moves under `reviews/` local and use only the modified tracking files for Git bookkeeping.
 
 Rules:
 
@@ -485,7 +485,7 @@ Local path exclusion:
 - Read `.oat/config.json` and extract `localPaths` (glob patterns for gitignored directories).
 - Do **not** include References links to any path that matches a `localPaths` pattern — those paths are gitignored and will not exist on the remote.
 - Evaluate the match against the actual **file or subpath** you are about to link (e.g. `.oat/projects/<proj>/pr/project-pr-2026-04-01.md`), not against the parent directory. A pattern like `.oat/**/pr` is shorthand for "everything under this directory is local-only"; a directory-level `git check-ignore` on `.oat/projects/<proj>/pr` can report "not ignored" even when every file inside is local-only, so a directory-level check will produce a broken reference link.
-- Common matches: `.oat/projects/**/reviews/archived`, `.oat/projects/**/pr`. Active `reviews/` paths remain eligible for References when they are tracked; only archived review paths should be treated as local-only by default.
+- Common matches: `.oat/projects/shared/*/reviews`, `.oat/projects/**/pr`. Omit project review paths from References, including active and archived review files.
 
 Example link context:
 
@@ -555,14 +555,13 @@ Only include links to artifacts that actually exist in the project. Omit any tha
 - Implementation: `[implementation.md]({REPO_WEB}/blob/{BRANCH}/{PROJECT_REL}/implementation.md)` (fallback: `{PROJECT_PATH}/implementation.md`)
 - Discovery: `[discovery.md]({REPO_WEB}/blob/{BRANCH}/{PROJECT_REL}/discovery.md)`
 - Imported Source: `[references/imported-plan.md]({REPO_WEB}/blob/{BRANCH}/{PROJECT_REL}/references/imported-plan.md)`
-- Reviews: `[reviews/]({REPO_WEB}/tree/{BRANCH}/{PROJECT_REL}/reviews)` (fallback: `{PROJECT_PATH}/reviews/`) — include when active `reviews/` is tracked; omit archived review paths and any target that still matches a `localPaths` pattern
 ```
 
 ### Step 5: Create PR
 
 After writing the PR artifact, push and create the PR automatically.
 
-**Ledger-path guard (both PR paths).** Before either `gh pr create` path runs, validate every artifact path in the project's `## Reviews` ledger. Parse each row's Artifact cell rather than grepping the section as free text, and skip a `-` placeholder. Historical `plan` / `artifact` rows whose Artifact cell starts with the exact annotation prefix `structured (no artifact); ` record structured reviews that deliberately produced no file. Report those rows as non-file evidence and preserve their annotations; this path check neither supplies a missing review nor accepts them as code-review evidence. The exception applies only to that scope, type, and prefix after the existing emphasis unwrapping; code rows and filename lookalikes still undergo ordinary path validation. The ledger is the table rows of `## Reviews`: the scan starts at the first exact `## Reviews` heading and ends at the next level-two heading other than `## Reviews` itself; `###` and deeper subsections and level-one headings inside the section do not end it and are still scanned, exactly as Step 2 reads the ledger. A blockquoted line or a fenced block inside the section is a note or an event example, never an event. Columns are split on `|`, so an escaped `\|` anywhere in a ledger header or ledger row stops rather than shifting the Artifact column onto a neighbouring cell: no ledger value needs a literal pipe, and reading one cell while naming another is exactly the silent skip this gate exists to prevent. The escaped-pipe stop stands until a real review ledger contains an escaped pipe; that ledger, not a hypothetical one, is the evidence that would justify teaching the parser to unescape a cell. Every other cell must normalize — `..` segments and symlinks resolved physically — to a regular file inside `$PROJECT_PATH`. The ledger is the table inside `## Reviews` whose header carries `Scope`, `Type`, and `Artifact` columns, matched after emphasis is stripped and in whatever order the header declares; a section that holds table rows but no such header, or an unclosed fenced block, stops rather than validating nothing. Processed review artifacts live in the gitignored `reviews/archived/`, so when that directory does not exist in this checkout at all — a fresh clone, a remote workspace, or a lane worktree — an absent path inside it is a local-only artifact: report it and continue. Once `reviews/archived/` exists, a file missing from it is a dangling row, usually an archive interrupted between the reference rewrite and the move, and it stops like any other absent path. That excuse covers a location that was never materialized, so it requires the path to be absent outright: a regular file, a dangling symlink, or any other non-directory at `reviews/archived` is an anomaly, not a fresh checkout, and it stops rather than excusing the row. Every other absent path fails, in every project scope — git ignores whole project directories for `local`, `synced`, and `archived` projects, so ignore state says nothing about whether a row resolves. A missing file in a tracked location, a directory, a path that escapes the project, a non-directory at `reviews/archived`, an unreadable ledger, a plan with no `## Reviews` section, an escaped pipe in a ledger header or row, a row the parser cannot read, or a ledger the guard could not check row for row stops this skill at gate `PRFINAL-05`, naming the offending row by scope, type, and artifact filename. Every stop fails closed. Both the synced flow below and the non-synced flow run after this block, so no PR is created from a ledger whose artifact paths do not resolve.
+**Ledger-path guard (both PR paths).** Before either `gh pr create` path runs, validate every artifact path in the project's `## Reviews` ledger. Parse each row's Artifact cell rather than grepping the section as free text, and skip a `-` placeholder. Historical `plan` / `artifact` rows whose Artifact cell starts with the exact annotation prefix `structured (no artifact); ` record structured reviews that deliberately produced no file. Report those rows as non-file evidence and preserve their annotations; this path check neither supplies a missing review nor accepts them as code-review evidence. The exception applies only to that scope, type, and prefix after the existing emphasis unwrapping; code rows and filename lookalikes still undergo ordinary path validation. The ledger is the table rows of `## Reviews`: the scan starts at the first exact `## Reviews` heading and ends at the next level-two heading other than `## Reviews` itself; `###` and deeper subsections and level-one headings inside the section do not end it and are still scanned, exactly as Step 2 reads the ledger. A blockquoted line or a fenced block inside the section is a note or an event example, never an event. Columns are split on `|`, so an escaped `\|` anywhere in a ledger header or ledger row stops rather than shifting the Artifact column onto a neighbouring cell: no ledger value needs a literal pipe, and reading one cell while naming another is exactly the silent skip this gate exists to prevent. The escaped-pipe stop stands until a real review ledger contains an escaped pipe; that ledger, not a hypothetical one, is the evidence that would justify teaching the parser to unescape a cell. Every other cell must normalize — `..` segments and symlinks resolved physically — to a path inside `$PROJECT_PATH`. Existing paths must resolve to regular files. The ledger is the table inside `## Reviews` whose header carries `Scope`, `Type`, and `Artifact` columns, matched after emphasis is stripped and in whatever order the header declares; a section that holds table rows but no such header, or an unclosed fenced block, stops rather than validating nothing. Active and processed review files stay local. An absent top-level `reviews/*.md` file is reported as local-only unless a file at the archived path with the same name exposes a stale active reference. Processed review artifacts live in the gitignored `reviews/archived/`, so when that directory does not exist in this checkout at all — a fresh clone, a remote workspace, or a lane worktree — an absent path inside it is a local-only artifact: report it and continue. Once `reviews/archived/` exists, a file missing from it is a dangling row, usually an archive interrupted between the reference rewrite and the move, and it stops like any other absent path. That excuse covers a location that was never materialized, so it requires the path to be absent outright: a regular file, a dangling symlink, or any other non-directory at `reviews/archived` is an anomaly, not a fresh checkout, and it stops rather than excusing the row. Every other absent path fails, in every project scope — git ignores whole project directories for `local`, `synced`, and `archived` projects, so ignore state says nothing about whether a row resolves. A missing file in a tracked location, a directory, a path that escapes the project, a non-directory at `reviews/archived`, an unreadable ledger, a plan with no `## Reviews` section, an escaped pipe in a ledger header or row, a row the parser cannot read, or a ledger the guard could not check row for row stops this skill at gate `PRFINAL-05`, naming the offending row by scope, type, and artifact filename. Every stop fails closed. Both the synced flow below and the non-synced flow run after this block.
 
 ````bash
 LEDGER_PROJECT_ROOT=$(cd -P "$PROJECT_PATH" 2>/dev/null && pwd -P) || {
@@ -573,7 +572,8 @@ if [ ! -r "$PROJECT_PATH/plan.md" ]; then
   echo "PRFINAL-05: cannot read the review ledger: $PROJECT_PATH/plan.md" >&2
   exit 1
 fi
-LEDGER_ARCHIVE_DIR="$LEDGER_PROJECT_ROOT/reviews/archived"
+LEDGER_REVIEW_DIR="$LEDGER_PROJECT_ROOT/reviews"
+LEDGER_ARCHIVE_DIR="$LEDGER_REVIEW_DIR/archived"
 # Classify the archive location before excusing an absent artifact under it.
 # `[ ! -d ]` is also true for a regular file and for a dangling symlink, so
 # keying the "never materialized" excuse on it re-opens the dangling row this
@@ -583,6 +583,19 @@ classify_absent_ledger_artifact() {
   LEDGER_ABSENT_CLASS=missing
   case "$1" in
     "$LEDGER_ARCHIVE_DIR"/*) ;;
+    "$LEDGER_REVIEW_DIR"/*.md)
+      LEDGER_REVIEW_FILE=${1#"$LEDGER_REVIEW_DIR/"}
+      case "$LEDGER_REVIEW_FILE" in
+        */*) return 0 ;;
+      esac
+      if [ "$ROW_ARTIFACT" = "reviews/$LEDGER_REVIEW_FILE" ] &&
+        [ ! -L "$ROW_TARGET" ] && [ ! -L "$LEDGER_REVIEW_DIR" ] &&
+        { [ ! -e "$LEDGER_REVIEW_DIR" ] || [ -d "$LEDGER_REVIEW_DIR" ]; } &&
+        [ ! -f "$LEDGER_ARCHIVE_DIR/$LEDGER_REVIEW_FILE" ]; then
+        LEDGER_ABSENT_CLASS=local-active
+      fi
+      return 0
+      ;;
     *) return 0 ;;
   esac
   if [ -d "$LEDGER_ARCHIVE_DIR" ]; then
@@ -785,6 +798,9 @@ while IFS="$(printf '\t')" read -r ROW_SCOPE ROW_TYPE ROW_ARTIFACT; do
     elif [ "$ROW_MATERIALIZED" -eq 0 ]; then
       classify_absent_ledger_artifact "$ROW_RESOLVED"
       case "$LEDGER_ABSENT_CLASS" in
+        local-active)
+          echo "oat: local-only active review artifact is absent | scope=$ROW_SCOPE type=$ROW_TYPE artifact=$ROW_ARTIFACT"
+          ;;
         local-only)
           echo "oat: local-only review artifact; reviews/archived/ was never materialized in this checkout | scope=$ROW_SCOPE type=$ROW_TYPE artifact=$ROW_ARTIFACT"
           ;;
@@ -802,6 +818,9 @@ while IFS="$(printf '\t')" read -r ROW_SCOPE ROW_TYPE ROW_ARTIFACT; do
     elif [ ! -e "$ROW_RESOLVED" ]; then
       classify_absent_ledger_artifact "$ROW_RESOLVED"
       case "$LEDGER_ABSENT_CLASS" in
+        local-active)
+          echo "oat: local-only active review artifact is absent | scope=$ROW_SCOPE type=$ROW_TYPE artifact=$ROW_ARTIFACT"
+          ;;
         local-only)
           echo "oat: local-only review artifact; reviews/archived/ was never materialized in this checkout | scope=$ROW_SCOPE type=$ROW_TYPE artifact=$ROW_ARTIFACT"
           ;;
@@ -829,7 +848,7 @@ fi
 [ "$LEDGER_PATH_FAILURES" -eq 0 ] || exit 1
 ````
 
-On `PRFINAL-05`, stop and repair the offending ledger row — usually a `reviews/` path whose artifact Step 0.5 moved into `reviews/archived/` — then re-run. Never create the PR with an unresolved ledger path.
+On `PRFINAL-05`, stop and repair the offending ledger row — usually a `reviews/` path whose artifact Step 0.5 moved into `reviews/archived/` — then re-run.
 
 For a synced project, use this ordered flow; do not reorder it:
 

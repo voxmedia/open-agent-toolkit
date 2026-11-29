@@ -3231,7 +3231,7 @@ describe('validateOatSkills', () => {
       '.agents/skills/oat-project-review-provide/SKILL.md',
     );
 
-    expect(readDeclaredVersion(content)).toBe('1.5.22');
+    expect(readDeclaredVersion(content)).toBe('1.5.23');
     expect(content).toMatch(
       /resolver-returned Codex variant[\s\S]{0,260}first[\s\S]{0,180}native[\s\S]{0,100}`agent_type`/i,
     );
@@ -3393,8 +3393,8 @@ describe('validateOatSkills', () => {
     const runtimeSurfaces = [
       ['.agents/agents/oat-phase-implementer.md', '1.1.11'],
       ['.agents/agents/oat-reviewer.md', '1.2.17'],
-      ['.agents/skills/oat-project-review-provide/SKILL.md', '1.5.22'],
-      ['.agents/skills/oat-project-review-receive/SKILL.md', '1.6.20'],
+      ['.agents/skills/oat-project-review-provide/SKILL.md', '1.5.23'],
+      ['.agents/skills/oat-project-review-receive/SKILL.md', '1.6.21'],
       ['.agents/skills/oat-project-summary/SKILL.md', '1.5.12'],
       ['.agents/skills/oat-project-document/SKILL.md', '1.8.20'],
       ['.agents/skills/oat-project-pr-final/SKILL.md', '1.6.23'],
@@ -5203,12 +5203,12 @@ describe('validateOatSkills', () => {
   it('defines append-ordered monotonic review events across lifecycle skills', async () => {
     const expectedVersions = [
       ['oat-project-plan-writing', '1.2.46'],
-      ['oat-project-review-provide', '1.5.22'],
-      ['oat-project-review-receive', '1.6.20'],
-      ['oat-project-review-receive-remote', '1.5.8'],
+      ['oat-project-review-provide', '1.5.23'],
+      ['oat-project-review-receive', '1.6.21'],
+      ['oat-project-review-receive-remote', '1.5.9'],
       ['oat-project-implement', '2.3.34'],
       ['oat-project-pr-final', '1.6.23'],
-      ['oat-project-pr-progress', '1.3.12'],
+      ['oat-project-pr-progress', '1.3.13'],
       ['oat-project-complete', '1.7.23'],
       ['oat-project-next', '1.1.10'],
     ] as const;
@@ -5285,7 +5285,7 @@ describe('validateOatSkills', () => {
       receive.indexOf('### Step 2: Parse Findings into Buckets'),
     );
 
-    expect(readDeclaredVersion(receive)).toBe('1.6.20');
+    expect(readDeclaredVersion(receive)).toBe('1.6.21');
     expect(resolver).toContain(
       'oat review latest --project "$PROJECT_PATH" --actionable-project --json',
     );
@@ -5655,7 +5655,7 @@ describe('validateOatSkills', () => {
     expect(summary).toContain('REVIEW_FILENAME');
   });
 
-  it('records clean remote receives as atomic event-distinct artifacts', async () => {
+  it('records clean remote receives as distinct ledger events', async () => {
     const remoteReceive = await readRepoFile(
       '.agents/skills/oat-project-review-receive-remote/SKILL.md',
     );
@@ -5670,9 +5670,6 @@ describe('validateOatSkills', () => {
     );
     expect(cleanPath).toMatch(/unbound `pending` placeholder/i);
     expect(cleanPath).toMatch(/otherwise append/i);
-    expect(cleanPath).toMatch(
-      /commit[\s\S]{0,240}(?:artifact|review event)[\s\S]{0,240}atomically/i,
-    );
     expect(cleanPath).not.toMatch(
       /update `plan\.md` review row for scoped entry/i,
     );
@@ -6627,7 +6624,7 @@ describe('validateOatSkills', () => {
       ['oat-project-quick-start', '2.3.31'],
       ['oat-project-import-plan', '1.4.27'],
       ['oat-project-lite', '1.1.19'],
-      ['oat-project-review-provide', '1.5.22'],
+      ['oat-project-review-provide', '1.5.23'],
     ] as const;
 
     for (const [skillName, expectedVersion] of expectedVersions) {
@@ -6697,7 +6694,7 @@ describe('validateOatSkills', () => {
   it('tracks Dispatch Report V1 workflow contract versions and provenance boundaries', async () => {
     const expectedVersions = [
       ['oat-project-implement', '2.3.34'],
-      ['oat-project-review-provide', '1.5.22'],
+      ['oat-project-review-provide', '1.5.23'],
       ['oat-project-review-provide-remote', '1.1.12'],
     ] as const;
 

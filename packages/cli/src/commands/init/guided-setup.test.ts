@@ -236,7 +236,7 @@ describe('guided setup integration', () => {
           [
             '.oat/**/analysis',
             '.oat/**/pr',
-            '.oat/**/reviews/archived',
+            '.oat/projects/shared/*/reviews',
             '.oat/ideas',
           ],
         ],
@@ -254,7 +254,7 @@ describe('guided setup integration', () => {
     expect(addLocalPaths).toHaveBeenCalledWith('/tmp/workspace', [
       '.oat/**/analysis',
       '.oat/**/pr',
-      '.oat/**/reviews/archived',
+      '.oat/projects/shared/*/reviews',
       '.oat/ideas',
     ]);
     expect(runProviderSync).toHaveBeenCalledTimes(1);
@@ -347,7 +347,7 @@ describe('guided setup integration', () => {
           false, // "Do you have documentation?" — no
           false, // provider sync — skip
         ],
-        selectResponses: [['.oat/**/reviews/archived']],
+        selectResponses: [['.oat/projects/shared/*/reviews']],
       });
 
     await runInit(command, {
@@ -357,7 +357,7 @@ describe('guided setup integration', () => {
 
     expect(runToolPacks).toHaveBeenCalledTimes(1);
     expect(addLocalPaths).toHaveBeenCalledWith('/tmp/workspace', [
-      '.oat/**/reviews/archived',
+      '.oat/projects/shared/*/reviews',
     ]);
     expect(runProviderSync).not.toHaveBeenCalled();
     expect(

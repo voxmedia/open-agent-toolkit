@@ -221,7 +221,7 @@ than a claimed successful PR.
 
 **What it does without asking:** the skill moves processed review files (those
 whose review-ledger entry is `passed` or `fixes_completed`) into
-`reviews/archived/` and rewrites their references. For a non-lite project, it
+`reviews/archived/` and rewrites their references. The moves stay local. For a non-lite project, it
 generates or refreshes a missing or stale `summary.md` through
 `oat-project-summary` without a prompt, so that skill's commit and automatic
 decision-record promotion also happen. It then writes the PR description,
@@ -253,9 +253,11 @@ as a separate unfinished-project milestone.
 
 **Expected output:** `pr/project-pr-YYYY-MM-DD.md`, followed by the actual PR
 URL when creation succeeds. The skill checks review-ledger artifact paths
-before creating a PR. It archives only eligible processed review artifacts,
-keeps unresolved artifacts visible, and excludes invalid or local-only public
-references. Stored exit-gate waivers remain visible in verification notes.
+before creating a PR. A missing active review file can pass this check in a
+fresh checkout. If the ledger still names the old active path and the matching
+archived file exists, the check stops for a ledger repair. The skill archives
+only eligible processed review artifacts, keeps unresolved artifacts visible,
+and excludes invalid or local-only public references. Stored exit-gate waivers remain visible in verification notes.
 
 Project state distinguishes an artifact ready for publication from an open PR.
 If the stored closeout sequence already completed its `summary` step, the

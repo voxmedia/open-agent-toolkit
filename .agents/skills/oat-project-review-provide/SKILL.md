@@ -5,7 +5,7 @@ disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Write, Edit, Bash(git:*), Bash(oat:*), Bash(pnpm:*), Bash(mkdir:*), Bash(date:*), Bash(realpath:*), Bash(awk:*), AskUserQuestion
 metadata:
-  version: 1.5.22
+  version: 1.5.23
 ---
 
 # Request Review
@@ -1453,7 +1453,7 @@ When inline is allowed:
 
 Review storage contract:
 
-- Write new review artifacts to the active tracked directory: `{PROJECT_PATH}/reviews/`
+- Write new review artifacts to the active local-only directory: `{PROJECT_PATH}/reviews/`
 - Do **not** write new artifacts directly into `{PROJECT_PATH}/reviews/archived/`
 - After `oat-project-review-receive` consumes a review, that skill moves it into `reviews/archived/` for local-only historical storage
 
@@ -1703,21 +1703,20 @@ On nonzero, stop; repair and recheck before committing or continuing.
 
 **If `INLINE_ONLY=true`:** skip this step — no artifact was written to disk.
 
-After writing the review artifact and applying the Step 9 Reviews-table update, create an atomic bookkeeping commit.
+After writing the local review artifact, commit the tracking files changed in Step 9 atomically. If Step 9 changed no tracking files, skip the commit and synced push.
 
 **If a worktree was resolved in Step 1.5:** run git commands scoped to the worktree (`git -C "$WORKTREE_PATH" ...`) so the commit lands on the worktree branch, not the current session's branch.
 
 **Commit scope:**
 
-- Always include the active review artifact file: `reviews/{filename}.md`
 - Include `plan.md` when Step 9 updated the Reviews table
 - Include `state.md` when Step 9 advanced a goal recovery record (`GOAL_RECOVERY_ADVANCED=true`)
-- Do not write or commit new review artifacts directly into `reviews/archived/`
+- Keep review files local in both `reviews/` and `reviews/archived/`
 - Do not include unrelated implementation/code files in this commit
 
 **Commit message:**
 
-- `chore(oat): record {scope} review artifact`
+- `chore(oat): record {scope} review bookkeeping`
 
 **If the user asks to defer commit:**
 
@@ -1728,17 +1727,18 @@ After writing the review artifact and applying the Step 9 Reviews-table update, 
 Otherwise commit with the fail-closed scope guard:
 
 ```bash
-ACTIVE_REVIEW_PATH="$PROJECT_PATH/reviews/$REVIEW_FILENAME"
-PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat: cannot resolve project scope for $PROJECT_PATH; refusing to commit artifacts" >&2; exit 1; }
-# fail closed: never fall back to branch bookkeeping when scope resolution fails
-if [ "$PROJECT_SCOPE" = "synced" ]; then
-  oat project push "$PROJECT_PATH" --message "chore(oat): record {scope} review artifact" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
-else
-  OWNED_COMMIT_PATHS=("$ACTIVE_REVIEW_PATH")
-  [ -f "$PROJECT_PATH/plan.md" ] && OWNED_COMMIT_PATHS+=("$PROJECT_PATH/plan.md")
-  # goal: Step 9 advanced a pending oat_goal_recovery record
-  [ "${GOAL_RECOVERY_ADVANCED:-false}" = true ] && OWNED_COMMIT_PATHS+=("$PROJECT_PATH/state.md")
-  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-review-provide:1" --message "chore(oat): record {scope} review artifact" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
+OWNED_COMMIT_PATHS=()
+[ -f "$PROJECT_PATH/plan.md" ] && OWNED_COMMIT_PATHS+=("$PROJECT_PATH/plan.md")
+# goal: Step 9 advanced a pending oat_goal_recovery record
+[ "${GOAL_RECOVERY_ADVANCED:-false}" = true ] && OWNED_COMMIT_PATHS+=("$PROJECT_PATH/state.md")
+if [ "${#OWNED_COMMIT_PATHS[@]}" -gt 0 ]; then
+  PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat: cannot resolve project scope for $PROJECT_PATH; refusing to commit artifacts" >&2; exit 1; }
+  # fail closed: never fall back to branch bookkeeping when scope resolution fails
+  if [ "$PROJECT_SCOPE" = "synced" ]; then
+    oat project push "$PROJECT_PATH" --message "chore(oat): record {scope} review bookkeeping" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
+  elif [ "$PROJECT_SCOPE" = "shared" ]; then
+    oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-review-provide:1" --message "chore(oat): record {scope} review bookkeeping" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
+  fi
 fi
 ```
 
@@ -1760,7 +1760,7 @@ When the reviewer finishes, run the oat-project-review-receive skill to process 
 
 For best review quality, run in a fresh session:
 
-1. Open new terminal/session
+1. Open a new terminal/session in this checkout
 2. Run the oat-project-review-provide skill with: code {scope}
 3. Return here and run the oat-project-review-receive skill
 
@@ -1780,7 +1780,7 @@ Files reviewed: {N}
 Findings by severity: {N} critical, {N} high, {N} medium, {N} low
 
 Review artifact: {path}
-Bookkeeping commit: {sha or "deferred with user approval"}
+Bookkeeping commit: {sha, "no tracking files changed", or "deferred with user approval"}
 
 Next: Run the oat-project-review-receive skill to convert findings into plan tasks.
 

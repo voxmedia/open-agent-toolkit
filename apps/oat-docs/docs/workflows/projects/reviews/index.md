@@ -24,10 +24,25 @@ guards moves on.
 
 ## Storage contract
 
-- New project review artifacts are written to tracked `reviews/` directories.
+- New review files stay in the producing checkout under the project’s ignored `reviews/` directory. Synced project pushes also exclude that directory.
 - `oat-project-review-receive` consumes the active top-level review artifact, updates project bookkeeping, then archives that artifact to `reviews/archived/`.
-- `reviews/archived/` is the local-only historical surface. Active `reviews/` content is not gitignored by default.
+- `reviews/archived/` holds the local review history. The review event in `plan.md` and the per-finding receipt in `implementation.md` remain available through the project's tracking workflow.
 - Ad-hoc review artifacts still default to local-only orphan storage under `.oat/projects/local/orphan-reviews/`.
+
+Receive a review in the checkout that produced it. If the file is unavailable,
+rerun the review. Gate convergence can recover prior marks while the prior
+review file is available in that checkout.
+
+If a project already has review files in Git, run this once from the repository
+root with the path to that project, then commit the staged removals. Git leaves
+the review files on disk.
+
+```bash
+git rm -r --cached -- "<project-path>/reviews"
+```
+
+For a synced project, run `git -C "<project-path>" rm -r --cached -- reviews`
+and then run `oat project push "<project-path>"` to publish the staged removals.
 
 ## Latest review resolver
 
@@ -147,9 +162,9 @@ row, then re-run the listing; a waiver that names its row also applies, but a
 
 ## Bookkeeping commits (required)
 
-Both `oat-project-review-receive` and `oat-project-review-receive-remote` conclude with a required atomic commit of `plan.md`, `implementation.md`, `state.md`, and the archived review artifact (when tracked). This is the safety net that prevents cross-agent bookkeeping drift: when a subagent runs a receive skill in isolation, the commit ensures the original agent sees a clean checkout on return.
+Both `oat-project-review-receive` and `oat-project-review-receive-remote` use a required atomic bookkeeping commit of `plan.md`, `implementation.md`, and `state.md` when recording findings. A clean remote receive commits only `plan.md`. This is the safety net that prevents cross-agent bookkeeping drift when a subagent runs a receive skill in isolation.
 
-The commit is scoped and explicit — it stages only the project's tracking files and the project's `reviews/` directory. It never uses `git add -A` or repo-wide glob patterns. Deferring this commit requires explicit user approval and must be recorded in the receive skill's summary so the original agent knows state is uncommitted.
+The branch commit stages the project’s tracking files by exact path. The review file stays local. Deferring this commit requires explicit user approval and must be recorded in the receive skill's summary so the original agent knows state is uncommitted.
 
 ## Project vs ad-hoc
 
@@ -768,7 +783,7 @@ validation decisions, and output ownership.
 ## Reference artifacts
 
 - `.oat/projects/<scope>/<project>/plan.md` (`## Reviews`)
-- `.oat/projects/<scope>/<project>/reviews/` (active tracked review artifacts)
+- `.oat/projects/<scope>/<project>/reviews/` (active local-only review artifacts)
 - `.oat/projects/<scope>/<project>/reviews/archived/` (local-only historical review artifacts)
 - `.oat/projects/local/orphan-reviews/` (default local-only storage for ad-hoc review artifacts)
 - `.oat/repo/reviews/` (tracked storage convention when explicitly desired)

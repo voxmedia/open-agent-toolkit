@@ -2407,7 +2407,7 @@ config_file = "agents/reviewer.toml"
           [
             '.oat/**/analysis',
             '.oat/**/pr',
-            '.oat/**/reviews/archived',
+            '.oat/projects/shared/*/reviews',
             '.oat/ideas',
           ],
         ],
@@ -2472,7 +2472,9 @@ config_file = "agents/reviewer.toml"
         oatDirExists: true,
         useDefaultGuidedSetup: true,
         providerSelectResponses: [['claude']],
-        selectResponses: [['.oat/**/analysis', '.oat/**/reviews/archived']],
+        selectResponses: [
+          ['.oat/**/analysis', '.oat/projects/shared/*/reviews'],
+        ],
       });
 
       await runInitCommand(command, {
@@ -2482,7 +2484,7 @@ config_file = "agents/reviewer.toml"
 
       expect(addLocalPathsMock).toHaveBeenCalledWith('/tmp/workspace', [
         '.oat/**/analysis',
-        '.oat/**/reviews/archived',
+        '.oat/projects/shared/*/reviews',
       ]);
       expect(applyGitignore).toHaveBeenCalledTimes(1);
     });
@@ -2689,7 +2691,7 @@ config_file = "agents/reviewer.toml"
           false, // "Do you have documentation?" — no
           false, // provider sync — skip
         ],
-        selectResponses: [['.oat/**/reviews/archived']],
+        selectResponses: [['.oat/projects/shared/*/reviews']],
       });
 
       await runInitCommand(command, {
