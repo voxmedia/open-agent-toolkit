@@ -9,6 +9,10 @@ import {
   createLoggerCapture,
   type LoggerCapture,
 } from '@commands/__tests__/helpers';
+import type {
+  ValidateChangedSkillVersionBumpsOptions,
+  ValidateChangedSkillVersionBumpsResult,
+} from '@validation/index';
 import { Command } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -85,7 +89,7 @@ async function runCommand(
 }
 
 describe('createValidateSkillVersionBumpsCommand', () => {
-  let originalExitCode: number | undefined;
+  let originalExitCode: typeof process.exitCode;
 
   beforeEach(() => {
     originalExitCode = process.exitCode;

@@ -199,10 +199,20 @@ test('reads the version from metadata.version', () => {
     ['trailing comment', 'metadata:\n  version: 1.2.3 # pinned', '1.2.3'],
     ['both conflicting', 'version: 1.2.3\nmetadata:\n  version: 9.9.9', null],
     ['no declaration', 'name: explainer-kit', null],
-    ['duplicate declaration', 'version: 1.2.3\nversion: 1.2.4', null],
-    ['tagged scalar', 'version: !!str 1.2.3', null],
-    ['non-string scalar', 'version: 1.10', null],
-    ['unterminated quote', 'version: "1.2.3', null],
+    [
+      'duplicate declaration',
+      'metadata:\n  version: 1.2.3\n  version: 1.2.4',
+      null,
+    ],
+    ['tagged scalar', 'metadata:\n  version: !!str 1.2.3', null],
+    ['anchored scalar', 'metadata:\n  version: &pin 1.2.3', null],
+    ['non-string scalar', 'metadata:\n  version: 1.10', null],
+    ['unterminated quote', 'metadata:\n  version: "1.2.3', null],
+    [
+      'quoted value with an unspaced comment',
+      'metadata:\n  version: "1.2.3"#note',
+      null,
+    ],
   ]) {
     assert.equal(
       readFrontmatterVersion(`---\nname: explainer-kit\n${block}\n---\n`),
@@ -214,7 +224,7 @@ test('reads the version from metadata.version', () => {
   assert.equal(readFrontmatterVersion('no frontmatter here\n'), null);
   assert.equal(
     readFrontmatterVersion(
-      '---\r\nname: explainer-kit\r\nversion: 1.2.3\r\n---\r\n',
+      '---\r\nname: explainer-kit\r\nmetadata:\r\n  version: 1.2.3\r\n---\r\n',
     ),
     null,
     'CRLF frontmatter',

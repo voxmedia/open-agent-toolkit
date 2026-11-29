@@ -12525,13 +12525,10 @@ ${create}`);
 
   it('does not let an unusable version bypass bump enforcement', async () => {
     const root = await createRoot();
-    // The base code's line regex read `1.10` as a string and enforced the
-    // bump ("still 1.10"). The strict resolver reads no version at all, so
-    // without this guard the changed skill would pass the gate untouched.
     const skillPath = await createSkillFile(
       root,
       'oat-unusable-bypass',
-      skillContent('oat-unusable-bypass', ['version: 1.10']),
+      skillContent('oat-unusable-bypass', ['metadata:', '  version: 1.10']),
     );
 
     const result = await validateChangedSkillVersionBumps(
@@ -12539,11 +12536,23 @@ ${create}`);
       { baseRef: 'origin/main' },
       changedSkillGit(
         'oat-unusable-bypass',
-        skillContent('oat-unusable-bypass', ['version: 1.10'], 'Base.'),
+        skillContent(
+          'oat-unusable-bypass',
+          ['metadata:', '  version: 1.1.0'],
+          'Base.',
+        ),
       ),
     );
 
-    expect(result.findings).toEqual([retiredAliasFinding(skillPath)]);
+    expect(result.findings).toEqual([
+      {
+        file: skillPath,
+        code: 'skill-version-unusable',
+        severity: 'error',
+        message:
+          'Frontmatter declares a version that cannot be read; use a quoted semver string (unquoted, version: 1.10 is the number 1.1)',
+      },
+    ]);
   });
 
   it('reports an unusable version on a non-oat-* skill from the structural pass', async () => {

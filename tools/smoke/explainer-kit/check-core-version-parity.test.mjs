@@ -50,8 +50,14 @@ const FIXTURES = [
     'trailing comment under metadata',
     '---\nname: core\nmetadata:\n  version: 1.2.3 # pinned\n---\n',
   ],
-  ['tagged scalar', '---\nname: core\nversion: !!str 1.2.3\n---\n'],
-  ['anchored scalar', '---\nname: core\nversion: &pin 1.2.3\n---\n'],
+  [
+    'tagged scalar',
+    '---\nname: core\nmetadata:\n  version: !!str 1.2.3\n---\n',
+  ],
+  [
+    'anchored scalar',
+    '---\nname: core\nmetadata:\n  version: &pin 1.2.3\n---\n',
+  ],
   ['duplicate key', '---\nname: core\nversion: 1.2.3\nversion: 1.2.4\n---\n'],
   [
     'duplicate key under metadata',
@@ -62,8 +68,11 @@ const FIXTURES = [
     'non-string scalar under metadata',
     '---\nname: core\nmetadata:\n  version: 1.10\n---\n',
   ],
-  ['unterminated quote', '---\nname: core\nversion: "1.2.3\n---\n'],
-  ['empty declaration', '---\nname: core\nversion:\n---\n'],
+  [
+    'unterminated quote',
+    '---\nname: core\nmetadata:\n  version: "1.2.3\n---\n',
+  ],
+  ['empty declaration', '---\nname: core\nmetadata:\n  version:\n---\n'],
   ['no version at all', '---\nname: core\n---\n'],
   ['metadata with no children', '---\nname: core\nmetadata:\n---\n'],
   [
@@ -76,9 +85,9 @@ const FIXTURES = [
   ],
   [
     'key with no space after the colon',
-    '---\nname: core\nversion:1.2.3\n---\n',
+    '---\nname: core\nmetadata:\n  version:1.2.3\n---\n',
   ],
-  ['tab indentation', '---\nname: core\nversion: 1.2.3\n\tother: x\n---\n'],
+  ['tab indentation', '---\nname: core\nmetadata:\n\tversion: 1.2.3\n---\n'],
   [
     'tab after the key separator',
     '---\nname: core\nmetadata:\n  version:\t1.2.3\n---\n',
@@ -101,7 +110,7 @@ const FIXTURES = [
   ],
   [
     'quoted value with an unspaced comment',
-    '---\nname: core\nversion: "1.2.3"#note\n---\n',
+    '---\nname: core\nmetadata:\n  version: "1.2.3"#note\n---\n',
   ],
   [
     'plain value with an unspaced comment',

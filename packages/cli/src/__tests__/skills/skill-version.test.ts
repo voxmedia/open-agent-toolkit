@@ -25,9 +25,9 @@ describe('readDeclaredVersion', () => {
   });
 
   it('ignores a metadata block in the skill body', () => {
-    const content = `${skill('metadata:\n  version: 1.2.3')}\n## Example\n\nmetadata:\n  version: 9.9.9\n`;
+    const content = `${skill('description: core')}\n## Example\n\nmetadata:\n  version: 9.9.9\n`;
 
-    expect(readDeclaredVersion(content)).toBe('1.2.3');
+    expect(readDeclaredVersion(content)).toBeUndefined();
   });
 });
 
