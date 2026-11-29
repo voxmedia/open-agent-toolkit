@@ -28,6 +28,18 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - effort: high
 - last_observed: 2026-11-29T03:21:56Z
 
+### l11
+
+- state: dispatched
+- dispatch: d01 open
+- next: d01 running; merges feat/backlog-burndown before final gates; then Opus review and Astra advisory review
+- task: node:delegated-task:command%3Amcp%3Ac7bfbe50-d44e-419f-9e1c-22072ee3013f%3Adelegate-task%3A2820a651-8763-4f0d-9730-28909e83b570
+- branch: feat/quick-default-router
+- provider: codex
+- model: gpt-6.2-sol
+- effort: high
+- last_observed: 2026-11-29T03:42:52Z
+
 ## Closed
 
 - l01 · merged · 2026-11-28T23:58:57Z · branch fix/backlog-burndown · head 3c77c855fc00e22dd78b2a8bba6ab679da2ba8b2 · report lane-reports/l01-d01.md
@@ -113,3 +125,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u067 · 2026-11-29T02:57:57Z · l10 d02 · next: merged; BL-261003 archived; head: 25dd50cf3; state turn-finished → merged; closed
 - u068 · 2026-11-29T03:14:26Z · l12 d01 · next: both round-1 reviews say fix first; complexity pass proposes leaving synced projects unchanged (review files stay in the project ref); awaiting an Astra consult on that before the fix dispatch
 - u069 · 2026-11-29T03:21:56Z · l12 d02 · d02 opened; next: d02 running: revert synced changes per dr10, shared-only fixes; then one Opus confirmation (agent a7ec6741da3c03454), merge, archive; state turn-finished → dispatched
+- u070 · 2026-11-29T03:42:52Z · l11 d01 · created; d01 opened; next: d01 running; merges feat/backlog-burndown before final gates; then Opus review and Astra advisory review; branch: feat/quick-default-router; provider: codex; model: gpt-6.2-sol; effort: high; state dispatched
