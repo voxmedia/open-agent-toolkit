@@ -21,9 +21,10 @@ no Amp implementation or documentation file is copied into the skill payload.
 
 **Source:** https://github.com/obra/superpowers
 **License:** MIT
-**Version referenced:** 5.0.7
 
 ### `brainstorming` skill
+
+**Version referenced:** 5.0.7
 
 Source file: `skills/brainstorming/SKILL.md`
 
@@ -66,20 +67,31 @@ SOFTWARE.
 
 ### `brainstorming` skill — visual companion
 
+**Version referenced:** 6.0.3
+
 Source files: `skills/brainstorming/scripts/{server.cjs, start-server.sh,
   stop-server.sh, frame-template.html, helper.js}` and
 `skills/brainstorming/visual-companion.md`.
 
-Files lifted into OAT (under `.agents/skills/oat-brainstorm/`):
+Files adapted from the v6.0.3 tag into `.agents/skills/oat-brainstorm/`:
 
-- `scripts/server.cjs`, `scripts/stop-server.sh`, `scripts/frame-template.html`,
-  `scripts/helper.js` — verbatim from upstream.
-- `scripts/start-server.sh` — verbatim except for default persistence-path
-  changes (`.superpowers/brainstorm/` → OAT-managed prefixes:
-  `<project>/.oat/brainstorm/`, `<repo-root>/.oat/brainstorm/`,
-  `~/.oat/brainstorm/`).
-- `references/visual-companion.md` — adapted prose: persistence paths and
-  example invocations updated to OAT conventions.
+- `scripts/server.cjs` — v6.0.3 session-key auth (HTTP + WebSocket), sandboxed
+  `/files/` serving (no symlinks/dotfiles/traversal), security headers,
+  WebSocket max-frame guard, and configurable idle timeout; adapted to OAT's
+  `CONTENT_DIR`/`STATE_DIR` layout and existing JSON log events, with
+  upstream telemetry/branding hooks omitted.
+- `scripts/helper.js`, `scripts/frame-template.html` — v6.0.3 client
+  resilience (status pill, exponential-backoff reconnect, paused overlay,
+  keyed reload) alongside OAT's selection summary and "OAT Brainstorm" header.
+- `scripts/start-server.sh` — v6.0.3 launcher options (`--open` and
+  `--idle-timeout-minutes`), owner-only file defaults, per-start instance ID,
+  and Windows-shell handling, integrated with OAT's three-tier persistence
+  resolution (`--project-dir` → repo walk-up → `~/.oat/brainstorm/`).
+- `scripts/stop-server.sh` — v6.0.3 instance-ID verification before
+  signaling a PID, adapted to retain OAT's persistent session directories.
+- `references/visual-companion.md` — adapted prose: session-key URL,
+  `--open`, restart/port reuse, idle default, and OAT persistence-path
+  examples.
 
 Consumer OAT skills: `oat-brainstorm`.
 

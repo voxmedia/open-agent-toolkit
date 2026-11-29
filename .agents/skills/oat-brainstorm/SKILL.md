@@ -5,7 +5,7 @@ disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.4.0
+  version: 1.5.0
 ---
 
 # Brainstorm
@@ -203,7 +203,7 @@ command -v node >/dev/null 2>&1 && echo "available" || echo "missing"
 
 Wait for the user's response.
 
-- **Accept** → start the visual companion via `${SKILL_DIR}/scripts/start-server.sh` and read `${SKILL_DIR}/references/visual-companion.md` for the detailed usage guide before serving any content. Set `VISUAL_COMPANION = "active"`. Persistence paths follow the bundled `start-server.sh` resolution (repo-scope `.oat/brainstorm/<session>/`, user-scope `~/.oat/brainstorm/<session>/`, or `--project-dir <path>` override).
+- **Accept** → start the visual companion via `${SKILL_DIR}/scripts/start-server.sh --open` and read `${SKILL_DIR}/references/visual-companion.md` before serving content. `--open` opens the browser when the first screen is ready on a local bind. Set `VISUAL_COMPANION = "active"`. Persistence paths follow the bundled `start-server.sh` resolution (repo-scope `.oat/brainstorm/<session>/`, user-scope `~/.oat/brainstorm/<session>/`, or `--project-dir <path>` override).
 
   **Resolving `${SKILL_DIR}`:** the brainstorm pack defaults to user scope, so a fresh install puts the bundled scripts under `~/.agents/skills/oat-brainstorm/`, not the current repo. Resolve the loaded skill directory before invoking any script. In order:
   1. If your provider exposes the loaded skill's resolved path (for example via a `${SKILL_DIR}` environment variable, `Skill` invocation context, or equivalent), use it directly.
@@ -211,6 +211,8 @@ Wait for the user's response.
   3. Fall back to the project-scope path: `<repo-root>/.agents/skills/oat-brainstorm/` (set when the pack is explicitly installed at project scope).
 
   Probe each candidate for the presence of `scripts/start-server.sh` before invoking it. Treat the first match as `${SKILL_DIR}`.
+
+  Share the full startup JSON `url` with the user, including `?key=...`, whenever you point them to the companion. On restart, use the same `--project-dir` or working directory and check whether the returned port or key changed. An open tab can reconnect automatically if both stay the same. The default idle timeout is four hours.
 
 - **Decline** → set `VISUAL_COMPANION = "declined"`. Continue text-only.
 
