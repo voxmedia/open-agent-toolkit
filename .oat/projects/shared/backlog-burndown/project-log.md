@@ -39,6 +39,14 @@ Opened draft pull request 439 from feat/backlog-burndown into main after the fir
 
 merged lane l05 (docs index check, navigation ownership) after a clean confirmation review; archived its two backlog items and l01's seven key:log-9800e643b406
 
+### 2026-11-29 · project · friction · skills
+
+**Category:** gotcha
+**Source:** l06-d01
+**Recorded:** 2026-11-29T00:29:53Z
+
+oat project split run treats a shell with no TTY on stdin as non-interactive and refuses a discovery-origin split after the user confirmed in conversation. l06 documents the limit in the skill (user runs the command); letting the CLI accept a conversation confirmation is a candidate backlog item for the owner. Also not built: finding a synced project that exists only on the remote from spec, design, plan and promotion. key:log-de8796be4995
+
 ## End-of-run synthesis (pending — do not skip at project completion)
 
 Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.
