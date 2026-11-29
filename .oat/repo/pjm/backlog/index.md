@@ -498,7 +498,6 @@
 | BL-260927-detect-unfilled-placeholders   | Detect unfilled placeholders and frontmatter-body drift at PR-final and completion               | open   | medium   | task    | S        |
 | BL-261003-diagnose-review-finding        | Diagnose review finding overcounts and revalidate format-only repairs without relaunch           | open   | medium   | bug     | M        |
 | BL-261003-enforce-reconnaissance         | Enforce reconnaissance evidence and reconcile original-run review receipts                       | open   | medium   | bug     | M        |
-| BL-261002-fix-oat-config-describe-gaps   | Fix oat config describe gaps and make config unset reach the layer that holds the key            | open   | medium   | task    | S        |
 | BL-261002-provide-a-complete-oat         | Fix oat tools remove --all at project scope and drop stale requiredBy entries                    | open   | medium   | feature | S        |
 | BL-261002-fix-project-planning-skill     | Fix project planning skill handoffs and inputs across discover, spec, promote, split, and plan   | open   | medium   | task    | M        |
 | BL-260706-front-load-recurring-gate      | Front-load recurring gate-finding classes into implementer briefs                                | open   | medium   | feature | M        |
@@ -510,7 +509,6 @@
 | BL-261003-persist-separate-review        | Persist separate review artifacts and validate plain-file ledger references                      | open   | medium   | bug     | M        |
 | BL-261002-port-the-complexity-review     | Port the complexity-review skill into an OAT pack                                                | open   | medium   | task    | M        |
 | BL-261002-re-review-a-phase-only-after   | Re-review a phase only after Critical or High findings                                           | open   | medium   | feature | M        |
-| BL-261128-read-archive-settings-from     | Read archive settings from local and user config                                                 | open   | medium   | task    | M        |
 | BL-261003-reconcile-oat-tracking-commit  | Reconcile OAT tracking commit cadence with resumable phase/group batching                        | open   | medium   | bug     | M        |
 | BL-261109-recover-invalid-review         | Recover invalid review artifacts under bounded autonomous authority                              | open   | medium   | feature | M        |
 | BL-260908-remove-the-top-level-skill     | Remove the top-level skill version read after the alias error has been quiet                     | open   | medium   | task    | S        |

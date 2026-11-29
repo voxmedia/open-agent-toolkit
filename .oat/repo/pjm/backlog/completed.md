@@ -8,6 +8,8 @@
 
 ## Completed Items
 
+- 2026-11-29 — BL-261128-read-archive-settings-from — Read archive settings from local and user config — PR #439 (backlog-burndown l02) reads archive settings from the shared, local and user config layers in both archive runners.
+- 2026-11-29 — BL-261002-fix-oat-config-describe-gaps — Fix oat config describe gaps and make config unset reach the layer that holds the key — PR #439 (backlog-burndown l02) completed oat config describe coverage and made bare unset name the layer that supplies the value.
 - 2026-11-29 — BL-261002-decide-whether-an-existing — Decide whether an existing provider folder should activate sync without opt-in — PR #439 (backlog-burndown l04) warns when sync detects an existing provider directory that is not enabled, in apply and dry-run.
 - 2026-11-29 — BL-261030-decide-whether-a-no-op-sync — Preserve the last content-writing CLI version on no-op sync — PR #439 (backlog-burndown l04) writes the sync manifest only when its content changes, so a no-op sync at a different CLI version leaves the tracked file untouched (DR-261128-preserve-manifest-producer).
 - 2026-11-29 — BL-261025-close-docs-skill-workflow-gaps — Close docs skill workflow gaps found in the consumer rollout — PR #439 (backlog-burndown l05) made oat-docs-analyze recommend a navigation owner for the configured Fumadocs app and documented the upgrade path.

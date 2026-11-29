@@ -2,7 +2,7 @@
 id: BL-261002-fix-oat-config-describe-gaps
 title: Fix oat config describe gaps and make config unset reach the layer that
   holds the key
-status: open
+status: closed
 priority: medium
 scope: task
 scope_estimate: S
@@ -12,7 +12,7 @@ labels:
   - docs-overhaul-followup
 assignee: null
 created: 2026-10-02T18:41:03.872Z
-updated: 2026-11-28T23:08:16Z
+updated: '2026-11-29T00:37:06Z'
 associated_issues: []
 external_plans: []
 ---
