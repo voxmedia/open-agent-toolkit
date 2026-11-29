@@ -282,11 +282,26 @@ describe('visual-companion server smoke test', () => {
       // Hit the root URL and confirm the server responds.
       const response = await fetch(info.url);
       expect(response.status).toBe(200);
-      const body = await response.text();
-      // The frame template wraps content with the visual-companion CSS theme.
-      // An empty session shows a placeholder until content is pushed; just
-      // assert the response includes recognizable HTML.
+      await response.text();
+      writeFileSync(
+        join(info.screen_dir, 'status.html'),
+        '<p class="status">Screen status</p>',
+      );
+      const cookie = response.headers.get('set-cookie')?.split(';')[0] ?? '';
+      const frame = await fetch(new URL('/', info.url), {
+        headers: { Cookie: cookie },
+      });
+      const body = await frame.text();
       expect(body.toLowerCase()).toMatch(/<html|<!doctype/);
+      expect({
+        lookup: body.match(/document\.querySelector\('([^']*\.status)'\)/)?.[1],
+        rules: [
+          ...body.matchAll(/^[ \t]*([^{}\n]*\.status(?:::before)?)[ \t]*\{/gm),
+        ].map((match) => match[1].trim()),
+      }).toEqual({
+        lookup: '.header .status',
+        rules: ['.header .status', '.header .status::before'],
+      });
     } finally {
       // Session dir is two levels above state_dir (state_dir = $SESSION/state).
       const sessionDir = info.state_dir.replace(/\/state\/?$/, '');

@@ -55,7 +55,7 @@
 
   // Reflect connection state in the frame's status pill (absent on full-doc screens).
   function setStatus(state) {
-    const el = document.querySelector('.status');
+    const el = document.querySelector('.header .status');
     if (!el) return;
     const map = {
       connecting: ['Connecting…', 'var(--text-tertiary)'],
