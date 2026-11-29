@@ -8,6 +8,7 @@
 
 ## Completed Items
 
+- 2026-11-29 — BL-260906-re-evaluate-universal-plan — Re-evaluate universal plan proof strategy and test-first guidance — Delivered by backlog-burndown lane l09 (merge b4ba9d64b): proportionate proof is the default in every managed mode (DR-261129-proportionate-proof-in-every); the five strategies and tiebreakers live in oat-project-plan-writing; test-first is one strategy, not the default.
 - 2026-11-29 — BL-260830-make-documentation-aware — Make the knowledge index optional by default for discovery and planning — Delivered by backlog-burndown lane l07 (merge 6331a1d46): the knowledge index is optional by default; workflow.requireKnowledgeIndex restores the strict requirement; the dashboard compares from the index's recorded source head.
 - 2026-11-29 — BL-260726-validate-cursor-pin-effort — Validate Cursor pin effort rungs at sync time — PR #439 (backlog-burndown l14) makes Cursor sync reject a bracket selector with an unknown model family, an effort rung the family lacks, or a parameter the family does not allow.
 - 2026-11-29 — BL-261002-decide-first-run-defaults — Decide first-run defaults for project scope without origin and non-interactive pack install — PR #439 (backlog-burndown l03) falls back from the synced default to local scope with a notice when a repository has no origin.

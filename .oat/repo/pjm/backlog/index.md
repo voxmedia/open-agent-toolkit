@@ -487,7 +487,6 @@
 | BL-261002-enforce-remote-planning        | Enforce remote planning approval caps, storage scope, and binding locations                      | open   | high     | task    | M        |
 | BL-261002-gitignore-project-review       | Gitignore project review artifacts instead of committing them                                    | open   | high     | task    | M        |
 | BL-260906-harden-dispatch-launch         | Harden dispatch launch baselines and terminal reconciliation                                     | open   | high     | feature | M        |
-| BL-260906-re-evaluate-universal-plan     | Re-evaluate universal plan proof strategy and test-first guidance                                | open   | high     | feature | M        |
 | BL-260820-track-pr-closeout-evidence     | Track PR-closeout evidence freshness against the current head                                    | open   | high     | feature | L        |
 | BL-261002-warn-when-the-default-branch   | Warn when the default branch has changed planned paths since the branch base                     | open   | high     | feature | M        |
 | BL-260902-append-only-lifecycle-history  | Append-only lifecycle history after completion                                                   | open   | medium   | feature | M        |
