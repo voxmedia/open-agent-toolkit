@@ -28,3 +28,10 @@ Done by the orchestrator, 2026-11-29. Compliant. Outcome 1 is a reproduced defec
 ## Design review
 
 GPT 6.2 Astra, 2026-11-29: proceed. It reproduced the refusal on macOS: after the owner removes the last name, `fstat` on the contender's open descriptor reports a regular file with `nlink === 0`; a rename keeps the count and a surviving hard link keeps it positive, so the existing refusal for more than one link is untouched. The retry neither removes nor writes through the old descriptor, and acquisition still needs a fresh exclusive create. Taken into the brief: the proof wraps `node:fs/promises.open` in the test for the contender's read-only inspection, awaits the real open, releases the owner's lock, then returns the real handle, so production's own `stat()` sees the unlinked file. No production hook.
+
+## Review round 1
+
+Head `8bb6263a3`, 2026-11-29. Both reviewers accepted with no findings; no fix round.
+
+- **Independent review (Claude Opus 5.5):** accept. Removed the fix line and saw the new test fail with "AGENTS.md append lock is unsafe or malformed", cause "Unsafe lock", then restored it. Confirmed the `finally` closes the reader on the new `continue`, the retry stays inside the 40-attempt limit, and the mock does not reach other test files.
+- **Advisory review (GPT 6.2 Astra):** accept. Ran the committed test against the lock source from the base and reproduced the same refusal. Checked the Linux manual pages: `fstat` on a descriptor whose last name was removed reports zero links there as on macOS.
