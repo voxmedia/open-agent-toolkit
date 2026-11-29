@@ -10,11 +10,11 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ### l09
 
-- state: turn-finished
-- dispatch: d02 reported
-- next: Opus and Astra round 1 reviews running
+- state: dispatched
+- dispatch: d03 open
+- next: await d03 (five accepted review findings), then one Opus confirmation
 - owner: orchestrator
-- task: cbb4e533-d8db-4e61-ab0d-e967227fde9e
+- task: 776b84e5-5c14-408c-92b7-3bfdec0070b8
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-b2243c9a-2be3c00728b6892d
 - placement: own-worktree
 - branch: feat/proportionate-proof-all-modes
@@ -26,7 +26,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T01:29:17Z
+- last_observed: 2026-11-29T01:37:13Z
 
 ### l08
 
@@ -107,3 +107,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u049 · 2026-11-29T01:19:44Z · l09 d01 · d01 reported (lane-reports/l09-d01.md); next: d02: take the integration branch, retire the stale Lite autonomy mapping; then Opus and Astra review; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-b2243c9a-2be3c00728b6892d; base: 079aedd4b; head: 50acaa958; placement: own-worktree; state dispatched → turn-finished
 - u050 · 2026-11-29T01:20:06Z · l09 d02 · d02 opened; next: await d02 report (integration merge and stale autonomy mapping), then Opus and Astra round 1; state turn-finished → dispatched
 - u051 · 2026-11-29T01:29:17Z · l09 d02 · d02 reported (lane-reports/l09-d02.md); next: Opus and Astra round 1 reviews running; head: 57343e5a2; review_round: 1; state dispatched → turn-finished
+- u052 · 2026-11-29T01:37:13Z · l09 d03 · d03 opened; next: await d03 (five accepted review findings), then one Opus confirmation; state turn-finished → dispatched
