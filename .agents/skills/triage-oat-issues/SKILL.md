@@ -1,6 +1,6 @@
 ---
 name: triage-oat-issues
-description: Use when triaging Open Agent Toolkit GitHub issues or suspected OAT defects from issue lists, reports, or research notes. Verifies claims, aligns the file-backed backlog, opens a reviewable triage PR, and resumes post-merge issue actions.
+description: Use when triaging Open Agent Toolkit GitHub issues or suspected OAT defects from issue lists, reports, or research notes. Verifies claims, proposes where to track accepted work, opens a reviewable triage PR, and resumes post-merge issue actions.
 argument-hint: '[scope, issue references, research-note path, or resume PR reference]'
 disable-model-invocation: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion, Skill
@@ -8,7 +8,7 @@ user-invocable: true
 compatibility: Repository-specific to voxmedia/open-agent-toolkit; requires gh and the OAT PJM backlog.
 metadata:
   distribution: repository-only
-  version: 1.0.1
+  version: 1.1.0
 ---
 
 # Triage OAT Issues
@@ -40,6 +40,7 @@ Use when:
 - Triaging untriaged or explicitly selected OAT GitHub issues
 - Verifying suspected bugs collected in a report or research note
 - Converting verified findings into new or refined OAT backlog items
+- Accepting selected GitHub issues for tracking on GitHub alone
 - Resuming the approved GitHub issue actions after a triage PR merges
 
 ## When NOT to Use
@@ -73,6 +74,7 @@ Interpret common forms as follows:
 Treat these as disposition labels:
 
 - `tracked-in-backlog`
+- `tracked-in-issues` (with a verified approved issue-only disposition)
 - `needs-reproduction`
 - `duplicate`
 - `invalid`
@@ -80,6 +82,18 @@ Treat these as disposition labels:
 
 The `question` label is not a completed disposition. Type labels such as `bug`,
 `enhancement`, and `documentation` do not mean an issue has been triaged.
+
+When filtering the default scope, check issue-only rows under
+`.oat/repo/pjm/triage/` on `origin/main` and in open triage PRs. Compare the
+latest approved row, its post-merge receipt, and the live label.
+
+- Skip a verified disposition even when the GitHub planning status is unset.
+- Report an approved action awaiting merge or application as pending, and give
+  the resume instruction for the existing triage PR.
+- Surface a label without a matching approved row, a label removed after
+  verified application, or a conflicting later disposition for review.
+
+Explicit issue and all-open scopes can still inspect those issues.
 
 If the requested population is ambiguous and a reasonable default would change
 which issues are included, ask the user. Otherwise state the inferred scope and
@@ -258,6 +272,12 @@ Apply these disposition rules:
 - Confirmed defect with approved backlog coverage: keep the issue open, add
   `tracked-in-backlog` after merge, and comment with the backlog item and merged
   triage PR.
+- Accepted work the user explicitly chooses to track on GitHub: keep the
+  issue open, record backlog action `none`, and propose adding
+  `tracked-in-issues` after merge. Prefer the existing tracker if a backlog
+  item or project already owns the work. If the label needs to be created,
+  include its creation in the exact actions for approval. GitHub planning
+  status is context for triage and can change through assignment or PR activity.
 - Insufficient evidence: add `needs-reproduction`, state the missing evidence,
   and keep the issue open.
 - Already fixed: close only after identifying a merged fixing PR. Link that PR in
@@ -346,6 +366,18 @@ On a resume invocation:
 6. Apply unchanged approved actions idempotently.
 7. Post a concise completion receipt on the merged triage PR.
 
+For an issue-only row, look up the latest approved row and any existing
+receipt before applying the label. A superseding decision, a conflicting
+disposition, or a later label removal blocks that row. A compatible change
+between open planning statuses leaves the action eligible. Verify the actor
+can apply the label and, if creation was approved, can create it. Add the
+label without replacing existing labels. Read back the label and open state,
+then report missing permission or incomplete read-back in the receipt.
+
+For a duplicate row, compare the live close reason and canonical issue with
+the approved target before treating it as satisfied. Block the row when the
+target differs or cannot be verified.
+
 The merged record is authorization for the actions it contains. Do not request a
 second approval when the live issue state and merged instructions match.
 
@@ -365,6 +397,7 @@ After triage completes, offer rather than automatically run:
 - `oat-pjm-review-backlog` for broader priority alignment
 - `oat-repo-improve` to produce implementation-ready plans for selected items
 - `oat-wave-program` to group approved plans into safe execution waves
+- [Start a project from a GitHub issue](../../../apps/oat-docs/docs/workflows/backlog-and-planning/remote-project-management.md#start-a-project-from-a-github-issue) when the user selects accepted issue-only work
 
 Triage completion does not authorize implementation.
 
@@ -384,6 +417,8 @@ Triage completion does not authorize implementation.
 
 ```text
 Review the untriaged OAT GitHub issues and propose backlog dispositions.
+
+Triage issue #123 and propose tracking it on GitHub if it is confirmed.
 
 Verify every bug claim in this research note and tell me which ones belong in
 the OAT backlog.
@@ -431,5 +466,6 @@ The triage PR merged. Resume the approved issue actions from PR #223.
   whose merge base is the recorded `origin/main` SHA
 - No GitHub issue mutation occurs before that PR merges
 - Resume execution is idempotent and drift-aware
+- Approved issue-only work stays open without a backlog item and is recognized on a later triage pass
 - Fixed issues close only with links to their merged fixing PRs
 - The skill remains repository-only and absent from OAT's bundled skill manifest
