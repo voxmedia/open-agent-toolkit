@@ -5,7 +5,7 @@ disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Bash(awk:*), Bash(gh:*), Bash(git:*), Bash(mktemp:*), Bash(oat:*), Bash(rm:*), Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.6.23
+  version: 1.6.24
 ---
 
 # Project PR (Final)
@@ -376,14 +376,18 @@ fi
 printf '%s\n' "$JOURNAL_CHECK_OUTPUT"
 ```
 
-Show all findings, including warnings when the command succeeds. If the check
-reports any findings or exits nonzero, ask whether to continue with the PR
-body or pause. Proceed on the user's choice to continue even if findings
-remain. In an autonomous or non-interactive run, report the output at
-`PRFINAL-07` and stop before drafting. Report the required operator decision
-and give the original invocation as the resume command. Resume on the
-operator's explicit instruction to continue past the reported findings.
-With a clean check, proceed directly.
+Show all findings, including warnings when the command succeeds.
+
+In an autonomous or non-interactive run, if `JOURNAL_CHECK_EXIT` is `0`, show
+any warnings and proceed to drafting. If `JOURNAL_CHECK_EXIT` is nonzero,
+report the output at `PRFINAL-07` and stop before drafting. Report the
+required operator decision and give the original invocation as the resume
+command. Resume on the operator's explicit instruction to continue past the
+reported findings.
+
+In an attended run, if the check reports any findings or exits nonzero, ask
+whether to continue with the PR body or pause. Proceed on the user's choice
+to continue even if findings remain. With a clean check, proceed directly.
 
 Before generating a summary, inspect `oat_post_implement_sequence`. Reuse a
 completed `summary` step instead of regenerating it; when no completed sequence

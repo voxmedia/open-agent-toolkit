@@ -2423,6 +2423,19 @@ printf 'artifact-read\\n'`,
     },
   );
 
+  it('continues pr-final drafting after a successful unattended journal check', () => {
+    const prFinal = readRepoFile(
+      '.agents/skills/oat-project-pr-final/SKILL.md',
+    );
+    const stepThree = prFinal.slice(
+      prFinal.indexOf('### Step 3: Collect Project Summary'),
+      prFinal.indexOf('**Step 3.0: Check for summary.md**'),
+    );
+    expect(normalizeProse(stepThree)).toContain(
+      'In an autonomous or non-interactive run, if `JOURNAL_CHECK_EXIT` is `0`, show any warnings and proceed to drafting.',
+    );
+  });
+
   it('defines runtime-safe summary handling during pr-final and completion', () => {
     const prFinalPath = repoFilePath(
       '.agents/skills/oat-project-pr-final/SKILL.md',
