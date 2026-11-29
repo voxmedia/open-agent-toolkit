@@ -10,11 +10,11 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ### l10
 
-- state: turn-finished
-- dispatch: d01 reported
-- next: await Opus and Astra round-1 reviews, then disposition; takes the integration branch (l08 merged) before merge
+- state: dispatched
+- dispatch: d02 open
+- next: await d02 (ten accepted findings, all in the resume rule; lane merges the integration branch first), then one Opus confirmation
 - owner: orchestrator
-- task: f39f65b7-6043-4473-8a56-6afbb158c5e6
+- task: b12a547c-ba83-42c0-b00f-d64a9c11f2c1
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-0deaa561-8cb17401e59b4e51
 - placement: own-worktree
 - branch: feat/tracking-commit-cadence
@@ -26,7 +26,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T02:23:58Z
+- last_observed: 2026-11-29T02:33:33Z
 
 ### l12
 
@@ -120,3 +120,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u060 · 2026-11-29T02:14:22Z · l12 d01 · created; d01 opened; next: await report, then Opus and Astra review; edits the autonomy contract table, so l11 waits for it; owner: orchestrator; branch: feat/reviews-local-only; base: 2cffefe55; wake: delegate completion; provider: codex_codex_proxy; model: gpt-6.2-sol; effort: high; state dispatched
 - u061 · 2026-11-29T02:23:17Z · l10 d01 · d01 reported (lane-reports/l10-d01.md); next: Opus and Astra round-1 reviews; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-0deaa561-8cb17401e59b4e51; head: 87392a1a18b9517f2783dccd2a0ed9d5667e15cc; review_round: 1; placement: own-worktree; state dispatched → turn-finished
 - u062 · 2026-11-29T02:23:58Z · l10 d01 · next: await Opus and Astra round-1 reviews, then disposition; takes the integration branch (l08 merged) before merge
+- u063 · 2026-11-29T02:33:33Z · l10 d02 · d02 opened; next: await d02 (ten accepted findings, all in the resume rule; lane merges the integration branch first), then one Opus confirmation; state turn-finished → dispatched
