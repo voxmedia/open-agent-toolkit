@@ -3083,14 +3083,6 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
   },
 
   // --------------------------------------------------------------------- new
-  {
-    file: '.agents/skills/oat-project-new/SKILL.md',
-    anchor: 'Choose an OAT Project Workflow',
-    match: 'If no user-response channel is available',
-    classification: 'load-required',
-    skills: ['oat-project-quick-start'],
-    requires: ['then invoke `oat-project-quick-start`'],
-  },
   ...[
     'oat-project-spec-driven',
     'oat-project-quick-start',
@@ -3915,6 +3907,25 @@ describe('named-skill execution contract', () => {
     );
     expect(normalize(router)).toContain(
       "Read the selected skill's current `SKILL.md` and follow it directly only if the provider cannot invoke skills.",
+    );
+  });
+
+  it('uses the same recommendation heuristic for unattended workflow entry', async () => {
+    const repoRoot = resolve(process.cwd(), '..', '..');
+    const router = normalize(
+      await readFile(
+        join(repoRoot, '.agents/skills/oat-project-new/SKILL.md'),
+        'utf8',
+      ),
+    );
+    expect(router).toContain(
+      'If no user-response channel is available, assess the request using the Recommendation Heuristic below, excluding Goal.',
+    );
+    expect(router).toContain(
+      'If the heuristic does not single out one option, use Quick.',
+    );
+    expect(router).toContain(
+      'Announce the selected option and a one-line reason, then use the handoff below to invoke the selected entry skill. This handoff authorizes entry only.',
     );
   });
 

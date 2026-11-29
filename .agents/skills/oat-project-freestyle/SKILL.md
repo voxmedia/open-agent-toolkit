@@ -24,6 +24,8 @@ orchestrator works as `shape.md` says.
 This skill is model-invokable only when the user explicitly asks for a
 freestyle project or accepts an offered handoff, including a selection
 in `oat-project-new`.
+The router's announced handoff to this skill also permits entry when no
+user-response channel is available.
 
 Every decision this skill puts to the user still requires their explicit
 answer. A model-invoked run never sets or assumes `OAT_AUTONOMOUS`.
