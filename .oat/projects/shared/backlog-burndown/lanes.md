@@ -8,26 +8,6 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ## Active
 
-### l09
-
-- state: turn-finished
-- dispatch: d03 reported
-- next: Opus confirmation of d03 delta, then merge
-- owner: orchestrator
-- task: 776b84e5-5c14-408c-92b7-3bfdec0070b8
-- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-b2243c9a-2be3c00728b6892d
-- placement: own-worktree
-- branch: feat/proportionate-proof-all-modes
-- base: 079aedd4b
-- head: 6015e2ce1
-- review_round: 2
-- report: lane-reports/l09-d03.md
-- wake: delegate completion
-- provider: codex_codex_proxy
-- model: gpt-6.2-sol
-- effort: high
-- last_observed: 2026-11-29T01:47:07Z
-
 ### l08
 
 - state: dispatched
@@ -58,6 +38,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - l03 · merged · 2026-11-29T00:41:56Z · branch feat/backlog-burndown-tools · head 5f156e9cc1be6750d68987743fd531e80b6c89cf · report lane-reports/l03-d02.md
 - l14 · merged · 2026-11-29T00:49:45Z · branch fix/cursor-pin-effort-validation · head 1c43bb50f4894b42a66a4401289256ee4f11ef45 · report lane-reports/l14-d02.md
 - l07 · merged · 2026-11-29T01:11:59Z · branch feat/optional-knowledge-index · head 6331a1d46 · report lane-reports/l07-d02.md
+- l09 · merged · 2026-11-29T01:50:39Z · branch feat/proportionate-proof-all-modes · head b4ba9d64b · report lane-reports/l09-d03.md
 
 ## History
 
@@ -116,3 +97,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u053 · 2026-11-29T01:37:18Z · l08 d01 · d01 reported (lane-reports/l08-d01.md); next: Opus and Astra round 1 reviews running; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-9a8228ce-65e084e1753bcca0; head: aadb1deb6; review_round: 1; placement: own-worktree; state dispatched → turn-finished
 - u054 · 2026-11-29T01:47:07Z · l09 d03 · d03 reported (lane-reports/l09-d03.md); next: Opus confirmation of d03 delta, then merge; head: 6015e2ce1; review_round: 2; state dispatched → turn-finished
 - u055 · 2026-11-29T01:49:11Z · l08 d02 · d02 opened; next: await d02 (seven accepted findings; dr09 removes the started exemption), then one Opus confirmation; state turn-finished → dispatched
+- u056 · 2026-11-29T01:50:39Z · l09 d03 · next: none; head: b4ba9d64b; state turn-finished → merged; closed
