@@ -80,9 +80,31 @@ If `{PROJECT_PATH}/implementation.md` already contains run lines under `## Orche
 
 **Detected state reconciliation:**
 
+- If a planned-task phase has a nonterminal implementer run line and no phase
+  report, inspect the phase worktree before launching anything:
+  - Find the phase’s task commits since the last bookkeeping commit using the
+    plan’s task commit convention and the `Oat-Operation` trailer from
+    `oat internal commit-paths` for the original request and task IDs.
+  - Resume the original implementer handle if possible. Otherwise dispatch a
+    fresh implementer on the exact original target as a `mode: implement`
+    continuation, linked to the original request through `continuation_events`.
+    In either case, pass `phase_base_head` from the original Phase Scope when
+    available, otherwise the parent of the first of those task commits, and `current_head` from the
+    current phase worktree. When the original scope is unavailable and no task
+    commit has landed, the clean current head is also the phase base. List the
+    task IDs and their existing commit SHAs in `committed_tasks`.
+  - The implementer reruns those tasks’ declared verification at the current
+    head and returns their existing commits in Task Outcomes. A failed rerun
+    follows the post-commit defect recovery path. Validate the returned report
+    and its full commit range from the original phase base, then proceed with
+    the normal phase bookkeeping and review.
+  - Fill each task’s one existing block in `implementation.md`. Leave a block
+    that already holds that commit as it is. When a fresh continuation takes
+    over, settle the original request's run line with its terminal outcome
+    during normal post-review bookkeeping.
 - If there is an in-flight phase (implementer committed but no root-owned
-  review verdict in `implementation.md`), reconcile its phase and review
-  handles before any action:
+  review verdict in `implementation.md`) with a phase report, reconcile its
+  phase and review handles before any action:
   - Verify the original phase report, request ID, commit range, and task
     boundaries.
   - When the root reviewer launch was accepted, continue, poll, or nudge only
@@ -97,14 +119,17 @@ If `{PROJECT_PATH}/implementation.md` already contains run lines under `## Orche
     that completed phase handle is unavailable, at most one fresh same-target
     implementer may receive the bounded fix scope, linked to the original
     `request_id` through `continuation_events`.
-- If there are un-cleaned worktrees from a prior parallel group, list them and ask the user whether to resume or clean up:
+- If there are un-cleaned worktrees from a prior parallel group, list them and
+  ask the user whether to resume or clean up. Clean up only after their
+  outcomes are committed in the root ledger.
 
   ```
   Found un-cleaned worktrees from a prior run:
     - ../worktrees/{name}/p02 — verdict was: excluded
     - ../worktrees/{name}/p03 — verdict was: pass, not merged
 
-  Resume (merge pending verdicts into orchestration branch) or clean up?
+  Resume (merge pending verdicts into orchestration branch) or clean up
+  worktrees whose outcomes are committed in the root ledger?
   ```
 
 6. Once resume target is identified, continue from that phase with the normal per-phase flow.
@@ -112,11 +137,13 @@ If `{PROJECT_PATH}/implementation.md` already contains run lines under `## Orche
 **Brief modes:** before any redispatch, reconcile every open execution record
 (a `### Task pNN-tNN:` record in the journal without a terminal status) against
 `git log` commits carrying `(pNN-tNN)` and against live handles, as brief
-contract section 7 requires. A record whose implementation commit landed closes
-with that SHA; a record whose handle is still live is continued through that
-handle and never redispatched; a record with neither stays open for its phase's
-next executor. Records never change phase totals, so this reconciliation never
-writes a phase's `**Status:** completed`.
+contract section 7 requires. If the implementation commit has landed, rerun the
+open record’s proof command before closing it with that SHA. Close only on a
+passing rerun and use the existing post-commit defect recovery path on failure.
+A record whose handle is still live is continued through that handle and never
+redispatched. A record with neither stays open for its phase's next executor.
+Records never change phase totals, so this reconciliation never writes a phase's
+`**Status:** completed`.
 
 **On first-ever invocation** (no prior run entries), skip resumption detection and proceed to Step 2.
 

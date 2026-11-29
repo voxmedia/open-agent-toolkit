@@ -33,6 +33,16 @@ instead of `/`):
    asking you first, and that skill can commit, push your branch or open a
    pull request. See [oat-project-next](#oat-project-next).
 
+If an implementer stopped after committing a planned task and before returning
+its report, `oat-project-implement` resumes that implementer when possible.
+Otherwise it starts a continuation on the same target, using the current
+checkout head for verification and the original phase base for the report's
+commit range. The implementer reruns the task's verification at the current
+head and reports the existing commit. The root fills the task's existing
+journal block and leaves it alone on subsequent resumes. A failed rerun follows
+the post-commit defect recovery flow. For brief and goal projects, resume reruns
+an open execution record's proof before closing it with its existing commit.
+
 ## Discover and adopt
 
 From any checkout with access to `origin`:

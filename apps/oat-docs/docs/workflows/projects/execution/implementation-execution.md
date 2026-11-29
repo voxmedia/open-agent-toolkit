@@ -268,15 +268,18 @@ already part of the next phase's base.
 
 The root sends the reviewer a fresh scope containing the authoritative phase
 commit range, task IDs and boundaries, project artifacts, and verification
-evidence. The root commits the phase's task ledger — task rows, the resume
-pointer, and any settled recovery marker — before it dispatches the reviewer,
-so the reviewed head is never stale by construction. Review-outcome
+evidence. For a sequential phase, the root commits the task ledger — task
+rows, the resume pointer, and any settled recovery marker — before it
+dispatches the reviewer, so the reviewed head is never stale by construction. Review-outcome
 bookkeeping — the Reviews row and its disposition, the run-line update, and
 the deferred project-log entries — is out of scope at the reviewed head: the
 root writes it after the review returns. In a parallel group the phase worktree
 does not carry the root ledger, so the reviewer brief names the task ledger out
 of scope as well. The review passes with zero Critical and zero High findings.
 Medium and Low findings are recorded without blocking the phase.
+
+Before a checkpoint, pause, stop, handoff, or closeout, the root commits any
+dirty tracking files.
 
 ## Journal slots and the pre-Step-16 check
 
@@ -542,8 +545,11 @@ For a plan-declared parallel group, the root:
 4. dispatches one phase implementer per worktree concurrently;
 5. owns each phase review and fix loop;
 6. merges passing phases in plan order;
-7. runs integration verification after each merge; and
-8. cleans merged worktrees.
+7. runs integration verification after fan-in;
+8. commits the group's bookkeeping once, using task outcomes from the phase
+   reports or brief and goal execution records brought in by the merges;
+9. cleans merged worktrees after the bookkeeping commit succeeds; and
+10. runs the selected external phase gates in plan order.
 
 Containment, ownership, base, or fixture-readiness failure in smoke mode aborts
 the run. It never authorizes replacement or sequential degradation.
