@@ -153,7 +153,7 @@ describe('frontmatter', () => {
   });
 
   describe('getSkillVersion', () => {
-    it('returns the version when present in SKILL.md frontmatter', async () => {
+    it('returns null for an alias-only SKILL.md', async () => {
       const dir = await mkdtemp(join(tmpdir(), 'oat-skill-'));
       tempDirs.push(dir);
       const skillPath = join(dir, 'SKILL.md');
@@ -162,7 +162,7 @@ describe('frontmatter', () => {
         '---\nname: oat-demo\nversion: 1.2.3\n---\n# Body',
       );
 
-      expect(await getSkillVersion(dir)).toBe('1.2.3');
+      expect(await getSkillVersion(dir)).toBeNull();
     });
 
     it('returns null when version is missing', async () => {
@@ -276,11 +276,15 @@ describe('frontmatter', () => {
       });
     });
 
-    it('resolves the top-level alias with source top-level', () => {
-      expect(resolve('name: demo\nversion: 1.2.3')).toEqual({
-        version: '1.2.3',
-        source: 'top-level',
-      });
+    it('resolves a top-level version only for a role or Git base', () => {
+      const parsed = parseSkillFrontmatter('name: demo\nversion: 1.2.3');
+      expect(resolveSkillVersion(parsed)).toBeNull();
+      for (const context of ['agent-role', 'git-base'] as const) {
+        expect(resolveSkillVersion(parsed, context)).toEqual({
+          version: '1.2.3',
+          source: 'top-level',
+        });
+      }
     });
 
     it('reports no conflict when both fields agree', () => {
@@ -308,9 +312,9 @@ describe('frontmatter', () => {
         version: '1.2.3',
         source: 'metadata',
       });
-      expect(resolve("version: '1.2.3'")).toEqual({
+      expect(resolve("metadata:\n  version: '1.2.3'")).toEqual({
         version: '1.2.3',
-        source: 'top-level',
+        source: 'metadata',
       });
     });
 
@@ -365,11 +369,21 @@ describe('frontmatter', () => {
       // The accepted control for the rejections above: a block scalar is
       // neither tagged, anchored, nor aliased, so nothing about it is
       // decorated and every reader takes its value.
-      expect(resolve('version: >-\n  1.2.3')).toEqual({
+      expect(
+        resolveSkillVersion(
+          parseSkillFrontmatter('version: >-\n  1.2.3'),
+          'agent-role',
+        ),
+      ).toEqual({
         version: '1.2.3',
         source: 'top-level',
       });
-      expect(resolve('version: |-\n  1.2.3')).toEqual({
+      expect(
+        resolveSkillVersion(
+          parseSkillFrontmatter('version: |-\n  1.2.3'),
+          'agent-role',
+        ),
+      ).toEqual({
         version: '1.2.3',
         source: 'top-level',
       });
@@ -393,11 +407,8 @@ describe('frontmatter', () => {
       expect(resolve('metadata:\n  version: ""')).toBeNull();
     });
 
-    it('falls back to the alias when metadata carries no version', () => {
-      expect(resolve('version: 1.2.3\nmetadata:\n  author: oat')).toEqual({
-        version: '1.2.3',
-        source: 'top-level',
-      });
+    it('does not fall back to the alias when metadata carries no version', () => {
+      expect(resolve('version: 1.2.3\nmetadata:\n  author: oat')).toBeNull();
     });
 
     const unusable = (block: string) =>

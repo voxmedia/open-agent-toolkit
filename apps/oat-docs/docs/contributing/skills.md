@@ -179,7 +179,7 @@ direct managed-role intent still retains the canonical agent.
 
 - `name`
 - `description`
-- `metadata.version` (top-level `version` is the deprecated alias)
+- `metadata.version`
 - `disable-model-invocation`
 - `user-invocable`
 - `allowed-tools`
@@ -195,27 +195,17 @@ metadata:
   version: 1.0.0
 ```
 
-OAT resolves a version from `metadata.version` first and from the top-level
-`version` field second, and it resolves it the same way everywhere it reads
-one: the installed-versus-bundled comparison behind `oat tools list`,
-`oat tools update`, and `oat doctor`; skill validation; and canonical role
-resolution. `resolveSkillVersion` in
-`packages/cli/src/commands/shared/frontmatter.ts` owns that order, so the
-runtime helper and the validators cannot disagree.
+OAT resolves skill versions from `metadata.version`. The shared resolver in
+`packages/cli/src/commands/shared/frontmatter.ts` supplies the version for
+`oat tools list`, `oat tools update`, `oat doctor`, and skill validation.
+An installed skill that carries only a top-level `version:` has no comparable
+version. When the bundle has a version, OAT reports the installed copy as
+outdated and `oat tools update` can replace it with the bundled skill.
 
-The top-level `version` field remains supported as a deprecated alias, and a
-skill that declares it is now reported as an **error**. Every bundled skill
-declares `metadata.version` and carries no top-level `version`, so
-`pnpm oat:validate-skills` reports no alias findings on the bundled tree. The
-alias is still read for third-party skills installed from packs, which may
-carry it; it retires on the schedule recorded in
-`DR-260908-bundled-skills-declare`. Step 1 of that schedule — promoting the
-alias finding from a warning to an error — ships in the first release after
-0.2.65 that changes the validator. Step 2 removes the resolver's top-level read
-one release after that error has produced no findings on the bundled tree; it
-is tracked by `BL-260908-remove-the-top-level-skill` and must account for the
-canonical agent roles, which the bump gate now enforces while they still
-declare the top-level field.
+Move a legacy top-level `version:` to `metadata.version`. Both
+`pnpm oat:validate-skills` and the version bump gate report the alias-only
+declaration as a `skill-version-unusable` error. This completes the retirement
+scheduled in `DR-260908-bundled-skills-declare`.
 
 A skill that carries both fields with different values is a conflict. The
 resolver reports the `metadata.version` value together with the conflict, and
@@ -224,8 +214,7 @@ than silently picking one, and canonical role resolution treats the identity as
 invalid. The runtime version readers still return the `metadata.version` value,
 so an installed-versus-bundled comparison keeps working while the conflict is
 being fixed. Carrying both with the _same_ value resolves without a conflict and
-without an alias finding, because `metadata.version` wins. A bundled skill must
-still carry `metadata.version` alone: the corpus sweep in
+uses `metadata.version`. A bundled skill must carry `metadata.version` alone. The corpus sweep in
 `packages/cli/src/validation/skills.test.ts` fails on any column-0 `version:`
 line under `.agents/skills`, which is the only check that catches the
 same-value case.
@@ -243,15 +232,11 @@ also require a bump for every skill that vendors the changed document through
 a file or directory symlink, because bundling follows those links. Changing a canonical agent role
 under `.agents/agents/*.md` requires bumping that file's top-level `version:`;
 agent roles deliberately keep the top-level field, so the gate accepts either
-declaration shape and never demands `metadata.version` of them. The gate reads
-the resolved version, so it enforces the bump whether the file declares
-`metadata.version` or the top-level alias. The rule is enforced by
-`pnpm run check:skill-bumps`, which runs locally (root `AGENTS.md` Definition
-of Done) and in CI; a changed skill whose version matches `origin/main` fails
-the gate. The alias finding above is deliberately not part of that gate:
-`check:skill-bumps` fails on any finding it receives regardless of severity, so
-an alias finding routed through it would fail every changed skill that still
-carried one.
+declaration shape for roles. The gate also accepts the legacy alias in the Git
+base when comparing a skill migration, so the new `metadata.version` must be
+higher than the old top-level value. `pnpm run check:skill-bumps` runs locally
+(root `AGENTS.md` Definition of Done) and in CI. A changed skill whose version
+matches `origin/main` fails the gate.
 
 ## Practical Authoring Flow
 

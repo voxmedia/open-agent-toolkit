@@ -37,7 +37,10 @@ const FIXTURES = [
     'both conflicting',
     '---\nname: core\nversion: 1.2.3\nmetadata:\n  version: 9.9.9\n---\n',
   ],
-  ['double-quoted alias', '---\nname: core\nversion: "1.2.3"\n---\n'],
+  [
+    'double-quoted metadata',
+    '---\nname: core\nmetadata:\n  version: "1.2.3"\n---\n',
+  ],
   [
     'single-quoted metadata',
     "---\nname: core\nmetadata:\n  version: '1.2.3'\n---\n",
@@ -102,10 +105,16 @@ const FIXTURES = [
   ],
   [
     'plain value with an unspaced comment',
-    '---\nname: core\nversion: 1.2.3#note\n---\n',
+    '---\nname: core\nmetadata:\n  version: 1.2.3#note\n---\n',
   ],
-  ['case-varied boolean lookalike', '---\nname: core\nversion: tRuE\n---\n'],
-  ['binary-looking scalar', '---\nname: core\nversion: 0b11\n---\n'],
+  [
+    'case-varied boolean lookalike',
+    '---\nname: core\nmetadata:\n  version: tRuE\n---\n',
+  ],
+  [
+    'binary-looking scalar',
+    '---\nname: core\nmetadata:\n  version: 0b11\n---\n',
+  ],
   [
     'unusable alias beside a usable metadata version',
     '---\nname: core\nversion: 1.10\nmetadata:\n  version: 1.2.3\n---\n',
@@ -116,15 +125,15 @@ const FIXTURES = [
   ],
   [
     'malformed value in an unrelated key',
-    '---\nname: core\nversion: 1.2.3\nother: [\n---\n',
+    '---\nname: core\nmetadata:\n  version: 1.2.3\nother: [\n---\n',
   ],
   [
     'duplicate key nested below metadata',
-    '---\nname: core\nversion: 1.2.3\nmetadata:\n  nested:\n    x: a\n    x: b\n---\n',
+    '---\nname: core\nmetadata:\n  version: 1.2.3\n  nested:\n    x: a\n    x: b\n---\n',
   ],
   [
     'quoted duplicate of a plain key',
-    '---\nname: core\nversion: 1.2.3\nmetadata:\n  author: a\n"metadata":\n  author: b\n---\n',
+    '---\nname: core\nmetadata:\n  version: 1.2.3\n  author: a\n"metadata":\n  author: b\n---\n',
   ],
   [
     'deeper content after a metadata scalar',
@@ -132,7 +141,7 @@ const FIXTURES = [
   ],
   [
     'mapping indicator in an unrelated key',
-    '---\nname: core\nversion: 1.2.3\nnote: a: b\n---\n',
+    '---\nname: core\nmetadata:\n  version: 1.2.3\nnote: a: b\n---\n',
   ],
   [
     'mapping indicator in an unrelated metadata child',
@@ -140,19 +149,19 @@ const FIXTURES = [
   ],
   [
     'mapping indicator in the version value',
-    '---\nname: core\nversion: 1.2.3: x\n---\n',
+    '---\nname: core\nmetadata:\n  version: 1.2.3: x\n---\n',
   ],
   [
     'trailing colon in the version value',
-    '---\nname: core\nversion: 1.2.3:\n---\n',
+    '---\nname: core\nmetadata:\n  version: 1.2.3:\n---\n',
   ],
   [
     'reserved at-sign in an unrelated key',
-    '---\nname: core\nversion: 1.2.3\nnote: @a\n---\n',
+    '---\nname: core\nmetadata:\n  version: 1.2.3\nnote: @a\n---\n',
   ],
   [
     'reserved backtick in an unrelated key',
-    '---\nname: core\nversion: 1.2.3\nnote: `a\n---\n',
+    '---\nname: core\nmetadata:\n  version: 1.2.3\nnote: `a\n---\n',
   ],
   [
     'reserved at-sign in an unrelated metadata child',
@@ -166,56 +175,69 @@ const FIXTURES = [
   // the refusals above must not over-reject the shapes real frontmatter uses.
   [
     'colon inside a plain word',
-    '---\nname: core\nversion: 1.2.3\nhome: https://example.com/x\n---\n',
+    '---\nname: core\nmetadata:\n  version: 1.2.3\nhome: https://example.com/x\n---\n',
   ],
   [
     'comma in a block-context plain scalar',
-    '---\nname: core\nversion: 1.2.3\nallowed-tools: Read, Write, Bash\n---\n',
+    '---\nname: core\nmetadata:\n  version: 1.2.3\nallowed-tools: Read, Write, Bash\n---\n',
   ],
   [
     'sequence indicator in an unrelated key',
-    '---\nname: core\nversion: 1.2.3\nnote: - item\n---\n',
+    '---\nname: core\nmetadata:\n  version: 1.2.3\nnote: - item\n---\n',
   ],
   [
     'complex-key indicator in an unrelated key',
-    '---\nname: core\nversion: 1.2.3\nnote: ? item\n---\n',
+    '---\nname: core\nmetadata:\n  version: 1.2.3\nnote: ? item\n---\n',
   ],
-  ['flow close indicator', '---\nname: core\nversion: ]item\n---\n'],
-  ['flow brace indicator', '---\nname: core\nversion: }item\n---\n'],
-  ['leading comma', '---\nname: core\nversion: ,item\n---\n'],
-  ['reserved percent', '---\nname: core\nversion: %item\n---\n'],
+  [
+    'flow close indicator',
+    '---\nname: core\nmetadata:\n  version: ]item\n---\n',
+  ],
+  [
+    'flow brace indicator',
+    '---\nname: core\nmetadata:\n  version: }item\n---\n',
+  ],
+  ['leading comma', '---\nname: core\nmetadata:\n  version: ,item\n---\n'],
+  ['reserved percent', '---\nname: core\nmetadata:\n  version: %item\n---\n'],
   [
     'children beneath an unrelated scalar',
-    '---\nname: core\nversion: 1.2.3\nnote: text\n  child: value\n---\n',
+    '---\nname: core\nmetadata:\n  version: 1.2.3\nnote: text\n  child: value\n---\n',
   ],
   [
     'key opening with a reserved indicator',
-    '---\nname: core\nversion: 1.2.3\n@note: x\n---\n',
+    '---\nname: core\nmetadata:\n  version: 1.2.3\n@note: x\n---\n',
   ],
   [
     'two spellings of one boolean key',
-    '---\nname: core\nversion: 1.2.3\ntrue: a\nTrue: b\n---\n',
+    '---\nname: core\nmetadata:\n  version: 1.2.3\ntrue: a\nTrue: b\n---\n',
   ],
   [
     'two spellings of one integer key',
-    '---\nname: core\nversion: 1.2.3\n1: a\n01: b\n---\n',
+    '---\nname: core\nmetadata:\n  version: 1.2.3\n1: a\n01: b\n---\n',
+  ],
+  [
+    'signed and case-varied spellings of the same infinity key',
+    '---\nname: core\nmetadata:\n  version: 1.2.3\n+.Inf: a\n.INF: b\n---\n',
   ],
   // `-`, `?`, and `:` are indicators only when whitespace follows them, so a
   // word that merely starts with one stays an ordinary plain scalar.
   [
     'leading hyphen that starts a word',
-    '---\nname: core\nversion: 1.2.3\nnote: -word\n---\n',
+    '---\nname: core\nmetadata:\n  version: 1.2.3\nnote: -word\n---\n',
   ],
   [
     'leading question mark that starts a word',
-    '---\nname: core\nversion: 1.2.3\nnote: ?word\n---\n',
+    '---\nname: core\nmetadata:\n  version: 1.2.3\nnote: ?word\n---\n',
   ],
   [
     'key that starts with a hyphen',
-    '---\nname: core\nversion: 1.2.3\n-note: x\n---\n',
+    '---\nname: core\nmetadata:\n  version: 1.2.3\n-note: x\n---\n',
   ],
-  ['no frontmatter block', 'name: core\nversion: 1.2.3\n'],
-  ['CRLF frontmatter', '---\r\nname: core\r\nversion: 1.2.3\r\n---\r\n'],
+  ['no frontmatter block', 'name: core\nmetadata:\n  version: 1.2.3\n'],
+  [
+    'CRLF frontmatter',
+    '---\r\nname: core\r\nmetadata:\n  version: 1.2.3\r\n---\r\n',
+  ],
 ];
 
 /**
@@ -262,20 +284,27 @@ test('the parity corpus covers both a resolving and a rejecting outcome', () => 
   );
 });
 
-test('the stricter consumer policy is pinned, not accidental', () => {
-  // The resolver still resolves a usable position when the *other* one is
-  // broken; the installed check must refuse both, so the divergence is pinned
-  // here rather than left to be discovered as a parity failure later.
-  for (const content of [
-    '---\nname: core\nversion: 1.10\nmetadata:\n  version: 1.2.3\n---\n',
-    '---\nname: core\nversion: 1.2.3\nmetadata:\n  version:\n---\n',
+test('the stricter consumer policy rejects a broken alias alongside usable metadata', () => {
+  const content =
+    '---\nname: core\nversion: 1.10\nmetadata:\n  version: 1.2.3\n---\n';
+  const parsed = parseSkillFrontmatter(getFrontmatterBlock(content));
+  const resolved = resolveSkillVersion(parsed);
+  assert.equal(resolved.version, '1.2.3');
+  assert.equal(resolved.conflict, undefined);
+  assert.equal(parsed.unusableVersionDeclaration, true);
+  assert.equal(canonicalVersion(content), null);
+  assert.equal(readFrontmatterVersion(content), null);
+});
+
+test('an alias with empty metadata resolves no version in either reader', () => {
+  for (const metadata of [
+    'metadata: {}',
+    'metadata:\n  version:',
+    'metadata:\n  author: oat',
   ]) {
+    const content = `---\nname: core\nversion: 1.2.3\n${metadata}\n---\n`;
     const parsed = parseSkillFrontmatter(getFrontmatterBlock(content));
-    const resolved = resolveSkillVersion(parsed);
-    assert.equal(resolved.version, '1.2.3');
-    assert.equal(resolved.conflict, undefined);
-    assert.equal(parsed.unusableVersionDeclaration, true);
-    assert.equal(canonicalVersion(content), null);
+    assert.equal(resolveSkillVersion(parsed), null);
     assert.equal(readFrontmatterVersion(content), null);
   }
 });
@@ -309,25 +338,36 @@ test('every bundled skill reads identically in both readers', async () => {
  * exception's limits are recorded rather than rediscovered.
  */
 const DOCUMENTED_FAIL_CLOSED = [
-  ['multi-line plain scalar', '---\nname: core\nversion: 1.2.3\n  beta\n---\n'],
+  [
+    'multi-line plain scalar',
+    '---\nname: core\nmetadata:\n  version: 1.2.3\n    beta\n---\n',
+  ],
   [
     'multi-line plain scalar under metadata',
     '---\nname: core\nmetadata:\n  version: 1.2.3\n   beta\n---\n',
   ],
   ['flow map metadata', '---\nname: core\nmetadata: {version: 1.2.3}\n---\n'],
   [
-    'empty flow map metadata',
-    '---\nname: core\nversion: 1.2.3\nmetadata: {}\n---\n',
+    'literal block scalar',
+    '---\nname: core\nmetadata:\n  version: |\n    1.2.3\n---\n',
   ],
-  ['literal block scalar', '---\nname: core\nversion: |\n  1.2.3\n---\n'],
   [
     'folded block scalar under metadata',
     '---\nname: core\nmetadata:\n  version: >-\n    1.2.3\n---\n',
   ],
-  ['document-end marker', '---\nname: core\nversion: 1.2.3\n...\n---\n'],
-  ['quoted key', '---\n"version": 1.2.3\n---\n'],
-  ['single-quote escape', "---\nname: core\nversion: '1.2.3''beta'\n---\n"],
-  ['double-quote escape', '---\nname: core\nversion: "1.2.\\x33"\n---\n'],
+  [
+    'document-end marker',
+    '---\nname: core\nmetadata:\n  version: 1.2.3\n...\n---\n',
+  ],
+  ['quoted key', '---\nmetadata:\n  "version": 1.2.3\n---\n'],
+  [
+    'single-quote escape',
+    "---\nname: core\nmetadata:\n  version: '1.2.3''beta'\n---\n",
+  ],
+  [
+    'double-quote escape',
+    '---\nname: core\nmetadata:\n  version: "1.2.\\x33"\n---\n',
+  ],
 ];
 
 test('every documented divergence fails closed and none fails open', () => {
