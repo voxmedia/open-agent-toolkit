@@ -10,21 +10,21 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ### l13
 
-- state: dispatched
-- dispatch: d02 open
-- next: d02 running (round 1 fixes: completion keeps observed base, progress handoff, bump check guard and fetch, journal boundary, unset-setting test, PRFINAL-07 wording); then one Opus confirmation (agent ace59cf978e3f01dc)
+- state: turn-finished
+- dispatch: d02 reported
+- next: Opus confirmation of the d02 fixes, then merge
 - task: node:delegated-task:command%3Amcp%3A6db13c47-baa7-4d09-aef5-cf84ed99d082%3Athread-send%3A3c14758a-01ec-4a70-b02a-6fea04d8d0aa
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-afc119ef-a30eb82565161a4d
 - placement: own-worktree
 - branch: feat/final-pr-checks
 - base: dfb88784c
-- head: 854c66fc931435e3fd0d78aac6cbf6839ca7ef2d
-- review_round: 1
-- report: lane-reports/l13-d01.md
+- head: 66ac8db78dd77ae2fd8bc406e317fde30f0e9b13
+- review_round: 2
+- report: lane-reports/l13-d02.md
 - provider: codex
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T04:42:43Z
+- last_observed: 2026-11-29T05:02:30Z
 
 ### l16
 
@@ -138,3 +138,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u080 · 2026-11-29T04:43:39Z · l16 d01 · created; d01 opened; next: d01 running; merges feat/backlog-burndown before final gates; then Opus review and Astra advisory review; branch: feat/skill-authoring-cleanup; provider: codex; model: gpt-6.2-sol; effort: high; state dispatched
 - u081 · 2026-11-29T04:43:58Z · l11 d02 · d02 reported (lane-reports/l11-d02.md); next: d02 reported; one Opus confirmation running (agent a86ec0f9cfee893dd); then merge, edit the two live PJM pages, archive BL-260904; head: e1d1dfac1713094cae3aea4faa4b798d4624d671; review_round: 2; state dispatched → turn-finished
 - u082 · 2026-11-29T04:53:46Z · l11 d02 · next: merged; BL-260904-make-quick-the-default-oat archived; head: 96620ccfc; state turn-finished → merged; closed
+- u083 · 2026-11-29T05:02:30Z · l13 d02 · d02 reported (lane-reports/l13-d02.md); next: Opus confirmation of the d02 fixes, then merge; head: 66ac8db78dd77ae2fd8bc406e317fde30f0e9b13; review_round: 2; state dispatched → turn-finished
