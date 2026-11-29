@@ -8,21 +8,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ## Active
 
-### l17
-
-- state: turn-finished
-- dispatch: d02 reported
-- next: merge into the integration branch
-- owner: orchestrator
-- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-1f886b55-baded0c999a29bfe
-- placement: own-worktree
-- branch: feat/burndown-followups
-- base: 38a38f77eaf19ae72db9c456a09f0205250a35f3
-- head: 46c9179d4a528f8c201d8f68e28fe3ff9fea10e0
-- review_round: 2
-- report: lane-reports/l17-d02.md
-- provider: codex
-- last_observed: 2026-11-29T14:54:29Z
+_None._
 
 ## Closed
 
@@ -42,6 +28,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - l13 · merged · 2026-11-29T05:17:15Z · branch feat/final-pr-checks · head 431d1c2ac · report lane-reports/l13-d02.md
 - l16 · merged · 2026-11-29T05:56:39Z · branch feat/skill-authoring-cleanup · head de8a526311c8d33d19b2617be8f51296f1f079a4 · report lane-reports/l16-d02.md
 - l15 · merged · 2026-11-29T06:07:12Z · branch feat/gate-routing-cleanup · head 740f7cd60c0da89e503b72e1bf72795318e0efc0 · report lane-reports/l15-d02.md
+- l17 · merged · 2026-11-29T14:57:44Z · branch feat/burndown-followups · head 46c9179d4a528f8c201d8f68e28fe3ff9fea10e0 · report lane-reports/l17-d02.md
 
 ## History
 
@@ -143,3 +130,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u096 · 2026-11-29T14:42:48Z · l17 d02 · d02 opened; next: d02 fix round running (five items); then one Opus confirmation; state turn-finished → dispatched
 - u097 · 2026-11-29T14:51:11Z · l17 d02 · d02 reported (lane-reports/l17-d02.md); next: Opus confirmation of the d02 fixes, then merge; head: ff624f22485965206b9e88ec5335358164cb39a9; review_round: 2; state dispatched → turn-finished
 - u098 · 2026-11-29T14:54:29Z · l17 d02 · next: merge into the integration branch; head: 46c9179d4a528f8c201d8f68e28fe3ff9fea10e0
+- u099 · 2026-11-29T14:57:44Z · l17 d02 · state turn-finished → merged; closed
