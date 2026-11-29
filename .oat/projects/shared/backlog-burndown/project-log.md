@@ -125,6 +125,12 @@ Reshape checkpoint before wave 4 (l01 to l09 and l14 merged, l10 running): the s
 
 l10 round 1: both reviewers returned fix first, and every defect was in the resume rule. Two came from the design's own wording (search since the last bookkeeping commit; trailer search by ID), which a design review had passed twice. A text-following walk-through that only resumed after the phase completed did not exercise the second-interruption path. Fix round keeps the rule and corrects its conditions; see designs/l10-tracking-cadence.md Review round 1. key:log-f7ff2d2a46d2
 
+### 2026-11-29 · structural · orchestrator · 25dd50cf3
+
+**Subject:** l10
+
+Merged lane l10 (tracking commit cadence) at 25dd50cf3 after three review rounds: round 1 fix first from both reviewers (ten accepted items, all in the resume rule), a confirmation that found three wording errors in the fix, corrected by the orchestrator after a complexity pass, and a narrow check. Recorded, not built: stale base ref in the resume search; leftover worktrees offered one resume later. Focused suites (3,560 tests), tsc, docs index, format, markdownlint, skill validation and skill bumps pass at the merge. key:log-ac24663f1eb8
+
 ## End-of-run synthesis (pending — do not skip at project completion)
 
 Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.
