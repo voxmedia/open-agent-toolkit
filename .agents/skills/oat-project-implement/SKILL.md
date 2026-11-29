@@ -105,8 +105,8 @@ record only the gate decision and its review/dispatch provenance.
 
 **CRITICAL — Tracking commit cadence.**
 For a sequential phase, commit the phase's task ledger (`references/phase-execution.md` Step 7a) before dispatching the per-phase reviewer, and commit review-outcome bookkeeping after the review returns (Step 7b).
-A parallel group commits its tracking files once after fan-in. Before any checkpoint, pause, stop, handoff, or closeout, commit dirty tracking files first.
-Checkpoint review, final review, revise, and PR-final handoff require a committed baseline for all core project artifacts (`discovery.md`, `spec.md`, `design.md`, `plan.md`, `implementation.md`, `state.md`).
+A parallel group commits its tracking files once after fan-in. Commit tracking files (`implementation.md`, `state.md`, `plan.md`) as separate bookkeeping commits. Once no dispatched child owns the head, commit dirty tracking files before any checkpoint, pause, stop, handoff, or closeout.
+If checkpoint review, final review, revise, or PR-final handoff is next and any core project artifact (`discovery.md`, `spec.md`, `design.md`, `plan.md`, `implementation.md`, `state.md`) is dirty, stop and create the bookkeeping commit first.
 Refresh the repo dashboard with `oat state refresh` before staging when available. Leave the generated `.oat/state.md` unstaged.
 
 **CRITICAL — Intentional artifact divergence must be recorded.**

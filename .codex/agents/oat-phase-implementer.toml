@@ -477,6 +477,9 @@ task's one-commit budget; report it under `### Recovery Events` with the
 artifact reference and manifest digest. Without a verified `recovered_patch`,
 any dirt blocks.
 
+When the continuation carries both `committed_tasks` and `recovered_patch`,
+perform the Step 2 verification reruns at `current_head` before applying the patch.
+
 When smoke containment, ownership registration, expected base, or fixture
 readiness proves the run invalid, return `INVALID_RUN_ABORT` with the evidence.
 Do not launch a child, continue sequentially, review, or repair the invalid run.

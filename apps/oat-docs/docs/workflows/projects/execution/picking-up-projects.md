@@ -33,15 +33,28 @@ instead of `/`):
    asking you first, and that skill can commit, push your branch or open a
    pull request. See [oat-project-next](#oat-project-next).
 
-If an implementer stopped after committing a planned task and before returning
-its report, `oat-project-implement` resumes that implementer when possible.
-Otherwise it starts a continuation on the same target, using the current
-checkout head for verification and the original phase base for the report's
-commit range. The implementer reruns the task's verification at the current
-head and reports the existing commit. The root fills the task's existing
-journal block and leaves it alone on subsequent resumes. A failed rerun follows
-the post-commit defect recovery flow. For brief and goal projects, resume reruns
-an open execution record's proof before closing it with its existing commit.
+When a planned-task phase has a nonterminal implementer run and an incomplete
+task block, `oat-project-implement` looks for the phase's task commits from the
+original phase base to the current head, including commits made before a
+bookkeeping commit. When the original scope is unavailable, the parent of the
+earliest matching task commit supplies the phase base. Resume continues the
+latest linked continuation if possible, otherwise the original implementer, or
+starts a fresh continuation on the same target if neither handle is resumable.
+For a dirty worktree, the existing lost-child recovery flow captures the patch
+first. The implementer reruns verification for committed tasks with incomplete
+blocks at the current head before applying the patch and reports the existing
+commits. The root fills each existing block. A failed rerun follows the
+post-commit defect recovery flow.
+
+If all task blocks are complete and review is still in flight, resume
+reconciles the existing review. If a parallel group's merges landed before
+its bookkeeping commit, resume starts at integration verification and fills
+missing task outcomes before making the group commit. Merged members keep
+their existing implementer and review outcomes.
+
+For brief and goal projects, an open execution record triggers reconciliation
+even without run entries. Resume reruns the record's proof and closes it with
+its existing commit after the proof passes.
 
 ## Discover and adopt
 

@@ -278,8 +278,10 @@ does not carry the root ledger, so the reviewer brief names the task ledger out
 of scope as well. The review passes with zero Critical and zero High findings.
 Medium and Low findings are recorded without blocking the phase.
 
-Before a checkpoint, pause, stop, handoff, or closeout, the root commits any
-dirty tracking files.
+Once no dispatched child owns the head, the root commits dirty tracking files
+before a checkpoint, pause, stop, handoff, or closeout. If execution stops during
+review after the sequential task ledger was committed, resume reconciles the
+existing review without dispatching another implementer.
 
 ## Journal slots and the pre-Step-16 check
 
@@ -545,11 +547,17 @@ For a plan-declared parallel group, the root:
 4. dispatches one phase implementer per worktree concurrently;
 5. owns each phase review and fix loop;
 6. merges passing phases in plan order;
-7. runs integration verification after fan-in;
+7. runs integration verification after each merge;
 8. commits the group's bookkeeping once, using task outcomes from the phase
    reports or brief and goal execution records brought in by the merges;
 9. cleans merged worktrees after the bookkeeping commit succeeds; and
 10. runs the selected external phase gates in plan order.
+
+If the merges landed before an interruption and the bookkeeping commit is
+missing, resume starts at integration verification. The root reruns the declared
+verification for each committed task in a merged member with an incomplete
+journal block, fills that block, and commits the group bookkeeping. A merged
+member keeps its existing implementer and review outcomes.
 
 Containment, ownership, base, or fixture-readiness failure in smoke mode aborts
 the run. It never authorizes replacement or sequential degradation.

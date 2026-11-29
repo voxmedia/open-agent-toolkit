@@ -178,19 +178,32 @@ If `{PROJECT_PATH}/implementation.md` already contains run lines under `## Orche
 
 **Detected state reconciliation:**
 
-- If a planned-task phase has a nonterminal implementer run line and no phase
-  report, inspect the phase worktree before launching anything:
-  - Find the phase’s task commits since the last bookkeeping commit using the
-    plan’s task commit convention and the `Oat-Operation` trailer from
-    `oat internal commit-paths` for the original request and task IDs.
-  - Resume the original implementer handle if possible. Otherwise dispatch a
-    fresh implementer on the exact original target as a `mode: implement`
-    continuation, linked to the original request through `continuation_events`.
-    In either case, pass `phase_base_head` from the original Phase Scope when
-    available, otherwise the parent of the first of those task commits, and `current_head` from the
-    current phase worktree. When the original scope is unavailable and no task
-    commit has landed, the clean current head is also the phase base. List the
-    task IDs and their existing commit SHAs in `committed_tasks`.
+- If the parallel group's merges landed but its bookkeeping commit is missing,
+  resume at step 8 of Parallel Group Execution. Run integration verification,
+  then rerun the declared verification for each merged member task with a
+  commit and no completed block and fill its one existing block before making
+  the step 9 commit. Do not dispatch another implementer or reviewer for a
+  merged member.
+- If a planned-task phase has a nonterminal implementer run line and at least
+  one task without a completed block in `implementation.md`, inspect the phase
+  worktree before launching anything:
+  - Search the whole phase range from `phase_base_head` to HEAD for the
+    phase’s task IDs using the plan’s task commit convention. Tracking commits
+    in between do not end the search.
+  - When the phase worktree is dirty, first run the existing lost-child capture
+    sequence in `references/phase-execution.md` (Recovering a lost child's
+    uncommitted work) and pass its `recovered_patch`.
+  - Continue the latest continuation linked to the original request if its
+    handle can be resumed. Otherwise resume the original implementer handle
+    if possible. If neither handle can be resumed, dispatch a fresh implementer
+    on the exact original target as a `mode: implement` continuation, linked
+    to the original request through `continuation_events`. Pass
+    `phase_base_head` from the original Phase Scope when available, otherwise
+    the parent of the earliest matching task commit, and `current_head` from
+    the current phase worktree. When the original scope is unavailable and no
+    task commit has landed, the clean current head is also the phase base. List
+    only tasks with a commit and no completed block in `committed_tasks`, with
+    their task IDs and existing commit SHAs.
   - The implementer reruns those tasks’ declared verification at the current
     head and returns their existing commits in Task Outcomes. A failed rerun
     follows the post-commit defect recovery path. Validate the returned report
@@ -201,8 +214,8 @@ If `{PROJECT_PATH}/implementation.md` already contains run lines under `## Orche
     over, settle the original request's run line with its terminal outcome
     during normal post-review bookkeeping.
 - If there is an in-flight phase (implementer committed but no root-owned
-  review verdict in `implementation.md`) with a phase report, reconcile its
-  phase and review handles before any action:
+  review verdict in `implementation.md`), reconcile its phase and review
+  handles before any action:
   - Verify the original phase report, request ID, commit range, and task
     boundaries.
   - When the root reviewer launch was accepted, continue, poll, or nudge only
@@ -243,7 +256,7 @@ redispatched. A record with neither stays open for its phase's next executor.
 Records never change phase totals, so this reconciliation never writes a phase's
 `**Status:** completed`.
 
-**On first-ever invocation** (no prior run entries), skip resumption detection and proceed to Step 2.
+**On first-ever invocation** (no prior run entries and no open execution record), skip resumption detection and proceed to Step 2.
 
 ### Step 2: Read Plan Document
 

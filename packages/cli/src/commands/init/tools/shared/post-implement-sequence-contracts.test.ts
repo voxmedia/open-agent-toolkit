@@ -2303,6 +2303,11 @@ describe('tracking commit cadence and interrupted phase resumption', () => {
   const resume = normalizeWhitespace(
     requiredSlice(skill, '### Step 1.5: Resumption Detection', '### Step 2:'),
   );
+  const plannedResume = requiredSlice(
+    resume,
+    '- If a planned-task phase',
+    '- If there is an in-flight phase',
+  );
   const implementer = readFileSync(
     join(
       import.meta.dirname,
@@ -2319,7 +2324,7 @@ describe('tracking commit cadence and interrupted phase resumption', () => {
 
   it('commits dirty tracking files before leaving an execution boundary', () => {
     expect(skill).toContain(
-      'Before any checkpoint, pause, stop, handoff, or closeout, commit dirty tracking files first.',
+      'Once no dispatched child owns the head, commit dirty tracking files before any checkpoint, pause, stop, handoff, or closeout.',
     );
   });
 
@@ -2338,6 +2343,19 @@ describe('tracking commit cadence and interrupted phase resumption', () => {
     expect(normalizeWhitespace(parallel)).toMatch(
       /8\. Run integration verification after each fan-in\. 9\. Create one group bookkeeping commit.*? 10\. Clean merged worktrees.*? 11\. Run selected external phase gates in plan order\./,
     );
+    const bookkeeping = normalizeWhitespace(
+      requiredSlice(
+        parallel,
+        '9. Create one group bookkeeping commit',
+        '10. Clean merged worktrees',
+      ),
+    );
+    expect(bookkeeping).toContain(
+      'planned task outcomes from the phase reports',
+    );
+    expect(bookkeeping).toContain(
+      'reconcile the brief and goal execution records brought in by the merges',
+    );
   });
 
   it('keeps leftover worktrees until their outcomes are committed in the root ledger', () => {
@@ -2346,33 +2364,50 @@ describe('tracking commit cadence and interrupted phase resumption', () => {
     );
   });
 
+  it('searches the phase range across bookkeeping commits by the plan’s task IDs', () => {
+    expect(plannedResume).toContain(
+      'Search the whole phase range from `phase_base_head` to HEAD for the phase’s task IDs using the plan’s task commit convention. Tracking commits in between do not end the search.',
+    );
+    expect(plannedResume).not.toContain('Oat-Operation');
+  });
+
+  it('only resumes an implementer for a nonterminal run with an incomplete task block', () => {
+    expect(plannedResume).toMatch(
+      /^- If a planned-task phase has a nonterminal implementer run line and at least one task without a completed block in `implementation\.md`, inspect the phase worktree before launching anything:/,
+    );
+  });
+
+  it('reconciles the in-flight review regardless of phase-report availability', () => {
+    expect(resume).toContain(
+      '- If there is an in-flight phase (implementer committed but no root-owned review verdict in `implementation.md`), reconcile its phase and review handles before any action:',
+    );
+  });
+
+  it('requires passing proof before closing a brief or goal record', () => {
+    expect(resume).toContain(
+      'rerun the open record’s proof command before closing it with that SHA. Close only on a passing rerun and use the existing post-commit defect recovery path on failure.',
+    );
+  });
+
   it.each([
     [
-      'identifies committed tasks from Git',
-      'Find the phase’s task commits since the last bookkeeping commit using the plan’s task commit convention and the `Oat-Operation` trailer',
-    ],
-    [
-      'resumes the original handle or sends a same-target continuation',
-      'Resume the original implementer handle if possible. Otherwise dispatch a fresh implementer on the exact original target',
+      'resumes the latest linked continuation or the original handle before a fresh launch',
+      'Continue the latest continuation linked to the original request if its handle can be resumed. Otherwise resume the original implementer handle if possible. If neither handle can be resumed, dispatch a fresh implementer on the exact original target',
     ],
     [
       'passes the original base and current head',
-      '`phase_base_head` from the original Phase Scope when available, otherwise the parent of the first of those task commits, and `current_head` from the current phase worktree',
+      '`phase_base_head` from the original Phase Scope when available, otherwise the parent of the earliest matching task commit, and `current_head` from the current phase worktree',
     ],
     [
-      'names the existing task commits in the scope',
-      'List the task IDs and their existing commit SHAs in `committed_tasks`',
+      'names the existing commits only for incomplete task blocks',
+      'List only tasks with a commit and no completed block in `committed_tasks`, with their task IDs and existing commit SHAs.',
     ],
     [
       'updates the ledger in place',
       'Fill each task’s one existing block in `implementation.md`. Leave a block that already holds that commit as it is.',
     ],
-    [
-      'requires new proof before closing a brief or goal record',
-      'rerun the open record’s proof command before closing it with that SHA.',
-    ],
   ])('on resume %s', (_label, marker) => {
-    expect(resume).toContain(marker);
+    expect(plannedResume).toContain(marker);
   });
 
   it.each([
