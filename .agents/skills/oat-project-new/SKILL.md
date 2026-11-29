@@ -20,10 +20,10 @@ number.
 
 If no user-response channel is available, use the Recommendation Heuristic
 below with Goal and provider plan mode excluded, falling back to Quick when
-the heuristic does not single out one option or recommends import and the
-request names no plan the run can read. Announce the selected option and a
-one-line reason, then invoke the selected entry skill through the entry-only
-handoff below.
+the heuristic does not single out one option, or when it recommends import and
+the request names no plan the run can read. Announce the selected option and a
+one-line reason, then invoke the selected entry skill through the handoff
+below. This handoff authorizes entry only.
 
 ## Workflow Options
 
