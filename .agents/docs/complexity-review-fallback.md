@@ -276,7 +276,13 @@ Both paths add these sections to the report:
 - **REQUIRES-OPERATOR:** mark each ledger row that only the operator can settle
   (a contract question, a scope or product call, accepting a risk) with
   `REQUIRES-OPERATOR` and state the question in plain terms.
-- **Open findings:** start from the class each finding's receipt recorded:
+- **Open findings:** use the receipt for each finding.
+  The receiver appends each later disposition for a finding to the same
+  review's receipt and keeps the original `**Finding classes:**` line as
+  history. On resume, read the latest disposition for that finding first. A
+  finding routed to the operator still waits when it has no recorded decision.
+  An acceptance that cites the operator's decision makes the finding fix work.
+  When no disposition decides the finding, use the class its receipt recorded:
   `bookkeeping`, `accepted-requirement` (the contract requires it; carry its
   cited source), `regression` (the change broke something that worked), or
   `new-hardening` (a new demand beyond the contract). Classify only a finding

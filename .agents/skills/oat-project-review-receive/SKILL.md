@@ -22,7 +22,7 @@ Turn review output into plan changes and a clear next action. This closes the fe
 
 ## Prerequisites
 
-**Required:** An active project review artifact can be resolved, usually from the top level of `{PROJECT_PATH}/reviews/`. Conversational entry may first discover the latest project or ad-hoc review with `oat review latest`; ad-hoc reviews should be routed to `oat-review-receive`.
+**Required for a new receive:** An active project review artifact can be resolved, usually from the top level of `{PROJECT_PATH}/reviews/`. Conversational entry may first discover the latest project or ad-hoc review with `oat review latest`; ad-hoc reviews should be routed to `oat-review-receive`.
 
 This skill assumes the reviewed project artifacts were already committed before the review ran. If you discover untracked core project artifacts here, treat that as earlier workflow drift and include them in the bookkeeping fix instead of leaving the project partially tracked.
 
@@ -30,7 +30,10 @@ This skill assumes the reviewed project artifacts were already committed before 
 
 This skill is model-invokable only for explicit review-receive asks such as "receive review" or "process review", or when the user confirms a previously offered review-receive step. Do NOT auto-invoke just because a review artifact exists.
 
-Before acting, resolve either an active project review or a latest ad-hoc review target. If the latest target is ad-hoc, offer to route to `oat-review-receive` instead of processing it with this project lifecycle skill. If no target is resolvable, offer `oat-project-review-provide` for project reviews or `oat-review-provide` for ad-hoc reviews.
+An explicit follow-up on an already-received finding is a review-receive
+request (Step 1).
+
+For a new receive, resolve either an active project review or a latest ad-hoc review target. If the latest target is ad-hoc, offer to route to `oat-review-receive` instead of processing it with this project lifecycle skill. If no target is resolvable, offer `oat-project-review-provide` for project reviews or `oat-review-provide` for ad-hoc reviews.
 
 When a project review target is resolvable, summarize the selected review path, scope, and generated date, then ask before updating artifacts.
 
@@ -135,6 +138,20 @@ freestyle project; receive the review with `oat-review-receive` and record its
 outcome as `shape.md` says."
 
 ### Step 1: Locate Latest Review Artifact
+
+**Decision on an already-received review.** For an explicit follow-up on an
+operator-routed finding from a review that was already received, skip review
+discovery. Find the receipt in `implementation.md` by its `**Review artifact:**`
+line and use the existing finding ID. Set `REVIEW_FILENAME` and
+`SOURCE_REVIEW_FILENAME` to that archived file's basename instead of running
+this step's archive block. Append any new disposition as Steps 2.6
+and 7 describe. If the finding still has no recorded decision, leave it waiting.
+A sourced acceptance resumes at Step 5 for that finding only, using Steps 3 and
+4 for task placement and numbering. For an artifact review, use Step 2.6's
+artifact-edit rules. A deferral or rejection requires only Step 7 bookkeeping.
+In Steps 5 through 7, reuse the archived artifact path and the existing Reviews
+row's provenance, and update the existing receipt. Skip Step 7.5 and include
+only the changed tracking files in Step 7.6.
 
 **Gate event (gate paths only).** A caller that ran `oat gate review` hands
 receive the gate result's event: its `artifactPath`, `scope`, `reviewType`,
@@ -446,13 +463,23 @@ included.
 one class per finding under the "Finding classes at receive" section of
 `references/docs/bookkeeping-findings.md`: `bookkeeping`, `regression`,
 `accepted-requirement` citing its contract source, or `new-hardening`. A
-bookkeeping-only result records every finding as `bookkeeping`. In every mode
-below, a finding becomes fix work (a fix task, an execution record or an
-artifact edit) only when that section's routing sends it there. A
-`new-hardening` finding, an `accepted-requirement` that cites no source, or a
-finding with no recorded class reaches the operator before any fix work, edit
-or deferral exists for it; the auto-disposition and judgment-sweep defaults
-never decide it. The operator accepts it as a requirement, defers it or
+bookkeeping-only result records every finding as `bookkeeping`.
+
+The receiver appends each later disposition for a finding to the same
+review's receipt and keeps the original `**Finding classes:**` line as
+history. On resume, read the latest disposition for that finding first. A
+finding routed to the operator still waits when it has no recorded decision.
+An acceptance that cites the operator's decision makes the finding fix work.
+When resuming routing, identify the receipt by its review artifact and use the
+existing finding IDs.
+
+For a finding with no recorded operator decision, apply the class and
+autonomy rules below. In every mode, a finding becomes fix work (a fix task, an
+execution record or an artifact edit) only when that section's routing sends
+it there. A `new-hardening` finding, an `accepted-requirement` that cites no
+source, or a finding with no recorded class reaches the operator before any
+fix work, edit or deferral exists for it; the auto-disposition and
+judgment-sweep defaults never decide it. The operator accepts it as a requirement, defers it or
 rejects it. Under `OAT_AUTONOMOUS=1` (`REVIEWRECEIVE-10`), create no fix work
 for it. When such a finding is Critical or High, finish and commit the receive
 bookkeeping (Steps 7 to 7.6) and stop at a `product-judgment` boundary that
@@ -677,8 +704,7 @@ into its Commit step; never infer ownership from the staged index.
 
 Only findings that Step 2.6's class routing sends to fix work become tasks. A
 finding routed to the operator gets no task until the operator accepts it as a
-requirement, after which its receipt entry reads `accepted-requirement` citing
-that decision.
+requirement. The appended disposition cites that decision as its source.
 
 **For each Critical, High, and Medium finding (default):**
 
@@ -864,11 +890,14 @@ fix task is a plan task whose journal block lands in its phase as usual.
 The `**Finding classes:**` line follows the shared definition's record format:
 one entry per finding, in finding-ID order, separated by `·`. A finding
 routed to the operator records the operator's decision as its disposition
-(`operator: accepted as a requirement`, `operator: deferred` or
-`operator: rejected`, with the operator's reason), or `awaiting operator` when
-the operator has not decided it yet: the run stopped at the `REVIEWRECEIVE-10`
-boundary, or, for a Medium or Low finding under autonomy, the run continued and
-the finding's `**Finding classes:**` entry ends with `, awaiting operator`.
+(`operator: accepted as a requirement (source: {where and when the operator decided})`,
+`operator: deferred` or `operator: rejected`, with the operator's reason), or
+`awaiting operator` when the operator has not decided it yet: the run stopped
+at the `REVIEWRECEIVE-10` boundary, or, for a Medium or Low finding under
+autonomy, the run continued and the finding's `**Finding classes:**` entry ends
+with `, awaiting operator`.
+Record a later disposition by appending another per-finding bullet to this
+receipt as described in Step 2.6.
 
 After the fix tasks are complete:
 
