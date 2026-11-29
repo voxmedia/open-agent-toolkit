@@ -23,7 +23,7 @@ import {
   PACK_MANIFEST,
 } from '@commands/tools/shared/pack-manifest';
 import { CURSOR_MODEL_PIN_MAPPINGS } from '@providers/cursor/codec/catalog';
-import { initMainRepo, git, runOat } from '@test-support/run-oat';
+import { git as fixtureGit, initMainRepo, runOat } from '@test-support/run-oat';
 import { expectDispatchStampFieldContract } from '@test-support/skills/dispatch-stamp-contract';
 import {
   readDeclaredVersion,
@@ -11835,7 +11835,7 @@ describe('skill version resolution across both validators', () => {
       ['stack/lower', '1.0.1'],
       ['stack/upper', '1.0.1'],
     ] as const) {
-      if (branch !== 'main') git(root, ['switch', '-c', branch]);
+      if (branch !== 'main') fixtureGit(root, ['switch', '-c', branch]);
       await createSkillFile(
         root,
         name,
@@ -11845,11 +11845,11 @@ describe('skill version resolution across both validators', () => {
           `Instructions for ${branch}.`,
         ),
       );
-      git(root, ['add', '.agents/skills']);
-      git(root, ['commit', '-qm', `Update ${branch}`]);
+      fixtureGit(root, ['add', '.agents/skills']);
+      fixtureGit(root, ['commit', '-qm', `Update ${branch}`]);
     }
     for (const branch of ['main', 'stack/lower']) {
-      git(root, ['update-ref', `refs/remotes/origin/${branch}`, branch]);
+      fixtureGit(root, ['update-ref', `refs/remotes/origin/${branch}`, branch]);
     }
     const main = await runOat(root, [
       'internal',
@@ -11906,8 +11906,8 @@ ${create}`;
         'Instructions for stack/upper.',
       ),
     );
-    git(root, ['add', '.agents/skills']);
-    git(root, ['commit', '--amend', '--no-edit', '--quiet']);
+    fixtureGit(root, ['add', '.agents/skills']);
+    fixtureGit(root, ['commit', '--amend', '--no-edit', '--quiet']);
     expect((await createPr()).stdout).toContain(
       'Reached create: pr create --base stack/lower',
     );
