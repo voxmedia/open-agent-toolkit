@@ -23,6 +23,21 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - effort: high
 - last_observed: 2026-11-29T01:00:28Z
 
+### l08
+
+- state: dispatched
+- dispatch: d01 open
+- next: await report, then Opus and Astra review
+- owner: orchestrator
+- task: e68dae69-27b8-43d8-991e-0123a25d2923
+- branch: feat/plan-approval-guard
+- base: 231d063a3
+- wake: delegate completion
+- provider: codex_codex_proxy
+- model: gpt-6.2-sol
+- effort: high
+- last_observed: 2026-11-29T01:12:46Z
+
 ## Closed
 
 - l01 · merged · 2026-11-28T23:58:57Z · branch fix/backlog-burndown · head 3c77c855fc00e22dd78b2a8bba6ab679da2ba8b2 · report lane-reports/l01-d01.md
@@ -83,3 +98,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u045 · 2026-11-29T01:04:01Z · l07 d02 · d02 opened; next: await d02 fix report (3 fixes), then one confirmation review; state turn-finished → dispatched
 - u046 · 2026-11-29T01:09:12Z · l07 d02 · d02 reported (lane-reports/l07-d02.md); next: Opus confirmation of d02 delta, then merge; head: d84df4431; review_round: 2; state dispatched → turn-finished
 - u047 · 2026-11-29T01:11:59Z · l07 d02 · next: none; head: 6331a1d46; state turn-finished → merged; closed
+- u048 · 2026-11-29T01:12:46Z · l08 d01 · created; d01 opened; next: await report, then Opus and Astra review; owner: orchestrator; branch: feat/plan-approval-guard; base: 231d063a3; wake: delegate completion; provider: codex_codex_proxy; model: gpt-6.2-sol; effort: high; state dispatched
