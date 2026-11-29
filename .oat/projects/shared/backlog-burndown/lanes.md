@@ -10,23 +10,23 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ### l02
 
-- state: dispatched
-- dispatch: d02 open
-- next: await d02 fix report, then one confirmation review
+- state: turn-finished
+- dispatch: d02 reported
+- next: Opus confirmation review of a72315d2c..aaaea47f4
 - owner: orchestrator
 - task: e6871cd5-e7c8-4250-984a-d80f1d8269ab
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-520d5368-956bec84a67d525f
 - placement: own-worktree
 - branch: fix/layered-archive-config
 - base: ccdc7caf18d59605c2e93021dcec5118ceddf999
-- head: a72315d2c0648a106da11aa4aca9de8681868c2f
-- review_round: 1
-- report: lane-reports/l02-d01.md
+- head: aaaea47f45105b04c13766b678c2ea76fb2c1ed7
+- review_round: 2
+- report: lane-reports/l02-d02.md
 - wake: delegate completion
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-28T23:59:11Z
+- last_observed: 2026-11-29T00:33:45Z
 
 ### l03
 
@@ -120,3 +120,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u027 · 2026-11-29T00:29:26Z · l06 d02 · d02 opened; next: await d02 fix report (4 fixes), then one confirmation review; state turn-finished → dispatched
 - u028 · 2026-11-29T00:30:57Z · l04 d03 · d03 reported (lane-reports/l04-d03.md); next: Opus round 3 confirmation of 58d0fc4cf..b9d99c08b; head: b9d99c08b9e4aa01687efaaedf186715cabb0251; review_round: 3; state dispatched → turn-finished
 - u029 · 2026-11-29T00:32:50Z · l04 d03 · next cleared; state turn-finished → merged; closed
+- u030 · 2026-11-29T00:33:45Z · l02 d02 · d02 reported (lane-reports/l02-d02.md); next: Opus confirmation review of a72315d2c..aaaea47f4; head: aaaea47f45105b04c13766b678c2ea76fb2c1ed7; review_round: 2; state dispatched → turn-finished
