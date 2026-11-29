@@ -12,7 +12,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 - state: turn-finished
 - dispatch: d01 reported
-- next: Opus and Astra round-1 reviews
+- next: await Opus and Astra round-1 reviews, then disposition; takes the integration branch (l08 merged) before merge
 - owner: orchestrator
 - task: f39f65b7-6043-4473-8a56-6afbb158c5e6
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-0deaa561-8cb17401e59b4e51
@@ -26,7 +26,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T02:23:17Z
+- last_observed: 2026-11-29T02:23:58Z
 
 ### l12
 
@@ -119,3 +119,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u059 · 2026-11-29T02:12:29Z · l08 d02 · next: merged; BL-261002 archived; head: 743934c45e1986239a4f7fd518b8ae0e9ecce589; state turn-finished → merged; closed
 - u060 · 2026-11-29T02:14:22Z · l12 d01 · created; d01 opened; next: await report, then Opus and Astra review; edits the autonomy contract table, so l11 waits for it; owner: orchestrator; branch: feat/reviews-local-only; base: 2cffefe55; wake: delegate completion; provider: codex_codex_proxy; model: gpt-6.2-sol; effort: high; state dispatched
 - u061 · 2026-11-29T02:23:17Z · l10 d01 · d01 reported (lane-reports/l10-d01.md); next: Opus and Astra round-1 reviews; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-0deaa561-8cb17401e59b4e51; head: 87392a1a18b9517f2783dccd2a0ed9d5667e15cc; review_round: 1; placement: own-worktree; state dispatched → turn-finished
+- u062 · 2026-11-29T02:23:58Z · l10 d01 · next: await Opus and Astra round-1 reviews, then disposition; takes the integration branch (l08 merged) before merge
