@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 724" width="760" height="724" role="img" aria-labelledby="pl-title pl-desc">
   <title id="pl-title">Project lanes compared</title>
-  <desc id="pl-desc">Lane comparison across six stage columns: Discovery, Spec, Design, Plan, Implement, Review / PR. Spec-driven (oat-project-new) runs every stage from Discovery. Quick (oat-project-quick-start) starts at Discovery and goes to Plan, with an optional dashed path through Design; it skips Spec; then Implement and Review / PR. Lite (oat-project-lite), Brief (oat-project-brief), Goal (oat-project-goal) and Import (oat-project-import-plan) start at Plan and run Implement and Review / PR, skipping Discovery, Spec and Design. Goal loops from Review / PR back to Plan for the next milestone. Capture (oat-project-capture) runs no stage before review: existing branch work, with discovery.md and implementation.md recorded, goes to Review / PR when it is ready for review. The highlighted box in each row is where that lane starts.</desc>
+  <desc id="pl-desc">Lane comparison across six stage columns: Discovery, Spec, Design, Plan, Implement, Review / PR. Spec-driven (oat-project-spec-driven) runs every stage from Discovery. Quick (oat-project-quick-start) starts at Discovery and goes to Plan, with an optional dashed path through Design; it skips Spec; then Implement and Review / PR. Lite (oat-project-lite), Brief (oat-project-brief), Goal (oat-project-goal) and Import (oat-project-import-plan) start at Plan and run Implement and Review / PR, skipping Discovery, Spec and Design. Goal loops from Review / PR back to Plan for the next milestone. Capture (oat-project-capture) runs no stage before review: existing branch work, with discovery.md and implementation.md recorded, goes to Review / PR when it is ready for review. The highlighted box in each row is where that lane starts.</desc>
   <style>
     svg {
       --bg: #161d27;
@@ -120,7 +120,7 @@
 
   <!-- Lane titles and labels -->
   <text class="sans t" x="32" y="40">Spec-driven</text>
-  <text class="mono s" x="142" y="40">oat-project-new</text>
+  <text class="mono s" x="142" y="40">oat-project-spec-driven</text>
   <text class="sans t" x="32" y="120">Quick</text>
   <text class="mono s" x="142" y="120">oat-project-quick-start</text>
   <text class="sans s" x="200" y="176" text-anchor="middle">optional</text>

@@ -213,7 +213,7 @@ the agent commits and opens pull requests only as `shape.md` agrees. See
 ### A person approves the plan and the final result, and an independent model reviews the code
 
 1. Run `/oat-project-quick-start` and confirm the requirements when asked, or
-   `/oat-project-new` to also approve discovery and design.
+   `/oat-project-spec-driven` to also approve discovery and design.
 2. After planning, run `/oat-project-implement`. Read the plan summary and
    `plan.md`, then choose **Approve** to record your decision or **Revise**
    to return to planning.
@@ -261,7 +261,7 @@ the agent commits and opens pull requests only as `shape.md` agrees. See
    when the pull request opens. To keep them on this machine only, create the
    project with the `local` scope (next step), or run
    `export OAT_PROJECTS_DEFAULT_SCOPE=local` in your shell.
-3. Run `/oat-project-new my-change` (spec-driven; add `--scope local` for a
+3. Run `/oat-project-spec-driven my-change` (spec-driven; add `--scope local` for a
    local project) and choose the collaborative design mode, so you approve
    discovery and each design section.
 4. After approving the plan, keep "Stop after each phase". Check

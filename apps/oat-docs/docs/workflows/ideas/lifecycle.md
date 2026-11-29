@@ -64,7 +64,7 @@ Where to start:
   start one from a scratchpad seed, and can reopen a summarized idea.
 - **Scoped work for later:** `oat-pjm-add-backlog-item` (needs `oat pjm init`).
 - **Ready to build:** `oat-project-lite`, `oat-project-brief`,
-  `oat-project-goal`, `oat-project-quick-start`, `oat-project-new`,
+  `oat-project-goal`, `oat-project-quick-start`, `oat-project-spec-driven`,
   `oat-project-freestyle` when an orchestrating agent will run it without a
   lifecycle, or `oat-project-import-plan` for a plan written elsewhere.
 
@@ -72,7 +72,7 @@ Optional moves:
 
 - Seed to idea: `oat-idea-new`.
 - Idea to summarized idea: `oat-idea-summarize`.
-- Summarized idea to project: the documented route is `oat-project-new` and
+- Summarized idea to project: the documented route is `oat-project-spec-driven` and
   then `oat-project-discover`, with `summary.md` as the request. That is a
   spec-driven project.
 - Backlog item to project: start any project skill and give it the item (or
@@ -185,7 +185,7 @@ The backlog (`backlog.md`) aggregates all ideas in three sections:
 
 To promote a summarized idea to a Spec-Driven OAT project:
 
-1. Run the `oat-project-new` skill with the idea name to scaffold the project
+1. Run the `oat-project-spec-driven` skill with the idea name to scaffold the project
 2. Run the `oat-project-discover` skill and use the idea's `summary.md` as the initial request
 3. Update the ideas backlog entry to Archived with reason: promoted to project
 

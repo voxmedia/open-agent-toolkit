@@ -50,6 +50,8 @@ Each lane ships only if its design survives the complexity pass and design revie
 | l15 [S4] | Operator decisions on findings are honored on resume        | BL-261108-simplify-m03-gate-convergence (one part; the item stays open)                                                                                                     | l11 and l13  |
 | l16 [S4] | Skill version alias removal and sourced provider claims     | BL-260908-remove-the-top-level-skill, BL-260909-re-source-the-surviving-codex                                                                                               | l01 and l13  |
 
+Changed on 2026-11-29: l16 started while l13 was in its fix round, at the owner's "keep it moving". They share one test file and one docs page in different passages; l16 takes the integration branch into its own before its final gates. l15 still waits for l11 and l13, because its skill bumps depend on theirs.
+
 Lanes that edit the autonomy contract table (l07, l08, l12, l11, l15) run one after another: the formatter re-pads the whole table, so parallel edits conflict.
 
 ## Not in this project
