@@ -8,26 +8,6 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ## Active
 
-### l07
-
-- state: turn-finished
-- dispatch: d02 reported
-- next: Opus confirmation of d02 delta, then merge
-- owner: orchestrator
-- task: 9647251a-6459-4353-8085-403aea6369ab
-- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-ac842451-140d0e7e7ad77ac7
-- placement: own-worktree
-- branch: feat/optional-knowledge-index
-- base: 40087d258
-- head: d84df4431
-- review_round: 2
-- report: lane-reports/l07-d02.md
-- wake: delegate completion
-- provider: codex_codex_proxy
-- model: gpt-6.2-sol
-- effort: high
-- last_observed: 2026-11-29T01:09:12Z
-
 ### l09
 
 - state: dispatched
@@ -52,6 +32,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - l06 · merged · 2026-11-29T00:41:55Z · branch fix/planning-handoff-mismatches · head f4a2b8a522aae0825194265ce7aca8d3a44a41fc · report lane-reports/l06-d02.md
 - l03 · merged · 2026-11-29T00:41:56Z · branch feat/backlog-burndown-tools · head 5f156e9cc1be6750d68987743fd531e80b6c89cf · report lane-reports/l03-d02.md
 - l14 · merged · 2026-11-29T00:49:45Z · branch fix/cursor-pin-effort-validation · head 1c43bb50f4894b42a66a4401289256ee4f11ef45 · report lane-reports/l14-d02.md
+- l07 · merged · 2026-11-29T01:11:59Z · branch feat/optional-knowledge-index · head 6331a1d46 · report lane-reports/l07-d02.md
 
 ## History
 
@@ -101,3 +82,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u044 · 2026-11-29T01:00:28Z · l07 d01 · next: await Opus and Astra review round 1
 - u045 · 2026-11-29T01:04:01Z · l07 d02 · d02 opened; next: await d02 fix report (3 fixes), then one confirmation review; state turn-finished → dispatched
 - u046 · 2026-11-29T01:09:12Z · l07 d02 · d02 reported (lane-reports/l07-d02.md); next: Opus confirmation of d02 delta, then merge; head: d84df4431; review_round: 2; state dispatched → turn-finished
+- u047 · 2026-11-29T01:11:59Z · l07 d02 · next: none; head: 6331a1d46; state turn-finished → merged; closed
