@@ -10,10 +10,10 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ### l16
 
-- state: turn-finished
-- dispatch: d01 reported
-- next: Opus review and Astra advisory review, round 1
-- task: node:delegated-task:command%3Amcp%3A6db13c47-baa7-4d09-aef5-cf84ed99d082%3Adelegate-task%3Aead725f8-98b5-4bd1-9ae4-c3b6d51c0726
+- state: dispatched
+- dispatch: d02 open
+- next: d02 fix round running (five items); then one Opus confirmation
+- task: node:delegated-task:command%3Amcp%3A0e0b39f8-86e3-4d8a-b41f-84f2042f2ba1%3Athread-send%3Ad3e245f5-828b-48eb-872f-ad066c3c860e
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-7402d4dc-4947e4dc10da797f
 - placement: own-worktree
 - branch: feat/skill-authoring-cleanup
@@ -23,7 +23,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - provider: codex
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T05:23:33Z
+- last_observed: 2026-11-29T05:36:01Z
 
 ### l15
 
@@ -149,3 +149,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u085 · 2026-11-29T05:18:08Z · l15 d01 · created; d01 opened; next: d01 running; then Opus review and Astra advisory review; branch: feat/gate-routing-cleanup; base: 40ec44af0; provider: codex; model: gpt-6.2-sol; effort: high; state dispatched
 - u086 · 2026-11-29T05:23:33Z · l16 d01 · d01 reported (lane-reports/l16-d01.md); next: Opus review and Astra advisory review, round 1; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-7402d4dc-4947e4dc10da797f; head: c2dbbb525bc6a8b9db52fc0ce3de733159824a07; review_round: 1; placement: own-worktree; state dispatched → turn-finished
 - u087 · 2026-11-29T05:32:39Z · l15 d01 · d01 reported (lane-reports/l15-d01.md); next: Opus review and Astra advisory review, round 1; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-a79d987f-966a36ee4fcd6fd5; head: 505671457c28dc3e07e08e1d66dbbb8a02bec9bd; review_round: 1; placement: own-worktree; state dispatched → turn-finished
+- u088 · 2026-11-29T05:36:01Z · l16 d02 · d02 opened; next: d02 fix round running (five items); then one Opus confirmation; state turn-finished → dispatched
