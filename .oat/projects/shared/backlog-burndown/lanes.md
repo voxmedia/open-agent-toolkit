@@ -70,11 +70,11 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ### l06
 
-- state: turn-finished
-- dispatch: d01 reported
-- next: await Opus and Astra review round 1
+- state: dispatched
+- dispatch: d02 open
+- next: await d02 fix report (4 fixes), then one confirmation review
 - owner: orchestrator
-- task: ba311558-e7b9-4370-aabc-3e9b7c385b63
+- task: 2df3c5ad-b088-408c-8598-5b8653ed3891
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-aead4c21-de0ef168c8f15ae0
 - placement: own-worktree
 - branch: fix/planning-handoff-mismatches
@@ -86,7 +86,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T00:25:59Z
+- last_observed: 2026-11-29T00:29:26Z
 
 ### l14
 
@@ -136,3 +136,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u024 · 2026-11-29T00:24:58Z · l05 d02 · next cleared; state turn-finished → merged; closed
 - u025 · 2026-11-29T00:25:58Z · l14 d01 · created; d01 opened; next: await report, then Opus and Astra review; owner: orchestrator; branch: fix/cursor-pin-effort-validation; base: 11d185bd0; wake: delegate completion; provider: codex_codex_proxy; model: gpt-6.2-sol; effort: high; state dispatched
 - u026 · 2026-11-29T00:25:59Z · l06 d01 · next: await Opus and Astra review round 1
+- u027 · 2026-11-29T00:29:26Z · l06 d02 · d02 opened; next: await d02 fix report (4 fixes), then one confirmation review; state turn-finished → dispatched
