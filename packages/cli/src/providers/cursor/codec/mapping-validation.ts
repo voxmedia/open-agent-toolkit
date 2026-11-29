@@ -2,6 +2,33 @@ import { CliError } from '@errors/index';
 
 import type { CursorModelPinMapping } from './catalog';
 
+// Mirror the independently pinned bracket mappings in catalog.test.ts.
+// Deriving this table from catalog.ts would let a typo validate itself.
+const BRACKET_FAMILIES = new Map<
+  string,
+  { key: string; values: readonly string[] }
+>([
+  ['composer-2.5', { key: 'fast', values: ['true'] }],
+  ['claude-sonnet-5', { key: 'effort', values: ['high'] }],
+  [
+    'claude-opus-5-5',
+    { key: 'effort', values: ['low', 'medium', 'high', 'xhigh', 'max'] },
+  ],
+  ['claude-fable-5', { key: 'effort', values: ['high', 'xhigh'] }],
+  [
+    'claude-fable-5-1',
+    { key: 'effort', values: ['low', 'medium', 'high', 'xhigh', 'max'] },
+  ],
+  ['gpt-5.6-luna', { key: 'reasoning', values: ['high', 'xhigh'] }],
+  ['gpt-5.6-terra', { key: 'reasoning', values: ['high'] }],
+  [
+    'gpt-5.6-sol',
+    { key: 'reasoning', values: ['medium', 'high', 'xhigh', 'max'] },
+  ],
+  ['grok-4.5', { key: 'effort', values: ['high'] }],
+  ['grok-4.6', { key: 'effort', values: ['low', 'medium', 'high', 'xhigh'] }],
+]);
+
 /** Validate at both target collection and rendering, before any role writes. */
 export function assertApprovedCursorModelPinMapping(
   mapping: CursorModelPinMapping,
@@ -34,9 +61,32 @@ export function assertApprovedCursorModelPinMapping(
     return;
   }
 
-  if (!/\[[^\]]+\]$/.test(mapping.frontmatterModel)) {
+  const selector = mapping.frontmatterModel;
+  const bracket = /^([^[\]]+)\[([^[\]]+)\]$/.exec(selector);
+  if (!bracket) {
     throw new CliError(
-      `Cannot materialize Cursor model ${mapping.ladderModelId}: frontmatter model must include a non-empty bracket segment.`,
+      `Cannot materialize Cursor selector "${selector}": frontmatter model must include a non-empty bracket segment.`,
+    );
+  }
+
+  const [, family, options] = bracket;
+  const rule = BRACKET_FAMILIES.get(family);
+  if (!rule) {
+    throw new CliError(
+      `Cannot materialize Cursor selector "${selector}": unknown model family "${family}".`,
+    );
+  }
+
+  const prefix = `${rule.key}=`;
+  const parameters = options
+    .split(',')
+    .filter((part) => part.startsWith(prefix));
+  if (
+    parameters.length !== 1 ||
+    !rule.values.includes(parameters[0].slice(prefix.length))
+  ) {
+    throw new CliError(
+      `Cannot materialize Cursor selector "${selector}": unsupported ${rule.key} for model family "${family}".`,
     );
   }
 }

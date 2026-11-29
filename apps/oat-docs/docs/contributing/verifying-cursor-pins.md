@@ -321,6 +321,13 @@ than inheriting an approval that never covered the new selector.
 Retain redacted native hook payloads alongside the summary so reviewers can
 verify the observations against the primary evidence.
 
+For a bracket mapping, update the family and rung table in
+`mapping-validation.ts` when adding a newly verified family or rung. Keep the
+table independent of the selector strings in `catalog.ts`. During `oat sync`,
+an unknown bracket family or a rung outside that family's OAT catalog entries
+stops role generation. The error names the selector and explains the refusal.
+Use native probes to verify how Cursor resolves a new mapping.
+
 For an exact-ID mapping, use the `explicit-model-id` syntax family and a
 mapping-specific probe record. The frontmatter selector must equal the ladder
 ID, and the independently captured submitted selector and resolved model must

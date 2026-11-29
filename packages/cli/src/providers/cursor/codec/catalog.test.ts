@@ -8,6 +8,7 @@ import {
   findCursorModelPinMapping,
   SUPPORTED_CURSOR_ROLE_TARGETS,
 } from './catalog';
+import { assertApprovedCursorModelPinMapping } from './mapping-validation';
 
 const NEW_EXACT_IDS = [
   'claude-fable-5-2-medium',
@@ -68,6 +69,38 @@ describe('cursor model pin catalogue', () => {
       ),
     ).toEqual(APPROVED_G01_MAPPINGS);
   });
+
+  it('accepts every approved mapping through the sync guard', () => {
+    // Includes Opus 5.5 medium, the fallback rung observed in the native probe.
+    for (const mapping of CURSOR_MODEL_PIN_MAPPINGS) {
+      expect(
+        () => assertApprovedCursorModelPinMapping(mapping),
+        mapping.frontmatterModel,
+      ).not.toThrow();
+    }
+  });
+
+  it.each([
+    ['claude-opus-9[effort=high]', 'unknown model family "claude-opus-9"'],
+    [
+      'claude-sonnet-5[effort=medium]',
+      'unsupported effort for model family "claude-sonnet-5"',
+    ],
+  ])(
+    'rejects invalid bracket selector %s through the sync guard',
+    (selector, reason) => {
+      const mapping = findCursorModelPinMapping(
+        'claude-sonnet-5-thinking-high',
+      )!;
+
+      expect(() =>
+        assertApprovedCursorModelPinMapping({
+          ...mapping,
+          frontmatterModel: selector,
+        }),
+      ).toThrow(`"${selector}": ${reason}`);
+    },
+  );
 
   it('requires mapping-specific approval for bracket and exact-ID selectors', () => {
     for (const mapping of CURSOR_MODEL_PIN_MAPPINGS) {
