@@ -43,7 +43,7 @@ gate contract documents that recovery means re-validation, never re-review.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260902-recover-committed-review — Recover committed review artifacts from post-selection gate failures](../../pjm/backlog/items/BL-260902-recover-committed-review.md)
+  [BL-260902-recover-committed-review — Recover committed review artifacts from post-selection gate failures](../../pjm/backlog/archived/BL-260902-recover-committed-review.md)
 - Source issue: [#232](https://github.com/voxmedia/open-agent-toolkit/issues/232)
 - Planned at: `origin/main` commit
   `49aeb5075971180b48c131bbd2b21b82d455bfc9` on `2026-09-02`.

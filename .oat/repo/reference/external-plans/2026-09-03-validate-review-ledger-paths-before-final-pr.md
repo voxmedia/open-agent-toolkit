@@ -49,7 +49,7 @@ guard's position; the pinned Step 2 block is untouched.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260903-pr-final-archives-reviews — pr-final archives reviews before a late final review exists](../../pjm/backlog/items/BL-260903-pr-final-archives-reviews.md)
+  [BL-260903-pr-final-archives-reviews — pr-final archives reviews before a late final review exists](../../pjm/backlog/archived/BL-260903-pr-final-archives-reviews.md)
 - Planned at: `origin/main` commit `dd41adb9bed53aa2389e911b601615fc2b26f0b7` on `2026-09-03`.
 - Verified evidence:
   - `.agents/skills/oat-project-pr-final/SKILL.md:125` (Step 0.5, archive)

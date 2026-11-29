@@ -39,7 +39,7 @@ contract and remains intentionally cheaper than a file inventory or checksum.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260827-fail-closed-on-partial-or — Fail closed on partial or metadata-only OAT_ASSETS_DIR bundles](../../pjm/backlog/items/BL-260827-fail-closed-on-partial-or.md)
+  [BL-260827-fail-closed-on-partial-or — Fail closed on partial or metadata-only OAT_ASSETS_DIR bundles](../../pjm/backlog/archived/BL-260827-fail-closed-on-partial-or.md)
 - Planned at: `origin/main` commit
   `49aeb5075971180b48c131bbd2b21b82d455bfc9` on `2026-09-02`.
 - Verified evidence:
@@ -65,7 +65,7 @@ contract and remains intentionally cheaper than a file inventory or checksum.
 | Type          | Dependency                                                                                                                                                             | Required state                                                                                                        | Current state                                         |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | Soft history  | [2026-08-19 assets-root plan](./2026-08-19-hermetic-cli-assets-root.md)                                                                                                | Preserve its explicit-override and fail-closed metadata behavior.                                                     | Implemented on current main.                          |
-| Downstream    | [BL-260827-override-aware-remedy-text — Override-aware remedy text in assets-root fail-closed errors](../../pjm/backlog/items/BL-260827-override-aware-remedy-text.md) | Structural validation must land first or execute earlier in one explicitly ordered series.                            | Open; separately planned and blocked on this outcome. |
+| Downstream    | [BL-260827-override-aware-remedy-text — Override-aware remedy text in assets-root fail-closed errors](../../pjm/backlog/archived/BL-260827-override-aware-remedy-text.md) | Structural validation must land first or execute earlier in one explicitly ordered series.                            | Open; separately planned and blocked on this outcome. |
 | Soft ordering | W1 group 2 plan [Make asset-bundle errors aware of explicit overrides](./2026-08-30-make-assets-errors-override-aware.md)                                              | Runs after this plan; both edit `packages/cli/src/fs/assets.ts` and `assets.test.ts`, so never in one parallel group. | Pending.                                              |
 
 There are no unsatisfied hard dependencies for this plan itself.

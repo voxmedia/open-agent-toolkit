@@ -43,7 +43,7 @@ change.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260819-repair-verified-bundled-skill — Repair verified bundled skill contract drift](../../pjm/backlog/items/BL-260819-repair-verified-bundled-skill.md)
+  [BL-260819-repair-verified-bundled-skill — Repair verified bundled skill contract drift](../../pjm/backlog/archived/BL-260819-repair-verified-bundled-skill.md)
 - Planned at: `origin/main` commit
   `49aeb5075971180b48c131bbd2b21b82d455bfc9` on `2026-09-02`.
 - Verified evidence:

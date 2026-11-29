@@ -42,7 +42,7 @@ review scope, not a correctness boundary.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260818-require-repo-wide-call-site — Require repo-wide call-site sweeps](../../pjm/backlog/items/BL-260818-require-repo-wide-call-site.md)
+  [BL-260818-require-repo-wide-call-site — Require repo-wide call-site sweeps](../../pjm/backlog/archived/BL-260818-require-repo-wide-call-site.md)
 - Planned at: `origin/main` commit
   `49aeb5075971180b48c131bbd2b21b82d455bfc9` on `2026-09-02`.
 - Verified evidence:

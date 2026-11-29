@@ -54,7 +54,7 @@ clauses from regressing.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260902-document-patch-and-restore — Document patch-and-restore recovery for lost child handles with staged work](../../pjm/backlog/items/BL-260902-document-patch-and-restore.md)
+  [BL-260902-document-patch-and-restore — Document patch-and-restore recovery for lost child handles with staged work](../../pjm/backlog/archived/BL-260902-document-patch-and-restore.md)
 - Source issue: [#234](https://github.com/voxmedia/open-agent-toolkit/issues/234)
 - Planned at: `origin/main` commit
   `49aeb5075971180b48c131bbd2b21b82d455bfc9` on `2026-09-02`.

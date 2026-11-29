@@ -45,7 +45,7 @@ post-processing the tracked manifest.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260902-add-an-exclusion-mechanism — Add an exclusion mechanism to oat docs generate-index](../../pjm/backlog/items/BL-260902-add-an-exclusion-mechanism.md)
+  [BL-260902-add-an-exclusion-mechanism — Add an exclusion mechanism to oat docs generate-index](../../pjm/backlog/archived/BL-260902-add-an-exclusion-mechanism.md)
 - Source issue: [#239](https://github.com/voxmedia/open-agent-toolkit/issues/239)
 - Planned at: `origin/main` commit
   `49aeb5075971180b48c131bbd2b21b82d455bfc9` on `2026-09-02`.

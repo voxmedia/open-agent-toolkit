@@ -41,7 +41,7 @@ for runtime/lifecycle truth. The guidance is itself contract-tested.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260714-executable-backstops — Executable backstops for contract claims](../../pjm/backlog/items/BL-260714-executable-backstops.md)
+  [BL-260714-executable-backstops — Executable backstops for contract claims](../../pjm/backlog/archived/BL-260714-executable-backstops.md)
 - Planned at: `origin/main` commit
   `49aeb5075971180b48c131bbd2b21b82d455bfc9` on `2026-09-02`.
 - Verified evidence:

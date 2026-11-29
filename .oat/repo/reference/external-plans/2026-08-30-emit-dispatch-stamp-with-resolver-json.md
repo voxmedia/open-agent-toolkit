@@ -44,7 +44,7 @@ running an out-of-tree TypeScript shim or reconstructing fields by hand.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260826-emit-the-dispatch-stamp-from — Emit the dispatch stamp from the dispatch-ceiling resolver](../../pjm/backlog/items/BL-260826-emit-the-dispatch-stamp-from.md)
+  [BL-260826-emit-the-dispatch-stamp-from — Emit the dispatch stamp from the dispatch-ceiling resolver](../../pjm/backlog/archived/BL-260826-emit-the-dispatch-stamp-from.md)
 - Planned at: `origin/main` commit
   `cf01598937cd508329dba9651835488a0c5096a8` on `2026-09-03`.
 - Verified evidence:
