@@ -42,3 +42,23 @@ Reviewed by GPT 6.2 Astra on 2026-11-29: sound with changes. All four points acc
 Order: starts after l08 merges, because both edit the autonomy contract table.
 
 Skill bumps now also include review-receive-remote, pr-progress and each skill that links the autonomy contract.
+
+## Review round 1
+
+Lane head `e336f4c36` on base `2cffefe55`. Opus and GPT 6.2 Astra both said fix first.
+
+**Complexity pass.** Most blocking findings came from one design choice: Design review point 1, the synced push excluding review files. Leftover local reviews in a synced checkout then have to be tolerated by pull, prune, completion and migration recovery, and each tolerance had a defect (a receive leaves an unstaged tracked deletion that blocks every later pull; `oat project prune` refuses; `prepare-completion-branch.mjs` blocks completion; a failed migration rollback can delete the only copy of a review; doctor recommends a push that cannot clear its warning). A synced project's records never appear in a pull request, so the operator's complaint does not reach them. Decision dr10 reverses point 1: synced projects stay as they are on the base. An Astra consult on the reversal said sound with changes, and its changes are accepted below.
+
+**Accepted (defect or gap):**
+
+1. Revert every synced-path change to the base: `ref-sync.ts` push exclusion, pull and preflight tolerance, migration tolerance, `archive-utils.ts`, `recover-completion-receipts.mjs`, the synced tests and `synced-bookkeeping-sites.json` where it changed only for those.
+2. Skills change the shared branch only. The synced branch of provide, receive and receive-remote runs exactly as on the base, including the provide push before `plan.md` exists. The `else` to `elif shared` change is reverted.
+3. The final-PR missing-file exception applies to shared projects only; a synced ledger row naming a missing review keeps its base failure.
+4. Receive and receive-remote keep staging the deletion of a review file that is still tracked (a legacy shared project), so the move to the archive does not leave a permanent unstaged deletion.
+5. Guided `oat init --setup` keeps the `.oat/**/reviews/archived` choice alongside the new entry.
+6. `oat-wave-execute` and the provide skill's success criteria stop telling the agent to commit the review file.
+7. Migration from shared to synced refuses before any mutation while the project holds ignored, untracked review files, and tells the operator to move them aside. Without it a failed migration loses them or leaves a retry that cannot recover.
+8. Statements dropped outside the design are restored; the directory diagrams show the rule in the core block; the docs and root `AGENTS.md` say which scope keeps review files where.
+9. The `oat init` core-block entry gets a pin.
+
+**Recorded, not built (new-hardening or outside the design):** glob characters in a configured project root; the `./reviews/` spelling and a regular file named `reviews/archived` in the final-PR exception; a general refusal for other ignored files during migration (the base already loses an ignored `analysis/` folder the same way, unverified).
