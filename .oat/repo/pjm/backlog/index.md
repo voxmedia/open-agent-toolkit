@@ -511,6 +511,7 @@
 | BL-261128-close-the-remaining-docs-skill | Close the remaining docs skill workflow gaps from the rollout                                    | open   | low      | feature |          |
 | BL-261120-evaluate-project-links         | Evaluate project links for goal and milestone modes                                              | open   | low      | task    | S        |
 | BL-260909-re-source-the-surviving-codex  | Re-source the surviving Codex provider claims and repair the dead provider-reference URLs        | open   | low      | task    | S        |
+| BL-261129-remove-duplicated-base-branch  | Remove duplicated base-branch prose and duplicate contract test pins                             | open   | low      | task    | S        |
 
 <!-- END OAT BACKLOG-INDEX -->
 
