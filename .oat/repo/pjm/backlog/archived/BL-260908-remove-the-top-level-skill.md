@@ -1,7 +1,7 @@
 ---
 id: BL-260908-remove-the-top-level-skill
 title: Remove the top-level skill version read after the alias error has been quiet
-status: open
+status: closed
 priority: medium
 scope: task
 scope_estimate: S
@@ -11,7 +11,7 @@ labels:
   - release-gated
 assignee: null
 created: 2026-09-08T16:54:25.875Z
-updated: 2026-10-31T21:08:00Z
+updated: '2026-11-29T05:56:26Z'
 associated_issues: []
 external_plans: []
 ---

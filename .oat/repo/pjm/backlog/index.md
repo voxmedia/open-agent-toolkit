@@ -501,7 +501,6 @@
 | BL-261002-port-the-complexity-review     | Port the complexity-review skill into an OAT pack                                                | open   | medium   | task    | M        |
 | BL-261002-re-review-a-phase-only-after   | Re-review a phase only after Critical or High findings                                           | open   | medium   | feature | M        |
 | BL-261109-recover-invalid-review         | Recover invalid review artifacts under bounded autonomous authority                              | open   | medium   | feature | M        |
-| BL-260908-remove-the-top-level-skill     | Remove the top-level skill version read after the alias error has been quiet                     | open   | medium   | task    | S        |
 | BL-261030-report-gate-project-log        | Report gate project-log finalization in the terminal JSON envelope                               | open   | medium   | feature | M        |
 | BL-261002-settle-dispatch-policy         | Settle dispatch policy precedence and stop legacy presets overwriting ladder columns             | open   | medium   | task    | M        |
 | BL-260927-give-gate-receipts-portable    | Ship the gate-receipts ignore rule from oat init and make gate receipt paths repository-relative | open   | medium   | feature | S        |
