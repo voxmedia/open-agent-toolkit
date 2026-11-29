@@ -2428,7 +2428,7 @@ config_file = "agents/reviewer.toml"
         value: string;
         checked?: boolean;
       }>;
-      expect(choices).toHaveLength(4);
+      expect(choices).toHaveLength(5);
       expect(choices.every((c) => c.checked)).toBe(true);
     });
 
@@ -2457,7 +2457,7 @@ config_file = "agents/reviewer.toml"
       const choices = guidedSelectCall?.[1] as Array<{
         value: string;
       }>;
-      expect(choices).toHaveLength(3);
+      expect(choices).toHaveLength(4);
       expect(choices.some((c) => c.value === '.oat/ideas')).toBe(false);
     });
 
