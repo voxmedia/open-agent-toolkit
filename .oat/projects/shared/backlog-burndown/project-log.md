@@ -83,6 +83,12 @@ Reshape checkpoint after wave 1 (l01 to l06 merged): the shape still fits and st
 
 merged lane l14 (Cursor effort validation) after a clean confirmation review; archived its backlog item key:log-ff25b3f0d85d
 
+### 2026-11-29 · structural · orchestrator · 6331a1d46
+
+**Subject:** l07
+
+Merged l07 (optional knowledge index) after two review rounds. Round 1: Opus found no defects; the advisory review found the dashboard's merge-base fallback could report fresh with no recorded source head, an undocumented comparison-basis change, and two stale docs passages. All three fixed in d02 and confirmed clean. Restored one dropped docs sentence at merge. Focused suites (42 files, 1,838 tests), tsc, docs index, format and skill validation pass at the merge. Recorded, not built: the standalone .oat/scripts/generate-oat-state.sh and oat-agent-instructions-analyze keep merge-base comparisons; oat-project-design subagent briefs still say 'read knowledge base' without the fallback wording. Owner to confirm: the dashboard now compares from the recorded source head and shows 'missing' for an absent index. key:log-0b6166a530be
+
 ## End-of-run synthesis (pending — do not skip at project completion)
 
 Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.
