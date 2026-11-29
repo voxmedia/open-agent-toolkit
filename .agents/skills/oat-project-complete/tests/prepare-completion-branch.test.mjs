@@ -1023,7 +1023,7 @@ for (const state of ['OPEN', 'MERGED']) {
           [
             'oat() { node "$OAT_TEST_CLI" "$@"; }',
             preparation,
-            draft.replace('{base_arg if provided}', ''),
+            draft,
             'printf "Body base: %s\n" "$BASE_BRANCH"',
             state === 'MERGED' ? create : '',
           ].join('\n'),
