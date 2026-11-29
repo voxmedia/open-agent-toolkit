@@ -72,7 +72,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 - state: turn-finished
 - dispatch: d01 reported
-- next: Opus and Astra review of 4cae31b5f...1ee1923c4
+- next: await Opus and Astra review round 1
 - owner: orchestrator
 - task: ba311558-e7b9-4370-aabc-3e9b7c385b63
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-aead4c21-de0ef168c8f15ae0
@@ -86,7 +86,22 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T00:22:02Z
+- last_observed: 2026-11-29T00:25:59Z
+
+### l14
+
+- state: dispatched
+- dispatch: d01 open
+- next: await report, then Opus and Astra review
+- owner: orchestrator
+- task: a7a58265-f899-4216-bc75-519597063940
+- branch: fix/cursor-pin-effort-validation
+- base: 11d185bd0
+- wake: delegate completion
+- provider: codex_codex_proxy
+- model: gpt-6.2-sol
+- effort: high
+- last_observed: 2026-11-29T00:25:58Z
 
 ## Closed
 
@@ -119,3 +134,5 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u022 · 2026-11-29T00:22:02Z · l06 d01 · d01 reported (lane-reports/l06-d01.md); next: Opus and Astra review of 4cae31b5f...1ee1923c4; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-aead4c21-de0ef168c8f15ae0; branch: fix/planning-handoff-mismatches; head: 1ee1923c4587ecf7a35dacd674906851e82018c2; review_round: 1; placement: own-worktree; state dispatched → turn-finished
 - u023 · 2026-11-29T00:22:14Z · l05 d02 · d02 reported (lane-reports/l05-d02.md); next: Opus confirmation review of 3da6034ad..10535dcda; head: 10535dcda30e15a4ba61f91dff240b5ce97f528b; review_round: 2; state dispatched → turn-finished
 - u024 · 2026-11-29T00:24:58Z · l05 d02 · next cleared; state turn-finished → merged; closed
+- u025 · 2026-11-29T00:25:58Z · l14 d01 · created; d01 opened; next: await report, then Opus and Astra review; owner: orchestrator; branch: fix/cursor-pin-effort-validation; base: 11d185bd0; wake: delegate completion; provider: codex_codex_proxy; model: gpt-6.2-sol; effort: high; state dispatched
+- u026 · 2026-11-29T00:25:59Z · l06 d01 · next: await Opus and Astra review round 1
