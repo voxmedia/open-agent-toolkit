@@ -8,23 +8,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ## Active
 
-### l15
-
-- state: turn-finished
-- dispatch: d02 reported
-- next: one Opus confirmation of the three fixes, then merge
-- task: node:delegated-task:command%3Amcp%3A0e0b39f8-86e3-4d8a-b41f-84f2042f2ba1%3Athread-send%3A1ee2e351-094a-4ef4-bad0-edab5212324f
-- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-a79d987f-966a36ee4fcd6fd5
-- placement: own-worktree
-- branch: feat/gate-routing-cleanup
-- base: 40ec44af0
-- head: 2a7a99e35c24a423a7a046c2f2b6d7811eb93d14
-- review_round: 2
-- report: lane-reports/l15-d02.md
-- provider: codex
-- model: gpt-6.2-sol
-- effort: high
-- last_observed: 2026-11-29T05:59:26Z
+_None._
 
 ## Closed
 
@@ -43,6 +27,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - l11 · merged · 2026-11-29T04:53:46Z · branch feat/quick-default-router · head 96620ccfc · report lane-reports/l11-d02.md
 - l13 · merged · 2026-11-29T05:17:15Z · branch feat/final-pr-checks · head 431d1c2ac · report lane-reports/l13-d02.md
 - l16 · merged · 2026-11-29T05:56:39Z · branch feat/skill-authoring-cleanup · head de8a526311c8d33d19b2617be8f51296f1f079a4 · report lane-reports/l16-d02.md
+- l15 · merged · 2026-11-29T06:07:12Z · branch feat/gate-routing-cleanup · head 740f7cd60c0da89e503b72e1bf72795318e0efc0 · report lane-reports/l15-d02.md
 
 ## History
 
@@ -138,3 +123,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u090 · 2026-11-29T05:46:28Z · l16 d02 · d02 reported (lane-reports/l16-d02.md); next: one Opus confirmation of the five fixes, then merge; head: aaed55849f2dca09511972dffc950c67e74abdd5; review_round: 2; state dispatched → turn-finished
 - u091 · 2026-11-29T05:56:39Z · l16 d02 · next: merged; BL-260908 archived; BL-260909 open, narrowed; head: de8a526311c8d33d19b2617be8f51296f1f079a4; state turn-finished → merged; closed
 - u092 · 2026-11-29T05:59:26Z · l15 d02 · d02 reported (lane-reports/l15-d02.md); next: one Opus confirmation of the three fixes, then merge; head: 2a7a99e35c24a423a7a046c2f2b6d7811eb93d14; review_round: 2; state dispatched → turn-finished
+- u093 · 2026-11-29T06:07:12Z · l15 d02 · next: merged; BL-261108 open, narrowed; head: 740f7cd60c0da89e503b72e1bf72795318e0efc0; state turn-finished → merged; closed
