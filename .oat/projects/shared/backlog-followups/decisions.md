@@ -17,7 +17,9 @@ replaced entry moves intact to the Superseded section, with
 
 ## Live
 
-_None yet._
+### dr01 · Follow-up 2 (archive leaves no broken link) is closed without a lane
+
+2026-11-29. `oat backlog archive` already rewrites inbound references under `.oat/repo` when it moves an item, including links, reference definitions, frontmatter paths and the moved item's own relative links, and has done so since 2026-09-28. The 34 links repaired by hand in `backlog-burndown` pointed at items archived before that. Replaying the current rewriter against those files in a scratch copy repaired all 34, and a scan of 1,572 Markdown files found no broken backlog-item link outside project records. The one leftover is a sentence in `oat-pjm-update-repo-reference` that lists what the command does and omits the rewrite; lane l03 adds it. Source: reconnaissance by GPT 6.2 Sol, 2026-11-29. Not yet confirmed by the owner.
 
 ## Superseded
 
