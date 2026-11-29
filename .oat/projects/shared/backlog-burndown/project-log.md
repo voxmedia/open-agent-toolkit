@@ -137,6 +137,14 @@ Merged lane l10 (tracking commit cadence) at 25dd50cf3 after three review rounds
 
 Lane l12 merged after one fix round and one confirmation. Decision dr10 left synced projects unchanged; shared projects ignore and stop committing review files. Orchestrator fix at merge: 48a8ea273. key:log-88ddb4e77b48
 
+### 2026-11-29 · project · friction · design-review
+
+**Category:** gotcha
+**Source:** l12
+**Recorded:** 2026-11-29T04:04:36Z
+
+A design-review point (exclude review files from the synced push) cost a full implementation round before round 1 showed it was unneeded: synced records never reach a pull request. Check a blocking design-review point against the operator's stated problem before accepting it, not only against consistency. key:log-72b7bc95fae5
+
 ## End-of-run synthesis (pending — do not skip at project completion)
 
 Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.
