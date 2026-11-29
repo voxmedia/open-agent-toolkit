@@ -54,6 +54,13 @@ provider operation was run. Evidence:
 
 Source: product defect list `.oat/projects/shared/docs-improvement-overhaul/references/product-defects-found.md` (docs-improvement-overhaul project, 2026-10-02), entry C5.
 
+**Owner decisions (2026-11-29):** refuse remote operations for local-scope
+projects instead of adding a local binding store. Tests against the fake
+provider are enough; no live tracker write is needed to prove the fix. The
+hand-edited storage criterion is still undecided: the approved storage change
+leaves no record today, so a check cannot tell it from a hand edit without a
+new one.
+
 ## Acceptance Criteria
 
 - Every complete description replacement (create and update) requires a

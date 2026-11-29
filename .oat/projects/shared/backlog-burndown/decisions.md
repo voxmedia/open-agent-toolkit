@@ -49,8 +49,8 @@ the same record and the same guarantee with one check. Quick and spec-driven
 therefore ask at implementation start, while brief and goal ask when planning
 ends.
 Source: `designs/l08-plan-approval.md`; the orchestrator's choice after a
-complexity pass, not yet confirmed by the owner. It differs from the backlog
-item's wording ("only then mark the plan complete and ready").
+complexity pass, confirmed by the owner on 2026-11-29. It differs from the
+backlog item's wording ("only then mark the plan complete and ready").
 
 ### dr06 · Gate receipts get the ignore rule now; relative paths are deferred
 
@@ -68,8 +68,8 @@ of issue 312.
 approved outcome, or needs a new dispatch stamp. Neither is a pure deletion,
 so the choice stays with the owner in the backlog item. The lane ships the
 parts that change no behavior.
-Source: `designs/l15-gate-routing-cleanup.md`; the orchestrator's choice, not
-yet confirmed by the owner.
+Source: `designs/l15-gate-routing-cleanup.md`; the orchestrator's choice,
+confirmed by the owner on 2026-11-29.
 
 ### dr08 · The gate convergence lane ships one correction only
 
@@ -77,7 +77,8 @@ yet confirmed by the owner.
 fourteen coordinated skill bumps with no behavior change. The lane keeps the
 one behavior fix with a source (pull request 407: an operator's later decision
 on a finding must win on resume). The rest stays in the backlog item.
-Source: `designs/l15-gate-routing-cleanup.md`.
+Source: `designs/l15-gate-routing-cleanup.md`; confirmed by the owner on
+2026-11-29.
 
 ### dr09 · The approval guard asks whenever the line is missing
 
@@ -91,7 +92,7 @@ quick or spec-driven project that was mid-implementation before this change
 is asked once on its next resume, and an unattended resume of such a project
 without `OAT_AUTONOMOUS=1` stops once.
 Source: `designs/l08-plan-approval.md`, Review round 1; the orchestrator's
-choice after a complexity pass, not yet confirmed by the owner.
+choice after a complexity pass, confirmed by the owner on 2026-11-29.
 
 ### dr10 · Synced projects keep their review files in the project ref
 
