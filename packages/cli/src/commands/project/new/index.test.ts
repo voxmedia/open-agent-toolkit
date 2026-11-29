@@ -1,3 +1,7 @@
+import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import type { CommandContext, GlobalOptions } from '@app/command-context';
 import {
   createLoggerCapture,
@@ -134,6 +138,37 @@ describe('project new without origin', () => {
     await expect(
       access(join(root, '.oat/projects/local/demo/state.md')),
     ).resolves.toBeUndefined();
+  });
+
+  it('uses the repository config and storage when invoked in a subdirectory', async () => {
+    const subdirectory = join(root, 'sub');
+    await mkdir(subdirectory);
+    const configPath = join(root, '.oat/config.json');
+    await writeFile(
+      configPath,
+      JSON.stringify({
+        version: 1,
+        projects: { defaultScope: 'synced' },
+      }),
+    );
+    const refused = await runOat(subdirectory, ['project', 'new', 'demo']);
+    expect(refused.exitCode, refused.stdout).toBe(1);
+    expect(refused.stderr).toContain(
+      'Synced project creation requires a configured origin remote.',
+    );
+    await expect(access(join(root, '.oat/projects'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+
+    await rm(configPath);
+    const created = await runOat(subdirectory, ['project', 'new', 'demo']);
+    expect(created.exitCode, created.stderr).toBe(0);
+    await expect(
+      access(join(root, '.oat/projects/local/demo/state.md')),
+    ).resolves.toBeUndefined();
+    await expect(access(join(subdirectory, '.oat'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
   });
 
   it.each(['flag', 'config', 'environment'] as const)(
@@ -591,6 +626,3 @@ describe('createProjectNewCommand', () => {
     expect(scaffoldProject).not.toHaveBeenCalled();
   });
 });
-import { access, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';

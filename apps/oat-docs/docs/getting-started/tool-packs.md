@@ -861,7 +861,7 @@ Purpose:
 Key behavior:
 
 - Accepts a tool name, `--pack <pack>`, or `--all` (mutually exclusive)
-- `--all` removes each pack from the requested scopes it supports. Project scope skips the user-only `core` pack. Omitting `--scope` includes both scopes
+- `--all` removes each pack from the requested scopes it supports and preserves hand-authored skills and agents outside those packs. Project scope skips the user-only `core` pack. Omitting `--scope` includes both scopes
 - Removal is planned from the release manifest, so it deletes **only** assets OAT manages for that pack and scope
 - Retained by design: project-scope repository template overrides, mutable seed files (`.oat/ideas/…`, `.oat/projects-root`, project `.gitkeep` files), and shared scripts still owned by another installed pack. Retained owner data is reported rather than silently skipped
 - Already-missing files are not an error
@@ -872,6 +872,7 @@ Key behavior:
   `removed: true` as the evidence that removal acted on that pack and its scoped
   intent was eligible to be cleared; `removed: false` is a no-op and preserves
   intent.
+- `result.removedAssets` in JSON lists managed paths found on disk and selected for removal. Text output lists these assets alongside the skills and agents
 - Removal-triggered sync prunes exactly the canonical provider views for the removed paths in that scope, leaving other scopes and packs untouched
 - Removing a pack releases the dependency leases it holds at that scope.
   Status still reports missing dependencies that an installed pack requires

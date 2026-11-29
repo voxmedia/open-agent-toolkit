@@ -21,14 +21,14 @@ OAT has one core path and two optional parts. You edit canonical skills, agents,
     ```mermaid
     flowchart TD
       accTitle: OAT at a glance
-      accDescr: Canonical skills, agents and rules in .agents/ flow through oat sync into provider views, and some providers read .agents/ directly. Tool packs install skills and agents into .agents/ or ~/.agents/. Tracked projects keep a record under .oat/projects/ by default, in one storage scope: synced by default, shared or local. Use any part on its own.
+      accDescr: Canonical skills, agents and rules in .agents/ flow through oat sync into provider views, and some providers read .agents/ directly. Tool packs install skills and agents into .agents/ or ~/.agents/. Tracked projects keep a record under .oat/projects/ by default, in one storage scope: synced by default with origin, local by default without it, or shared when selected. Use any part on its own.
       CANON["Canonical assets\n.agents/\nskills · agents · rules"] --> SYNC["oat sync\ngenerate views"]
       SYNC --> VIEWS["Provider views\n.claude/ .cursor/\n.github/ .codex/"]
       CANON -.->|"some providers read .agents/ directly"| VIEWS
       PACKS["Tool packs\noat tools install\nproject or user scope · core is user-only"] -.->|"installs skills and agents into\n.agents/ or ~/.agents/"| CANON
-      PROJECTS["Tracked projects\nworkflows-pack skills keep a record\n.oat/projects/ by default"] -.->|"one storage scope per project"| SYNCED["synced (default)\nown Git ref, pushed to origin\nneeds an origin remote"]
+      PROJECTS["Tracked projects\nworkflows-pack skills keep a record\n.oat/projects/ by default"] -.->|"one storage scope per project"| SYNCED["synced\nown Git ref, pushed to origin\ndefault with origin"]
       PROJECTS -.-> SHARED["shared\ncommitted on the current branch"]
-      PROJECTS -.-> LOCAL["local\nthis machine only, gitignored"]
+      PROJECTS -.-> LOCAL["local\nthis machine only, gitignored\ndefault without origin"]
       %% Footer in the SVGs: Use any part on its own; combine them when useful.
     ```
 
@@ -39,7 +39,7 @@ OAT has one core path and two optional parts. You edit canonical skills, agents,
 
 Choose a starting point, not a required sequence. Use provider sync to align coding tools, install reusable skills for individual tasks, add tracked workflows for longer work, or maintain plain Markdown or a docs site with Docs Tooling. You can combine these paths later.
 
-Commands below the diagram run in a terminal; `/name` denotes an agent skill (`$name` in Codex). Pack installation has its own scope: project scope targets repository assets, but the core pack is user-only when installed. Skip guided pack setup if you only want provider sync. New tracked projects default to synced storage and need an `origin` remote; choose local project storage for origin-free work.
+Commands below the diagram run in a terminal; `/name` denotes an agent skill (`$name` in Codex). Pack installation has its own scope: project scope targets repository assets, but the core pack is user-only when installed. Skip guided pack setup if you only want provider sync. Tracked projects sync to your `origin` remote by default. In a repository without `origin`, the built-in default keeps the new project on this machine.
 
 Continue with [Provider Sync](../provider-sync/index.md), [Tool Packs](tool-packs.md), [Choose a Workflow](../workflows/choose-workflow.md), or [Docs Tooling](../docs-tooling/index.md).
 

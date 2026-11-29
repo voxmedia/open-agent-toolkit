@@ -216,6 +216,117 @@ async function removeViaCli(
 }
 
 describe('tools remove command', () => {
+  it.each(['project', 'user', 'default'] as const)(
+    'preserves a hand-authored skill and agent at %s scope',
+    async (scope) => {
+      const roots = await createRoots();
+      execFileSync('git', ['init', '-q'], { cwd: roots.project });
+      const root = scope === 'user' ? roots.user : roots.project;
+      const skill = join(root, '.agents/skills/hand-authored/SKILL.md');
+      const agent = join(root, '.agents/agents/hand-authored.md');
+      await mkdir(join(skill, '..'), { recursive: true });
+      await mkdir(join(agent, '..'), { recursive: true });
+      const content =
+        '---\nname: hand-authored\ndescription: Project expertise\n---\n\nKeep this.\n';
+      await writeFile(skill, content);
+      await writeFile(agent, content);
+      const args = [
+        '--json',
+        'tools',
+        'remove',
+        '--all',
+        '--no-sync',
+        ...(scope === 'default' ? [] : ['--scope', scope]),
+      ];
+      for (const flags of [['--dry-run'], []]) {
+        const stdout: string[] = [];
+        expect(
+          await runCli(roots.project, roots.user, [...args, ...flags], {
+            stdout,
+          }),
+          stdout.join(''),
+        ).toBe(0);
+        await expect(readFile(skill, 'utf8')).resolves.toBe(content);
+        await expect(readFile(agent, 'utf8')).resolves.toBe(content);
+        expect(JSON.parse(stdout.join('')).result.removed).toEqual([]);
+      }
+    },
+  );
+
+  it('reports the only managed script in both text and JSON', async () => {
+    const roots = await createRoots();
+    execFileSync('git', ['init', '-q'], { cwd: roots.project });
+    const script = join(roots.project, '.oat/scripts/resolve-tracking.sh');
+    await mkdir(join(script, '..'), { recursive: true });
+    await writeFile(script, '#!/bin/sh\n');
+    const args = [
+      'tools',
+      'remove',
+      '--all',
+      '--scope',
+      'project',
+      '--no-sync',
+    ];
+    const preview: string[] = [];
+    expect(
+      await runCli(roots.project, roots.user, [...args, '--dry-run'], {
+        stdout: preview,
+      }),
+    ).toBe(0);
+    expect(preview.join('')).toMatch(
+      /Would remove: .*\.oat\/scripts\/resolve-tracking\.sh \(project\)/,
+    );
+    const json: string[] = [];
+    expect(
+      await runCli(
+        roots.project,
+        roots.user,
+        ['--json', ...args, '--dry-run'],
+        {
+          stdout: json,
+        },
+      ),
+    ).toBe(0);
+    expect(JSON.parse(json.join('')).result.removedAssets).toEqual([
+      { path: script, scope: 'project' },
+    ]);
+    expect(await pathExists(script)).toBe(true);
+
+    const applied: string[] = [];
+    expect(
+      await runCli(roots.project, roots.user, args, { stdout: applied }),
+    ).toBe(0);
+    expect(applied.join('')).toBe(
+      preview.join('').replace('Would remove:', 'Removed:'),
+    );
+    expect(await pathExists(script)).toBe(false);
+  });
+
+  it.each(['project', 'default'] as const)(
+    'reports no removed assets in an empty repository at %s scope',
+    async (scope) => {
+      const roots = await createRoots();
+      execFileSync('git', ['init', '-q'], { cwd: roots.project });
+      const stdout: string[] = [];
+      expect(
+        await runCli(
+          roots.project,
+          roots.user,
+          [
+            '--json',
+            'tools',
+            'remove',
+            '--all',
+            '--dry-run',
+            ...(scope === 'project' ? ['--scope', 'project'] : []),
+          ],
+          { stdout },
+        ),
+      ).toBe(0);
+      expect(JSON.parse(stdout.join('')).result.removedAssets).toEqual([]);
+    },
+  );
+
   it.each(['project', 'default'] as const)(
     'previews and removes only allowed pack placements at %s scope',
     async (scope) => {
@@ -246,17 +357,27 @@ describe('tools remove command', () => {
         await runCli(roots.project, roots.user, args, { stdout: applied }),
         applied.join(''),
       ).toBe(0);
-      expect(JSON.parse(applied.join('')).result.packOutcomes).toEqual(
-        JSON.parse(preview.join('')).result.packOutcomes,
+      const previewPayload = JSON.parse(preview.join(''));
+      const appliedPayload = JSON.parse(applied.join(''));
+      expect(appliedPayload.result.packOutcomes).toEqual(
+        previewPayload.result.packOutcomes,
       );
-      expect(JSON.parse(applied.join('')).lifecycle).not.toContainEqual(
-        expect.objectContaining({
-          selection: expect.objectContaining({
-            pack: 'core',
-            targetScopes: expect.arrayContaining(['project']),
-          }),
-        }),
-      );
+      const expectedLifecycle = PACK_NAMES.filter(
+        (pack) => scope === 'default' || pack !== 'core',
+      ).map((pack) => ({
+        selection: {
+          pack,
+          targetScopes:
+            pack === 'core'
+              ? ['user']
+              : scope === 'project'
+                ? ['project']
+                : ['project', 'user'],
+        },
+        status: 'complete',
+      }));
+      expect(previewPayload.lifecycle).toMatchObject(expectedLifecycle);
+      expect(appliedPayload.lifecycle).toMatchObject(expectedLifecycle);
       expect((await inventoryAt('ideas', 'project', roots)).completeness).toBe(
         'absent',
       );
@@ -283,9 +404,17 @@ describe('tools remove command', () => {
     expect(await removeViaCli('research', 'project', roots)).toBe(0);
     expect(await removeViaCli('utility', 'project', roots)).toBe(0);
     const removedStatus: string[] = [];
-    await runCli(roots.project, roots.user, ['status', '--scope', 'project'], {
-      stdout: removedStatus,
-    });
+    expect(
+      await runCli(
+        roots.project,
+        roots.user,
+        ['status', '--scope', 'project'],
+        {
+          stdout: removedStatus,
+        },
+      ),
+    ).toBe(0);
+    expect(removedStatus.join('')).toContain('No managed entries found.');
     expect(removedStatus.join('')).not.toContain('utility: project (absent');
   });
 });

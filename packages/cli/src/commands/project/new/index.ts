@@ -23,6 +23,7 @@ import { readGlobalOptions } from '@commands/shared/shared.utils';
 import { shellQuote } from '@commands/shared/shell-quote';
 import { CliError } from '@errors/cli-error';
 import { fileExists } from '@fs/io';
+import { resolveProjectRoot } from '@fs/paths';
 import {
   WORKFLOW_MODES,
   type WorkflowMode,
@@ -263,19 +264,23 @@ async function runProjectNew(
   dependencies: ProjectNewDependencies,
 ): Promise<void> {
   try {
+    // Preserve creation in the requested directory when there is no Git root.
+    const repoRoot = await resolveProjectRoot(context.cwd).catch(
+      () => context.cwd,
+    );
     const { scope, fellBackToLocal } = await dependencies.resolveCreationScope(
-      context.cwd,
+      repoRoot,
       options.scope,
       process.env,
     );
     const link = await prepareLinkedCreation(
       projectName,
       options,
-      context.cwd,
+      repoRoot,
       scope,
     );
     const result = await dependencies.scaffoldProject({
-      repoRoot: context.cwd,
+      repoRoot,
       projectName,
       mode: options.mode,
       force: options.force,

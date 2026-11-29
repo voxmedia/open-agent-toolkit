@@ -99,6 +99,8 @@ export interface PackRemovalOutcome {
 export interface RemoveResult {
   removed: RemovedTool[];
   removedAssets: Array<{ path: string; scope: ConcreteScope }>;
+  /** Sync also prunes stale provider views whose canonical assets are missing. */
+  plannedAssets: RemoveResult['removedAssets'];
   retainedOwnerData: Array<{
     path: string;
     scope: ConcreteScope;
@@ -133,11 +135,11 @@ function isDirectoryAsset(asset: PackAssetDefinition): boolean {
 interface ManagedRemovalTarget {
   path: string;
   isDirectory: boolean;
+  present: boolean;
 }
 
 interface ScopeRemovalPlan {
   scope: ConcreteScope;
-  scopeRoot: string;
   packs: PackName[];
   matched: ToolInfo[];
   managedTargets: ManagedRemovalTarget[];
@@ -269,6 +271,7 @@ async function planManagedPackRemoval(
       targets: [...targets.entries()].map(([path, { isDirectory }]) => ({
         path,
         isDirectory,
+        present: existence.get(path) === true,
       })),
       retained,
       presentPacks,
@@ -284,7 +287,7 @@ async function planManagedPackRemoval(
           { asset, isDirectory },
         ]): Promise<ManagedRemovalTarget> => {
           await validateManagedPath(path, roots[managedRootName(asset)]);
-          return { path, isDirectory };
+          return { path, isDirectory, present: existence.get(path) === true };
         },
       ),
     ),
@@ -347,6 +350,7 @@ export async function removeTools(
     return {
       removed,
       removedAssets,
+      plannedAssets: [],
       retainedOwnerData,
       packOutcomes: [],
       notInstalled: removed.length === 0 ? [target.name] : [],
@@ -356,10 +360,8 @@ export async function removeTools(
   const selections = removalSelections(target, scopes);
   if (deps.reconcilePacks) {
     const requests: PackLifecycleRequest[] = [];
-    const roots = new Map<ConcreteScope, string>();
     for (const scope of scopes) {
       const scopeRoot = await deps.resolveScopeRoot(scope, cwd, home);
-      roots.set(scope, scopeRoot);
       for (const { pack, targetScopes } of selections) {
         if (!targetScopes.includes(scope)) continue;
         if (!getPackDefinition(pack).allowedScopes.includes(scope)) continue;
@@ -426,20 +428,10 @@ export async function removeTools(
       });
     }
 
-    if (target.kind === 'all') {
-      for (const scope of scopes) {
-        const scopeRoot = roots.get(scope)!;
-        const tools = await deps.scanTools({ scope, scopeRoot, assetsRoot });
-        for (const tool of tools.filter(({ pack }) => pack === 'custom')) {
-          await removeTool(tool, scopeRoot, dryRun, deps);
-          removed.push({ name: tool.name, type: tool.type, scope: tool.scope });
-        }
-      }
-    }
-
     return {
       removed,
       removedAssets,
+      plannedAssets: removedAssets,
       retainedOwnerData,
       packOutcomes,
       notInstalled: [],
@@ -453,8 +445,8 @@ export async function removeTools(
     const packs = selections
       .filter(({ targetScopes }) => targetScopes.includes(scope))
       .map(({ pack }) => pack);
-    const matched = tools.filter(({ pack }) =>
-      pack === 'custom' ? target.kind === 'all' : packs.includes(pack),
+    const matched = tools.filter(
+      ({ pack }) => pack !== 'custom' && packs.includes(pack),
     );
     const managedPlan = await planManagedPackRemoval(
       packs,
@@ -491,7 +483,6 @@ export async function removeTools(
     );
     plans.push({
       scope,
-      scopeRoot,
       packs,
       matched,
       managedTargets: managedPlan.targets,
@@ -501,21 +492,19 @@ export async function removeTools(
     });
   }
 
+  const plannedAssets: RemoveResult['plannedAssets'] = [];
   for (const plan of plans) {
-    if (target.kind === 'all') {
-      for (const tool of plan.matched.filter(({ pack }) => pack === 'custom')) {
-        await removeTool(tool, plan.scopeRoot, dryRun, deps);
-      }
-    }
     if (!dryRun) {
       await executeManagedPackRemoval(plan.managedTargets, deps);
     }
     removed.push(
       ...plan.matched.map(({ name, type, scope }) => ({ name, type, scope })),
     );
-    removedAssets.push(
-      ...plan.managedTargets.map(({ path }) => ({ path, scope: plan.scope })),
-    );
+    for (const { path, present } of plan.managedTargets) {
+      const asset = { path, scope: plan.scope };
+      plannedAssets.push(asset);
+      if (present) removedAssets.push(asset);
+    }
     retainedOwnerData.push(
       ...plan.retainedOwnerData.map((entry) => ({
         ...entry,
@@ -540,6 +529,7 @@ export async function removeTools(
   return {
     removed,
     removedAssets,
+    plannedAssets,
     retainedOwnerData,
     packOutcomes,
     notInstalled: [],
