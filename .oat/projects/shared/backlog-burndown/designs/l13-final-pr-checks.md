@@ -48,3 +48,25 @@ Order: after l12, and after l02 merges (config reads).
 ## Change after dr10
 
 2026-11-29. Design review point 4 is withdrawn. Decision dr10 removed the synced staging exclusion from l12, so there is nothing to add `gate-receipts/` to, and a new exclusion would bring back the leftover-file defects l12's round 1 found in pull, prune and completion. The lane ships the repository ignore rule only. Not built: a synced project still publishes its gate receipts, with their machine paths, in its project ref; recorded for the owner with dr06 and dr10.
+
+## Review round 1
+
+Lane head `854c66fc9`. Opus and GPT 6.2 Astra both said fix first. Base resolution in the five skills, the stacked check stopping creation, the advisory journal step, the status-label warning across all scaffold modes and the ignore rule all held under independent reproduction.
+
+**Accepted (defect or gap):**
+
+1. `oat-project-complete` replaces the base it observed on an open pull request with the resolved default, so a stacked pull request's body is regenerated against the wrong base. The base branch keeps the observed base; the resolver supplies a base only when none was observed. Regression.
+2. `oat-project-pr-progress` tells the final skill to reuse its base, then the final skill's block overwrites it. The instruction and the block must agree.
+3. The stacked bump check silently does nothing when the shell does not keep `BASE_BRANCH` and `DEFAULT_BRANCH` between commands, which is the normal case in some hosts. Guard the variables as `oat-project-complete` does. It also compares against a stale local copy of the base; compare against the fetched remote copy when there is a remote.
+4. The journal boundary is chosen from the journal's own status header, so a journal whose header was left non-terminal on a completed project gets the lenient check and reads clean. Choose from `state.md` when it can tell the two callers apart.
+5. No committed test covers the unset setting with `origin/HEAD` at `develop`, which the backlog item requires.
+6. `PRFINAL-07` says to wait; the contract's rule for an unattended stop is to stop and give the resume command.
+7. `oat-docs-apply` and `oat-agent-instructions-apply` do not allow the commands their new block runs; one reference page names three of the five skills; one sentence dropped from the gates page.
+
+**Recorded, not built:**
+
+- A dangling `origin/HEAD` (default branch renamed and pruned, pointer not updated) resolves to the deleted branch. Creation then fails naming the base, and `git remote set-head origin -a` repairs it. New-hardening.
+- The bump validator reads versions from the working tree, so an uncommitted bump satisfies it. Pre-existing; root `AGENTS.md` already says to run it after committing.
+- A synced project's waiver push can refresh an open pull request body before the journal step. The push and its refresh predate the lane.
+- On a synced terminal goal, the final skill's own archive rewrite of a review receipt path can raise a journal finding. Pre-existing rewrite, narrow path.
+- An older CLI whose config output lacks the source field.

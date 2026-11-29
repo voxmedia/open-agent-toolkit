@@ -57,3 +57,23 @@ Reviewed by GPT 6.2 Astra on 2026-11-29: sound with changes. All three points ac
 3. **Contracts the move trips.** The lane carries the moved scaffold through: the project-start preflight test, the synced bookkeeping site registry, the named-skill call-site matrix and its two discovery-table pins, the help snapshot, the autonomy contract's file and heading mappings, the tracked provider projection and the generated skill catalog.
 
 Order: after l10 and after l12 (autonomy contract table). l13 also edits the CLI reference; whichever merges second reconciles.
+
+## Review round 1
+
+Lane head `fa9b57311`. Opus and GPT 6.2 Astra both said fix first. The CLI behavior, the five route changes, the moved skill, the autonomy rows and the autonomous path all held under independent reproduction.
+
+**Accepted (defect or gap):**
+
+1. The six entry skills became model-invocable but kept descriptions that invite a start without an ask ("Use when a task is small enough for quick mode"). The description is what a model reads when deciding to invoke; the gate in the body is read afterwards. Reword the six descriptions after `oat-project-goal`'s.
+2. The gates say every decision needs an explicit answer, while quick-start's requirements gate has a documented fallback when nobody can answer. The quick-start gate states that the documented fallbacks apply in the router's no-answer handoff. Implementation still stops at plan approval.
+3. The gates refuse a dispatch from `oat-project-next`, which the user invoked. The gates name it alongside the router.
+4. The router hands off by reading the entry skill's file, so the entry skill's tool allowances do not apply and a spec-driven start now asks for permission it did not need before. Hand off the way `oat-project-next` dispatches.
+5. Rule 8 misses and stale statements: `oat-repo-improve` (spec-driven condition, router named), root `AGENTS.md` core file list, the starting guide's preflight attribution, one dropped sentence in the CLI reference.
+6. Tests: the "no recognizable mode reads as spec-driven" fallback has no test that can fail; the first-step proof through the real scaffolder is not committed.
+7. The two live PJM pages that name the old entry are edited by the orchestrator at merge.
+
+**Recorded, not built:**
+
+- Pre-existing disagreements in routing tables the lane changed one row of, excluded by "Not doing": the bundled dashboard script reads the legacy active-project pointer and sends completed quick discovery to the plan skill; the CLI dashboard has no checkpoint or handoff precedence and reads the handoff from the wrong file; it keeps quote characters from a quoted mode value.
+- Pre-existing, outside the lane's diff: `oat-project-quick-start` given the name of an existing spec-driven project rewrites its mode to quick. The router makes this easier to reach. Candidate backlog item for the owner, because quick-start on an existing project may be an intended conversion for some modes.
+- `oat tools update oat-project-new` (one named skill) installs the router without the new spec-driven skill; `--all` installs both. New-hardening.
