@@ -84,3 +84,13 @@ Recorded, not built:
 - The run line written after launch acceptance can dirty a shared checkout before the child's clean-tree check. Every dispatch has this, not only a continuation.
 - A first dispatch that carries a stale `current_head`, and a child-side ancestry check of `phase_base_head` and the `committed_tasks` SHAs. The root never sends that scope and validates the range afterwards.
 - The leftover-worktree prompt offering cleanup of an excluded member. The prompt is the operator's choice and predates this lane.
+
+## Review round 2 (confirmation)
+
+Opus confirmed the ten items at `e9ee8b118` and that both blocking scenarios are closed, then found three wording errors in the fix itself:
+
+- **R1 (defect).** The search was bounded by `phase_base_head`, which is derived from the search's own result when the original scope is lost. Without a bound an agent searches all history, where other projects' commits carry the same task IDs.
+- **R2 (defect).** Capture ran before handle selection, so a resumable child would have its edits captured and reset underneath it.
+- **R3 (gap).** Two cases could match more than one bullet.
+
+**Complexity pass before a third round.** The three are clause-level corrections to conditions, not new mechanism, so the orchestrator made them directly (`3b3a92068`) instead of a third dispatch: one search bound for every phase (commits on the project branch that are not on its base branch) instead of a per-phase rule; capture only before a fresh launch; and "apply the first case that matches" instead of exclusions on each bullet. Each has a pin shown to fail. The third round is a narrow check of that 20-line change by the same reviewer.
