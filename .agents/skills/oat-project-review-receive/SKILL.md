@@ -22,15 +22,15 @@ Turn review output into plan changes and a clear next action. This closes the fe
 
 ## Prerequisites
 
-**Required:** An active project review artifact can be resolved, usually from the top level of `{PROJECT_PATH}/reviews/`. Conversational entry may first discover the latest project or ad-hoc review with `oat review latest`; ad-hoc reviews should be routed to `oat-review-receive`.
+**Required for a new receive:** An active project review artifact can be resolved, usually from the top level of `{PROJECT_PATH}/reviews/`. Conversational entry may first discover the latest project or ad-hoc review with `oat review latest`; ad-hoc reviews should be routed to `oat-review-receive`.
 
 This skill assumes the reviewed project artifacts were already committed before the review ran. If you discover untracked core project artifacts here, treat that as earlier workflow drift and include them in the bookkeeping fix instead of leaving the project partially tracked.
 
 ## Model Invocation Gate
 
-This skill is model-invokable only for explicit review-receive asks such as "receive review" or "process review", or when the user confirms a previously offered review-receive step. Do NOT auto-invoke just because a review artifact exists.
+This skill is model-invokable only for explicit review-receive asks such as "receive review" or "process review", when the user confirms a previously offered review-receive step, or for an explicit follow-up on an already-received finding (Step 1). Do NOT auto-invoke just because a review artifact exists.
 
-Before acting, resolve either an active project review or a latest ad-hoc review target. If the latest target is ad-hoc, offer to route to `oat-review-receive` instead of processing it with this project lifecycle skill. If no target is resolvable, offer `oat-project-review-provide` for project reviews or `oat-review-provide` for ad-hoc reviews.
+For a new receive, resolve either an active project review or a latest ad-hoc review target. If the latest target is ad-hoc, offer to route to `oat-review-receive` instead of processing it with this project lifecycle skill. If no target is resolvable, offer `oat-project-review-provide` for project reviews or `oat-review-provide` for ad-hoc reviews.
 
 When a project review target is resolvable, summarize the selected review path, scope, and generated date, then ask before updating artifacts.
 
@@ -135,6 +135,18 @@ freestyle project; receive the review with `oat-review-receive` and record its
 outcome as `shape.md` says."
 
 ### Step 1: Locate Latest Review Artifact
+
+**Decision on an already-received review.** For an explicit follow-up on an
+operator-routed finding from a review that was already received, skip review
+discovery. Find the receipt in `implementation.md` by its `**Review artifact:**`
+line and use the existing finding ID. Append any new disposition as Steps 2.6
+and 7 describe. If the finding still has no recorded decision, leave it waiting.
+A sourced acceptance resumes at Step 5 for that finding only, using Steps 3 and
+4 for task placement and numbering. For an artifact review, use Step 2.6's
+artifact-edit rules. A deferral or rejection requires only Step 7 bookkeeping.
+In Steps 5 through 7, reuse the archived artifact path and the existing Reviews
+row's provenance, and update the existing receipt. Skip Step 7.5 and include
+only the changed tracking files in Step 7.6.
 
 **Gate event (gate paths only).** A caller that ran `oat gate review` hands
 receive the gate result's event: its `artifactPath`, `scope`, `reviewType`,
@@ -873,11 +885,12 @@ fix task is a plan task whose journal block lands in its phase as usual.
 The `**Finding classes:**` line follows the shared definition's record format:
 one entry per finding, in finding-ID order, separated by `·`. A finding
 routed to the operator records the operator's decision as its disposition
-(`operator: accepted as a requirement`, `operator: deferred` or
-`operator: rejected`, with the operator's reason), or `awaiting operator` when
-the operator has not decided it yet: the run stopped at the `REVIEWRECEIVE-10`
-boundary, or, for a Medium or Low finding under autonomy, the run continued and
-the finding's `**Finding classes:**` entry ends with `, awaiting operator`.
+(`operator: accepted as a requirement (source: {where and when the operator decided})`,
+`operator: deferred` or `operator: rejected`, with the operator's reason), or
+`awaiting operator` when the operator has not decided it yet: the run stopped
+at the `REVIEWRECEIVE-10` boundary, or, for a Medium or Low finding under
+autonomy, the run continued and the finding's `**Finding classes:**` entry ends
+with `, awaiting operator`.
 Record a later disposition by appending another per-finding bullet to this
 receipt as described in Step 2.6.
 
