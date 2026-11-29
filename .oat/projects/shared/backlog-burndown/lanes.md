@@ -68,26 +68,6 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - effort: high
 - last_observed: 2026-11-29T00:04:37Z
 
-### l05
-
-- state: turn-finished
-- dispatch: d02 reported
-- next: Opus confirmation review of 3da6034ad..10535dcda
-- owner: orchestrator
-- task: f3056c00-d2d1-484b-8331-3bf9bf7a9393
-- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-79b461e5-354f1fab90751a08
-- placement: own-worktree
-- branch: feat/docs-tooling-nav
-- base: a5c7759ec
-- head: 10535dcda30e15a4ba61f91dff240b5ce97f528b
-- review_round: 2
-- report: lane-reports/l05-d02.md
-- wake: delegate completion
-- provider: codex_codex_proxy
-- model: gpt-6.2-sol
-- effort: high
-- last_observed: 2026-11-29T00:22:14Z
-
 ### l06
 
 - state: turn-finished
@@ -111,6 +91,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 ## Closed
 
 - l01 · merged · 2026-11-28T23:58:57Z · branch fix/backlog-burndown · head 3c77c855fc00e22dd78b2a8bba6ab679da2ba8b2 · report lane-reports/l01-d01.md
+- l05 · merged · 2026-11-29T00:24:58Z · branch feat/docs-tooling-nav · head 10535dcda30e15a4ba61f91dff240b5ce97f528b · report lane-reports/l05-d02.md
 
 ## History
 
@@ -137,3 +118,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u021 · 2026-11-29T00:15:39Z · l05 d02 · d02 opened; next: await d02 fix report, then one confirmation review; state turn-finished → dispatched
 - u022 · 2026-11-29T00:22:02Z · l06 d01 · d01 reported (lane-reports/l06-d01.md); next: Opus and Astra review of 4cae31b5f...1ee1923c4; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-aead4c21-de0ef168c8f15ae0; branch: fix/planning-handoff-mismatches; head: 1ee1923c4587ecf7a35dacd674906851e82018c2; review_round: 1; placement: own-worktree; state dispatched → turn-finished
 - u023 · 2026-11-29T00:22:14Z · l05 d02 · d02 reported (lane-reports/l05-d02.md); next: Opus confirmation review of 3da6034ad..10535dcda; head: 10535dcda30e15a4ba61f91dff240b5ce97f528b; review_round: 2; state dispatched → turn-finished
+- u024 · 2026-11-29T00:24:58Z · l05 d02 · next cleared; state turn-finished → merged; closed
