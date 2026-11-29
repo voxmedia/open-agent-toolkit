@@ -76,6 +76,13 @@ merged lanes l06 (edd07ade3) and l03 (bae2f32c9) after clean confirmation review
 
 Reshape checkpoint after wave 1 (l01 to l06 merged): the shape still fits and stays unchanged. Every lane's reviews found at least one real defect, so both reviewers stay on round 1; confirmation rounds stay with one reviewer. Local full-suite gates are not usable under lane load, so merges are checked with focused suites and CI on the draft pull request is the full-suite result (green through the l02 merge; one failure was the known flaky agents-md test). Record commits are now pushed with merges, not one by one, because each push starts a full CI run. key:log-9a1c3978866f
 
+### 2026-11-29 · structural · orchestrator · c78992297
+
+**Time:** 00:49:49Z
+**Subject:** l14
+
+merged lane l14 (Cursor effort validation) after a clean confirmation review; archived its backlog item key:log-ff25b3f0d85d
+
 ## End-of-run synthesis (pending — do not skip at project completion)
 
 Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.
