@@ -27,16 +27,21 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ### l15
 
-- state: dispatched
-- dispatch: d01 open
-- next: d01 running; then Opus review and Astra advisory review
+- state: turn-finished
+- dispatch: d01 reported
+- next: Opus review and Astra advisory review, round 1
 - task: node:delegated-task:command%3Amcp%3Aff58e731-9fd6-4cb8-981e-734a2211ed17%3Adelegate-task%3Aeb51208e-6293-41f4-8c01-433ef823d709
+- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-a79d987f-966a36ee4fcd6fd5
+- placement: own-worktree
 - branch: feat/gate-routing-cleanup
 - base: 40ec44af0
+- head: 505671457c28dc3e07e08e1d66dbbb8a02bec9bd
+- review_round: 1
+- report: lane-reports/l15-d01.md
 - provider: codex
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T05:18:08Z
+- last_observed: 2026-11-29T05:32:39Z
 
 ## Closed
 
@@ -143,3 +148,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u084 · 2026-11-29T05:17:15Z · l13 d02 · next: Merged. BL-260927-give-gate-receipts-portable stays open: ignore rule delivered, relative receipt paths wait on dr06.; head: 431d1c2ac; state turn-finished → merged; closed
 - u085 · 2026-11-29T05:18:08Z · l15 d01 · created; d01 opened; next: d01 running; then Opus review and Astra advisory review; branch: feat/gate-routing-cleanup; base: 40ec44af0; provider: codex; model: gpt-6.2-sol; effort: high; state dispatched
 - u086 · 2026-11-29T05:23:33Z · l16 d01 · d01 reported (lane-reports/l16-d01.md); next: Opus review and Astra advisory review, round 1; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-7402d4dc-4947e4dc10da797f; head: c2dbbb525bc6a8b9db52fc0ce3de733159824a07; review_round: 1; placement: own-worktree; state dispatched → turn-finished
+- u087 · 2026-11-29T05:32:39Z · l15 d01 · d01 reported (lane-reports/l15-d01.md); next: Opus review and Astra advisory review, round 1; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-a79d987f-966a36ee4fcd6fd5; head: 505671457c28dc3e07e08e1d66dbbb8a02bec9bd; review_round: 1; placement: own-worktree; state dispatched → turn-finished
