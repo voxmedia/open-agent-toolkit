@@ -364,12 +364,12 @@ row (`unapplied: unparsed-row`); fix that row, then re-run the listing.
 respectively. Leave a missing or unreadable field empty.
 
 ```bash
-JOURNAL_BOUNDARY=implement-preflight
-if [ "$JOURNAL_STATUS" = complete ] && { [ "$PHASE_STATUS" = complete ] || [ "$PHASE_STATUS" = pr_open ]; }; then
-  JOURNAL_BOUNDARY=completion
-fi
 JOURNAL_CHECK_EXIT=0
-JOURNAL_CHECK_OUTPUT=$(oat project journal check --project "$PROJECT_PATH" --at "$JOURNAL_BOUNDARY" 2>&1) || JOURNAL_CHECK_EXIT=$?
+if [ "$JOURNAL_STATUS" = complete ] && { [ "$PHASE_STATUS" = complete ] || [ "$PHASE_STATUS" = pr_open ]; }; then
+  JOURNAL_CHECK_OUTPUT=$(oat project journal check --project "$PROJECT_PATH" --at completion 2>&1) || JOURNAL_CHECK_EXIT=$?
+else
+  JOURNAL_CHECK_OUTPUT=$(oat project journal check --project "$PROJECT_PATH" --at implement-preflight 2>&1) || JOURNAL_CHECK_EXIT=$?
+fi
 printf '%s\n' "$JOURNAL_CHECK_OUTPUT"
 ```
 
@@ -912,7 +912,7 @@ For a synced project, use this ordered flow; do not reorder it:
 1. Finish or refresh `summary.md` and the PR artifact.
 2. Run `oat project push "$PROJECT_PATH" --message "chore(oat): prepare final PR artifacts" --json` so the ref contains both files; a nonzero exit stops the flow until the reported pull/conflict recovery is resolved and the push is retried.
 3. Render `oat project links "$PROJECT_PATH" --format markdown` and insert or replace its delimited block in the stripped PR body. The initial body must already contain the freshly pushed summary link when `summary.md` exists.
-4. Push the code branch, then run `gh pr create --base "$BASE_BRANCH" --title "{title}" --body-file "$TMP_BODY"` with the stripped body from item 3. Capture the returned URL.
+4. Push the code branch, then run `gh pr create`; capture the returned URL. Pass `--base "$BASE_BRANCH"`, the title, and the stripped body from item 3 with `--body-file "$TMP_BODY"`.
 5. Set `oat_pr_status: open`, `oat_pr_url`, `oat_phase_status: pr_open`, and the existing routing prose in `state.md`.
 
    After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.

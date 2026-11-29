@@ -11830,10 +11830,12 @@ describe('skill version resolution across both validators', () => {
     const root = await createRoot();
     await initMainRepo(root);
     const name = 'oat-stack-test';
+    const mainVersion = '1.0.0';
+    const lowerVersion = '1.0.1';
     for (const [branch, version] of [
-      ['main', '1.0.0'],
-      ['stack/lower', '1.0.1'],
-      ['stack/upper', '1.0.1'],
+      ['main', mainVersion],
+      ['stack/lower', lowerVersion],
+      ['stack/upper', lowerVersion],
     ] as const) {
       if (branch !== 'main') fixtureGit(root, ['switch', '-c', branch]);
       await createSkillFile(
