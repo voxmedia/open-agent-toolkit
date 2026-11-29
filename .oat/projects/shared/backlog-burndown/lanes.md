@@ -10,23 +10,23 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ### l10
 
-- state: dispatched
-- dispatch: d02 open
-- next: await d02 (ten accepted findings, all in the resume rule; lane merges the integration branch first), then one Opus confirmation
+- state: turn-finished
+- dispatch: d02 reported
+- next: one Opus confirmation of 87392a1a1..e9ee8b118, then merge
 - owner: orchestrator
 - task: b12a547c-ba83-42c0-b00f-d64a9c11f2c1
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-0deaa561-8cb17401e59b4e51
 - placement: own-worktree
 - branch: feat/tracking-commit-cadence
 - base: de7dcf69e
-- head: 87392a1a18b9517f2783dccd2a0ed9d5667e15cc
-- review_round: 1
-- report: lane-reports/l10-d01.md
+- head: e9ee8b118f37c8ad40b4faaa9cee642898fa181d
+- review_round: 2
+- report: lane-reports/l10-d02.md
 - wake: delegate completion
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T02:33:33Z
+- last_observed: 2026-11-29T02:47:05Z
 
 ### l12
 
@@ -121,3 +121,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u061 · 2026-11-29T02:23:17Z · l10 d01 · d01 reported (lane-reports/l10-d01.md); next: Opus and Astra round-1 reviews; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-0deaa561-8cb17401e59b4e51; head: 87392a1a18b9517f2783dccd2a0ed9d5667e15cc; review_round: 1; placement: own-worktree; state dispatched → turn-finished
 - u062 · 2026-11-29T02:23:58Z · l10 d01 · next: await Opus and Astra round-1 reviews, then disposition; takes the integration branch (l08 merged) before merge
 - u063 · 2026-11-29T02:33:33Z · l10 d02 · d02 opened; next: await d02 (ten accepted findings, all in the resume rule; lane merges the integration branch first), then one Opus confirmation; state turn-finished → dispatched
+- u064 · 2026-11-29T02:47:05Z · l10 d02 · d02 reported (lane-reports/l10-d02.md); next: one Opus confirmation of 87392a1a1..e9ee8b118, then merge; head: e9ee8b118f37c8ad40b4faaa9cee642898fa181d; review_round: 2; state dispatched → turn-finished
