@@ -340,25 +340,30 @@ Current framework starters run `docs:check` before build and MkDocs `test` runs 
 ## Declare navigation ownership in an older Fumadocs app
 
 Fumadocs apps scaffolded before OAT 0.3.31 may use nav sync without declaring
-`documentation.navOwner`. Check the app's `AGENTS.md` or contributor guide for
-a statement that nav sync generates its `meta.json` files. Then run this
-read-only comparison from the repository root, substituting the app directory:
+`documentation.navOwner`. Confirm that `documentation.root` resolves to this app
+and that `documentation.navOwner` is unset. Check the app's `AGENTS.md` or
+contributor guide for a statement that nav sync generates its `meta.json` files.
+Then run this read-only comparison from the repository root, substituting the
+app directory:
 
 ```bash
 oat docs nav sync --check --target-dir apps/my-docs
 ```
 
-If the local guidance and a passing check agree, `oat-docs-analyze` recommends
-declaring nav-sync ownership. After approving that owner for the configured
-docs app, record it in shared repository config:
+If the check confirms a strict comparison and exits 0, the local guidance and
+check result support an `oat-docs-analyze` recommendation to declare nav-sync
+ownership. After approving that owner for the configured docs app, record it in
+shared repository config:
 
 ```bash
 oat config set documentation.navOwner nav-sync
 ```
 
-If either piece of evidence is missing, review how the app maintains its
-sidebar before choosing an owner. If the app hand-maintains navigation, declare
-`hand-authored` to keep the membership-and-order checks and protect the sidebar
+Follow any existing owner for the configured app. If the root is unset or
+resolves to another app, review which app the configuration should cover before
+declaring an owner. If either piece of evidence is missing, review how the app
+maintains its sidebar before choosing an owner. For hand-maintained navigation,
+`hand-authored` keeps the membership-and-order checks and protects the sidebar
 from regeneration.
 
 ## Fumadocs install-root compatibility

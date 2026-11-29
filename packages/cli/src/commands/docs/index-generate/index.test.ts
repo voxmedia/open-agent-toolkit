@@ -973,7 +973,12 @@ describe('createDocsGenerateIndexCommand', () => {
       await runCommand(command, ['--check']);
 
       expect(process.exitCode).toBe(1);
-      expect(capture.error.join('\n')).toContain(`stale: ${outputPath}`);
+      const message = capture.error.join('\n');
+      expect(message).toContain(`stale: ${outputPath}`);
+      expect(message).toContain(
+        'The file at the default path is not a generated index.',
+      );
+      expect(message).not.toContain('Rerun without --check');
       await expect(readFile(outputPath, 'utf8')).resolves.toBe(stale);
     });
 

@@ -8247,6 +8247,25 @@ describe('validateOatSkills', () => {
     );
   });
 
+  it('restricts the docs ownership recommendation to strict evidence for an undeclared configured app', async () => {
+    const docsAnalyze = await readRepoFile(
+      '.agents/skills/oat-docs-analyze/SKILL.md',
+    );
+
+    expect(docsAnalyze).toContain(
+      'only when the analyzed Fumadocs app resolves to the configured\n`documentation.root` and `documentation.navOwner` is unset.',
+    );
+    expect(docsAnalyze).toContain(
+      'Require exit 0 and output confirming strict nav sync comparison for the\nundeclared app.',
+    );
+    expect(docsAnalyze).toContain(
+      'If `documentation.root`\nis unset or points to another app, keep `ask_user` for the analyzed app.',
+    );
+    expect(docsAnalyze).toContain(
+      'Honor an existing owner for the configured app.',
+    );
+  });
+
   it('pins the brainstorm persistence invariant by project scope', async () => {
     const brainstorm = await readRepoFile(
       '.agents/skills/oat-brainstorm/SKILL.md',

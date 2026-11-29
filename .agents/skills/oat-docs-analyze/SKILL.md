@@ -347,23 +347,31 @@ is reachable but its placement causes material detours/confusion. Cite the
 declared audience, route and concrete reader impact. This rule overrides Low
 organization polish; do not upgrade purely cosmetic differences.
 
-For framework apps read `documentation.navOwner` independently of IA. Missing
-means **undeclared**. If a Fumadocs app's own guidance says its `meta.json` files
-come from nav sync, run this strict, read-only comparison against the resolved app
-root:
+For framework apps read `documentation.navOwner` independently of IA. Resolve
+`documentation.root` from the repository root and compare the real paths of
+that root and the analyzed app, following symlinks. Consider recommending nav-sync
+only when the analyzed Fumadocs app resolves to the configured
+`documentation.root` and `documentation.navOwner` is unset. If these conditions
+hold and the app's own guidance says nav sync generates its `meta.json` files,
+run this read-only comparison against the resolved app root:
 
 ```bash
 oat docs nav sync --check --target-dir <docs-app-dir>
 ```
 
-When the guidance and a passing comparison both support nav-sync ownership,
-cite both and recommend `oat config set documentation.navOwner nav-sync` with
-`approval: explicit`. Include it in an applicable `record-ia` action if one is
-already proposed. Otherwise use a `manual` config recommendation. If evidence
-is missing or the comparison fails, keep `ask_user` to
-choose `nav-sync` or `hand-authored`. Use membership/order for ordinary
-undeclared navigation findings. Leave ownership and navigation files untouched
-during analysis. Markdown ignores navOwner and never runs nav sync.
+Require exit 0 and output confirming strict nav sync comparison for the
+undeclared app. Look for `compares with strict nav sync output` in the ownership
+warning. Cite the app-local guidance and check result, then recommend
+`oat config set documentation.navOwner nav-sync` with `approval: explicit`.
+Include it in an applicable `record-ia` action if one is already proposed.
+Otherwise use a `manual` config recommendation.
+
+Honor an existing owner for the configured app. If `documentation.root`
+is unset or points to another app, keep `ask_user` for the analyzed app.
+For other undeclared cases without enough evidence to recommend nav-sync, keep
+`ask_user` to choose `nav-sync` or `hand-authored`. Use membership/order for
+ordinary undeclared navigation findings. Leave ownership and navigation files
+untouched during analysis. Markdown ignores navOwner and never runs nav sync.
 
 ### Step 4: Verify Substantive Claims Against Repo Sources
 
