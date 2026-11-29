@@ -20,6 +20,19 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - effort: high
 - last_observed: 2026-11-29T03:42:52Z
 
+### l13
+
+- state: dispatched
+- dispatch: d01 open
+- next: d01 running; then Opus review and Astra advisory review
+- task: node:delegated-task:command%3Amcp%3Af5571b2c-12c2-4503-aeea-a872f809a541%3Adelegate-task%3A84a65bdb-2adb-414f-8f12-54e37b81b00f
+- branch: feat/final-pr-checks
+- base: dfb88784c
+- provider: codex
+- model: gpt-6.2-sol
+- effort: high
+- last_observed: 2026-11-29T04:05:19Z
+
 ## Closed
 
 - l01 · merged · 2026-11-28T23:58:57Z · branch fix/backlog-burndown · head 3c77c855fc00e22dd78b2a8bba6ab679da2ba8b2 · report lane-reports/l01-d01.md
@@ -109,3 +122,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u070 · 2026-11-29T03:42:52Z · l11 d01 · created; d01 opened; next: d01 running; merges feat/backlog-burndown before final gates; then Opus review and Astra advisory review; branch: feat/quick-default-router; provider: codex; model: gpt-6.2-sol; effort: high; state dispatched
 - u071 · 2026-11-29T03:50:09Z · l12 d02 · next: d02 reported; one Opus confirmation running (agent a7ec6741da3c03454); then merge and archive; head: e137fd141a6de5a6336f2b54748f6c62f1c6aeba; review_round: 2; state dispatched → turn-finished
 - u072 · 2026-11-29T04:04:28Z · l12 d02 · next: merged; BL-261002-gitignore-project-review archived; head: 97aecdafa; state turn-finished → merged; closed
+- u073 · 2026-11-29T04:05:19Z · l13 d01 · created; d01 opened; next: d01 running; then Opus review and Astra advisory review; branch: feat/final-pr-checks; base: dfb88784c; provider: codex; model: gpt-6.2-sol; effort: high; state dispatched
