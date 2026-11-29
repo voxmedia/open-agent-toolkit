@@ -10,20 +10,20 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ### l16
 
-- state: dispatched
-- dispatch: d02 open
-- next: d02 fix round running (five items); then one Opus confirmation
+- state: turn-finished
+- dispatch: d02 reported
+- next: one Opus confirmation of the five fixes, then merge
 - task: node:delegated-task:command%3Amcp%3A0e0b39f8-86e3-4d8a-b41f-84f2042f2ba1%3Athread-send%3Ad3e245f5-828b-48eb-872f-ad066c3c860e
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-7402d4dc-4947e4dc10da797f
 - placement: own-worktree
 - branch: feat/skill-authoring-cleanup
-- head: c2dbbb525bc6a8b9db52fc0ce3de733159824a07
-- review_round: 1
-- report: lane-reports/l16-d01.md
+- head: aaed55849f2dca09511972dffc950c67e74abdd5
+- review_round: 2
+- report: lane-reports/l16-d02.md
 - provider: codex
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T05:36:01Z
+- last_observed: 2026-11-29T05:46:28Z
 
 ### l15
 
@@ -151,3 +151,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u087 · 2026-11-29T05:32:39Z · l15 d01 · d01 reported (lane-reports/l15-d01.md); next: Opus review and Astra advisory review, round 1; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-a79d987f-966a36ee4fcd6fd5; head: 505671457c28dc3e07e08e1d66dbbb8a02bec9bd; review_round: 1; placement: own-worktree; state dispatched → turn-finished
 - u088 · 2026-11-29T05:36:01Z · l16 d02 · d02 opened; next: d02 fix round running (five items); then one Opus confirmation; state turn-finished → dispatched
 - u089 · 2026-11-29T05:39:52Z · l15 d02 · d02 opened; next: d02 fix round running (three items); then one Opus confirmation; state turn-finished → dispatched
+- u090 · 2026-11-29T05:46:28Z · l16 d02 · d02 reported (lane-reports/l16-d02.md); next: one Opus confirmation of the five fixes, then merge; head: aaed55849f2dca09511972dffc950c67e74abdd5; review_round: 2; state dispatched → turn-finished
