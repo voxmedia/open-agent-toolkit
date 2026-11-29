@@ -11,7 +11,10 @@ import {
   sep,
 } from 'node:path';
 
-import { resolveEffectiveConfig as defaultResolveEffectiveConfig } from '@config/resolve';
+import {
+  resolveEffectiveConfig as defaultResolveEffectiveConfig,
+  type ResolvedKeyEntry,
+} from '@config/resolve';
 import { CliError } from '@errors/cli-error';
 
 export type ProjectScope = 'shared' | 'local' | 'synced';
@@ -50,7 +53,7 @@ export function canonicalizePath(path: string): string {
 }
 
 interface EffectiveConfigResult {
-  resolved: Record<string, { value: unknown }>;
+  resolved: Record<string, ResolvedKeyEntry>;
 }
 
 interface ProjectScopeDependencies {
@@ -172,13 +175,13 @@ export async function resolveDefaultScope(
   repoRoot: string,
   env: NodeJS.ProcessEnv,
   dependencies: Partial<ProjectScopeDependencies> = {},
-): Promise<ProjectScope> {
+): Promise<{ scope: ProjectScope; source: ResolvedKeyEntry['source'] }> {
   const envScope = parseScope(
     env.OAT_PROJECTS_DEFAULT_SCOPE?.trim(),
     'OAT_PROJECTS_DEFAULT_SCOPE',
   );
   if (envScope) {
-    return envScope;
+    return { scope: envScope, source: 'env' };
   }
 
   const deps = { ...DEFAULT_DEPENDENCIES, ...dependencies };
@@ -187,10 +190,9 @@ export async function resolveDefaultScope(
     join(homedir(), '.oat'),
     env,
   );
-  return (
-    parseScope(
-      effective.resolved['projects.defaultScope']?.value,
-      'projects.defaultScope',
-    ) ?? 'synced'
-  );
+  const entry = effective.resolved['projects.defaultScope'];
+  const scope = parseScope(entry?.value, 'projects.defaultScope');
+  return scope && entry
+    ? { scope, source: entry.source }
+    : { scope: 'synced', source: 'default' };
 }

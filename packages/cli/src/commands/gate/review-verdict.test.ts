@@ -2,10 +2,14 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { parseReviewGateVerdict } from './review-verdict';
+import {
+  parseReviewGateVerdict,
+  ReviewVerdictValidationError,
+} from './review-verdict';
 
 describe('parseReviewGateVerdict', () => {
   const tempDirs: string[] = [];
@@ -23,6 +27,41 @@ describe('parseReviewGateVerdict', () => {
     const artifactPath = join(root, 'review.md');
     await writeFile(artifactPath, content, 'utf8');
     return artifactPath;
+  }
+
+  async function readFixture(name: string): Promise<string> {
+    return readFile(
+      fileURLToPath(new URL(`./__fixtures__/${name}`, import.meta.url)),
+      'utf8',
+    );
+  }
+
+  function stripFixtureHeader(fixture: string): string {
+    return fixture.replace(/^<!--[\s\S]*?-->\n\n/, '');
+  }
+
+  function issue339Reproduction(fixture: string): string {
+    const match = /```markdown\n([\s\S]*?)\n```/.exec(fixture);
+    if (!match?.[1]) {
+      throw new Error(
+        'issue #339 fixture is missing its markdown reproduction',
+      );
+    }
+    return match[1].replace(
+      '## Findings\n\n### Medium',
+      '## Findings\n\n### Critical\n\nNone\n\n### High\n\nNone\n\n### Medium',
+    );
+  }
+
+  function waveFiveBlockingFinding(fixture: string): string {
+    const start = fixture.indexOf('**H1 —');
+    const end = fixture.indexOf('\n## Non-blocking', start);
+    if (start < 0 || end < 0) {
+      throw new Error(
+        'wave-5 fixture is missing its verbatim H1 blocking-finding block',
+      );
+    }
+    return fixture.slice(start, end);
   }
 
   it('prefers explicit frontmatter counts and review metadata', async () => {
@@ -90,7 +129,167 @@ oat_review_low_count: 4
         medium: 3,
         low: 4,
       },
+      findings: [
+        {
+          id: 'C1',
+          severity: 'critical',
+          title: 'Critical one',
+          location: null,
+        },
+        {
+          id: 'C2',
+          severity: 'critical',
+          title: 'Critical two',
+          location: null,
+        },
+        {
+          id: 'H1',
+          severity: 'high',
+          title: 'High one',
+          location: null,
+        },
+        {
+          id: 'M1',
+          severity: 'medium',
+          title: 'Medium one',
+          location: null,
+        },
+        {
+          id: 'M2',
+          severity: 'medium',
+          title: 'Medium two',
+          location: null,
+        },
+        {
+          id: 'M3',
+          severity: 'medium',
+          title: 'Medium three',
+          location: null,
+        },
+        {
+          id: 'L1',
+          severity: 'low',
+          title: 'Low one',
+          location: null,
+        },
+        {
+          id: 'L2',
+          severity: 'low',
+          title: 'Low two',
+          location: null,
+        },
+        {
+          id: 'L3',
+          severity: 'low',
+          title: 'Low three',
+          location: null,
+        },
+        {
+          id: 'L4',
+          severity: 'low',
+          title: 'Low four',
+          location: null,
+        },
+      ],
+      findingsComplete: true,
       blocking: true,
+    });
+  });
+
+  it('identifies the published issue #339 reproduction without counting its detail bullets', async () => {
+    const fixture = await readFixture('issue-339-review-shape.md');
+    const bodyOnly = issue339Reproduction(fixture).replace(
+      /^Findings by severity:.*\n\n/,
+      '',
+    );
+    const artifactPath = await writeArtifact(bodyOnly);
+
+    await expect(parseReviewGateVerdict(artifactPath)).resolves.toMatchObject({
+      counts: { critical: 0, high: 0, medium: 2, low: 1 },
+      findings: [
+        {
+          id: 'M1',
+          severity: 'medium',
+          title: 'Title of the first finding',
+          location: 'src/a.ts:1-10',
+        },
+        {
+          id: 'M2',
+          severity: 'medium',
+          title: 'Title of the second finding',
+          location: 'src/b.ts:1-10',
+        },
+        {
+          id: 'L1',
+          severity: 'low',
+          title: '…',
+          location: null,
+        },
+      ],
+    });
+  });
+
+  it('refuses the abbreviated issue #339 reproduction when its declared Low count disagrees', async () => {
+    const fixture = await readFixture('issue-339-review-shape.md');
+    const artifactPath = await writeArtifact(issue339Reproduction(fixture));
+
+    const error = await parseReviewGateVerdict(artifactPath).then(
+      () => null,
+      (reason: unknown) => reason,
+    );
+
+    expect(error).toBeInstanceOf(ReviewVerdictValidationError);
+    expect(error).toMatchObject({
+      code: 'finding_count_disagreement',
+    });
+    expect((error as Error).message).toMatch(
+      /contradicts itself about finding counts \(low\)[\s\S]*3 low[\s\S]*1 low/i,
+    );
+  });
+
+  it('keeps the wave-5 returned message fixed as a structured refusal', async () => {
+    const fixture = await readFixture('backlog-wave-5-exit-gate-r1-return.md');
+    const artifactPath = await writeArtifact(fixture);
+
+    await expect(parseReviewGateVerdict(artifactPath)).rejects.toMatchObject({
+      code: 'findings_unrecognizable',
+    });
+  });
+
+  it('parses the verbatim wave-5 H1 block when it is placed in canonical severity sections', async () => {
+    const fixture = await readFixture('backlog-wave-5-exit-gate-r1-return.md');
+    const artifactPath = await writeArtifact(`## Findings
+
+### Critical
+
+None
+
+### High
+
+${waveFiveBlockingFinding(fixture)}
+
+### Medium
+
+None
+
+### Low
+
+None
+`);
+
+    await expect(parseReviewGateVerdict(artifactPath)).resolves.toMatchObject({
+      counts: { critical: 0, high: 1, medium: 0, low: 0 },
+      findings: [
+        {
+          id: 'H1',
+          severity: 'high',
+          title:
+            'a `~`-prefixed `core.hooksPath` silently disables hooks on every exact-path commit',
+          location:
+            'packages/cli/src/commands/shared/exact-path-commit.ts:534-544',
+        },
+      ],
+      findingsComplete: true,
     });
   });
 
@@ -679,6 +878,599 @@ None
     });
   });
 
+  it('keeps a distinct list finding whose title starts like a detail label', async () => {
+    const artifactPath = await writeArtifact(`---
+oat_review_type: code
+oat_review_scope: p01
+oat_review_invocation: gate
+---
+
+# Review
+
+## Findings
+
+### Critical
+
+None
+
+### High
+
+None
+
+### Medium
+
+**M1 — Grouped finding** (\`src/grouped.ts:3\`)
+
+- Issue: This belongs to M1.
+- Fix: Keep the grouping narrow.
+
+- **Issue: a genuinely separate finding** (\`src/separate.ts:9\`)
+
+### Low
+
+None
+`);
+
+    await expect(parseReviewGateVerdict(artifactPath)).resolves.toMatchObject({
+      counts: { critical: 0, high: 0, medium: 2, low: 0 },
+      findings: [
+        {
+          id: 'M1',
+          severity: 'medium',
+          title: 'Grouped finding',
+          location: 'src/grouped.ts:3',
+        },
+        {
+          id: 'M2',
+          severity: 'medium',
+          title: 'Issue: a genuinely separate finding',
+          location: 'src/separate.ts:9',
+        },
+      ],
+    });
+  });
+
+  it('refuses an orphaned closed-label detail bullet', async () => {
+    const artifactPath = await writeArtifact(`## Findings
+
+### Critical
+
+None
+
+### High
+
+None
+
+### Medium
+
+- Issue: This detail has no explicit bold title owner.
+
+### Low
+
+None
+`);
+
+    await expect(parseReviewGateVerdict(artifactPath)).rejects.toMatchObject({
+      code: 'finding_detail_orphaned',
+    });
+  });
+
+  it('refuses a second detail run under one explicit title', async () => {
+    const artifactPath = await writeArtifact(`## Findings
+
+### Critical
+
+None
+
+### High
+
+None
+
+### Medium
+
+**M1 — One owner**
+
+- Issue: This starts the owned detail run.
+
+- Fix: A blank after the first detail ended ownership.
+
+### Low
+
+None
+`);
+
+    await expect(parseReviewGateVerdict(artifactPath)).rejects.toMatchObject({
+      code: 'finding_detail_ambiguous',
+    });
+  });
+
+  it('refuses a repeated closed label within one owned detail run', async () => {
+    const artifactPath = await writeArtifact(`## Findings
+
+### Critical
+
+None
+
+### High
+
+**H1 — Repeated label**
+- Cause: First cause.
+- Cause: A second cause is ambiguous.
+
+### Medium
+
+None
+
+### Low
+
+None
+`);
+
+    await expect(parseReviewGateVerdict(artifactPath)).rejects.toMatchObject({
+      code: 'finding_detail_ambiguous',
+    });
+  });
+
+  it('requires exactly one em dash in an explicit finding title', async () => {
+    const artifactPath = await writeArtifact(`## Findings
+
+### Critical
+
+None
+
+### High
+
+None
+
+### Medium
+
+**M1 - Hyphen is not the title separator**
+- Issue: This closed-label detail has no accepted owner.
+
+### Low
+
+None
+`);
+
+    await expect(parseReviewGateVerdict(artifactPath)).rejects.toMatchObject({
+      code: 'finding_detail_orphaned',
+    });
+  });
+
+  it('treats a top-level list item beginning with an exact closed label as detail', async () => {
+    const artifactPath = await writeArtifact(`## Findings
+
+### Critical
+
+None
+
+### High
+
+None
+
+### Medium
+
+None
+
+### Low
+
+- Fix: this cannot be a standalone finding title
+`);
+
+    await expect(parseReviewGateVerdict(artifactPath)).rejects.toMatchObject({
+      code: 'finding_detail_orphaned',
+    });
+  });
+
+  it('ignores a fenced example of the bold-title finding shape', async () => {
+    const artifactPath = await writeArtifact(`## Findings
+
+### Critical
+
+None
+
+### High
+
+None
+
+### Medium
+
+\`\`\`markdown
+**M1 — Example only**
+
+- Issue: This is fenced example content.
+- Fix: It must not become a finding.
+\`\`\`
+
+### Low
+
+None
+`);
+
+    await expect(parseReviewGateVerdict(artifactPath)).resolves.toMatchObject({
+      counts: { critical: 0, high: 0, medium: 0, low: 0 },
+      findings: [],
+    });
+  });
+
+  it('does not carry detail ownership across severity sections', async () => {
+    const artifactPath = await writeArtifact(`## Findings
+
+### Critical
+
+None
+
+### High
+
+None
+
+### Medium
+
+**M1 — Medium owner**
+
+- Issue: This belongs to M1.
+
+### Low
+
+- Fix: This cannot belong to the prior severity.
+`);
+
+    await expect(parseReviewGateVerdict(artifactPath)).rejects.toMatchObject({
+      code: 'finding_detail_orphaned',
+    });
+  });
+
+  it('keeps a repeated explicit finding ID unique by giving the repeat the next free ID', async () => {
+    // Before p08 this artifact was refused as `finding_id_duplicate` although
+    // its counts agree; the stable finding key reads no IDs, so the repeat now
+    // takes the next free ID for its severity instead.
+    const artifactPath = await writeArtifact(`## Findings
+
+### Critical
+
+None
+
+### High
+
+**H1 — First use**
+**H1 — Duplicate use**
+
+### Medium
+
+None
+
+### Low
+
+None
+`);
+
+    await expect(parseReviewGateVerdict(artifactPath)).resolves.toMatchObject({
+      counts: { critical: 0, high: 2, medium: 0, low: 0 },
+      findings: [
+        { id: 'H1', title: 'First use' },
+        { id: 'H2', title: 'Duplicate use' },
+      ],
+    });
+  });
+
+  it('gives an explicit ID whose prefix names another severity a generated ID for its section', async () => {
+    // Before p08: refused as `finding_title_severity_mismatch`.
+    const artifactPath = await writeArtifact(`## Findings
+
+### Critical
+
+None
+
+### High
+
+None
+
+### Medium
+
+**H1 — A High-prefixed title written under Medium**
+- **M1: A list finding that claims M1**
+
+### Low
+
+None
+`);
+
+    await expect(parseReviewGateVerdict(artifactPath)).resolves.toMatchObject({
+      counts: { critical: 0, high: 0, medium: 2, low: 0 },
+      findings: [
+        {
+          id: 'M2',
+          severity: 'medium',
+          title: 'A High-prefixed title written under Medium',
+        },
+        {
+          id: 'M1',
+          severity: 'medium',
+          title: 'A list finding that claims M1',
+        },
+      ],
+    });
+  });
+
+  it('skips explicit IDs when generating list-finding IDs', async () => {
+    const artifactPath = await writeArtifact(`## Findings
+
+### Critical
+
+None
+
+### High
+
+**H2 — Explicit first**
+- A list finding receives the next unused ID.
+
+### Medium
+
+None
+
+### Low
+
+None
+`);
+
+    await expect(parseReviewGateVerdict(artifactPath)).resolves.toMatchObject({
+      counts: { critical: 0, high: 2, medium: 0, low: 0 },
+      findings: [
+        { id: 'H2', title: 'Explicit first' },
+        { id: 'H3', title: 'A list finding receives the next unused ID.' },
+      ],
+    });
+  });
+
+  it('assigns IDs independently of whether an unlabeled finding precedes an explicit one', async () => {
+    // Before p08 the plain finding took H1 first and the explicit H1 that
+    // followed was refused as a duplicate (p01 review round 2 L2): the result
+    // depended on order. Explicit IDs are now reserved before any is generated.
+    const plainFirst = await writeArtifact(`## Findings
+
+### Critical
+
+None
+
+### High
+
+- The list finding no longer takes H1.
+**H1 — Explicit after a plain finding**
+
+### Medium
+
+None
+
+### Low
+
+None
+`);
+    const explicitFirst = await writeArtifact(`## Findings
+
+### Critical
+
+None
+
+### High
+
+**H1 — Explicit after a plain finding**
+- The list finding no longer takes H1.
+
+### Medium
+
+None
+
+### Low
+
+None
+`);
+
+    const plain = await parseReviewGateVerdict(plainFirst);
+    const explicit = await parseReviewGateVerdict(explicitFirst);
+    const byTitle = (verdict: typeof plain) =>
+      Object.fromEntries(
+        verdict.findings.map((finding) => [finding.title, finding.id]),
+      );
+
+    expect(byTitle(plain)).toEqual({
+      'The list finding no longer takes H1.': 'H2',
+      'Explicit after a plain finding': 'H1',
+    });
+    expect(byTitle(explicit)).toEqual(byTitle(plain));
+  });
+
+  it('reads the reviewer ID from captured `**M1: title**` and `**L1:** text` list items', async () => {
+    // p01 review L2: these list items used to keep the ID inside the title
+    // (`L1:`, `M1: Preserve …`). Both shapes are captured reviewer output.
+    const m02Run1 = stripFixtureHeader(
+      await readFixture(
+        'convergence/m02-exit-r1-range-review-2026-11-03T215601Z.md',
+      ),
+    );
+    const waveFive = await readFixture('backlog-wave-5-exit-gate-r1-return.md');
+    const waveFiveLows = waveFive
+      .split('\n')
+      .filter((line) => /^- \*\*L[12]:\*\*/.test(line));
+    expect(waveFiveLows).toHaveLength(2);
+
+    await expect(
+      parseReviewGateVerdict(await writeArtifact(m02Run1)),
+    ).resolves.toMatchObject({
+      counts: { critical: 0, high: 0, medium: 2, low: 0 },
+      findingsComplete: true,
+      findings: [
+        {
+          id: 'M1',
+          severity: 'medium',
+          title:
+            'Preserve invalid Reviewed Head cells for exact-event validation',
+          location: 'packages/cli/src/commands/review/resolve.ts:430',
+        },
+        {
+          id: 'M2',
+          severity: 'medium',
+          title:
+            'Resolve synced-project review ancestry in the source repository',
+          location: 'packages/cli/src/commands/review/head-ancestry.ts:65',
+        },
+      ],
+    });
+
+    const lows = await parseReviewGateVerdict(
+      await writeArtifact(`## Findings
+
+### Critical
+
+None
+
+### High
+
+None
+
+### Medium
+
+None
+
+### Low
+
+${waveFiveLows.join('\n')}
+`),
+    );
+    expect(lows.counts).toEqual({ critical: 0, high: 0, medium: 0, low: 2 });
+    expect(lows.findings.map((finding) => finding.id)).toEqual(['L1', 'L2']);
+    expect(lows.findings[0]?.title).toMatch(
+      /^the promotion commit identity is fixed per project path/,
+    );
+    expect(lows.findings[1]?.title).toMatch(
+      /^the scaffold failure message refers to/,
+    );
+  });
+
+  it('accepts only the captured plain and bold closed detail labels', async () => {
+    const artifactPath = await writeArtifact(`## Findings
+
+### Critical
+
+None
+
+### High
+
+**H1 — Captured wave label shapes**
+
+- **Cause:** captured cause
+- **Impact:** captured impact
+- **Reproduction:** captured reproduction
+- **Coverage gap:** captured coverage gap
+- **Fix:** captured fix
+
+### Medium
+
+**M1 — Captured issue label shapes**
+
+- Issue: captured issue
+- Fix: captured fix
+- Fix (optional): captured optional fix
+- Requirement: captured requirement
+
+### Low
+
+None
+`);
+
+    await expect(parseReviewGateVerdict(artifactPath)).resolves.toMatchObject({
+      counts: { critical: 0, high: 1, medium: 1, low: 0 },
+      findings: [
+        {
+          id: 'H1',
+          severity: 'high',
+          title: 'Captured wave label shapes',
+          location: null,
+        },
+        {
+          id: 'M1',
+          severity: 'medium',
+          title: 'Captured issue label shapes',
+          location: null,
+        },
+      ],
+    });
+  });
+
+  it('counts a list item whose label is not one of the closed detail labels as its own finding', async () => {
+    // T2: the closed-label test above asserts only acceptance. Near-miss labels
+    // that captured output never used are not details, so each is a separate
+    // list finding rather than part of the title that precedes it.
+    const artifactPath = await writeArtifact(`## Findings
+
+### Critical
+
+None
+
+### High
+
+None
+
+### Medium
+
+**M1 — Title followed by near-miss labels**
+
+- Issue: an exact closed label owned by M1
+- Fixes: a plural near-miss
+- **Recommendation:** an unlisted bold label
+- issue: a lower-case near-miss
+
+### Low
+
+None
+`);
+
+    await expect(parseReviewGateVerdict(artifactPath)).resolves.toMatchObject({
+      counts: { critical: 0, high: 0, medium: 4, low: 0 },
+      findings: [
+        { id: 'M1', title: 'Title followed by near-miss labels' },
+        { id: 'M2', title: 'Fixes: a plural near-miss' },
+        { id: 'M3', title: 'Recommendation:' },
+        { id: 'M4', title: 'issue: a lower-case near-miss' },
+      ],
+    });
+  });
+
+  it('names an intervening indented line as what ended a detail run when it refuses an orphan', async () => {
+    // p01 review round 2 L1: a wrapped detail line still ends ownership (no
+    // captured reviewer output uses that shape), but the refusal now says so.
+    const artifactPath = await writeArtifact(`## Findings
+
+### Critical
+
+None
+
+### High
+
+None
+
+### Medium
+
+**M1 — Wrapped detail**
+
+- Issue: first line
+  wrapped continuation
+- Fix: second detail
+
+### Low
+
+None
+`);
+
+    const error = await parseReviewGateVerdict(artifactPath).then(
+      () => null,
+      (reason: unknown) => reason,
+    );
+    expect(error).toMatchObject({ code: 'finding_detail_orphaned' });
+    expect((error as Error).message).toContain(
+      'including an indented or wrapped continuation line, ends that title',
+    );
+  });
+
   it('ignores markdown headings inside fenced code blocks while finding severity sections', async () => {
     const artifactPath = await writeArtifact(`---
 oat_review_type: code
@@ -747,7 +1539,32 @@ Findings by severity: 0 critical, 1 high, 2 medium, 3 low
         medium: 2,
         low: 3,
       },
+      findings: [],
+      findingsComplete: false,
       blocking: true,
+    });
+  });
+
+  it('marks per-finding records incomplete when only some severity sections are present', async () => {
+    const artifactPath = await writeArtifact(`---
+oat_review_type: code
+oat_review_scope: p01
+oat_review_invocation: gate
+---
+
+Findings by severity: 0 critical, 1 high, 0 medium, 0 low
+
+## Findings
+
+### High
+
+- Only the High section is present.
+`);
+
+    await expect(parseReviewGateVerdict(artifactPath)).resolves.toMatchObject({
+      counts: { critical: 0, high: 1, medium: 0, low: 0 },
+      findings: [{ id: 'H1', severity: 'high' }],
+      findingsComplete: false,
     });
   });
 
@@ -836,7 +1653,7 @@ Findings by severity: 0 critical, 0 high, 0 medium, 0 low
     });
   });
 
-  it('rejects a count line that contradicts findings in the body', async () => {
+  it('returns a structured refusal for a genuine count disagreement', async () => {
     const artifactPath = await writeArtifact(`---
 oat_review_type: code
 oat_review_scope: p01
@@ -845,7 +1662,7 @@ oat_review_invocation: manual
 
 # Review
 
-Findings by severity: 0 critical, 0 high, 0 medium, 0 low
+Findings by severity: 0 critical, 2 high, 0 medium, 0 low
 
 ## Findings
 
@@ -866,12 +1683,19 @@ None
 None
 `);
 
-    await expect(parseReviewGateVerdict(artifactPath)).rejects.toThrow(
-      /contradicts itself about finding counts \(high\)[\s\S]*count line[\s\S]*Findings sections/i,
+    const error = await parseReviewGateVerdict(artifactPath).then(
+      () => null,
+      (reason: unknown) => reason,
+    );
+    expect(error).toMatchObject({
+      code: 'finding_count_disagreement',
+    });
+    expect((error as Error).message).toMatch(
+      /contradicts itself about finding counts \(high\)[\s\S]*2 high[\s\S]*1 high/i,
     );
   });
 
-  it('rejects frontmatter counts that contradict findings in the body', async () => {
+  it('returns a structured refusal for stale-zero frontmatter counts', async () => {
     const artifactPath = await writeArtifact(`---
 oat_review_type: code
 oat_review_scope: p01
@@ -903,12 +1727,19 @@ None
 None
 `);
 
-    await expect(parseReviewGateVerdict(artifactPath)).rejects.toThrow(
+    const error = await parseReviewGateVerdict(artifactPath).then(
+      () => null,
+      (reason: unknown) => reason,
+    );
+    expect(error).toMatchObject({
+      code: 'finding_count_disagreement',
+    });
+    expect((error as Error).message).toMatch(
       /contradicts itself about finding counts \(high\)[\s\S]*frontmatter count fields[\s\S]*Findings sections/i,
     );
   });
 
-  it('names the list-item requirement when a section of prose findings tallies zero', async () => {
+  it('names the accepted list and explicit-title grammar when prose findings tally zero', async () => {
     const artifactPath = await writeArtifact(`---
 oat_review_type: code
 oat_review_scope: p01
@@ -944,7 +1775,7 @@ None
     // the message there is nothing to correct from, and the rerun repeats the
     // same shape and loses the whole review again.
     await expect(parseReviewGateVerdict(artifactPath)).rejects.toThrow(
-      /Only markdown list items count as findings[\s\S]*`- `[\s\S]*bold paragraph/i,
+      /markdown list items[\s\S]*`- `[\s\S]*explicit bold title marker[\s\S]*Issue:[\s\S]*Coverage gap:/i,
     );
   });
 
@@ -1510,6 +2341,85 @@ This artifact has no verdict fields and no findings sections.
     await expect(parseReviewGateVerdict(artifactPath)).rejects.toThrow(
       /recognizable review findings/,
     );
+  });
+
+  it('parses a (bookkeeping)-marked finding exactly like its unmarked twin in both shapes', async () => {
+    // The advisory mark sits inside the bold title (oat-reviewer.md, Step 7).
+    // It must never change counts, severities, IDs, locations or the verdict.
+    const artifact = (mark: string) => `---
+oat_review_type: code
+oat_review_scope: p10
+oat_review_invocation: gate
+---
+
+# Review
+
+Findings by severity: 0 critical, 1 high, 1 medium, 1 low
+
+## Findings
+
+### Critical
+
+None
+
+### High
+
+- **Stale Reviews date cell${mark}** (\`plan.md:12\`)
+  - Issue: The p02 row still shows the earlier review date.
+  - Fix: Set the Date cell to the receive date.
+
+### Medium
+
+**M1 — Archived artifact path not updated${mark}** (\`implementation.md:40\`)
+
+- Issue: The receipt cites the pre-archive review path.
+- Fix: Point the receipt at reviews/archived/.
+
+### Low
+
+1. **Progress counter disagrees with the journal${mark}** (\`state.md:9\`)
+`;
+
+    const unmarked = await parseReviewGateVerdict(
+      await writeArtifact(artifact('')),
+    );
+    const marked = await parseReviewGateVerdict(
+      await writeArtifact(artifact(' (bookkeeping)')),
+    );
+
+    expect(unmarked.counts).toEqual({
+      critical: 0,
+      high: 1,
+      medium: 1,
+      low: 1,
+    });
+    expect(marked.counts).toEqual(unmarked.counts);
+    expect(marked.blocking).toBe(true);
+    expect(marked.blocking).toBe(unmarked.blocking);
+    expect(marked.findingsComplete).toBe(unmarked.findingsComplete);
+    expect(marked.findings).toHaveLength(3);
+    expect(
+      marked.findings.map(({ id, severity, location }) => ({
+        id,
+        severity,
+        location,
+      })),
+    ).toEqual(
+      unmarked.findings.map(({ id, severity, location }) => ({
+        id,
+        severity,
+        location,
+      })),
+    );
+    // Both shapes keep the mark inside the title and nowhere else.
+    expect(marked.findings.map((finding) => finding.title)).toEqual(
+      unmarked.findings.map((finding) => `${finding.title} (bookkeeping)`),
+    );
+    expect(marked.findings.map((finding) => finding.location)).toEqual([
+      'plan.md:12',
+      'implementation.md:40',
+      'state.md:9',
+    ]);
   });
 });
 

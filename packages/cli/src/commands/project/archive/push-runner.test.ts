@@ -1,14 +1,20 @@
 import { mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import type { CommandContext, GlobalOptions } from '@app/command-context';
 import {
   createLoggerCapture,
   type LoggerCapture,
 } from '@commands/__tests__/helpers';
+import { createConfigCommand } from '@commands/config/index';
 import type { SyncedProjectRecord } from '@commands/project/sync/record';
-import type { OatConfig, OatLocalConfig } from '@config/oat-config';
+import {
+  readOatConfig,
+  readOatLocalConfig,
+  type OatConfig,
+  type OatLocalConfig,
+} from '@config/oat-config';
 import { CliError } from '@errors/cli-error';
 import { Command } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -32,10 +38,13 @@ interface HarnessOptions {
     projectRecapExport?: {
       sourceRunRoot: string;
       exportRoot: string;
-      manifest: {
-        relativePath: 'manifest.json';
-        verifiedArtifactCount: number;
+      runId: string;
+      page: {
+        sourceRelativePath: string;
+        originalSha256: string;
+        exportedSha256: string;
       };
+      verifiedArtifactCount: number;
     } | null;
     warnings: string[];
     lifecycleCommit?: string | null;
@@ -151,6 +160,17 @@ function createHarness(options: HarnessOptions = {}): {
     archiveProjectOnCompletion,
     processEnv,
     timestamp: () => options.timestamp ?? '2026-04-01T12:34:56Z',
+    // A recordless synced project binds through its completed ref; the
+    // harness stands in for that read-only resolver.
+    resolveRecordlessSyncedArchiveIdentity: vi.fn(async () => ({
+      archivePath: join(cwd, '.oat', 'projects', 'archived', 'demo-project'),
+      metadata: {
+        projectName: 'demo-project',
+        snapshotName: '20260401-demo-project',
+        scope: 'synced' as const,
+        sourceRefSha: 'a'.repeat(40),
+      },
+    })),
   };
   const command = createProjectArchiveCommand(dependencies);
 
@@ -361,6 +381,133 @@ describe('oat project archive push', () => {
     expect(process.exitCode).toBe(0);
   });
 
+  it.each(['local', 'user', 'competing'] as const)(
+    'uses %s archive settings from config commands in dry run and completion',
+    async (scenario) => {
+      const cwd = await mkdtemp(join(tmpdir(), 'oat-archive-layered-push-'));
+      tempDirs.push(cwd);
+      const home = join(cwd, 'home');
+      const { archiveProjectOnCompletion, capture, context, dependencies } =
+        createHarness({ cwd, json: true });
+      context.home = home;
+      dependencies.readOatConfig = readOatConfig;
+      dependencies.readOatLocalConfig = readOatLocalConfig;
+
+      async function configCommand(...args: string[]): Promise<unknown> {
+        const configCapture = createLoggerCapture();
+        const command = createConfigCommand({
+          buildCommandContext: () => ({
+            ...context,
+            logger: configCapture.logger,
+          }),
+          resolveProjectRoot: async () => cwd,
+          processEnv: {},
+        });
+        await command.parseAsync(args, { from: 'user' });
+        expect(
+          process.exitCode,
+          JSON.stringify(configCapture.jsonPayloads[0]),
+        ).toBe(0);
+        return configCapture.jsonPayloads[0];
+      }
+
+      const privateLayer = scenario === 'local' ? 'local' : 'user';
+      const privateSettings = {
+        s3Uri: `s3://${privateLayer}-bucket/archive`,
+        s3SyncOnComplete: true,
+        summaryExportPath: `${privateLayer}-summaries`,
+        awsProfile: `${privateLayer}-profile`,
+        awsRegion: 'us-east-1',
+      };
+      for (const [key, value] of Object.entries(privateSettings)) {
+        await configCommand(
+          'set',
+          `archive.${key}`,
+          String(value),
+          `--${privateLayer}`,
+        );
+      }
+
+      const effective = { ...privateSettings };
+      const sources: Record<string, string> = Object.fromEntries(
+        Object.keys(privateSettings).map((key) => [key, privateLayer]),
+      );
+      if (scenario === 'competing') {
+        await configCommand(
+          'set',
+          'archive.s3Uri',
+          's3://shared-bucket/archive',
+          '--shared',
+        );
+        await configCommand(
+          'set',
+          'archive.summaryExportPath',
+          'shared-summaries',
+          '--shared',
+        );
+        await configCommand(
+          'set',
+          'archive.awsProfile',
+          'shared-profile',
+          '--shared',
+        );
+        await configCommand(
+          'set',
+          'archive.s3Uri',
+          's3://local-bucket/archive',
+          '--local',
+        );
+        await configCommand(
+          'set',
+          'archive.s3SyncOnComplete',
+          'false',
+          '--local',
+        );
+        effective.s3Uri = 's3://local-bucket/archive';
+        effective.summaryExportPath = 'shared-summaries';
+        effective.s3SyncOnComplete = false;
+        effective.awsProfile = 'shared-profile';
+        sources.s3Uri = 'local';
+        sources.summaryExportPath = 'shared';
+        sources.s3SyncOnComplete = 'local';
+        sources.awsProfile = 'shared';
+      }
+      for (const [key, value] of Object.entries(effective)) {
+        expect(await configCommand('get', `archive.${key}`)).toMatchObject({
+          value: String(value),
+          source: sources[key],
+        });
+      }
+
+      const target = '.oat/projects/shared/demo-project';
+      await runArchivePushCommand(
+        dependencies,
+        target,
+        { dryRun: true },
+        context,
+      );
+      expect(process.exitCode).toBe(0);
+      expect(archiveProjectOnCompletion).not.toHaveBeenCalled();
+      expect(capture.jsonPayloads[0]).toMatchObject({
+        mode: 'dry-run',
+        s3Path: effective.s3SyncOnComplete
+          ? `${effective.s3Uri}/${basename(cwd)}/projects/20260401-demo-project`
+          : null,
+        summaryExportFile: join(
+          cwd,
+          effective.summaryExportPath,
+          '20260401-demo-project.md',
+        ),
+      });
+
+      await runArchivePushCommand(dependencies, target, {}, context);
+      expect(process.exitCode).toBe(0);
+      expect(archiveProjectOnCompletion).toHaveBeenCalledWith(
+        expect.objectContaining(effective),
+      );
+    },
+  );
+
   it('does not call the mutating archive helper during --dry-run', async () => {
     const { archiveProjectOnCompletion, capture, context, dependencies } =
       createHarness();
@@ -472,7 +619,9 @@ describe('oat project archive push', () => {
     );
     expect(archiveProjectOnCompletion).not.toHaveBeenCalled();
     expect(capture.info[0]).toBe(
-      'Dry-run: would archive project `demo-project` from `/tmp/worktrees/sc-pinned-cryostat-af7a/.oat/projects/shared/demo-project` to `/tmp/workspace/open-agent-toolkit/.oat/projects/archived/demo-project-20260401123456`.',
+      // The preview derives the path from the identity in the resolved
+      // primary checkout, never from the target resolver's clock suffix.
+      'Dry-run: would archive project `demo-project` from `/tmp/worktrees/sc-pinned-cryostat-af7a/.oat/projects/shared/demo-project` to `/tmp/workspace/open-agent-toolkit/.oat/projects/archived/demo-project`.',
     );
     expect(process.exitCode).toBe(0);
   });
@@ -639,11 +788,14 @@ describe('oat project archive push', () => {
       sourceRunRoot:
         '/tmp/workspace/open-agent-toolkit/.oat/projects/shared/demo-project/explainers/project-recap/run-20260401',
       exportRoot:
-        '/tmp/workspace/open-agent-toolkit/.oat/repo/reference/project-recaps/20260401-demo-project',
-      manifest: {
-        relativePath: 'manifest.json' as const,
-        verifiedArtifactCount: 5,
+        '/tmp/workspace/open-agent-toolkit/.oat/repo/reference/project-recaps/20260401-demo-project.html',
+      runId: 'captured-run-id',
+      page: {
+        sourceRelativePath: 'site/index.html',
+        originalSha256: `sha256:${'a'.repeat(64)}`,
+        exportedSha256: `sha256:${'b'.repeat(64)}`,
       },
+      verifiedArtifactCount: 5,
     };
     const { capture, context, dependencies } = createHarness({
       json: true,

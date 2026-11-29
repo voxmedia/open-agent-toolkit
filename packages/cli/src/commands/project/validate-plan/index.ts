@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import {
   buildCommandContext,
@@ -7,14 +7,41 @@ import {
   type GlobalOptions,
 } from '@app/command-context';
 import { readGlobalOptions } from '@commands/shared/shared.utils';
+import {
+  isFreestyleState,
+  WORKFLOW_MODES,
+  type WorkflowMode,
+} from '@open-agent-toolkit/control-plane';
 import { Command } from 'commander';
 
 import {
-  extractPhaseIdsFromPlan,
+  extractPhaseIds,
   parseFrontmatterFromContent,
-  validateLitePlan,
+  resolvePlanProfile,
   validateParallelGroups,
+  validatePlanForProfile,
 } from './validate-plan';
+
+function toWorkflowMode(value: unknown): WorkflowMode | null {
+  return typeof value === 'string' &&
+    (WORKFLOW_MODES as readonly string[]).includes(value)
+    ? (value as WorkflowMode)
+    : null;
+}
+
+/**
+ * Whether `state.md` reads as freestyle, through the reader `oat project
+ * status` uses; false when it is unreadable.
+ */
+function stateIsFreestyle(projectPath: string): boolean {
+  try {
+    return isFreestyleState(
+      readFileSync(join(projectPath, 'state.md'), 'utf-8'),
+    );
+  } catch {
+    return false;
+  }
+}
 
 interface ValidatePlanCommandDependencies {
   buildCommandContext: (options: GlobalOptions) => CommandContext;
@@ -45,7 +72,23 @@ export function createProjectValidatePlanCommand(
       const context = dependencies.buildCommandContext(
         readGlobalOptions(command),
       );
-      const planPath = join(options.projectPath, 'plan.md');
+      const projectPath = resolve(context.cwd, options.projectPath);
+      const planPath = join(projectPath, 'plan.md');
+
+      // Freestyle is recognized before the plan is read: it has no lifecycle
+      // plan contract, so no plan profile or parallel-group rule applies, and
+      // a freestyle project need not have a plan.md at all.
+      if (stateIsFreestyle(projectPath)) {
+        const message =
+          'Plan validation skipped: a freestyle project has no lifecycle plan contract.';
+        if (context.json) {
+          context.logger.json({ valid: true, skipped: 'freestyle', message });
+        } else {
+          context.logger.success(message);
+        }
+        process.exitCode = 0;
+        return;
+      }
 
       let content: string;
       try {
@@ -77,30 +120,67 @@ export function createProjectValidatePlanCommand(
       }
 
       const groups = frontmatterResult.data['oat_plan_parallel_groups'];
-      const phaseIds = extractPhaseIdsFromPlan(content);
-      let workflowMode: string | null = null;
+      let stateFrontmatter: Record<string, unknown> | null = null;
       try {
         const stateContent = readFileSync(
-          join(options.projectPath, 'state.md'),
+          join(projectPath, 'state.md'),
           'utf-8',
         );
-        const stateFrontmatter = parseFrontmatterFromContent(stateContent);
-        const mode =
-          stateFrontmatter.kind === 'invalid'
-            ? null
-            : stateFrontmatter.data['oat_workflow_mode'];
-        workflowMode = typeof mode === 'string' ? mode : null;
+        const parsedState = parseFrontmatterFromContent(stateContent);
+        stateFrontmatter =
+          parsedState.kind === 'invalid' ? null : parsedState.data;
       } catch {
-        workflowMode = null;
+        stateFrontmatter = null;
+      }
+      const workflowMode = toWorkflowMode(
+        stateFrontmatter?.['oat_workflow_mode'],
+      );
+      const profile = resolvePlanProfile(workflowMode);
+      const phaseIds = extractPhaseIds(content, profile);
+
+      let implementationContent: string | null = null;
+      if (profile === 'goal') {
+        try {
+          implementationContent = readFileSync(
+            join(projectPath, 'implementation.md'),
+            'utf-8',
+          );
+        } catch {
+          implementationContent = null;
+        }
       }
 
-      const liteResult = validateLitePlan(content, workflowMode);
-      if (!liteResult.ok) {
+      const issues = validatePlanForProfile(content, {
+        profile,
+        workflowMode,
+        stateFrontmatter,
+        implementationContent,
+      });
+      const profileErrors = issues
+        .filter((issue) => issue.severity === 'error')
+        .map((issue) => issue.message);
+      const warnings = issues
+        .filter((issue) => issue.severity === 'warning')
+        .map((issue) => issue.message);
+      const warningPayload = warnings.length > 0 ? { warnings } : {};
+      if (!context.json) {
+        for (const warning of warnings) {
+          context.logger.warn(warning);
+        }
+      }
+
+      if (profileErrors.length > 0) {
         if (context.json) {
-          context.logger.json({ valid: false, errors: [liteResult.message] });
+          context.logger.json({
+            valid: false,
+            errors: profileErrors,
+            ...warningPayload,
+          });
         } else {
           context.logger.error('Plan validation failed:');
-          context.logger.error(`  - ${liteResult.message}`);
+          for (const err of profileErrors) {
+            context.logger.error(`  - ${err}`);
+          }
         }
         process.exitCode = 1;
         return;
@@ -110,7 +190,7 @@ export function createProjectValidatePlanCommand(
 
       if (result.valid) {
         if (context.json) {
-          context.logger.json({ valid: true });
+          context.logger.json({ valid: true, ...warningPayload });
         } else {
           context.logger.success('Plan validation passed.');
         }
@@ -119,7 +199,11 @@ export function createProjectValidatePlanCommand(
       }
 
       if (context.json) {
-        context.logger.json({ valid: false, errors: result.errors });
+        context.logger.json({
+          valid: false,
+          errors: result.errors,
+          ...warningPayload,
+        });
       } else {
         context.logger.error('Plan validation failed:');
         for (const err of result.errors) {

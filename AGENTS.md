@@ -11,6 +11,8 @@
 - When a PR changes any bundled file of a canonical skill — anything under `.agents/skills/<name>/` except `tests/` — increase that skill's `metadata.version` in the same PR.
 - When a PR changes a canonical agent role at `.agents/agents/*.md`, increase that file's top-level `version:` in the same PR; agent roles keep the top-level field per `DR-260908-bundled-skills-declare`.
 - The version bump is PR-scoped, not edit-scoped: one bump per changed skill in the final PR diff is required, even if the skill was edited multiple times on the branch.
+- A file under `.agents/docs/` that a skill links into its tree counts as a bundled file of every skill that links it, so editing it requires a bump in each of those skills.
+- `pnpm run check:skill-bumps` diffs committed history (`origin/main...HEAD`) only; run it after committing, because a pass before the commit says nothing about uncommitted edits.
 
 </skills_system>
 
@@ -25,6 +27,7 @@
 - `pnpm format` - Each workspace package's defined `format` script, plus `format:root` (oxfmt --check over `.agents/skills/**/*.{md,mjs,js,cjs}`, `apps/oat-docs/docs/**/*.md`, and `tools/smoke/**/*.{mjs,md,json}`); `pnpm check` runs that same `format:root`; use `pnpm format:fix` to auto-fix
 - `pnpm type-check` - TypeScript type checking across all packages
 - `pnpm test` - Run tests across the workspace
+- `pnpm test:evidence` - Forced, uncached `turbo run test` with a self-removing isolated `HOME` (evidence-grade runs; see Definition of Done)
 
 `pnpm check` now runs the root-level formatting check that used to live only
 in `pnpm format`. It runs each workspace package's defined `check` script
@@ -44,19 +47,32 @@ markdownlint over `docs/**/*.md`). One surface still sits outside
 
 ### Definition of Done
 
+- Agent instructions are still true: when a change adds, renames, or removes a
+  command, directory, convention, workflow, version pin, or known footgun, create
+  or update the covering instructions in the same PR. See
+  [Keeping instructions current](#keeping-instructions-current).
+- Update relevant human documentation describing changed behavior in the same PR:
+  `README.md`, the affected `packages/*/README.md`, and applicable pages under
+  `apps/oat-docs/docs/`.
+
 Every change runs the checks CI gates on, in this order:
 
 1. `pnpm check`
 2. `pnpm type-check`
-3. `pnpm test`
-4. `pnpm build`
-5. `pnpm run check:skill-bumps`
-6. `pnpm release:check-versions` (fetch `origin/main` first: the gate also requires every lockstep version to be strictly greater than current `origin/main`)
-7. `pnpm release:validate`
-8. `pnpm build:docs`
+3. `pnpm run cli:source -- docs generate-index --check --docs-dir apps/oat-docs/docs --output apps/oat-docs/index.md`
+4. `pnpm test`
+5. `pnpm build`
+6. `pnpm run check:skill-bumps`
+7. `pnpm release:check-versions` (fetch `origin/main` first: the gate also requires every lockstep version to be strictly greater than current `origin/main`)
+8. `pnpm release:validate`
+9. `pnpm build:docs`
+
+Run the read-only manifest check in step 3 before `pnpm test`. The docs tests
+depend on the site's build, whose `prebuild` step rewrites the manifest whenever
+that build runs.
 
 This list mirrors CI's gate steps exactly, in CI's order, so that running it
-locally implies CI green. Steps 5 and 6 are the two version-lockstep gates;
+locally implies CI green. Steps 6 and 7 are the two version-lockstep gates;
 they earned their place here because while the skill gate ran only in CI,
 changes reached review twice with a version bump no local gate would have
 surfaced.
@@ -71,10 +87,14 @@ default, so a green `pnpm check` or `pnpm test` frequently executes nothing —
 look for `cache hit, replaying logs` or `>>> FULL TURBO` in the output. Note
 that `pnpm test --force` does **not** force a re-run: pnpm appends the flag to
 the last command of the chained root script, where it lands harmlessly or
-errors. For evidence-grade verification run
-`HOME=$(mktemp -d) pnpm exec turbo run test --force` from the repository root,
-and run `pnpm test:smoke`, `pnpm test:skills`, `pnpm test:scripts` (which runs
-`scripts/worktree/init.test.mjs`), and `pnpm oat:validate-skills` separately
+errors. For evidence-grade verification run `pnpm test:evidence` from the
+repository root (`pnpm exec turbo run test --force` under
+`scripts/with-isolated-home.sh`, which creates a temporary `HOME` under
+`TMPDIR` and removes it on success, failure, `INT` and `TERM`; a bare
+`HOME=$(mktemp -d)` leaves about 48 MB behind per run), and run
+`pnpm test:smoke`, `pnpm test:skills`, `pnpm test:scripts` (which runs
+`scripts/worktree/init.test.mjs` and `scripts/with-isolated-home.test.mjs`),
+and `pnpm oat:validate-skills` separately
 when they matter. Run `pnpm build` first when you invoke them this way: the
 smoke suite loads the CLI's built resolver from `packages/cli/dist`, which
 `turbo run test` supplies through its `build` dependency but a bare suite
@@ -116,7 +136,10 @@ When a test is the evidence that a P0 requirement holds, prove it can fail:
 neutralize the guard, confirm the test breaks, restore, and report that
 alongside the fix — once per clause when the requirement has several. Two
 defects shipped behind tests that could not fail; one mocked the very reader
-that dropped the field it asserted was preserved.
+that dropped the field it asserted was preserved. Confirm the test breaks
+because of the clause you neutralized — check the refusal code or reason, not
+only that it fails: a fixture named for one refusal once tripped a different
+one, so its can-fail pass proved nothing about the clause it was named for.
 
 CI runs neither `pnpm lint` nor `pnpm format` as a gate step. `pnpm check`
 covers the shared `format:root` portion of `pnpm format` (`.agents/skills`,
@@ -125,6 +148,10 @@ covers the shared `format:root` portion of `pnpm format` (`.agents/skills`,
 `packages/control-plane` included, but one surface still has no CI gate:
 `pnpm lint`'s root-level `oxlint tools/smoke .agents/skills`. Run `pnpm lint`
 and `pnpm format` whenever a change touches `tools/smoke` or `.agents/skills`.
+When a change edits skill prose under `.agents/skills`, also run
+`bash scripts/with-isolated-home.sh pnpm --filter @open-agent-toolkit/cli exec vitest run src/commands/init/tools/shared src/validation`:
+contract tests there pin skill sentences verbatim, so a one-line wording fix
+can fail CI that no lint or format pass predicts.
 
 `packages/control-plane`'s `lint` is reached twice. Its `check` script runs the
 same `oxlint` passes under `pnpm check`, and
@@ -141,6 +168,40 @@ any `pnpm lint` failure whose output also reports its own seeded violations,
 so an existing root-oxlint violation under `tools/smoke` or `.agents/skills`
 leaves it green (verified: a seeded `prefer-const` under `.agents/skills`
 does not turn it red). That is why the root pass stays ungated.
+
+### Keeping instructions current
+
+Instructions are code: keep them accurate as the repository changes.
+
+- Before editing, read root `AGENTS.md`, each changed directory's ancestor
+  `AGENTS.md` files, and any `.agents/rules/*.md` whose `globs` match the files.
+  Fix or delete false commands, paths, versions, flags, workflows, and owners.
+  Search for leftovers with
+  `git grep -n -F -e '<old-name>' -- '*AGENTS.md' '.agents/rules/'`.
+- Add a nested `AGENTS.md` only for distinct local commands, runtime behavior, or
+  footguns. Put cross-directory rules in `.agents/rules/<topic>.md` with exact
+  `globs`; keep repo-wide facts short in root `AGENTS.md`.
+
+  Maintain the [Instruction index](#instruction-index) when creating, renaming,
+  removing, or changing the globs of an instruction file.
+
+- Record durable facts, not task notes or guesses. In the PR description, list
+  created or updated instruction files, or state "No instruction changes needed".
+- Canonical rules live in `.agents/rules/`; generated provider views are derived
+  output. After rule changes, run
+  `npx @open-agent-toolkit/cli sync --scope project` and commit the canonical
+  rules, tracked generated views, and `.oat/sync/manifest.json` together. Preserve
+  ignored output policies. Codex has no generated rule views, so the index below
+  makes matching rule scopes discoverable. On a branch that has merged a `main`
+  newer than the released CLI, run the branch build instead
+  (`pnpm build`, then `node packages/cli/dist/index.js sync --scope project`):
+  the released CLI deletes provider views it does not know.
+
+### Instruction index
+
+Read the `AGENTS.md` in each app, package, or `.oat/repo/` directory you change. There are currently no canonical rules.
+List each new `.agents/rules/` rule here with its exact `globs` and read it
+before editing matching files.
 
 ### Development Workflow
 
@@ -161,8 +222,10 @@ does not turn it red). That is why the root pass stays ungated.
   wrote: Markdown tables are re-padded and YAML scalars may be re-quoted. After
   committing, re-read a file before any exact-text edit, match table rows by
   cell content rather than padding, and confirm `git status --short` is clean.
-  A file the hook leaves modified after a successful commit is tracked by
-  `BL-260927-share-one-hook-safe-exact-path`.
+  Committing through `oat internal commit-paths` leaves no hook-modified
+  committed path dirty (`DR-261005-share-one-hook-safe-exact-path`); a plain
+  `git commit` has no such guarantee, so restage and commit any file it leaves
+  modified.
 - `oat gate review` runs the `oat` on your PATH, and gate reviewers load the
   installed (often user-scope) skills, so a project's own gates exercise the
   released gate and review-provide behavior, not the branch's. When a change
@@ -204,7 +267,7 @@ does not turn it red). That is why the root pass stays ungated.
 
 ### Technology Stack
 
-- **Runtime**: Node.js 22.17.0 with TypeScript 7; TypeScript 6 remains available through the compatibility API alias
+- **Runtime**: Node.js 22.23.4 with TypeScript 7; TypeScript 6 remains available through the compatibility API alias
 - **Development**: tsx for direct TypeScript execution with hot reloading
 - **Build**: Turborepo 2.7.6 with TypeScript compilation to `dist/`
 - **Linting/Formatting**: oxlint + tsgolint type-aware checks + oxfmt (configured via .oxlintrc.json and .oxfmtrc.jsonc)
@@ -217,6 +280,19 @@ does not turn it red). That is why the root pass stays ungated.
 - Clean builds with `pnpm clean` to remove all `dist/` directories
 
 ## Feature Planning Triage
+
+Before adding material complexity for a speculative failure mode or unconfirmed
+future need, explain the concrete problem, evidence that it matters, simpler
+alternatives, and the implementation and maintenance cost, then get the user's
+buy-in. This applies to production code, tests and fixtures, and operational
+safeguards. Do not silently expand scope for theoretical robustness, flexibility,
+or scale. Ordinary regression tests and required checks still apply, as do
+established correctness, security, and durability requirements.
+
+A goal re-alignment or brief amendment that adds or widens a phase is a
+planning change under this rule. Its proposal names the observed incident each
+new or widened phase addresses, and its estimated size, before the operator is
+asked to approve it.
 
 ### Workflow Mode Change Inventory
 
@@ -234,48 +310,7 @@ Test each changed producer with its real consumers. Review an integration for
 semantic composition even when Git reports no conflict. Preserve intentionally
 separate routing tables unless the change explicitly owns their consolidation.
 
-**Pre-implementation gate:** Before making any code changes, confirm that either a workflow option has been selected or the user has explicitly opted out. If neither has happened, present the workflow options below. This applies even if the task seems small — the user decides scope, not the agent.
-
-### Workflow Options
-
-Present these options to the user, with a recommendation based on the assessment heuristic below:
-
-1. **Full spec-driven workflow** — Discovery → Design (with confirmed requirements & spec.md) → Plan → Implement
-   _Best for: complex features, cross-cutting concerns, multiple components, projects needing formal requirements or traceability. Design produces both spec.md and design.md as part of one collaborative conversation._
-   _Design mode choices: collaborative, selective collaborative, or draft-and-review. Selective collaborative is only available here, where the section set is large enough for selective live review to pay off._
-   → Use `oat-project-new` (scaffolds spec-driven project)
-
-2. **Quick workflow** — Discovery → [Optional Lightweight Design] → Plan → Implement
-   _Best for: bounded features at any size, clear requirements, rapid iteration preferred. Can still produce a design artifact when architecture decisions matter._
-   _Lightweight design keeps the smaller collaborative/draft choice; it does not offer selective collaborative mode._
-   → Use `oat-project-quick-start`
-
-3. **Lite workflow** — Batched interview → single plan.md with validation criteria → one approval → implement
-   _Best for: single-sitting changes such as one component, one bug fix, or one small refactor._
-   → Use `oat-project-lite`
-
-4. **Import external plan** — Normalize an existing plan into OAT format → Implement
-   _Best for: plans already drafted in another tool, session, or document._
-   → Use `oat-project-import-plan`
-
-5. **Provider plan mode → import** — Use provider's native plan mode, then import the result into an OAT project for tracked implementation.
-   _Best for: users who prefer provider planning UX but want OAT tracking._
-
-6. **No project workflow** — Proceed without OAT project tracking.
-   _Best for: small fixes, straightforward changes, or explicit user preference._
-
-### Recommendation Heuristic
-
-Before presenting options, assess the request and lead with a recommendation:
-
-- **Multiple components/APIs/data models, unclear boundaries, or cross-cutting concerns** → Recommend spec-driven (#1)
-- **Bounded feature of any size, some design questions but clear requirements** → Recommend quick (#2)
-- **Single-sitting change with a clear outcome** → Recommend lite (#3)
-- **User references an existing plan or external artifact** → Recommend import (#4)
-- **User is already in plan mode or prefers that UX** → Recommend provider plan mode → import (#5)
-- **User explicitly says "just do it" or declines tracking** → Recommend no workflow (#6)
-
-The distinguishing factor is **requirements clarity and design risk**, not task count. A large but well-understood migration is fine for quick mode. A small but architecturally unclear feature might need spec-driven.
+**Pre-implementation gate:** Before making any code changes, confirm that either a workflow option has been selected or the user has explicitly opted out. If neither has happened, present the workflow options and apply the recommendation heuristic in `oat-project-new`. This applies even if the task seems small — the user decides scope, not the agent.
 
 ### Guardrail
 
@@ -303,16 +338,20 @@ When executing an OAT project implementation or OAT project review workflow, do 
 
 Status summaries, completed bookkeeping, and "clean boundary" pauses are not completion criteria. After updating tracking artifacts, continue execution until one of the allowed stop conditions applies.
 
+Before turning a review or gate finding into a fix task, check that `discovery.md`, `spec.md`, `design.md`, or a decision record requires the guarantee the finding demands. A finding that adds a new requirement, rather than reporting a regression or a gap in an accepted one, goes to the operator before any fix task exists. In `artifact-cleanup` the exit gate asked for safety between two simultaneous archive runs of one project, which no contract source named; four fix rounds built an ownership protocol that the operator then had deleted. Every project review and gate receive applies this rule through the finding classes in `.agents/docs/bookkeeping-findings.md`: it records one class per finding in its receipt, and a `new-hardening` finding (no contract source) reaches the operator before any fix work exists for it.
+
 ### Project Structure
 
 Projects live in `.oat/projects/<scope>/<project>/` with:
 
-- Core files: `state.md`, `discovery.md`, `spec.md`, `design.md`, `plan.md`, `implementation.md`
-- Optional: `reviews/`, `pr/`
+- Core files: `state.md`, `discovery.md`, `plan.md`, `implementation.md`. Spec-driven scaffolds also include `spec.md` and `design.md`.
+- Optional: `reviews/`, `pr/`, `project-log.md`, `summary.md`
+- `implementation.md` has fixed slots (phase sections with task blocks, `## Orchestration Runs`, `## Reviews and Gates`, `## Deferred Findings`); `oat project journal check` validates them at review and completion, and `state.md` owns gate transitions.
+- Learnings are category-bearing entries in `project-log.md`, written only with `oat project log append`; no new project writes `oat-execution-learnings.md`. Shared project review files stay local and gitignored. Synced projects publish theirs in the project ref. Project archive snapshots omit review files, so journal receipts must stand without them.
 
 ### Docs Pack Workflows
 
-- `oat-docs-bootstrap` - Guide users through bootstrapping a docs app end-to-end: preflight, input gathering, scaffold (via `oat docs init`) with capability-gated post-patches, build verification, config inspection, and educational walkthrough.
+- `oat-docs-bootstrap` - Guide users through bootstrapping a docs app end-to-end: preflight, input gathering, CLI-owned scaffold (via `oat docs init`) and capability/output inspection, build verification, config inspection, and educational walkthrough.
 - `oat-docs-analyze` - Analyze a docs surface for `index.md` contract coverage, nav drift, and docs app readiness.
 - `oat-docs-apply` - Apply approved docs-analysis recommendations with branch, nav-sync, and PR workflow support.
 
@@ -323,6 +362,10 @@ The repository's documentation site lives in `apps/oat-docs`.
 - **Docs root:** `apps/oat-docs`
 - **Framework:** Fumadocs
 - **Generated index:** `apps/oat-docs/index.md` — regenerated by `oat docs generate-index`; do not hand-edit.
+- **README images:** light-only. Embed a light SVG with a plain `<img>`; do not
+  use `<picture>` with `prefers-color-scheme`, because GitHub evaluates it
+  against the reader's OS appearance, not their GitHub theme, and shows the dark
+  variant on a light page.
 - **Authoring conventions:** see `apps/oat-docs/AGENTS.md` for docs-app working conventions.
 
 ## External Attributions

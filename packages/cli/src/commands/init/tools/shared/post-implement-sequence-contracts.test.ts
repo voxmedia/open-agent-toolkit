@@ -210,7 +210,9 @@ describe('post-implementation sequence contracts', () => {
     expect(normalized).toContain(
       'Example: `["p01", "p04"]` → pause after p01 completes and after p04 completes; skip p02, p03.',
     );
-    expect(skill).toContain('After each phase or parallel group');
+    expect(normalized).toContain(
+      'For a sequential phase, Step 7 runs in two halves around the per-phase review, each with its own commit. For a parallel group, step 9 of Parallel Group Execution commits both halves together after fan-in.',
+    );
     expect(skill).toContain('exactly one phase implementer');
     expect(skill).toContain('directly executes every task');
     expect(skill).toContain('root workflow owns implementation review');
@@ -465,6 +467,8 @@ describe('post-implementation sequence contracts', () => {
       'oat-project-plan',
       'oat-project-quick-start',
       'oat-project-lite',
+      'oat-project-brief',
+      'oat-project-goal',
       'oat-project-import-plan',
     ]) {
       const skill = readLifecycleGateSkill(skillName);
@@ -1269,9 +1273,9 @@ describe('post-implementation sequence contracts', () => {
       const normalized = normalizeWhitespace(readImplementSkill());
 
       expect(normalized).toContain(
-        'record the acceptance in the generic dispatch record at `$PROJECT_PATH/implementation.md#<run-anchor>`',
+        'record the acceptance as its run line in `$PROJECT_PATH/implementation.md` `## Orchestration Runs` (`--format line`)',
       );
-      expect(normalized).toContain('never mirror that record');
+      expect(normalized).toContain('never paste the record');
     });
 
     it('defers review-orchestration appends to a terminal phase outcome', () => {
@@ -1305,10 +1309,10 @@ describe('post-implementation sequence contracts', () => {
       );
     });
 
-    it('stages the project log conditionally in all four bookkeeping blocks', () => {
+    it('owns the project log conditionally in all four bookkeeping blocks', () => {
       const skill = readImplementSkill();
       const staging = skill.match(
-        /\[ -f .*project-log\.md.*\] && git add .*project-log\.md/g,
+        /\[ -f .*project-log\.md.*\] && OWNED_COMMIT_PATHS\+=\(.*project-log\.md/g,
       );
 
       // Step 7a pre-review, Step 7b post-review, and the two
@@ -2087,7 +2091,7 @@ describe('phase bookkeeping ordering around per-phase review', () => {
         /if \[ "\$PROJECT_SCOPE" = "synced" \]; then\n\s+oat project push "\{PROJECT_PATH\}"/,
       );
       expect(half, `${name} stages the log only when it exists`).toContain(
-        '[ -f {PROJECT_PATH}/project-log.md ] && git add {PROJECT_PATH}/project-log.md',
+        '[ -f {PROJECT_PATH}/project-log.md ] && OWNED_COMMIT_PATHS+=({PROJECT_PATH}/project-log.md)',
       );
     }
     expect(preReviewHalf(route)).toContain(
@@ -2114,7 +2118,9 @@ describe('phase bookkeeping ordering around per-phase review', () => {
       );
     }
     expect(post).toContain('`fixes_added` / `fixes_completed` / `passed`');
-    expect(post).toContain('append an Orchestration Run');
+    expect(post).toContain(
+      'under `## Orchestration Runs`, update in place the one run line per request ID',
+    );
     expect(post).toContain('Reviews Ledger Mutation Contract');
   });
 
@@ -2244,7 +2250,7 @@ describe('phase bookkeeping ordering around per-phase review', () => {
       review.indexOf('(sequential phases; see the parallel-group note below)'),
     ).toBeLessThan(review.indexOf('oat project dispatch-ceiling resolve'));
     expect(review).toContain(
-      "In a parallel group the phase worktree under review does not carry the root ledger (step 10 of Parallel Group Execution commits it once after fan-in), so that phase's Review Scope also names the task ledger as out of scope.",
+      "In a parallel group the phase worktree under review does not carry the root ledger (step 9 of Parallel Group Execution commits it once after fan-in), so that phase's Review Scope also names the task ledger as out of scope.",
     );
     expect(gate).not.toContain(
       'the same committed task ledger the per-phase reviewer saw',
@@ -2266,7 +2272,7 @@ describe('phase bookkeeping ordering around per-phase review', () => {
     );
 
     expect(entry).toContain(
-      "The per-phase review is such a boundary: commit the phase's task ledger (`references/phase-execution.md` Step 7a) before dispatching the per-phase reviewer, and write review-outcome bookkeeping after the review returns (Step 7b).",
+      "For a sequential phase, commit the phase's task ledger (`references/phase-execution.md` Step 7a) before dispatching the per-phase reviewer, and commit review-outcome bookkeeping after the review returns (Step 7b).",
     );
   });
 
@@ -2287,7 +2293,147 @@ describe('phase bookkeeping ordering around per-phase review', () => {
       'Book["Review-outcome bookkeeping',
     ]);
     expect(docs).toContain(
-      'Review-outcome bookkeeping — the Reviews row and its disposition, the Orchestration Run, and the deferred project-log entries — is out of scope at the reviewed head',
+      'Review-outcome bookkeeping — the Reviews row and its disposition, the run-line update, and the deferred project-log entries — is out of scope at the reviewed head',
     );
+  });
+});
+
+describe('tracking commit cadence and interrupted phase resumption', () => {
+  const skill = readImplementSkill();
+  const resume = normalizeWhitespace(
+    requiredSlice(skill, '### Step 1.5: Resumption Detection', '### Step 2:'),
+  );
+  const plannedResume = requiredSlice(
+    resume,
+    '- If a planned-task phase',
+    '- If there is an in-flight phase',
+  );
+  const implementer = readFileSync(
+    join(
+      import.meta.dirname,
+      '../../../../../../../.agents/agents/oat-phase-implementer.md',
+    ),
+    'utf8',
+  );
+
+  it('commits a parallel group once after fan-in', () => {
+    expect(skill).toContain(
+      'A parallel group commits its tracking files once after fan-in',
+    );
+  });
+
+  it('commits dirty tracking files before leaving an execution boundary', () => {
+    expect(skill).toContain(
+      'Once no dispatched child owns the head, commit dirty tracking files before any checkpoint, pause, stop, handoff, or closeout.',
+    );
+  });
+
+  it('has no per-code-commit tracking mandate', () => {
+    expect(skill).not.toMatch(
+      /after every code commit|do not defer, batch, or skip/i,
+    );
+  });
+
+  it('verifies integration, commits the ledger, cleans worktrees, and runs gates in that order', () => {
+    const parallel = requiredSlice(
+      skill,
+      '### Parallel Group Execution',
+      '### Step 7:',
+    );
+    expect(normalizeWhitespace(parallel)).toMatch(
+      /8\. Run integration verification after each fan-in\. 9\. Create one group bookkeeping commit.*? 10\. Clean merged worktrees.*? 11\. Run selected external phase gates in plan order\./,
+    );
+    const bookkeeping = normalizeWhitespace(
+      requiredSlice(
+        parallel,
+        '9. Create one group bookkeeping commit',
+        '10. Clean merged worktrees',
+      ),
+    );
+    expect(bookkeeping).toContain(
+      'planned task outcomes from the phase reports',
+    );
+    expect(bookkeeping).toContain(
+      'reconcile the brief and goal execution records brought in by the merges',
+    );
+  });
+
+  it('keeps leftover worktrees until their outcomes are committed in the root ledger', () => {
+    expect(resume).toContain(
+      'Clean up only after their outcomes are committed in the root ledger.',
+    );
+  });
+
+  it('searches the phase range across bookkeeping commits by the plan’s task IDs', () => {
+    expect(plannedResume).toContain(
+      'Search for the phase’s task IDs using the plan’s task commit convention, from `phase_base_head` to HEAD when the original Phase Scope is available, otherwise across the commits on the project branch that are not on its base branch. Tracking commits in between do not end the search.',
+    );
+    expect(plannedResume).not.toContain('Oat-Operation');
+  });
+
+  it('only resumes an implementer for a nonterminal run with an incomplete task block', () => {
+    expect(plannedResume).toMatch(
+      /^- If a planned-task phase has a nonterminal implementer run line and at least one task without a completed block in `implementation\.md`, inspect the phase worktree before launching anything:/,
+    );
+  });
+
+  it('applies the first matching resume case', () => {
+    expect(resume).toContain(
+      '**Detected state reconciliation:** apply the first case below that matches.',
+    );
+  });
+
+  it('reconciles the in-flight review regardless of phase-report availability', () => {
+    expect(resume).toContain(
+      '- If there is an in-flight phase (implementer committed but no root-owned review verdict in `implementation.md`), reconcile its phase and review handles before any action:',
+    );
+  });
+
+  it('requires passing proof before closing a brief or goal record', () => {
+    expect(resume).toContain(
+      'rerun the open record’s proof command before closing it with that SHA. Close only on a passing rerun and use the existing post-commit defect recovery path on failure.',
+    );
+  });
+
+  it.each([
+    [
+      'resumes the latest linked continuation or the original handle before a fresh launch',
+      'Continue the latest continuation linked to the original request if its handle can be resumed. Otherwise resume the original implementer handle if possible. If neither handle can be resumed, dispatch a fresh implementer on the exact original target',
+    ],
+    [
+      'captures a dirty worktree only before a fresh launch',
+      'Before that fresh launch, when the phase worktree is dirty, run the existing lost-child capture sequence',
+    ],
+    [
+      'passes the original base and current head',
+      '`phase_base_head` from the original Phase Scope when available, otherwise the parent of the earliest matching task commit, and `current_head` from the current phase worktree',
+    ],
+    [
+      'names the existing commits only for incomplete task blocks',
+      'List only tasks with a commit and no completed block in `committed_tasks`, with their task IDs and existing commit SHAs.',
+    ],
+    [
+      'updates the ledger in place',
+      'Fill each task’s one existing block in `implementation.md`. Leave a block that already holds that commit as it is.',
+    ],
+  ])('on resume %s', (_label, marker) => {
+    expect(plannedResume).toContain(marker);
+  });
+
+  it.each([
+    [
+      'checks the current head and reports against the original base',
+      'For an interrupted planned-task continuation, require a clean worktree whose HEAD exactly equals `current_head`. Use `phase_base_head` as the original base for the full report range.',
+    ],
+    [
+      'reruns verification without redoing the task',
+      'At `current_head`, rerun the declared verification for each task in `committed_tasks` without redoing the work or creating another task commit.',
+    ],
+    [
+      'reports the existing commit and routes a failed rerun to recovery',
+      'Report the existing commit and verification result in Task Outcomes. A failed rerun enters the existing post-commit defect recovery path.',
+    ],
+  ])('the continuation implementer %s', (_label, marker) => {
+    expect(normalizeWhitespace(implementer)).toContain(marker);
   });
 });

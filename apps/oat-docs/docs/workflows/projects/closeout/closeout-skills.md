@@ -12,7 +12,20 @@ proposals. Completion finalizes lifecycle state and any selected archive work.
 
 ## Usual order
 
-When no closeout sequence is stored for the project, finish it in this order:
+A freestyle project closes through `oat-project-complete` after the user
+confirms `shape.md`'s done criteria. It offers retro and documentation, writes
+only a pending synthesis in an existing log, then runs
+`oat project complete-state <project-path>`; for a synced project,
+`oat project push <project-path>` publishes completed state, subject to the
+publication agreement in `shape.md`; then
+`oat project archive <project-path>` archives it. If the push is withheld,
+completion reports **complete locally; archive pending until the agreed push
+succeeds** and retains the checkout and active pointer. No final review,
+summary or PR is required or run. `oat-project-summary`, `oat-project-pr-final`
+and revise keep their freestyle stops. See
+[Closing a freestyle project](../execution/freestyle-projects.md#closing-the-project).
+
+For lifecycle modes with no stored closeout sequence, finish in this order:
 
 1. `oat-project-summary` records what shipped and why.
 2. `oat-project-document` updates reader documentation. Skip it when nothing
@@ -95,8 +108,18 @@ history cannot identify that phase reliably.
 Supported scope inputs include `range=<sha1>..<sha2>` and `base_sha=<sha>`.
 The latter means that commit through `HEAD`. Use actual verified SHAs. An
 optional `base=<branch>` sets the branch the PR targets. Without it, the skill
-uses `git.defaultBranch` from `.oat/config.json`, then the remote's default
+uses a configured `git.defaultBranch`, then the remote's default
 branch (`origin/HEAD`), then `main`.
+
+The agent can also start the skill itself, but only when you ask for a
+progress PR or a milestone delivery, such as "open the progress PR" or
+"deliver m02", or when you accept a progress-PR or delivery step it offered.
+A passed phase review or a milestone that reached `delivering` is not that
+ask. Starting the skill this way changes nothing it asks you: only you can
+waive a pending required review, in every mode. Outside goal mode you still
+choose whether to open the PR. In a goal project, asking for a milestone
+delivery is what authorizes its pull request, which the skill creates or
+attaches without a further question.
 
 **Prerequisites:** Needs an active OAT project: yes. The project needs
 `plan.md`. If no project is active, the skill asks for the project name and
@@ -131,6 +154,42 @@ For a synced project, project artifacts are published to the project ref with
 refreshes project metadata. Declining leaves the description available without
 claiming a PR exists.
 
+**Goal projects:** in a goal project a progress PR is a milestone delivery,
+and this skill registers it. Its scope is the router's `deliver mNN` (or
+`deliver mNN/dNN`) context or a pending `oat_goal_recovery` record at stage
+`delivering`: the milestone's ordered phase set, or a registered delivery's
+frozen scope, never a `pNN-pMM` range or commit labels. The description's Git
+range runs from the set's first anchored base to its last anchored head and
+names any other milestone's phases that fall inside it. In place of the
+optional PR question, the skill runs `oat project delivery refresh` when
+deliveries exist and registers only when
+`oat project delivery check --subject <mNN|dNN>` reports `status: ok`. It
+commits a `registering` registry entry before creating anything, then creates
+the PR, or on resume attaches the single PR that `gh pr list` finds for the
+head branch (more than one match stops at `oat-project-reconcile`). For a
+stacked milestone, registration instead records `kind: stack` and attaches its
+existing layer pull requests base to tip; it never creates a stack. It then
+records the member, `status: open`, and `oat_milestone_status: delivered`, and
+appends one structural project-log entry. Stale review or exit-gate evidence
+stops before registration: for the active milestone the skill writes
+`oat_milestone_status: reviewing` and an `oat_goal_recovery` record at the
+stage the missing evidence names; for an older milestone it writes only the
+recovery record. A milestone that already has a registered delivery is
+re-checked and returned to `delivered` when its evidence is fresh, never
+registered twice. A delivery that carries a freshness waiver is judged like any
+other. When a re-check finds a delivery stale past its endpoint (observed
+`at_endpoint` with its members merged, so no fix can be pushed), the skill
+offers the operator `oat project delivery waive`, because a recovery that
+queues fixes cannot land them on that pull request; it runs the waiver only on
+your explicit choice and with your reason, declining it keeps the ordinary
+recovery path, and a non-interactive run never runs it. The registration report and
+the milestone PR body's `## Before Merging` section tell whoever merges to run
+`oat project delivery refresh` immediately before
+`oat project delivery check --subject dNN`, to stop when the refresh fails to
+observe a member, and to re-gate or waive a stale delivery. Waivers appear in a progress PR description regenerated
+locally for a registered delivery and in closeout output, not in the posted PR
+body, which is written before any waiver can exist.
+
 **Next step:** Review the description and choose whether to open the progress
 PR. Continue remaining project tasks through `oat-project-implement`.
 
@@ -150,8 +209,9 @@ inputs select its destination and title.
 **Prerequisites:** Needs an active OAT project: yes. If no project is active,
 the skill asks for the project name and sets that project as active. The
 project needs `plan.md`. Spec-driven mode also requires `spec.md` and `design.md`. Quick,
-import, and lite accept their mode-appropriate reduced artifacts. The latest
-`final` code-review event in the plan's Reviews ledger should be `passed`.
+import, lite, brief, and goal accept their mode-appropriate reduced artifacts.
+Outside goal mode, the latest `final` code-review event in the plan's Reviews
+ledger should be `passed`.
 Autonomous execution stops if it is not passed. Interactive execution warns
 and asks before proceeding anyway.
 
@@ -161,16 +221,43 @@ than a claimed successful PR.
 
 **What it does without asking:** the skill moves processed review files (those
 whose review-ledger entry is `passed` or `fixes_completed`) into
-`reviews/archived/` and rewrites their references. For a non-lite project, it
+`reviews/archived/` and rewrites their references. Shared project review files
+stay local, and synced projects publish their moves in the project ref.
+Project archive snapshots omit the review files. A synced project retains the
+published commit in its ref. For a non-lite project, it
 generates or refreshes a missing or stale `summary.md` through
 `oat-project-summary` without a prompt, so that skill's commit and automatic
 decision-record promotion also happen. It then writes the PR description,
 pushes the current branch with `git push -u origin`, and runs
 `gh pr create`. For a synced project, it also publishes the project artifacts
-with `oat project push` before and after creating the PR. Besides the PR title
-and base branch when you did not pass them, the only question it asks is
-whether to continue when the latest final review has not passed. It never
+with `oat project push` before and after creating the PR. When you do not pass
+a PR title or base branch, it fills them from the defaults without asking.
+The skill uses the configured `git.defaultBranch`, then `origin/HEAD`, then
+`main`. The resolved base applies to both the diff and the PR. It never
 merges the PR.
+
+**Checks before opening:** The skill reports all journal findings and, in an
+attended run, asks whether to proceed if the check reports findings or exits
+nonzero. An unattended run proceeds to drafting on exit `0`, including when
+there are warnings, and stops before drafting on a nonzero exit. It runs
+`oat project journal check` at `implement-preflight` before the terminal
+headers are written and at
+`completion` once they exist or `state.md` records the project as complete. For a PR targeting a branch other than the
+resolved default, it also runs the skill-version validator against the PR
+base. A failed version check stops creation.
+
+**Goal projects:** in a goal project this skill is the terminal delivery
+registration owner, not a second project PR. It runs its own registration step
+in place of the final-review check and PR creation described above. It
+requires `oat_goal_status: declared_met` and a valid outcome audit, read
+through `oat project closeout-check`; any refusal other than `phase-uncovered`
+routes to the skill named in `nextOwner.skill`. When no accepted phase is
+uncovered, it creates no PR and writes no state, because delivery coverage
+already satisfies the `pr` step. Otherwise it registers one terminal delivery
+per milestone that owns uncovered accepted phases, in milestone order, through
+the same registration contract as `oat-project-pr-progress`. Deliveries
+registered from one head branch share its pull request. Coverage completes
+when every terminal delivery reaches its agreed endpoint.
 
 **Example scenario:** Export filters and audit reporting are implemented, the
 latest final review has passed, and you have authorized publication. Final PR
@@ -180,9 +267,12 @@ as a separate unfinished-project milestone.
 
 **Expected output:** `pr/project-pr-YYYY-MM-DD.md`, followed by the actual PR
 URL when creation succeeds. The skill checks review-ledger artifact paths
-before creating a PR. It archives only eligible processed review artifacts,
-keeps unresolved artifacts visible, and excludes invalid or local-only public
-references. Stored exit-gate waivers remain visible in verification notes.
+before creating a PR. A missing active review file can pass this check in a
+fresh shared project checkout. A synced project still requires the active
+review file named by the ledger. If the ledger still names the old active path and the matching
+archived file exists, the check stops for a ledger repair. The skill archives
+only eligible processed review artifacts, keeps unresolved artifacts visible,
+and excludes invalid or local-only public references. Stored exit-gate waivers remain visible in verification notes.
 
 Project state distinguishes an artifact ready for publication from an open PR.
 If the stored closeout sequence already completed its `summary` step, the
@@ -197,6 +287,12 @@ Completion can run before or after merge. If completion archives artifacts
 while the PR is open, its archive-aware flow updates the PR description links.
 
 ## oat-project-retro
+
+**Freestyle:** generate and apply both follow `shape.md` and the project's
+scope for commits and pushes. Use available project records and session
+evidence; missing lifecycle artifacts are normal. Local records remain
+uncommitted. An apply proposal whose required target/writeback receipts cannot
+be saved stays pending, without a fabricated `Applied-ref`.
 
 Use retrospective to explain how execution went and propose changes that can
 improve later work. The summary records the product outcome. The retrospective
@@ -351,12 +447,30 @@ implementation tracking, and state are updated for execution. Inline requests
 are not severity-triaged. Structured GitHub feedback and review artifacts route
 through their corresponding review-receive skills and use those contracts.
 
+**Goal projects:** inline feedback needs an explicit target before anything is
+written: a milestone or delivery identity (`mNN` or `mNN/dNN`). The skill asks
+for it when you did not name it, and never infers it from the open PR's commit
+labels. The revision is a phase-only `p-revN` appended to that milestone's
+`## Milestones` row; a registered delivery's frozen scope is never edited. The
+target's exit carrier, and a registered target delivery's integrated review,
+are marked stale. When the target is the active milestone, the skill returns
+it to `oat_milestone_status: implementing`. Feedback on an older milestone
+creates or advances an `oat_goal_recovery` record instead and leaves the
+active milestone's status and execution pointer unchanged.
+
 **Next step:** If revise did not continue into implementation on its own, run
 `oat-project-implement` to execute the revision tasks. After verification,
 update the open PR and its review evidence. Revise itself does not write code
 changes or declare the requested changes complete.
 
 ## oat-project-document
+
+**Freestyle:** use the documents named in `shape.md`, `decisions.md` `## Live`,
+lane reports, the project log and merged changes as evidence. The usual delta
+plan and content approval still apply. No lifecycle plan, journal or
+`oat_docs_updated` state write is required. `--auto` authorizes content, while
+`shape.md` and the scope govern every commit or push; local records stay
+uncommitted. The lifecycle prerequisites below apply to other modes.
 
 Use document to reconcile reader documentation with the project's shipped
 capabilities. It compares artifacts, source code, and existing documentation
@@ -378,7 +492,13 @@ path. The target needs `state.md` and at least `plan.md` or
 `implementation.md`. Completed
 implementation provides shipped evidence. If only a plan exists, the skill can
 proceed but must identify recommendations as based on planned work rather than
-verified implementation. Lite projects do not require discovery, spec, or design.
+verified implementation. Lite, brief, and goal projects do not require
+discovery, spec, or design; a brief's documentation sources are the Project
+Brief and the per-phase journal. A goal project adds two shipped-result
+sources from `state.md`: the outcome audit (`oat_goal_outcome_audit`) and the
+delivery registry (`oat_deliveries`). The skill documents only what those
+deliveries shipped and names audited deferrals rather than documenting them as
+delivered.
 
 **Example scenario:** Export filters shipped, but the user guide still describes
 only unfiltered exports. Document verifies the actual endpoint and CLI behavior,
@@ -430,7 +550,12 @@ Summarize the delivered export filters, the date-format decision, and the audit-
 completed task. Missing implementation tracking blocks summary generation.
 With no completed tasks, the process warns that the summary will be minimal.
 Lite uses its plan contract and implementation results without requiring
-discovery, spec, or design artifacts.
+discovery, spec, or design artifacts. Brief needs at least one accepted
+phase-unit and draws on the brief's Goal, Outcomes, Approach, and Decisions
+plus the journal; its staleness fingerprint changes when a phase is accepted,
+not when execution records change. A goal summary's fingerprint also covers
+the deliveries observed at their agreed endpoint, so a delivery newly reaching
+its endpoint makes the summary stale.
 
 **Example scenario:** The first export phase is delivered, and another engineer
 will own the reporting phase next week. Summary records the shipped filter
@@ -451,8 +576,11 @@ changed is kept. The `oat project log` command, not the skill, rolls project-log
 entries up into the Workflow Observations section. A project log the skill
 cannot read clearly is reported rather than treated as empty, and a sealed
 (closed) log accepts no new entries. An Autonomous Execution Learnings section
-appears only when the project has an `oat-execution-learnings.md` file with
-actionable recommendations. Recorded exit-gate waivers stay explicit; the
+appears only when the project has actionable learnings: category-bearing
+project-log entries written by autonomous, cloud or goal runs, or a legacy
+`oat-execution-learnings.md` file from an older project, which is still read
+after the log. New runs never create that file; with the project log disabled and never created they record no learnings,
+and the summary has no such section. Recorded exit-gate waivers stay explicit; the
 skill does not infer them.
 
 **What it does without asking:** when the repository has adopted PJM, every
@@ -466,11 +594,28 @@ It only offers, and does not create without your answer, backlog items for
 follow-up entries in the project log. It does not invent tasks or silently
 rewrite the execution plan.
 
+In a goal project, while `oat project closeout-check` still reports
+`phase-uncovered` and the closeout sequence has not yet run its `pr` step, the
+skill writes only files in the project directory. It defers the repository
+ledger roll-up and decision-record promotion and reports them as deferred,
+because a repository-level commit after the terminal milestone's reviewed
+revision would make the terminal delivery undeliverable. The next summary run
+after `phase-uncovered` clears performs them: a `summary` step configured after
+`pr`, or the summary refresh at completion. Do not decline that refresh.
+
 **Next step:** Use the summary as a source for documentation, PR description,
 and later project handoff. Refresh it after revisions. Complete the project
 only when its lifecycle closeout requirements are satisfied.
 
 ## oat-project-complete
+
+**Freestyle:** the separate path described above runs before the lifecycle
+entry below. It needs `state.md`, `AGENTS.md` and `shape.md`, uses optional
+retro/document skills only when accepted, and requires no lifecycle gates,
+summary, recap or PR machinery. Its log and archive results follow the
+[freestyle closing flow](../execution/freestyle-projects.md#closing-the-project).
+The prerequisites and mandatory completion actions below apply to lifecycle
+modes.
 
 Use complete when you want to finalize the tracked lifecycle and its selected
 completion actions. Archiving, the project recap, a summary refresh, and PR
@@ -492,7 +637,12 @@ you invoke it by name. Before it changes anything, it runs a read-only check
 that the project's stored closeout sequence is finished (or that the project
 has none). If an implementation closeout is still incomplete, the skill sends
 you back to `oat-project-implement`; no phase-status value bypasses that
-check.
+check. For a goal project the check also applies the goal boundary: a valid
+declaration, an exhaustive outcome audit, resolved extractions, an observation
+of every terminal delivery's pull requests, and delivery coverage of every
+accepted phase. A goal refusal routes to the skill it names in
+`nextOwner.skill`, such as `oat-project-goal`, `oat-project-pr-progress`, or
+`oat-project-pr-final`, rather than to implement alone.
 
 **What it does without asking:** the skill asks once, then acts. One combined
 prompt asks you to confirm completion and, where they apply, whether to
@@ -507,18 +657,57 @@ writes a PR description file, clears the active
 project (or keeps it until an archive succeeds), commits the completion
 bookkeeping, and pushes it. A yes to the PR question, or
 `workflow.createPrOnComplete: true` when no PR is tracked, creates a new PR
-against `main`. If a PR is already open, the skill updates its description
-with `gh pr edit` when archiving or for a synced project. A summary refresh
+against the observed base when available. Otherwise, it uses the first
+available value from the configured `git.defaultBranch`, `origin/HEAD`,
+and `main`. If a PR is already open, the skill updates its description
+with `gh pr edit` when archiving or for a synced project. Archives keep no
+`pr/` directory, so when archiving the skill carries the regenerated PR body in
+a temporary file until the PR is created or updated; a run that resumes an
+interrupted archive has no such body and reports that it skipped the
+description sync. A summary refresh
 runs `oat-project-summary`, with its own commit and decision promotion, and an
 archive runs `oat project archive`, including an S3 upload when
 `archive.s3SyncOnComplete` is enabled.
+
+In a goal project whose `pr` step is satisfied by delivery coverage, the skill
+creates no PR, even with `workflow.createPrOnComplete: true`, and reports
+`PR on complete: satisfied by goal delivery coverage`. It opens a separate
+bookkeeping PR for the completion commits under existing explicit authority;
+it asks for a decision only when that authority is missing. The create-PR
+preference alone does not authorize goal bookkeeping. That PR never enters
+`oat_deliveries`, counts toward delivery coverage, or replaces the projected
+original delivery PR.
 
 **Example scenario:** The export project has passed final verification and its
 stored closeout sequence, but the PR is still open. Complete finalizes lifecycle
 state and, if selected, archives the durable artifacts and updates the existing
 PR body to use valid archived references. Choose this skill instead of another
 PR invocation because publication already exists and the remaining work is
-lifecycle finalization. An open PR is not a completion blocker.
+lifecycle finalization. An open PR is not a completion blocker. Before the first normal-path write,
+completion observes a tracked PR live. Failed observation stops without writing;
+no tracked URL keeps the ordinary path without claiming an observed status. A
+closed-unmerged tracked PR follows the existing interactive completion path on
+the current branch, records `closed`, and prepares no follow-up branch. If
+the original has merged for a durable project, completion fetches its actual base and prepares a
+fresh bookkeeping branch before docs-skip metadata, recap intent persistence,
+summary or lifecycle changes. It retains the original merged URL/status and
+never edits that merged PR body. Bookkeeping is delivered through a separate
+follow-up PR under existing task authority; a valid prepared branch and open
+follow-up are reused on resume. Dirty or divergent inputs that cannot be
+preserved safely stop with recovery guidance. Shared inputs must exist on the
+updated base; synced artifacts keep their retained owner. Local merged projects
+keep their current branch and record the live original status without follow-up
+authority, push or PR: their ignored artifacts produce no tracked bookkeeping. Existing
+archive-receipt resume routes do not replay completed mutations. For a synced
+archive completed while the original was open, a later merged observation uses
+the validated receipt to compare its discovery-record deletion and exported
+files with the fetched base. Matching results support squash merges and resume
+closeout without pushing the merged original, opening another PR or editing its
+body. For a continuation carrying that verified terminal receipt, Step 8.6 skips
+PR-link rendering and local export checks: it no longer needs the exports in the
+local checkout. Earlier receipt recovery still runs against the current checkout.
+Pending bookkeeping stops with the active pointer, receipt and branch
+retained for explicit recovery. Prepared follow-ups keep their binding checks.
 
 **Expected output:** The skill reports completed lifecycle state, bookkeeping
 commit and push results, recap outcome, any archive location, and the tracked
@@ -527,8 +716,21 @@ non-archive completion. Shared and synced projects use the configured archive
 preference or an explicit answer.
 
 Completion changes lifecycle state through the `oat` CLI, checks whether the
-summary is current, runs any retro and recap work you selected, and seals
-(closes) the project log through the project-log command. When a shared or
+summary is current (including the learnings fingerprint), runs any retro and
+recap work you selected, and seals (closes) the project log through the
+project-log command. Before any of that writes, it rewrites the journal's Final
+Summary and `summary.md` prose from observed facts, runs the summary staged
+(`staged: true`), and validates the journal with
+`oat project journal check --at completion`; only when that passes does the
+summary resume its roll-up (`resume: roll-up`). A refusal stops completion with
+the reason, line and owner: the prose refresh may remain, but no promotion
+append, roll-up, ledger graduation, seal, archive or lifecycle change happens.
+An authorized override is written as one line under
+`## Deviations from Plan / Design` (idempotent on code, scope and decision id),
+never by an autonomous run, and never bypasses the closeout invariant. Before
+archive, completion records the live original `oat_pr_status` and its actual
+lookup time in `oat_pr_status_observed_at`; it claims neither when no URL was
+tracked. When a shared or
 synced project will be archived, the active project stays set until the
 archive succeeds, so an archive or S3 failure leaves the completion
 resumable. Every other completion clears the active project right away. Synced
@@ -543,8 +745,9 @@ separate operations under repository policy.
 
 The non-interactive companion to `oat-project-complete`. Workflow steps use it
 to complete projects without prompts; a person completing a project uses
-`oat-project-complete`. It decides every completion answer from config and
-recorded project state, refuses whenever an answer would need a human, and
+`oat-project-complete`. It decides every completion answer from config,
+recorded project state and existing explicit task authority, refuses whenever
+an answer would need a human, and
 then follows the interactive skill's current steps.
 
 **Invocation:** You do not invoke it. The skill is model-invocable but not
@@ -573,11 +776,25 @@ completion-before-merge exception in `implementation.md` when the PR is still
 open, points the active project at the project, and follows
 `oat-project-complete` with the resolved answers: archive per
 `workflow.archiveOnComplete`, a summary refresh when the summary is missing or
-stale, and no retrospective. It never creates a PR, whatever
-`workflow.createPrOnComplete` says; it updates the description of an existing
-tracked PR as the interactive steps require. The completion commit body
+stale, and no retrospective. For a durable project with a live merged original, it requires existing
+explicit authority covering preparation and publication of that project's
+separate bookkeeping PR. Missing authority refuses at preflight before any
+completion write; neither autonomous opt-in nor `workflow.createPrOnComplete`
+grants it. The calling agent hands off the verified source separately for each
+requested project. With that authority, the current completion skill prepares
+or reuses a fresh-base follow-up and publishes or reuses its separate PR. The
+original merged URL/status/body and goal delivery coverage stay intact. A
+tracked open PR still creates no new PR and receives the existing description
+sync when required. The completion commit body
 records the requesting step (for a synced archive, the run report does). In batch mode a refused project stays deferred
-while the others complete.
+while the others complete. The program-close caller routes a missing-authority
+refusal (`preflight:8`) to `oat-project-complete`; its archive/S3/pointer-clear
+checkpoint does not itself authorize a bookkeeping PR. Local merged projects
+complete on their current branch without a follow-up. Between successful merged batch members, it keeps
+the pushed bookkeeping branch/PR and returns a clean checkout to the prepared
+base before starting the next member. It never changes requested membership
+or borrows one member's authority for another. Existing absent-checkout/archive
+resumes still belong to interactive completion.
 
 **Example scenario:** An autonomous wave run reaches closeout with the final
 review passed and the wave PR open. Execute's step 8 runs the companion with

@@ -12,12 +12,34 @@ Review loop:
 3. Implement fixes (`oat-project-implement`)
 4. Re-review until passing status
 
+Project reviews do not apply to a freestyle project: `oat-project-review-provide`,
+`oat-project-review-provide-remote` and `oat-project-review-receive` stop for
+it before writing; `oat-project-review-provide` reads the mode before pulling a
+synced project, so it adopts and commits nothing. Review its work with the ad-hoc skills
+([`oat-review-provide`](review-flavors.md#oat-review-provide) and
+[`oat-review-receive`](review-flavors.md#oat-review-receive)) or the
+mechanism its `shape.md` records. Freestyle adds no review gate of its own;
+a review that an adopted plan requires must still pass before the work it
+guards moves on.
+
 ## Storage contract
 
-- New project review artifacts are written to tracked `reviews/` directories.
+- Shared project review files stay in the producing checkout under the project’s ignored `reviews/` directory. Synced projects publish their review files in the project ref.
 - `oat-project-review-receive` consumes the active top-level review artifact, updates project bookkeeping, then archives that artifact to `reviews/archived/`.
-- `reviews/archived/` is the local-only historical surface. Active `reviews/` content is not gitignored by default.
+- `reviews/archived/` holds the processed review history. Project archive snapshots omit review files. A synced project retains the published review files in its project ref. The review event in `plan.md` and the per-finding receipt in `implementation.md` remain available through the project's tracking workflow.
 - Ad-hoc review artifacts still default to local-only orphan storage under `.oat/projects/local/orphan-reviews/`.
+
+Receive a shared project review in the checkout that produced it. If the file
+is unavailable, rerun the review. Gate convergence can recover prior marks while the prior
+review file is available in that checkout.
+
+If a shared project already has review files in Git, run this once from the repository
+root with the path to that project, then commit the staged removals. Git leaves
+the review files on disk.
+
+```bash
+git rm -r --cached -- "<project-path>/reviews"
+```
 
 ## Latest review resolver
 
@@ -31,15 +53,115 @@ oat review latest --project .oat/projects/shared/example --actionable-project --
 
 The default resolver is an all-history lookup. It orders candidates by `oat_generated_at` frontmatter, not filesystem mtime. With an active or explicit project, it scans the project's `reviews/` directory first, then `reviews/archived/`, then ad-hoc review locations (`.oat/repo/reviews/` and `.oat/projects/local/orphan-reviews/`). When candidates share the same generated time, active project reviews outrank archived and ad-hoc reviews, then lifecycle recency breaks remaining ties (`final` > higher phase/task scope > lower phase/task scope).
 
-Use `--actionable-project` when project review-receive needs work waiting for disposition. A top-level artifact is actionable only when its scope, type, and artifact path identify a `received` event in the plan's Reviews ledger. Top-level placement alone is insufficient: passed, `fixes_added`, `fixes_completed`, mismatched, and archived events return `actionable: false`. The JSON response contains `path`, `scope`, `generatedAt`, `kind` (`project` or `adhoc`), `archived`, and `actionable`. If no matching review exists, those fields are `null`.
+Use `--actionable-project` when project review-receive needs work waiting for disposition. A top-level artifact is actionable only when its scope, type, and artifact path identify a `received` event in the plan's Reviews ledger. Top-level placement alone is insufficient: passed, `fixes_added`, `fixes_completed`, mismatched, and archived events return `actionable: false`. A superseded `received` event (see the status model below) also returns `actionable: false`. The JSON response contains `path`, `scope`, `generatedAt`, `kind` (`project` or `adhoc`), `archived`, and `actionable`. If no matching review exists, those fields are `null`.
 
 `oat-project-review-receive` uses this resolver when it is invoked from natural language and needs to offer the latest project review, or route an ad-hoc result to `oat-review-receive`.
 
+### Consuming a gate's review event
+
+A gate path does not ask for the newest review. Every lifecycle path that runs `oat gate review` and then review-receive (implement's exit gate and optional phase gate, and the planning gates) passes receive the event the gate result names: its `artifactPath`, `scope`, `reviewType`, `runId` and `reviewedHead`. Receive resolves that event before reading the artifact:
+
+```bash
+oat --json review resolve --project .oat/projects/shared/example \
+  --artifact .oat/projects/shared/example/reviews/final-review-2026-11-03T120000Z.md \
+  --scope final --type code \
+  --run-id 0f6c7a10-3c1e-4c55-9a43-8b1d2c3e4f50 \
+  --reviewed-head <full SHA from the gate result>
+```
+
+The resolver binds the event's Reviews row by scope, type and artifact filename and checks the row's scope, type, artifact path and reviewed head, and the artifact's `oat_gate_run_id`, against the event. The row's reviewed head must equal the event's `reviewedHead` exactly, which the gate takes from the artifact's `oat_review_head_sha`; a `-` reviewed head (an artifact review) is accepted as unavailable, and any other difference, an ancestor included, is a mismatch. Any mismatch, a missing or duplicate row, or a missing artifact exits nonzero with structured diagnostics, and receive stops without falling back to the newest artifact. Manual and auto reviews pass no event and keep the `oat review latest` selection above.
+
+## Pending required reviews before a PR
+
+Before a pull request is created, `oat-project-pr-progress` (Step 3.5) and
+`oat-project-pr-final` (Step 2.5, or inside goal Step 1.5 before a terminal
+delivery is registered) list the required reviews still `pending` or
+`missing` for the PR's scope:
+
+```bash
+oat --json review pending --project .oat/projects/shared/example --scope p03
+oat --json review pending --project .oat/projects/shared/example --scope m02
+oat --json review pending --project .oat/projects/shared/example --scope project
+```
+
+A required review is the `code` row of each scope phase the plan declares,
+plus the `plan`/`artifact` row for a whole-project scope unless the plan-review
+skip line is recorded. `final` stays with pr-final's final-review check and a
+milestone row with `oat project delivery check`; `spec` and `design` rows are
+never required here. Each key is read from its latest Reviews row, so an
+earlier `passed` row never hides a later `pending` one. A concrete phase whose
+`code` review has no Reviews row at all is listed under `missing`; a phase the
+plan still marks `**Provisional:** yes` is not listed until it has a row. The
+command is read-only and decides nothing.
+
+`missing` is handled exactly like `pending`.
+
+The listing decides nothing by itself; the PR skill acts on it. When nothing is
+pending or missing the PR step continues; otherwise an interactive run offers
+three choices and a non-interactive run stops before the PR without writing a
+waiver. After a waiver, the re-run listing shows the review as waived and the
+PR step continues.
+
+=== "Diagram"
+
+    ![oat review pending lists pending or missing reviews before a PR; interactive runs run, waive or stop, and a waiver lets the PR continue; others stop](/diagrams/review-pending-light.svg)
+    ![oat review pending lists pending or missing reviews before a PR; interactive runs run, waive or stop, and a waiver lets the PR continue; others stop](/diagrams/review-pending-dark.svg)
+
+=== "Mermaid source"
+
+    ```mermaid
+    flowchart TD
+      accTitle: Pending required reviews before a PR
+      accDescr: oat review pending lists the required reviews for the PR scope. When none is pending or missing, the PR step continues. Pending or missing reviews lead an interactive run to offer run them, which ends this run, waive with a reason, or stop, and a non-interactive run to stop before the PR without ever writing a waiver. Choosing waive writes a waiver line in implementation.md, leaves the Reviews table unchanged, and re-runs the listing, after which the PR step continues.
+      A["oat review pending\nrequired reviews for the PR's scope"]
+      B["None pending or missing\nthe PR step continues"]
+      C["Pending or missing\nlatest row is pending, or a\nconcrete phase has no row"]
+      D["Interactive run\nrun them (ends this run),\nwaive with a reason, or stop"]
+      E["Non-interactive run\nstops before the PR;\nnever writes a waiver"]
+      F["Waiver line\nin implementation.md;\nReviews table unchanged"]
+      A --> B
+      A --> C
+      C --> D
+      C --> E
+      D -.->|you choose waive| F
+      F -.->|re-run listing| B
+    ```
+
+When rows are pending or missing, an interactive run offers to run them, waive them with a
+recorded reason, or stop. A non-interactive run stops at that boundary; in
+pr-final it is the autonomy gate `PRFINAL-06`. A waiver is written only on the
+user's explicit choice, as one line under `## Reviews and Gates` in
+`implementation.md`:
+
+```markdown
+**Review waived:** p03 code · **Row:** 7 · **Waived by:** operator · **Date:** 2026-11-03 · **Reason:** docs-only phase, covered by the final review
+```
+
+The Reviews table is unchanged: a waiver adds no Reviews row, status or column, never
+counts as `passed`, and is not read by pr-final's final-review check,
+`oat project closeout-check` or `oat project delivery check`. It moves a key
+from `pending` or `missing` to `waived` in the listing only while the key's
+latest status is `pending`, or it has no row and its phase is concrete, and the
+line carries a reason.
+
+A waiver covers only the pending row it was written for. `**Row:**` names the
+row number the listing reports (`-` for a `missing` key). The waiver applies
+only while that row is still the key's latest row and still `pending`: once
+the row records a review, or a later row is appended for the same key, the
+waiver is inert and the key is listed again, so an old waiver never hides newly
+pending work. A line that names no row applies only until any row of its key
+records a review, because ledger and journal dates cannot order a waiver
+against a review recorded the same day. It also stops applying while a Reviews row
+that does not parse (a blank required cell) sits above a parsed row, because
+that row may hide a recorded review (`unapplied: unparsed-row`). Fix that
+row, then re-run the listing; a waiver that names its row also applies, but a
+`missing` key has no row to name, so fixing the row is its only remedy.
+
 ## Bookkeeping commits (required)
 
-Both `oat-project-review-receive` and `oat-project-review-receive-remote` conclude with a required atomic commit of `plan.md`, `implementation.md`, `state.md`, and the archived review artifact (when tracked). This is the safety net that prevents cross-agent bookkeeping drift: when a subagent runs a receive skill in isolation, the commit ensures the original agent sees a clean checkout on return.
+Both `oat-project-review-receive` and `oat-project-review-receive-remote` use a required atomic bookkeeping commit of `plan.md`, `implementation.md`, and `state.md` when recording findings for a shared project. A clean remote receive updates only `plan.md`. A local receive's commit also records the removal of a legacy tracked review file when receive moves it. A synced project publishes the tracking updates and review file in the project ref. This is the safety net that prevents cross-agent bookkeeping drift: when a subagent runs a receive skill in isolation, the commit ensures the original agent sees a clean checkout on return.
 
-The commit is scoped and explicit — it stages only the project's tracking files and the project's `reviews/` directory. It never uses `git add -A` or repo-wide glob patterns. Deferring this commit requires explicit user approval and must be recorded in the receive skill's summary so the original agent knows state is uncommitted.
+The branch commit stages the modified paths explicitly. It never uses `git add -A` or repo-wide glob patterns. Shared project review files stay local. Deferring this commit requires explicit user approval and must be recorded in the receive skill's summary so the original agent knows state is uncommitted.
 
 ## Project vs ad-hoc
 
@@ -66,7 +188,7 @@ The project review skills are model-invokable only for explicit user asks and co
 - `oat-project-review-provide` handles explicit asks such as "review project" after resolving an active project and summarizing the inferred scope for confirmation.
 - `oat-project-review-receive` handles explicit asks such as "receive review" or "process review" after resolving the latest review target. If the latest target is ad-hoc, it offers to route to `oat-review-receive`.
 - `oat-project-progress` is also model-invokable for read-only status asks such as "check progress" or "what's next"; it reports before offering any next-step routing.
-- `oat-project-discover` is model-invokable only when an active spec-driven project exists. Otherwise it declines and points to `oat-project-new`, `oat-project-quick-start`, or `oat-project-open`.
+- `oat-project-discover` is model-invokable only when an active spec-driven project exists. Otherwise it declines and points to `oat-project-spec-driven`, `oat-project-quick-start`, or `oat-project-open`.
 
 The common rule is offer-and-confirm: the model may recognize the request and propose the matching workflow skill, but must ask before mutating project artifacts or starting a review.
 
@@ -92,6 +214,34 @@ Status progression in `plan.md` Reviews table:
 - `fixes_completed`
 - `passed`
 
+A row only moves forward. Review-receive sends a `received` row to `passed`
+when nothing is left to fix, or to `fixes_added` when it queues fix tasks; a
+re-review never moves an old row back, it appends a new row that starts at
+`received`.
+
+=== "Diagram"
+
+    ![A Reviews row goes from pending to received; receive moves it to passed or fixes_added, then fixes_completed; a re-review appends a new received row](/diagrams/review-status-light.svg)
+    ![A Reviews row goes from pending to received; receive moves it to passed or fixes_added, then fixes_completed; a re-review appends a new received row](/diagrams/review-status-dark.svg)
+
+=== "Mermaid source"
+
+    ```mermaid
+    flowchart LR
+      accTitle: Review row status progression
+      accDescr: A seeded pending row becomes received when a review is written. Review-receive moves it to passed when nothing is left to fix, or to fixes_added when it queues fix tasks. Implemented fix tasks move it to fixes_completed. A re-review appends a new row that starts at received.
+      P["pending\nseeded placeholder row"]
+      R["received\nawaiting review-receive"]
+      PASS["passed\nreceive: nothing left to fix"]
+      FA["fixes_added\nreceive queued fix tasks"]
+      FC["fixes_completed\nfix tasks implemented"]
+      P --> R
+      R --> PASS
+      R --> FA
+      FA --> FC
+      FC -->|re-review: new row| R
+    ```
+
 Each row is an append-ordered review event. Duplicate scope and type rows are
 valid because separate reviews can cover the same subject. Scope, type, and the
 artifact filename identify an event:
@@ -109,12 +259,47 @@ artifact filename identify an event:
 Readers that need current lifecycle state use the latest appended event matching
 the relevant scope and type.
 
+Each event has one row and one writer. Scaffolds seed one `pending`
+placeholder per review a mode runs: every mode carries a `plan` artifact row,
+and only spec-driven projects carry `spec` and `design` rows. Quick, import
+and lite seed no placeholder for those artifacts; a review of one, such as a
+quick lightweight-design review, appends its own row under
+`oat-project-review-provide` Step 9. When a gate child or
+`oat-project-review-provide` has written an event's row, the skill that records
+the outcome updates that row, matched by scope, type and artifact filename,
+and never appends a second one. A structured review that writes no artifact
+claims the unbound placeholder for its scope and type. A row whose artifact is
+`-` never shares an event key with another row.
+
+A gate-originated event records `gate` in the invocation column and the exact
+gate target, for artifact reviews as well as code reviews; an artifact review's
+reviewed head stays `-`.
+
+A `received` row is superseded when a later row of the same scope, type and
+invocation class records a review (any status but `pending`) at the same or a
+descendant reviewed head. The classes are gate (any gate target) and lifecycle
+(`manual` or `auto`); rows of different classes never supersede each other,
+and a row whose invocation or reviewed head is `-` is never superseded.
+Supersession is read-side only: the router and `oat review latest` ignore a
+superseded row, so a stranded gate round never routes to review-receive, and
+nothing edits, promotes or deletes the row. To list superseded rows and
+duplicate event keys, run the read-only, advisory check:
+
+```bash
+oat review check --project .oat/projects/shared/example --json
+```
+
+It never changes the ledger and blocks no lifecycle step.
+
 ## Current policy
 
+- What a code review raises: what the change broke, made materially worse, or promised and did not deliver, with its credible consequence. An edge case that is not likely to occur is not a finding, unless its consequence is a security hole, data loss or a broken assurance contract. Reviewers also flag machinery, defensive code and tests the change added with neither a requirement nor a credible failure behind them, and recommend the smallest fix.
+- Pre-existing defects: a defect the change did not cause or worsen is a finding only when it stops the change from delivering what it promised, or is a security hole, data loss or a broken assurance contract. Otherwise the reviewer may describe it in the review summary, when it is likely to bite or plainly cheapest to fix now. Receive relays that note with a fix-now-or-leave recommendation; it has no severity and never blocks.
 - Critical/High: address before pass.
 - Medium: address by default; defer only with explicit approval and recorded rationale/disposition.
-- Low: **default to `convert`** (fix inline). Small non-blocking findings are usually cheaper to fix than to track as backlog items, so the receive skills convert them by default rather than deferring.
-- Deferring (or dismissing) a finding **at any severity, including low**, requires a concrete recorded rationale (duplicate, blocked dependency, explicit out-of-scope follow-up, or disproportionate churn now). This brings the manual receive path in line with the auto-review path, which already converts low findings.
+- Low: **default to `convert`** (fix inline), or reject it when it is not worth its cost (an unlikely edge case, or a test for one).
+- Deferral bar: defer only work the operator would pick up today as its own backlog item: a credible consequence, too large to do here, and a concrete reason to wait. Anything smaller is fixed in the project or dropped, because there is no cheaper time to fix it.
+- Rejecting or deferring a finding **at any severity, including low**, requires a concrete recorded rationale.
 - Low (final scope): still require explicit per-finding user disposition after a plain-language explanation, with `convert` as the recommended default.
 
 ## Auto-review at HiLL checkpoints
@@ -132,7 +317,7 @@ latest stamp as the producer for the whole scope.
 
 This is separate from Tier 1 phase gate reviews. Tier 1 implementation always runs `oat-reviewer` after each phase; `workflow.autoReviewAtHillCheckpoints` only controls the additional lifecycle review when a HiLL checkpoint is reached. Legacy `autoReviewAtCheckpoints` and `oat_auto_review_at_checkpoints` are still read as fallbacks.
 
-Auto-triggered reviews use `oat_review_invocation: auto` in the review artifact frontmatter. In auto mode, `oat-project-review-receive` auto-converts all findings to fix tasks without user prompts (Low findings that are clearly out of scope are deferred with a note).
+Auto-triggered reviews use `oat_review_invocation: auto` in the review artifact frontmatter. In auto mode, `oat-project-review-receive` converts findings to fix tasks by default, without user prompts. It rejects with the reason a Low that is clearly out of scope or not worth its cost, and any finding it has a concrete reason to disagree with; it creates no deferral. A finding that [routing](#finding-classes-at-receive) sends to the operator still goes to the operator first.
 
 This preference is unset by default: interactive implementation asks with
 "no" suggested. Autonomous non-lite implementation forces it on; lite bypasses
@@ -163,7 +348,8 @@ separate from optional observed or self-reported producer identity. Missing or
 mismatched values produce `artifact_validation_failed` before finding severity
 is evaluated.
 
-- **Passing gate** (no findings at or above the threshold): receive runs a non-pausing **judgment sweep**. It makes a per-finding decision for each Medium/Low — defer to final review (the default, recorded so [final review](#phase-and-final-review) resurfaces it), address now (only for small, contained, low-risk fixes, which do **not** re-trigger the standard reviewer or re-gate the phase), or reject with rationale — then archives the artifact. Address-now is an exception, not the norm; if such a fix reveals a Critical/High concern it escalates to the blocking path.
+- **Passing gate** (no findings at or above the threshold): receive runs a non-pausing **judgment sweep**. It makes a per-finding decision for each finding below the threshold — address now (small, contained, low-risk fixes, which do **not** re-trigger the standard reviewer or re-gate the phase), reject with rationale (a false positive, or a finding not worth its cost), or defer to final review (only for a finding that meets the deferral bar, recorded so [final review](#phase-and-final-review) resurfaces it) — then archives the artifact. If an address-now fix reveals a Critical/High concern it escalates to the blocking path. A High that a `critical` threshold let through is always fixed unless there is a concrete reason to reject it, and is never deferred: address-now when the fix is small, otherwise as a fix task on the blocking path below, which re-runs the reviewer and the gate.
+- **Blocking gate, bookkeeping findings only**: receive fixes them in one commit and records the review `passed`; the gate has passed for the phase, with no fix loop, no rerun and no retry round ([Bookkeeping-only findings](#bookkeeping-only-findings)).
 - **Blocking gate** (one or more findings at or above the threshold): receive converts findings to fix tasks and implementation re-runs the standard reviewer and the gate for the phase. These block → fix → re-gate rounds are bounded by `oat_orchestration_retry_limit` (default `2`); exhausting the bound stops a sequential run or excludes the phase in a parallel group, matching the standard fix loop's terminal handling.
 
 Gate-originated artifacts (`oat_review_invocation: gate`) and saved complexity reports are excluded from the same-scope review-cycle cap in `oat-project-review-receive`. The cap measures failed fix cycles of the standard review loop, so counting gate artifacts would trip it on artifact volume rather than real fix rounds.
@@ -176,7 +362,7 @@ This feature is opt-in and disabled by default (missing or `enabled: false`). Fo
 
 Generated planning and analysis artifacts have a separate review loop from code/phase reviews.
 
-For plans, `oat-project-plan`, `oat-project-quick-start`, `oat-project-lite`, and `oat-project-import-plan` run a bounded `plan.md` artifact review before marking the plan ready for implementation. The loop dispatches `oat-reviewer` in structured-output artifact mode with `scope: plan`, applies unambiguous Critical and High artifact-local fixes, offers Medium and Low fixes, and re-runs until clean or the retry bound is exhausted. A clean result records the `plan` row in the plan's `## Reviews` table as `passed`.
+For plans, `oat-project-plan`, `oat-project-quick-start`, `oat-project-lite`, `oat-project-brief`, `oat-project-goal` (for the brief and each milestone amendment), and `oat-project-import-plan` run a bounded `plan.md` artifact review before marking the plan ready for implementation. The loop dispatches `oat-reviewer` in structured-output artifact mode with `scope: plan`, applies unambiguous Critical and High artifact-local fixes, offers Medium and Low fixes, and re-runs until clean or the retry bound is exhausted. A clean result records the `plan` row in the plan's `## Reviews` table as `passed`. A result whose every finding is bookkeeping is fixed in one commit and recorded `passed` with the note `bookkeeping-only fixes applied at receive`, with no new attempt and no retry spent.
 
 For analysis artifacts, `oat-docs-analyze` and `oat-agent-instructions-analyze` run a bounded accuracy review after writing their severity-rated artifacts. The reviewer checks cited evidence, severity, and recommendations before the matching apply workflow consumes the artifact. The analysis loop updates tracking metadata to mark the artifact verified.
 
@@ -220,11 +406,189 @@ See [Workflow preferences in the Configuration guide](../../../reference/configu
 
 Use phase-scoped review artifacts during implementation (`p01`, `p02`, etc), then run final review before project closeout.
 
+In a brief project, review scope comes from the journal's anchors instead of
+commit-message inference. A phase scope is its `**Base:**..**Head:**` range, a
+`pNN-pMM` run spans the first selected base through the last selected head,
+and `final` covers every accepted phase, including `p-revN` revision phases.
+The review artifact records the requested scope, the ordered phase IDs, the
+base SHA, and `oat_review_scope_source` (`anchors`, or `merge-base-range` when
+anchors are missing and the range widens to the confirmed merge-base range).
+Commit-message matches only label commits and never narrow the range. Invalid
+or contradictory anchors stop the review and route to `oat-project-reconcile`.
+A brief `final` review also audits every numbered Outcome against the
+journal's evidence.
+
+In a goal project, per-phase reviews (`pNN`, `p-revN`) use the brief anchors.
+A milestone's integrated review names the milestone or delivery and its exact
+ordered phase set, for example `code m01: p01, p02, p-rev1` or
+`code m01/d01: p01, p02, p-rev1`; a `pNN-pMM` or `final` token is refused for
+it, and membership is never expanded from first to last phase. The set must
+match the milestone's `## Milestones` row, a pending `oat_goal_recovery`
+record, or a registered delivery's frozen scope. Before dispatch, the
+milestone's exit carrier must be allowed and fresh; otherwise the review stops
+and routes to implement's milestone closeout. The range runs from the first
+member's base to the last member's head, and phases of other milestones inside
+it are listed under `Intervening changes:` and judged only as context. The
+artifact records `oat_review_requested_scope: mNN` (or `mNN/dNN`) and
+`oat_review_phase_ids` with the exact set, and a narrowed re-review keeps the
+full set. The `## Reviews` Scope cell is the milestone ID (`m01`) or, for a
+registered delivery, the delivery ID (`d01`). The review is recorded as
+`received`; `oat-project-review-receive` moves the milestone to `delivering`
+on a clean receive.
+
 Final review `passed` gate requires:
 
 - No unresolved Critical/High/Medium findings.
 - Deferred Medium findings resurfaced and explicitly dispositioned.
 - Low findings explicitly dispositioned (after plain-language explanation).
+
+A goal milestone delivery is gated by its passed, fresh integrated review and
+exit carrier rather than by a `final` row.
+
+## Receipts in the journal
+
+`oat-project-review-receive` writes one receipt per received review: a
+phase-scoped receipt in that phase's section of `implementation.md`, a final,
+multi-phase, milestone or remote (PR) receipt under `## Reviews and Gates`,
+never after `## References`. Each receipt lists every finding's identity and
+substance, its disposition and rationale, the fix task or approved deferral it
+links to, and the final outcome; approved deferrals are also lines under
+`## Deferred Findings`. Shared project review paths are local citations. Synced projects retain review
+files in the project ref. Project archive snapshots omit the files, so the
+journal and plan must stand without them, and an unresolved review path is
+never a completion defect.
+
+Code reviews run `oat project journal check --at review --scope <phases>`
+first; its reasons reach the reviewer in the Review Scope. A finding that a
+mechanical pointer or projection refresh resolves (stale overview totals, a
+run line to re-render, a lagging resume pointer) is refresh-only and belongs to
+closeout's refresh, never a fix task.
+
+## Bookkeeping-only findings
+
+Some findings ask only to correct a project's own records: a stale
+`## Reviews` cell, an artifact path that should point at `reviews/archived/`,
+or a progress counter that disagrees with the journal. When **every** finding
+of one review or gate result is bookkeeping, the receiver settles the result at
+receive instead of starting another round:
+
+- it fixes all of them in one commit that touches only the project's tracking
+  files, with a one-line note per finding in the receipt;
+- it records the review `passed` with the note
+  `bookkeeping-only fixes applied at receive`;
+- it dispatches no reviewer and counts no review cycle; and
+- for a blocking gate, it uses no attempt and does not relaunch the gate. The
+  gate counts as satisfied (`allowed`/`passed` in the carriers that record
+  one), and the receipt keeps the gate's raw verdict and counts.
+
+A result with any finding that is not bookkeeping follows the normal flow for
+every finding in it, the bookkeeping ones included. Raw findings, severities,
+counts and verdicts are never rewritten.
+
+**What counts.** The shared definition lives in
+`.agents/docs/bookkeeping-findings.md` and is vendored into every skill that
+applies it. Bookkeeping covers a stale Reviews row cell or status label, an
+archived-artifact path reference, a derived counter, a task-SHA list, a
+progress label, provenance wording, and a resume pointer copied from state the
+journal already records. It never covers a missing review, a requirement
+change, an approval, a new receipt, completion of unfinished work, or an edit
+to a `**Status:**` acceptance marker, a Reviews row's `Reviewed Head`, or a
+set-once delivery field. Three limits apply to the fix itself: it touches only
+the project's tracking files; on goal paths it is a change the brief
+contract's bookkeeping-successor rule permits; and only the review being
+received becomes `passed`. The receiving agent classifies each finding, and a
+doubtful finding is not bookkeeping. Severity is a separate question: a High
+finding can be bookkeeping, and a Low finding about content is still content.
+Reviewers may mark a finding `(bookkeeping)` inside its bold title; the mark is
+advisory and changes no count, severity or verdict.
+
+**Where it applies.**
+
+| Path                                                                                      | What the settlement skips                                                                                                                                                                       |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Project review receive, code and artifact (`oat-project-review-receive`)                  | Fix tasks, the re-review and the three-cycle count                                                                                                                                              |
+| Per-phase review fix loop (`oat-project-implement`)                                       | The fix child, the new review round and a retry round                                                                                                                                           |
+| Optional phase review gate (`oat-project-implement`)                                      | The bounded fix loop, re-running review and gate, and a gate retry round                                                                                                                        |
+| Final review (`oat-project-implement`)                                                    | Fix tasks, the re-review and a review cycle                                                                                                                                                     |
+| Implementation exit gate (`oat-project-implement`)                                        | `onFailure`, a counted attempt and the rerun; the carrier records `allowed/passed`                                                                                                              |
+| Goal milestone exit gate and integrated review                                            | The rerun; the `exit` carrier records `allowed/passed` while `oat project delivery check` reads `exit` fresh, and the integrated review takes the clean-receive transition only on `status: ok` |
+| Plan artifact-review loop (plan, quick-start, lite, import-plan, brief, goal)             | A new review attempt and a retry                                                                                                                                                                |
+| Lifecycle gates of discover, design, plan, quick-start, import-plan, brief, goal and lite | `onFailure`, a counted attempt and the rerun                                                                                                                                                    |
+
+**Freshness.** A tracking-only fix commit leaves the implementation exit
+gate's effective-delta fingerprint unchanged for a project under the default
+`.oat/projects/` root, because `effective-delta-v2` excludes `.oat/projects/`.
+A project whose `projects.root` lies outside it, or a legacy v1 generation,
+goes stale and follows the stale-generation rule. On goal paths `oat project delivery check` judges
+the fix under the bookkeeping-successor rule; if it reads stale, the result
+follows the normal flow.
+
+Under `OAT_AUTONOMOUS=1` the rule applies without a stop. A bookkeeping repair
+never infers task or phase completion, waives a HiLL checkpoint, grants an
+approval, or accepts an unresolved Critical finding.
+
+## Finding classes at receive
+
+Every project review and gate receive records one class for each finding
+before it creates a fix task, an artifact edit or a deferral for it:
+
+| Class                  | Applies when                                                               | Recorded with       |
+| ---------------------- | -------------------------------------------------------------------------- | ------------------- |
+| `bookkeeping`          | The finding meets the [bookkeeping definition](#bookkeeping-only-findings) | -                   |
+| `regression`           | The reviewed change broke behavior that worked before it                   | What broke          |
+| `accepted-requirement` | A contract source requires what the finding asks for                       | The contract source |
+| `new-hardening`        | No contract source requires it                                             | -                   |
+
+When more than one class fits, the first in that order wins. Contract sources
+are the project's requirement artifacts (`discovery.md`, `spec.md`,
+`design.md`, the imported plan, and the requirement sections of `plan.md` in
+lite, brief and goal modes), the approved plan's tasks or phase blocks for a
+code review, the backlog items the project closes, decision records, and the
+applicable `AGENTS.md` instructions. A reviewed artifact never cites itself.
+
+The classes are one line in the receipt the path already writes, beside its
+`**Findings:**` line. No Reviews column or status is added:
+
+```markdown
+**Finding classes:** H1 accepted-requirement (spec.md FR3) · M1 regression (first-run gate envelope) · M2 new-hardening · L1 bookkeeping
+```
+
+**Routing.** The receiver appends each later disposition for a finding to
+the same review's receipt and keeps the original `**Finding classes:**` line as
+history. On resume, read the latest disposition for that finding first. A
+finding routed to the operator still waits when it has no recorded decision.
+An acceptance that cites the operator's decision makes the finding fix work.
+
+When there is no recorded operator decision, only a `bookkeeping` or
+`regression` finding, or an `accepted-requirement` finding that names its
+source, becomes fix work. The source is the passage that requires the specific
+behavior the finding asks for. A goal or outcome line the behavior would
+merely serve makes the finding `new-hardening`. A `new-hardening` finding, an `accepted-requirement` with no source, or an
+unclassified finding goes to the operator first, who accepts it as a
+requirement, defers it, or rejects it. No receive mode decides it by default.
+Under `OAT_AUTONOMOUS=1` the run records the class and creates no fix work for
+the finding, and its severity decides the rest:
+
+- A Critical or High finding stops the run. The receive's bookkeeping is
+  committed and the run stops at a product-judgment boundary
+  (`REVIEWRECEIVE-10`, or `IMPLEMENT-21` for a per-phase review round).
+- A Medium or Low finding does not stop the run. Its entry in the classes line
+  ends with `, awaiting operator`, and the run lists it at its next stop or in
+  its boundary report.
+
+Routing changes no count, severity, verdict, review-cycle count or gate
+attempt, and adds no allowance: a blocking gate stays blocked under its
+`onFailure` policy. The operator's decision does not change them either. A
+rejected or deferred Critical or High finding leaves the pass rule unmet, so
+the run continues through the existing retry limit and exhaustion stop; only
+accepting it as a requirement makes it fix work.
+
+It applies on the same paths as the bookkeeping rule above: review-receive in
+every mode, the per-phase review round, the optional phase gate, the final
+review, the implementation and goal milestone exit gates, the plan
+artifact-review loop, and the lifecycle gates of the planning skills. The
+definition lives beside the bookkeeping definition in
+`.agents/docs/bookkeeping-findings.md`.
 
 ## Complexity review at budget exhaustion
 
@@ -247,7 +611,9 @@ It runs at every budget-exhaustion point:
 | The quick-start plan gate ends in `block` at `maxAttempts`    | `oat-project-quick-start`    |
 
 A single `prompt` failure, a `warn` outcome, and launch or transport failures
-that consume no attempt are not budget exhaustions. The operator can ask for
+that consume no attempt are not budget exhaustions. Neither is a
+[bookkeeping-only result](#bookkeeping-only-findings), which spends no cycle,
+round or attempt. The operator can ask for
 the same review at any other time; there is no automatic early trigger.
 
 How it runs:
@@ -263,8 +629,11 @@ How it runs:
   `Deletion-rule compliant`, `Partially compliant`, or `Not compliant`.
 - **Read-only reviewer.** One reviewer-class subagent at the resolved reviewer
   ceiling reads the reviewed target, the contract sources (backlog items,
-  discovery, spec, design, and decision records), and every review artifact of
-  the exhausted loop. It writes nothing and returns its report to the root.
+  discovery, spec, design, and decision records), every review artifact of
+  the exhausted loop, the [classes](#finding-classes-at-receive) its receipts
+  recorded, and, for a gate loop, each run's
+  [convergence](../../advanced/workflow-gates.md#convergence-across-a-gate-sequence)
+  counts. It writes nothing and returns its report to the root.
   Outside an implement run (quick-start, or a standalone review-receive), the
   root loads the project dispatch skills and resolves the reviewer ceiling with
   `oat project dispatch-ceiling resolve --role reviewer`.
@@ -272,10 +641,10 @@ How it runs:
   than every review artifact of that scope is reused, so re-entering a capped
   receive does not dispatch a second review.
 - **OAT additions.** The report marks rows only the operator can settle as
-  `REQUIRES-OPERATOR`, classifies each open finding as an accepted
-  requirement, a regression, or new hardening, lists the findings a
-  simplification would dissolve, and recommends a disposition: extra cycles,
-  proceed with override, corrective revision, or **simplify**.
+  `REQUIRES-OPERATOR`, reads each open finding's latest disposition before its
+  recorded class (classifying only a finding no receipt classified), lists the
+  findings a simplification would dissolve, and recommends a disposition:
+  extra cycles, proceed with override, corrective revision, or **simplify**.
 - **Decision message.** The root saves the report as
   `reviews/archived/complexity-<scope>-<timestamp>.md` (outside the top-level
   `reviews/` directory, so routers never mistake it for an unprocessed review,
@@ -417,8 +786,8 @@ validation decisions, and output ownership.
 ## Reference artifacts
 
 - `.oat/projects/<scope>/<project>/plan.md` (`## Reviews`)
-- `.oat/projects/<scope>/<project>/reviews/` (active tracked review artifacts)
-- `.oat/projects/<scope>/<project>/reviews/archived/` (local-only historical review artifacts)
+- `.oat/projects/<scope>/<project>/reviews/` (active review artifacts)
+- `.oat/projects/<scope>/<project>/reviews/archived/` (processed review artifacts)
 - `.oat/projects/local/orphan-reviews/` (default local-only storage for ad-hoc review artifacts)
 - `.oat/repo/reviews/` (tracked storage convention when explicitly desired)
 - `.agents/skills/oat-review-provide/SKILL.md`
@@ -455,7 +824,8 @@ An artifact review loop runs in the same agent session that wrote the artifact,
 so it is not an independent review. It retries up to the project's retry limit,
 which defaults to two; a limit of zero still allows the first review. Autonomous
 runs turn on review at HiLL checkpoints for every project except lite projects,
-which have no checkpoints.
+which have no checkpoints, and brief projects without explicitly listed
+checkpoint phases.
 
 - If you are a solo developer, or runs are unattended, and your agent tool
   supports subagents, set the final review execution to `subagent`.

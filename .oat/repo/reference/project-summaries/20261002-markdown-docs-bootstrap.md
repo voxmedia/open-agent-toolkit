@@ -64,7 +64,7 @@ Main #338 was merged at `5a38d447c0843e6abc47468808924693fbf7930d`. Nineteen con
 
 ## Follow-up Items
 
-- [BL-260911-make-docs-bootstrap-a-front](../../../repo/pjm/backlog/items/BL-260911-make-docs-bootstrap-a-front.md) remains **open** for its broader approval classes, package/version drift, and other-repository acceptance. This project supplies only the Markdown portion and has no unresolved Medium/Low review debt.
+- [BL-260911-make-docs-bootstrap-a-front](../../pjm/backlog/archived/BL-260911-make-docs-bootstrap-a-front.md) remains **open** for its broader approval classes, package/version drift, and other-repository acceptance. This project supplies only the Markdown portion and has no unresolved Medium/Low review debt.
 - Configured closeout steps are complete and [PR #335](https://github.com/voxmedia/open-agent-toolkit/pull/335) is open; final p04 approval is recorded and the lifecycle is ready for configured archival. Release assets are validated; no publication, normal user-scope installation, GitHub PR merge, or deployment is claimed.
 
 ## Retrospective Follow-ups
@@ -77,7 +77,7 @@ All three proposals strengthened existing backlog records; no upstream item or i
 
 ### RP-02: Add terminal-receipt and passing-sweep cases to exact gate binding
 
-[Exact gate binding](../../../repo/pjm/backlog/items/BL-260820-bind-each-gate-review.md) gains retained terminal acceptance proof after live-marker cleanup, fail-closed prerequisite/receive mutation, and passing-sweep controls. Preserve event identity, reviewed heads and raw counts; a passing sweep consumes no failed remediation attempt, while later source changes retire routing freshness.
+[Exact gate binding](../../pjm/backlog/archived/BL-260820-bind-each-gate-review.md) gains retained terminal acceptance proof after live-marker cleanup, fail-closed prerequisite/receive mutation, and passing-sweep controls. Preserve event identity, reviewed heads and raw counts; a passing sweep consumes no failed remediation attempt, while later source changes retire routing freshness.
 
 ### RP-03: Add a late documentation case to closeout freshness tracking
 

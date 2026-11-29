@@ -15,14 +15,17 @@ to the detail.
 A HiLL (human-in-the-loop lifecycle) checkpoint is a point where the agent
 stops and waits for a person to approve before it continues.
 
-| Mode           | A person approves before code is written                                                                                                                                                   | Pauses during implementation                                                    | Reviews that run automatically                        | At the end                                                                   | Never                  |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------- |
-| No project     | You direct each step yourself                                                                                                                                                              | None                                                                            | None; run `oat-review-provide` when you want a review | OAT opens no pull request                                                    | Not applicable         |
-| Lite           | Once: the requirements and the single-phase plan                                                                                                                                           | None                                                                            | Plan review, phase review, final review               | Opens a pull request by itself; no setting removes this step                 | Merges a pull request  |
-| Quick          | You confirm the requirements (or the lightweight design). No plan-approval prompt: the plan is marked ready after an automatic review                                                      | First run lists the phases and asks where to stop; suggested: after every phase | Plan review, a review after every phase, final review | Opens a pull request by itself only if `workflow.postImplementSequence` asks | Merges a pull request  |
-| Spec-driven    | Discovery, then the requirements and design. Planning asks you in chat to confirm the task breakdown, but no plan approval is recorded; the plan is marked ready after an automatic review | Same as quick                                                                   | Same as quick                                         | Same as quick                                                                | Merges a pull request  |
-| Imported plan  | No approval step; OAT normalizes your plan and reviews it automatically                                                                                                                    | Same as quick                                                                   | Same as quick                                         | Same as quick                                                                | Merges a pull request  |
-| Autonomous run | None; it answers its own questions and stops only at defined boundaries                                                                                                                    | None; it approves the final checkpoint itself after a passing final review      | All of the above, plus a review at every checkpoint   | Opens a pull request by default                                              | Merges or force-pushes |
+| Mode           | A person approves before code is written                                                                                                      | Pauses during implementation                                                                         | Reviews that run automatically                                               | At the end                                                                                                                                     | Never                                                                                                 |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| No project     | You direct each step yourself                                                                                                                 | None                                                                                                 | None; run `oat-review-provide` when you want a review                        | OAT opens no pull request                                                                                                                      | Not applicable                                                                                        |
+| Lite           | Once: the requirements and the single-phase plan                                                                                              | None                                                                                                 | Plan review, phase review, final review                                      | Opens a pull request by itself; no setting removes this step                                                                                   | Merges a pull request                                                                                 |
+| Brief          | Once: the reviewed Project Brief, after you have agreed its design in the interview                                                           | None by default; a pause happens only for a phase listed in `oat_plan_hill_phases`                   | Brief review, a review after every phase, final review                       | Same as quick                                                                                                                                  | Merges a pull request                                                                                 |
+| Goal           | The reviewed Project Brief with its milestone split, then each later milestone's amendment, and finally your declaration that the goal is met | None by default inside a milestone; the agent stops at each re-alignment and waits for your approval | Brief review, a review after every phase, an integrated review per milestone | Each milestone opens its own pull request when `oat-project-pr-progress` delivers it; completion opens none when the deliveries cover the work | Merges a pull request                                                                                 |
+| Quick          | You confirm the requirements or lightweight design, then approve the plan when implementation starts                                          | First run lists the phases and asks where to stop; suggested: after every phase                      | Plan review, a review after every phase, final review                        | Opens a pull request by itself only if `workflow.postImplementSequence` asks                                                                   | Merges a pull request                                                                                 |
+| Spec-driven    | Discovery, then the requirements and design, then recorded plan approval when implementation starts                                           | Same as quick                                                                                        | Same as quick                                                                | Same as quick                                                                                                                                  | Merges a pull request                                                                                 |
+| Imported plan  | No approval step; OAT normalizes your plan and reviews it automatically                                                                       | Same as quick                                                                                        | Same as quick                                                                | Same as quick                                                                                                                                  | Merges a pull request                                                                                 |
+| Freestyle      | What `shape.md` says: you agree each shaping topic, including what you approve or are told                                                    | None set by OAT                                                                                      | None; reviews run when and how `shape.md` records them                       | OAT opens no pull request after creation; PRs follow `shape.md`                                                                                | Commits, pushes or opens a pull request after creation; the agent does each only as `shape.md` agrees |
+| Autonomous run | None; it answers its own questions and stops only at defined boundaries                                                                       | None; it approves the final checkpoint itself after a passing final review                           | All of the above, plus a review at every checkpoint                          | Opens a pull request by default                                                                                                                | Merges or force-pushes                                                                                |
 
 Phase reviews need no person. The final review always runs, but an interactive
 run first asks how to run it unless `workflow.reviewExecutionModel` is set. If
@@ -30,29 +33,92 @@ the final phase is a checkpoint, you approve the finished work after the final
 review; with `workflow.postImplementSequence` set to `pr` or `docs-pr`, the pull
 request opens before that approval.
 
-**Quick, spec-driven, and imported projects have no plan-approval prompt.**
-Planning ends with an automatic plan review. That review applies Critical and
-High fixes itself and offers you the Medium and Low ones, and then the skill
-marks `plan.md` ready for implementation. The planning skill
-(`/oat-project-quick-start`, `/oat-project-plan`, or `/oat-project-import-plan`)
-then stops: it reports the phases and names `/oat-project-implement` as the
-next step, and no code is written until you run that skill (or
-`/oat-project-next`, which starts it without asking). That stop is your chance
-to review the plan, so read `plan.md` when planning finishes and before you run
-`/oat-project-implement`. Do not re-run `/oat-project-quick-start` to continue:
-on a quick project whose plan is ready, it starts implementation straight away.
+**Quick and spec-driven projects record plan approval at implementation start.**
+Planning runs artifact review when enabled and resolves any configured exit
+gate before marking the plan ready. Without a recorded approval,
+`/oat-project-implement` shows the plan summary and asks you to approve or
+revise. Approve records the date and actor in `plan.md`,
+plus the plan commit when the file is tracked. Revise returns the plan to
+planning. This applies when you enter through `/oat-project-next` or resume a
+ready quick project with `/oat-project-quick-start`. A quick or spec-driven
+project already mid-implementation with no approval line is asked once on
+resume. Imported plans proceed
+from review to implementation without this approval step.
+
+The diagram follows an interactive quick, spec-driven, or imported project,
+and its endings assume the final phase is a checkpoint, as described above.
+Dashed paths show revision, selected checkpoints, and configured gates. A
+configured gate must be allowed before the pull request opens or you approve.
+The checkpoint pause covers only non-final checkpoints: the final checkpoint
+occurs in the selected ending, after the final review and any gate.
+`workflow.postImplementSequence` then picks the ending: `pr`, `docs-pr`, or a
+structured value with `pr` in `preApproval` opens the pull request first; a
+structured value with `pr` in `postApproval` opens it by itself after you
+approve; `wait`, `summary`, no value, or a structured value without `pr` leaves
+it to you, and with no value the agent offers it. Lite, brief, and goal
+projects and autonomous runs differ as the table above shows.
+
+=== "Diagram"
+
+    ![Quick and spec-driven projects record plan approval at implementation start. Checkpoint and PR order depends on configuration.](/diagrams/where-people-approve-light.svg)
+    ![Quick and spec-driven projects record plan approval at implementation start. Checkpoint and PR order depends on configuration.](/diagrams/where-people-approve-dark.svg)
+
+=== "Mermaid source"
+
+    ```mermaid
+    flowchart TD
+      accTitle: Where a person approves in an interactive project
+      accDescr: Interactive quick, spec-driven and imported projects. You confirm requirements, and a design if there is one, except for an imported plan. The automatic plan review fixes Critical and High findings and offers Medium and Low ones. When implementation starts, quick and spec-driven projects ask you to approve or return to planning for revision. OAT records the approval. Imported plans proceed to phases. Each phase runs an implementer and a reviewer agent, pausing for your approval only at the non-final checkpoint phases you chose; the final checkpoint occurs in the selected ending. The final review always runs. A configured gate must be allowed before the PR opens and before you approve. workflow.postImplementSequence then decides the ending: with pr before approval the PR opens and then you approve; with pr after approval you approve and the PR opens by itself; with no pr step you approve and then start the final PR.
+      REQ["Requirements and design\nyou confirm requirements (and design,\nif any); an imported plan has no such step"]
+      PLAN["Plan and automatic review\nthe agent fixes Critical and High;\nMedium and Low are offered to you"]
+      START["Start implementation\nQuick and spec-driven: record approval\nImported plans continue to phase work"]
+      PH["Each phase\nan implementer and a reviewer agent;\nCritical or High adds a fix round"]
+      CK["Non-final checkpoint pause\nyou approve at chosen\nnon-final checkpoint phases"]
+      FIN["Final review\nalways runs; you may be asked how"]
+      GATE["Gate\na separate reviewer agent,\nbefore the PR and your approval"]
+      SEQ["workflow.postImplementSequence\ndecides when the PR opens"]
+      L["PR opens first\nthe PR opens, then you\napprove the final checkpoint"]
+      M["PR opens after\nyou approve the final\ncheckpoint, then the PR\nopens by itself"]
+      R["You start the PR\nyou approve the final\ncheckpoint, then run\n/oat-project-pr-final\n(unset: the agent offers it)"]
+      REQ --> PLAN
+      PLAN --> START
+      START -.->|revise| PLAN
+      START --> PH
+      PH --> FIN
+      PH -.->|if chosen| CK
+      FIN -.->|if configured| GATE
+      FIN -->|no gate| SEQ
+      GATE -.->|when allowed| SEQ
+      SEQ -->|pr before approval| L
+      SEQ -->|pr after approval| M
+      SEQ -->|no pr step| R
+    ```
 
 What does and does not give a person a say on the plan:
 
 - **Lite:** its single approval covers the requirements and the plan, and the
   decision is written into `plan.md`.
-- **Spec-driven:** `/oat-project-plan` asks "Does this breakdown make sense? Any
-  tasks missing?" in the chat and revises until you confirm. That confirmation
-  is not recorded as an approval, and the automatic review that follows can
-  still change the plan.
-- **Quick and imported:** nothing asks you to approve or confirm the plan.
-  Planning may still ask setup questions, such as which dispatch policy to use
-  or whether to add gates.
+- **Brief:** its single approval covers the reviewed Project Brief. The
+  interview reaches explicit design alignment first, so approval confirms a
+  design you already agreed to; the artifact review and any configured
+  `oat-project-brief` gate run on the committed brief before you approve.
+- **Goal:** the first approval covers the reviewed Project Brief and its
+  milestone split. Each later milestone is approved separately, at
+  re-alignment, after its amendment is reviewed and gated; the approval is
+  recorded as that milestone's `plan` gate carrier in `state.md`. The goal ends
+  only when you declare it met, and the declaration records an audit of every
+  outcome. Autonomous runs never start or continue a goal project.
+- **Spec-driven planning:** `/oat-project-plan` asks "Does this breakdown make
+  sense? Any tasks missing?" in chat and revises the plan until you confirm.
+  Artifact review can still change the plan before implementation asks for
+  recorded approval.
+- **Quick and spec-driven approval:** implementation requests approval after
+  planning has resolved its review and gate. A dry run reports a missing
+  approval without writing it. With `OAT_AUTONOMOUS=1`, the record names the
+  autonomous run as the actor. Other unattended runs stop until approval is
+  recorded.
+- **Imported:** planning may ask setup questions such as which dispatch policy
+  to use or whether to add gates.
 - **A `plan` checkpoint does not add a pause.** Listing `plan` in a project's
   `oat_hill_checkpoints` in `state.md` does not stop the agent: the planning
   skill marks that checkpoint complete itself when it finishes.
@@ -79,6 +145,11 @@ No gate is configured by default.
 | Gate (optional)           | 1 reviewer run per gate                                    | `maxAttempts`, 2 runs in total by default                                                                                                                              |
 | Budget exhausted          | 1 read-only complexity review                              | Runs once when a review cycle cap, the retry limit, or a gate's `maxAttempts` runs out, before the agent asks you how to proceed                                       |
 
+A review or gate result whose findings are all bookkeeping (stale ledger cells,
+archived paths, progress counters) uses none of these limits: it is fixed once
+and recorded `passed`, with no new run. See
+[Bookkeeping-only findings](projects/reviews/index.md#bookkeeping-only-findings).
+
 OAT does not estimate prices. Cost depends on your provider's pricing and on
 your _dispatch policy_: the highest model tier OAT may use for subagents.
 Implementers may run below that tier, but under a capped policy (Economy,
@@ -97,6 +168,13 @@ implementation gate also reruns the final review before the gate runs again,
 and any budget that runs out adds one read-only complexity-review run.
 
 ## What OAT does without asking
+
+A freestyle project is the exception to every item below: after creation OAT
+commits, pushes, dispatches and opens nothing for it. Creation keeps each
+scope's behavior (a shared project's scaffold is committed unless you pass
+`--no-commit`; a synced project publishes its first ref), and from then on
+the agent commits and opens pull requests only as `shape.md` agrees. See
+[oat-project-freestyle](projects/planning/starting-projects.md#oat-project-freestyle).
 
 - **Commits** once per task, plus tracking commits at each phase and review
   boundary, on your current branch. See
@@ -123,21 +201,23 @@ and any budget that runs out adds one read-only complexity-review run.
   pushes your branch after archiving a synced project, whether or not it opens
   a pull request. Autonomous runs also push the branch, without force, after
   each lifecycle step such as planning and implementation. See
-  [Autonomous Project Execution](advanced/autonomy.md).
+  [Autonomous Project Execution](advanced/autonomy.md). In a goal project,
+  `oat-project-pr-progress` pushes the branch and opens each milestone's pull
+  request once the milestone's evidence checks fresh, including when the agent
+  starts it after you accept an offered delivery step, and
+  `oat-project-complete` opens none when the registered deliveries already
+  cover every accepted phase, even with `workflow.createPrOnComplete` set.
 
 ## Set it up the way you want
 
 ### A person approves the plan and the final result, and an independent model reviews the code
 
 1. Run `/oat-project-quick-start` and confirm the requirements when asked, or
-   `/oat-project-new` to also approve discovery and design.
-2. When planning finishes, the skill stops and names `/oat-project-implement`
-   as the next step. There is no plan-approval prompt, so read `plan.md` now
-   and ask the agent for any changes before you start implementation; that
-   reading is your plan approval, and nothing records it. Do not re-run
-   `/oat-project-quick-start` to continue, because on a ready plan it starts
-   implementation straight away.
-3. At the first implementation prompt, choose "Stop only after the final
+   `/oat-project-spec-driven` to also approve discovery and design.
+2. After planning, run `/oat-project-implement`. Read the plan summary and
+   `plan.md`, then choose **Approve** to record your decision or **Revise**
+   to return to planning.
+3. When asked where to pause during implementation, choose "Stop only after the final
    phase". To make that your own default, run
    `oat config set workflow.hillCheckpointDefault final --user`. Use `--shared`
    instead only if your team has agreed that every project pauses only at the
@@ -181,10 +261,10 @@ and any budget that runs out adds one read-only complexity-review run.
    when the pull request opens. To keep them on this machine only, create the
    project with the `local` scope (next step), or run
    `export OAT_PROJECTS_DEFAULT_SCOPE=local` in your shell.
-3. Run `/oat-project-new my-change` (spec-driven; add `--scope local` for a
+3. Run `/oat-project-spec-driven my-change` (spec-driven; add `--scope local` for a
    local project) and choose the collaborative design mode, so you approve
    discovery and each design section.
-4. At the first implementation prompt, keep "Stop after each phase". Check
+4. After approving the plan, keep "Stop after each phase". Check
    first with `oat config get workflow.hillCheckpointDefault`: if it prints
    `final`, the prompt will not appear and the project pauses only at the end.
    Unset it in the layer that sets it, or set `every` for yourself with

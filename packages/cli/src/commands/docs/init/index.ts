@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import {
@@ -5,6 +6,7 @@ import {
   type CommandContext,
   type GlobalOptions,
 } from '@app/command-context';
+import { syncDocsNavigation } from '@commands/docs/nav/sync';
 import {
   type UpsertSectionResult,
   formatAgentsMdGuidanceResult,
@@ -26,8 +28,10 @@ import {
   writeOatConfig,
 } from '@config/oat-config';
 import { resolveAssetsRoot } from '@fs/assets';
+import { atomicWriteJson, fileExists } from '@fs/io';
 import { Command, Option } from 'commander';
 
+import { mergeTemplateExclusion } from './content';
 import { buildDocsCommands } from './docs-commands';
 import {
   applyMarkdownDocsPlan,
@@ -54,6 +58,8 @@ import { scaffoldDocsApp } from './scaffold';
 
 interface DocsInitCommandOptions {
   framework?: DocsFramework;
+  iaPreset?: string;
+  plannedPages?: string;
   appName?: string;
   siteName?: string;
   targetDir?: string;
@@ -69,6 +75,7 @@ interface DocsInitExecutionResult {
   createdFiles: string[];
   appRoot: string;
   rootPackagePatch?: RootPackagePatchResult;
+  installationAdvice?: string[];
   dryRun?: boolean;
   plannedFiles?: string[];
   preservedFiles?: string[];
@@ -222,8 +229,30 @@ const DEFAULT_DEPENDENCIES: DocsInitDependencies = {
             root: plan.targetDir,
             tooling: 'markdown',
             index: `${plan.targetDir}/index.md`,
+            ...(options.iaPreset
+              ? {
+                  nonReaderPaths: mergeTemplateExclusion(
+                    latest.documentation?.nonReaderPaths,
+                  ),
+                }
+              : {}),
           };
-          await writeOatConfig(context.cwd, latest);
+          if (options.iaPreset) {
+            const configPath = join(context.cwd, '.oat/config.json');
+            const raw = (await fileExists(configPath))
+              ? (JSON.parse(await readFile(configPath, 'utf8')) as Record<
+                  string,
+                  unknown
+                >)
+              : latest;
+            await atomicWriteJson(configPath, {
+              ...raw,
+              documentation: {
+                ...(raw.documentation as Record<string, unknown>),
+                ...latest.documentation,
+              },
+            });
+          } else await writeOatConfig(context.cwd, latest);
           report.configStatus = 'updated';
         } catch (error) {
           return {
@@ -261,11 +290,35 @@ const DEFAULT_DEPENDENCIES: DocsInitDependencies = {
     });
 
     const config = await readOatConfig(context.cwd);
+    if (options.iaPreset)
+      result.documentationConfig.nonReaderPaths = mergeTemplateExclusion(
+        config.documentation?.nonReaderPaths,
+      );
     config.documentation = {
       ...config.documentation,
       ...result.documentationConfig,
     };
-    await writeOatConfig(context.cwd, config);
+    // Fresh app creation replaces only the seeded documentation keys. Keep
+    // unknown repository and documentation siblings for other consumers.
+    const configPath = join(context.cwd, '.oat/config.json');
+    const raw = (await fileExists(configPath))
+      ? (JSON.parse(await readFile(configPath, 'utf8')) as Record<
+          string,
+          unknown
+        >)
+      : config;
+    await atomicWriteJson(configPath, {
+      ...raw,
+      documentation: {
+        ...(raw.documentation as Record<string, unknown>),
+        ...result.documentationConfig,
+      },
+    });
+    await syncDocsNavigation({
+      appRoot: result.appRoot,
+      configuredTooling: options.framework,
+      nonReaderPaths: config.documentation.nonReaderPaths,
+    });
 
     if (!context.json) {
       context.logger.info(`Scaffolded docs app at ${options.targetDir}`);
@@ -275,11 +328,16 @@ const DEFAULT_DEPENDENCIES: DocsInitDependencies = {
       context.logger.info(`  Lint: ${options.lint}`);
       context.logger.info(`  Format: ${options.format}`);
       if (rootPackagePatch) logRootPackagePatch(context, rootPackagePatch);
+      for (const advice of result.installationAdvice ?? [])
+        context.logger.info(advice);
     }
     return {
       createdFiles: result.createdFiles,
       appRoot: result.appRoot,
       rootPackagePatch,
+      ...(result.installationAdvice
+        ? { installationAdvice: result.installationAdvice }
+        : {}),
     };
   },
   upsertAgentsMdSection,
@@ -356,6 +414,8 @@ async function runDocsInitCommand(
       interactive: context.interactive,
       acceptDefaults: options.yes ?? false,
       providedFramework: options.framework,
+      providedIaPreset: options.iaPreset,
+      providedPlannedPages: options.plannedPages,
       providedAdopt: options.adopt,
       providedAppName: options.appName,
       providedSiteName: options.siteName,
@@ -384,6 +444,15 @@ async function runDocsInitCommand(
     }
     const inapplicableOptions: string[] = [];
     const existingConfig = await dependencies.readOatConfig(context.cwd);
+    if (
+      resolved.iaPreset &&
+      (existingConfig.documentation?.root ||
+        existingConfig.documentation?.ia ||
+        existingConfig.documentation?.navOwner)
+    )
+      throw new Error(
+        'Preset init cannot replace an existing docs surface or navigation ownership. Use oat-docs-analyze and individually approved oat-docs-apply.',
+      );
     if (resolved.framework === 'markdown') {
       resolved.targetDir = await validateMarkdownTarget(
         context.cwd,
@@ -533,6 +602,9 @@ async function runDocsInitCommand(
             framework: resolved.framework,
           },
           guidance: sectionResult,
+          ...(scaffold?.installationAdvice
+            ? { installationAdvice: scaffold.installationAdvice }
+            : {}),
         });
       } else {
         context.logger.warn(
@@ -641,6 +713,14 @@ export function createDocsInitCommand(
         '--target-dir <path>',
         'Docs directory (Markdown defaults to docs; requires a dedicated directory)',
       ),
+    )
+    .option(
+      '--ia-preset <preset>',
+      'Approved IA preset (requires --planned-pages; fresh empty target only)',
+    )
+    .option(
+      '--planned-pages <count>',
+      'Anticipated reader pages: integer >=1; collapse below 15 (requires --ia-preset)',
     )
     .addOption(new Option('--description <text>', 'Documentation description'))
     .addOption(

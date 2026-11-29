@@ -29,6 +29,41 @@ Terms used on this page:
 - **Boundary:** a point where an autonomous run stops on purpose and reports
   what a person must decide or provide before it can continue.
 
+An autonomous run follows one path from activation to completion (a final pull
+request by default), and leaves it only at a boundary. A boundary stop is a finished, resumable outcome:
+a person resolves it and resumes, interactively or by invoking autonomy again.
+
+=== "Diagram"
+
+    ![An autonomous run activates session signals, resolves the project, runs lifecycle skills to completion, or stops at a boundary a person resolves](/diagrams/autonomous-run-light.svg)
+    ![An autonomous run activates session signals, resolves the project, runs lifecycle skills to completion, or stops at a boundary a person resolves](/diagrams/autonomous-run-dark.svg)
+
+=== "Mermaid source"
+
+    ```mermaid
+    flowchart TD
+      accTitle: An autonomous project run
+      accDescr: oat-project-autonomous sets OAT_AUTONOMOUS=1 and OAT_NON_INTERACTIVE=1 for this session only and resolves the project, explicit, then active, then a new project from your goal as lite, brief, quick or spec-driven. A preflight checks delegation and a kickoff report lists limits, used attempts and hard stops. Lifecycle skills run with every interactive gate auto-resolved or stopped at a boundary. Checkpoints are reviewed, not waited on, and the final approval follows a passing final review. A complete run opens the final PR by default, never merges, and pushes the branch after each lifecycle step without force. A goal-mode project, unclear input, a preflight or kickoff stop, or any later stop reaches a boundary report; a person can then take over in a session without the signals and resume the owning skill, or invoke oat-project-autonomous again.
+      ACT["oat-project-autonomous\nsets OAT_AUTONOMOUS=1 and\nOAT_NON_INTERACTIVE=1 for this session"]
+      RES["Resolve the project\nexplicit, then active, then a new project\nfrom your goal: lite, brief, quick or spec-driven"]
+      KICK["Preflight and kickoff report\ndelegation checked; limits, used\nattempts and hard stops reported"]
+      LIFE["Lifecycle skills run\nevery interactive gate auto-resolves\nor stops at a boundary"]
+      CLOSE["Checkpoints and closeout\ncheckpoints reviewed, not waited on;\nfinal approval after final review passes"]
+      DONE["Run complete\nfinal PR by default; never merged;\nbranch pushed after each lifecycle step, no force"]
+      BND["Boundary stop\nreports evidence and the\naction a person must take"]
+      TAKE["Take over or resume\ntake over: start a session without\nthe signals and resume the owning\nskill; or invoke\noat-project-autonomous again"]
+      ACT --> RES
+      RES --> KICK
+      KICK --> LIFE
+      LIFE --> CLOSE
+      CLOSE --> DONE
+      RES -->|goal-mode project or unclear input| BND
+      KICK -->|stop| BND
+      LIFE -->|stop| BND
+      CLOSE -->|stop| BND
+      BND -.->|you choose| TAKE
+    ```
+
 ## Activation contract
 
 An autonomous session uses both signals:
@@ -50,6 +85,55 @@ Both signals are session-scoped. Never write them to `state.md`, `plan.md`,
 repository config, user config, or any other durable artifact. A later
 interactive session therefore needs no autonomy cleanup and behaves
 interactively around the state the autonomous run left behind.
+
+## Kickoff limits and hard stops
+
+Kickoff reads the owning recovery, gate and dispatch contracts and reports the
+effective project default and each known phase limit, source/override, prior
+durable usage, remaining capacity and pending-attempt status. For a new project,
+phase values remain unresolved until planning supplies them; the report is
+refreshed before implementation and on resume.
+
+Phase recovery uses `oat_phase_recovery_policy` in `state.md`: a
+`phase_attempt_limits.<pNN>` override wins over `default_attempt_limit`, whose
+owning default is `10`. Limits are integers from `0` through `20`. Usage comes
+from the monotonic `phase_attempt_usage.<pNN>.used_attempts` ledger; remaining
+capacity is `max(0, effective limit - used_attempts)`. A reconciled pending
+reservation finishes that same attempt without another increment, even at the
+limit.
+
+These dry kickoff controls illustrate the unchanged policy, without launching
+a provider:
+
+- Default control: limit 10, used 3, remaining 7; source is the owning default
+  when the project has no override.
+- Phase override control: limit 2, used 1, remaining 1; source is
+  `phase_attempt_limits.p01: 2`, even when the project default is 10.
+- Zero limit: no new automatic attempt; a direction-required stop consumes no
+  attempt.
+
+Capacity is not permission. A failed attempt is terminal even with remaining capacity.
+A continue-after-failure policy remains a separate future choice. Route retries,
+review-fix rounds, gate `maxAttempts`, recovery events and reserved recovery
+attempts are separate counters. An elevated warning at three recovery events
+changes no limit and grants no permission. A review or gate result whose every
+finding is bookkeeping spends no review-fix round and no gate attempt, and is
+settled without a stop
+([Bookkeeping-only findings](../projects/reviews/index.md#bookkeeping-only-findings)).
+A finding that no contract source requires is the opposite case: receive
+records it as `new-hardening` and creates no fix work for it. A Critical or
+High one stops the run at a product-judgment boundary; a Medium or Low one is
+recorded `awaiting operator`, and the run continues and lists it at its next
+stop or in its boundary report
+([Finding classes at receive](../projects/reviews/index.md#finding-classes-at-receive)).
+
+Kickoff also names the applicable owning hard stops: recovery eligibility or
+proof failure, new-attempt budget exhaustion, malformed ledger or unresolved
+pending attempt, exact-target/accepted-launch failure, blocking review policy,
+missing credentials, repository authority, unresolved product judgment,
+unauthorized destructive risk and inventory gaps. Each stop retains its owning
+contract and configured gate semantics; the report names evidence and the
+operator action needed to resume.
 
 ## Gate outcomes
 
@@ -190,22 +274,39 @@ sequences retain their documented meaning.
 
 ## Execution-learnings loop
 
-Autonomous runs keep an append-only project-local
-`oat-execution-learnings.md`. Dated entries record an observation, impact, and
-recommendation under the source taxonomy: `gotcha`, `efficiency`,
+Autonomous runs record learnings in the project log, not in a separate file.
+Each learning is a judgment entry written with `oat project log append`
+carrying `--category` (the source taxonomy: `gotcha`, `efficiency`,
 `documentation-gap`, `candidate-skill-content`, `decision`, or
-`environment-limited`.
+`environment-limited`), a stable per-observation `--source` id that is also
+the `--idempotency-key`, and `--origin oat-project-autonomous`. The category
+maps to the judgment type: `gotcha` and `environment-limited` become
+`friction`, `efficiency` and `candidate-skill-content` become `worked-well`,
+and `documentation-gap` and `decision` become `feedback`. The body records an
+observation, impact, recommendation and, where it applies, uncertainty. A
+retried write with the same source id appends nothing. `oat-cursor-cloud-projects`
+and `oat-project-goal` use the same write with their own origin.
 
-When the file exists, `oat-project-summary` synthesizes actionable
-recommendations into `## Autonomous Execution Learnings`, grouped as:
+When the project log is disabled (`workflow.projectLog: false`) and
+`project-log.md` does not exist yet, the append creates nothing: the producer
+prints one warning line and continues, and no learning is persisted anywhere.
+The flag only stops the log's creation; an existing `project-log.md` keeps
+accepting learnings. No
+producer creates `oat-execution-learnings.md` any more; summary and retro
+still read an existing legacy file after the log.
+
+When category-bearing entries (or a legacy file) exist, `oat-project-summary`
+synthesizes actionable recommendations into `## Autonomous Execution
+Learnings`, grouped as:
 
 - agent-instruction updates;
 - cloud-environment improvements;
-- code follow-ups;
+- code follow-ups; and
 - workflow issues.
 
-Each recommendation links back to its source entry. Projects without the
-learnings file render normal summaries with no autonomous-learnings section.
+Each recommendation names its source entry with a plain-text
+`oat-project:<slug>#<entry-id>` token rather than a link. Projects without
+learnings render normal summaries with no autonomous-learnings section.
 The summary export keeps the synthesized recommendations after project
 archival.
 
@@ -239,7 +340,7 @@ gates or creating another implementation coordinator.
 > [!WARNING]
 > **What it does without asking:** after every lifecycle phase, an autonomous
 > run commits its work and pushes the current branch to its remote (never with
-> force). It also commits its own state and learnings-log updates, dispatches
+> force). It also commits its own state and project-log learning updates, dispatches
 > worker and reviewer subagents under one authorization for the whole run,
 > generates a project recap, and opens the final pull request. None of these
 > steps asks for confirmation. It never merges the pull request.
@@ -264,6 +365,12 @@ gates or creating another implementation coordinator.
 > in the gate inventory (`inventory-gap`). A configured gate that fails with
 > `onFailure: prompt`, or that cannot run or return a valid result, also stops
 > the run.
+
+A freestyle project is not an autonomous route either: when the resolved
+project is freestyle, the run stops at a product-judgment boundary, because a
+freestyle project has no lifecycle workflow to run. It reads the mode before
+pulling a synced project, so the stop leaves the checkout as it was; with no
+checkout here, it names `oat project pull <slug>`.
 
 **Invocation:** Provide a substantive goal for new work, or an existing project
 slug or path to resume. These are agent requests, not terminal commands.
@@ -296,13 +403,23 @@ must resolve before the run makes any change.
 and a dispatch policy is already configured. You authorize the bounded
 resumable-export goal through a final PR without ordinary mid-run approval
 pauses. Autonomous entry chooses
-lite, quick, or spec-driven review density from the actual uncertainty and
-invokes its owning creation skill. If an export-filter project is already
+lite, brief, quick, or spec-driven review density from the actual uncertainty and
+invokes its owning creation skill. It never selects goal: each milestone's
+approval and the final declaration need a person, so an existing goal project
+stops at a product-judgment boundary instead of running unattended. If an export-filter project is already
 active, the second example explicitly resumes its earliest incomplete step
 instead of replaying finished phases.
 
+When autonomous entry selects brief, `oat-project-brief` derives the project
+name and description only from the explicit goal and stops if it is not
+substantive. The brief's single approval resolves autonomously under
+`BRIEF-11`: the reviewed brief is approved and the approval line records the
+autonomous run, while contradictory or materially incomplete outcomes stop at
+a product-judgment boundary. A brief records no HiLL checkpoints unless it
+lists phases explicitly.
+
 **Expected output:** Session-only autonomy signals, persisted lifecycle
-progress, reviewed task commits, and project-local execution learnings. Existing
+progress, reviewed task commits, and category-bearing project-log learnings. Existing
 projects retain their mode. A successful run reports the actual final PR and
 review evidence. A blocked run names the boundary, durable completed work,
 operator action, and resumable project.

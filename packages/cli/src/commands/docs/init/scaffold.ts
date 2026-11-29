@@ -1,4 +1,4 @@
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import {
   basename,
   dirname,
@@ -12,7 +12,8 @@ import type { OatDocumentationConfig } from '@config/oat-config';
 import { dirExists, ensureDir, fileExists } from '@fs/io';
 import { OAT_VERSION } from '@shared/oat-version';
 
-import { buildDocsCommands } from './docs-commands';
+import { planPresetContent } from './content';
+import { buildDocsCommands, shellQuote } from './docs-commands';
 import { applyMarkdownDocsPlan, planMarkdownDocs } from './markdown';
 import type {
   DocsFormatMode,
@@ -28,7 +29,12 @@ interface TemplateFile {
 }
 
 const MKDOCS_TEMPLATE_FILES: TemplateFile[] = [
-  { source: '.gitignore', destination: '.gitignore' },
+  { source: 'AGENTS.md', destination: 'AGENTS.md' },
+  ...['index.md', 'docs-toolchain.md'].map((name) => ({
+    source: join('docs', 'contributing', name),
+    destination: join('docs', 'contributing', name),
+  })),
+  { source: 'gitignore.template', destination: '.gitignore' },
   { source: 'mkdocs.yml', destination: 'mkdocs.yml' },
   { source: 'package.json.template', destination: 'package.json' },
   { source: 'requirements.txt', destination: 'requirements.txt' },
@@ -45,7 +51,17 @@ const MKDOCS_TEMPLATE_FILES: TemplateFile[] = [
 ];
 
 const FUMA_TEMPLATE_FILES: TemplateFile[] = [
-  { source: '.gitignore', destination: '.gitignore' },
+  { source: 'AGENTS.md', destination: 'AGENTS.md' },
+  ...['index.md', 'docs-toolchain.md'].map((name) => ({
+    source: join('docs', 'contributing', name),
+    destination: join('docs', 'contributing', name),
+  })),
+  ...['llms.txt', 'llms-full.txt', 'llms/[...slug]'].map((route) => ({
+    source: join('app', route, 'route.ts'),
+    destination: join('app', route, 'route.ts'),
+  })),
+  { source: 'gitignore.template', destination: '.gitignore' },
+  { source: 'pnpm-workspace.yaml', destination: 'pnpm-workspace.yaml' },
   { source: 'next.config.js', destination: 'next.config.js' },
   { source: 'postcss.config.mjs', destination: 'postcss.config.mjs' },
   { source: 'source.config.ts', destination: 'source.config.ts' },
@@ -113,6 +129,7 @@ export interface ScaffoldDocsAppResult {
   appRoot: string;
   createdFiles: string[];
   documentationConfig: OatDocumentationConfig;
+  installationAdvice?: string[];
 }
 
 export interface OatDepContext {
@@ -214,23 +231,6 @@ export async function resolveOatDepContext(
   return { isOatRepo, localPackages, oatPackageVersions };
 }
 
-function buildDevDependencies(
-  lint: DocsLintMode,
-  format: DocsFormatMode,
-): string {
-  const entries: string[] = [];
-
-  if (lint === 'markdownlint-cli2') {
-    entries.push('    "markdownlint-cli2": "^0.13.0"');
-  }
-
-  if (format === 'oxfmt') {
-    entries.push('    "oxfmt": "^0.36.0"');
-  }
-
-  return entries.join(',\n');
-}
-
 function buildFumaDevDependencies(
   lint: DocsLintMode,
   format: DocsFormatMode,
@@ -252,9 +252,19 @@ function buildFumaDevDependencies(
   return `,\n${entries.join(',\n')}`;
 }
 
+function jsonStringContent(value: string): string {
+  return JSON.stringify(value).slice(1, -1);
+}
+
+function buildNavSyncCheckCmd(isOatRepo: boolean, targetDir: string): string {
+  return isOatRepo
+    ? `pnpm -w run cli:source -- docs nav sync --target-dir ${shellQuote(targetDir)} --check`
+    : 'oat docs nav sync --target-dir . --check';
+}
+
 function buildGenerateIndexCmd(isOatRepo: boolean, targetDir: string): string {
   if (isOatRepo) {
-    return `pnpm -w run cli:source -- docs generate-index --docs-dir ${targetDir}/docs --output ${targetDir}/index.md`;
+    return `pnpm -w run cli:source -- docs generate-index --docs-dir ${shellQuote(`${targetDir}/docs`)} --output ${shellQuote(`${targetDir}/index.md`)}`;
   }
   return 'oat docs generate-index --docs-dir docs --output index.md';
 }
@@ -350,6 +360,8 @@ function renderTemplate(
   options: DocsInitResolvedOptions,
   depContext: OatDepContext,
   packageManagerField: string,
+  nodeRequirement: string,
+  packageJson: boolean,
 ): string {
   const repoName = basename(options.repoRoot);
   const commands = buildDocsCommands(
@@ -357,11 +369,29 @@ function renderTemplate(
     options.targetDir,
     options.appName,
   );
+  const command = packageJson ? jsonStringContent : (value: string) => value;
   const replacements: Record<string, string> = {
+    '// {{TURBOPACK_ROOT_IMPORTS}}\n':
+      options.repoShape === 'nested-standalone'
+        ? "import { dirname } from 'node:path';\nimport { fileURLToPath } from 'node:url';\n\n"
+        : '',
+    '  // {{TURBOPACK_ROOT_OPTION}}\n':
+      options.repoShape === 'nested-standalone'
+        ? '  turbopack: { root: dirname(fileURLToPath(import.meta.url)) },\n'
+        : '',
+    '{{OAT_CONFIG_RELATIVE_PATH}}': `./${relative(
+      resolve(options.repoRoot, options.targetDir),
+      join(options.repoRoot, '.oat/config.json'),
+    ).replaceAll('\\', '/')}`,
     '{{APP_NAME}}': options.appName,
+    '{{NODE_REQUIREMENT}}': nodeRequirement,
     '{{PACKAGE_NAME}}': options.appName,
     '{{SITE_NAME}}': options.siteName,
     '{{SITE_DESCRIPTION}}': options.siteDescription,
+    '{{PAGE_DESCRIPTION}}': (
+      options.siteDescription.trim() ||
+      `Reader guides and contributor information for ${options.siteName}.`
+    ).replaceAll("'", "''"),
     '{{INSTALL_CMD}}': commands.install,
     '{{DEV_CMD}}': commands.dev,
     '{{BUILD_CMD}}': commands.build,
@@ -382,16 +412,37 @@ function renderTemplate(
       options.format === 'oxfmt'
         ? "oxfmt --check 'docs/**/*.md'"
         : "echo 'docs format check disabled'",
-    '{{DEV_DEPENDENCIES}}': buildDevDependencies(options.lint, options.format),
+    '{{DEV_DEPENDENCIES}}': buildFumaDevDependencies(
+      options.lint,
+      options.format,
+    ),
     '{{FUMA_DEV_DEPENDENCIES}}': buildFumaDevDependencies(
       options.lint,
       options.format,
     ),
     '{{REPO_NAME}}': repoName,
     '{{APP_DIR}}': options.targetDir,
-    '{{GENERATE_INDEX_CMD}}': buildGenerateIndexCmd(
-      depContext.isOatRepo,
-      options.targetDir,
+    '{{APP_CWD}}': shellQuote(options.targetDir),
+    '{{LINT_STATUS}}':
+      options.lint === 'none' ? 'disabled' : 'enabled (markdownlint-cli2)',
+    '{{FORMAT_STATUS}}':
+      options.format === 'none' ? 'disabled' : 'enabled (oxfmt)',
+    '{{DOCS_CHECK_CMD}}': command(
+      depContext.isOatRepo
+        ? `pnpm -w run cli:source -- docs check --target-dir ${shellQuote(options.targetDir)}`
+        : 'oat docs check --target-dir .',
+    ),
+    '{{NAV_SYNC_CMD}}': command(
+      buildNavSyncCheckCmd(depContext.isOatRepo, options.targetDir).replace(
+        / --check$/,
+        '',
+      ),
+    ),
+    '{{GENERATE_INDEX_CMD}}': command(
+      buildGenerateIndexCmd(depContext.isOatRepo, options.targetDir),
+    ),
+    '{{NAV_SYNC_CHECK_CMD}}': command(
+      buildNavSyncCheckCmd(depContext.isOatRepo, options.targetDir),
     ),
     '{{OAT_DOCS_CONFIG_DEP}}': oatDepVersion(depContext, 'docs-config'),
     '{{OAT_DOCS_THEME_DEP}}': oatDepVersion(depContext, 'docs-theme'),
@@ -429,6 +480,7 @@ export function buildDocumentationConfig(
     return {
       root: targetDir,
       tooling: 'fumadocs',
+      navOwner: 'nav-sync',
       index: join(targetDir, 'index.md'),
     };
   }
@@ -436,9 +488,54 @@ export function buildDocumentationConfig(
   return {
     root: targetDir,
     tooling: 'mkdocs',
+    navOwner: 'nav-sync',
     config: join(targetDir, 'mkdocs.yml'),
     index: join(targetDir, 'mkdocs.yml'),
   };
+}
+
+async function detectNodeRequirement(repoRoot: string): Promise<string> {
+  try {
+    const nvmrc = (await readFile(join(repoRoot, '.nvmrc'), 'utf8')).trim();
+    if (
+      /^v?\d+(?:\.\d+){0,2}$/.test(nvmrc) ||
+      /^(?:lts\/[a-z*]+|node|stable)$/.test(nvmrc)
+    ) {
+      return nvmrc;
+    }
+  } catch {
+    // Repositories need not pin Node with .nvmrc.
+  }
+  try {
+    const pkg = JSON.parse(
+      await readFile(join(repoRoot, 'package.json'), 'utf8'),
+    ) as {
+      engines?: { node?: unknown };
+    };
+    const requirement = pkg.engines?.node;
+    if (
+      typeof requirement === 'string' &&
+      requirement.trim() &&
+      !/[\r\n`]/.test(requirement)
+    ) {
+      return requirement.trim();
+    }
+  } catch {
+    // Fall back to the CLI's supported minimum when no requirement is recorded.
+  }
+  return '>=22.17.0';
+}
+
+// Any enclosing pnpm root makes a local boundary unsafe, even when the
+// requested repo shape was detected from a directory inside that workspace.
+async function hasAncestorPnpmWorkspace(appRoot: string): Promise<boolean> {
+  let current = dirname(await realpath(appRoot));
+  while (true) {
+    if (await fileExists(join(current, 'pnpm-workspace.yaml'))) return true;
+    const parent = dirname(current);
+    if (parent === current) return false;
+    current = parent;
+  }
 }
 
 async function ensureTargetWritable(appRoot: string): Promise<void> {
@@ -478,6 +575,7 @@ export async function scaffoldDocsApp(
   }
 
   await ensureTargetWritable(appRoot);
+  const contentPlan = await planPresetContent({ ...options, markdown: false });
   await ensureDir(appRoot);
   const packageManagerField = await buildPackageManagerField(
     options,
@@ -485,24 +583,76 @@ export async function scaffoldDocsApp(
     dependencies,
   );
 
+  const nodeRequirement = await detectNodeRequirement(options.repoRoot);
+  const independentPnpmRoot =
+    options.repoShape !== 'monorepo' &&
+    !(await hasAncestorPnpmWorkspace(appRoot));
+
   for (const templateFile of frameworkConfig.templateFiles) {
+    if (
+      templateFile.destination === 'pnpm-workspace.yaml' &&
+      !independentPnpmRoot
+    )
+      continue;
+    if (
+      contentPlan &&
+      [join('docs', 'index.md'), join('docs', 'getting-started.md')].includes(
+        templateFile.destination,
+      )
+    )
+      continue;
     const source = join(templateRoot, templateFile.source);
     const destination = join(appRoot, templateFile.destination);
     const template = await readFile(source, 'utf8');
-    const rendered = renderTemplate(
+    let rendered = renderTemplate(
       template,
       options,
       depContext,
       packageManagerField,
+      nodeRequirement,
+      templateFile.destination === 'package.json',
     );
+    if (contentPlan && templateFile.destination === 'AGENTS.md') {
+      rendered = rendered.replace(
+        'This starter separates reader Getting Started from contributor setup.',
+        'This starter uses the selected reader tracks and entry principles listed below.',
+      );
+      rendered += `\n${contentPlan.guidance}`;
+    }
+    if (
+      contentPlan &&
+      templateFile.destination ===
+        join('docs', 'contributing', 'docs-toolchain.md')
+    )
+      rendered = rendered.replaceAll(
+        '[Getting Started](../getting-started.md)',
+        '[the documentation home](../index.md)',
+      );
     await ensureDir(dirname(destination));
     await writeFile(destination, rendered, 'utf8');
     createdFiles.push(templateFile.destination);
   }
 
+  for (const file of contentPlan?.files ?? []) {
+    const destination = join(appRoot, 'docs', file.name);
+    await ensureDir(dirname(destination));
+    await writeFile(destination, file.content, 'utf8');
+    createdFiles.push(join('docs', file.name));
+  }
+
   return {
     appRoot,
     createdFiles,
+    ...(options.framework === 'fumadocs'
+      ? {
+          installationAdvice: [
+            independentPnpmRoot
+              ? 'Created app-install-root pnpm-workspace.yaml with mdast-util-to-markdown: 2.1.2 for Fumadocs Markdown compatibility; retain this policy and the generated lockfile.'
+              : 'Before installing, approve or manually set overrides.mdast-util-to-markdown to "2.1.2" in the effective install-root pnpm-workspace.yaml, preserving existing settings. No local workspace boundary or root dependency-policy edit was made.',
+            `Read ${join(options.targetDir, 'docs/contributing/docs-toolchain.md')} for exact setup and conflict/skip guidance. --no-root-patch controls root scripts only.`,
+          ],
+        }
+      : {}),
     documentationConfig: buildDocumentationConfig(
       options.framework,
       options.targetDir,

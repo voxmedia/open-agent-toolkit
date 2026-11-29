@@ -1,19 +1,22 @@
 ---
 name: oat-project-promote-spec-driven
 description: Use when a quick or imported project now needs Spec-Driven lifecycle rigor. Backfills missing discovery, spec, and design artifacts in place.
-argument-hint: '[--project <name>]'
 disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.2.4
+  version: 1.2.8
 ---
 
 # Promote Project To Spec-Driven Lifecycle
 
 Convert a quick/import workflow project into a Spec-Driven OAT lifecycle project without creating a new project directory.
 
-Lite projects promote through quick first: run `oat project promote <path> --to quick`, then use this skill. This skill's direct eligibility remains quick/import only.
+Lite and brief projects promote through quick first: run `oat project promote <path> --to quick`, then use this skill (a promoted brief first finishes its pending phase tasks through `oat-project-quick-start`). This skill's direct eligibility remains quick/import only.
+
+## Hook-safe exact-path commits
+
+Before a parent-branch commit, verify `oat internal commit-paths --help` succeeds. If unavailable, stop and update the OAT CLI; never fall back to a staged-index or pathspec-only commit. Set `COMMIT_IDENTITY` to a unique operation/artifact identity before the first attempt and retain it for every retry; use a new identity for a new operation. Pass only the exact produced file list, including tracked removals and both names of a rename. A blocked/failed result stops the workflow; retain its receipt and follow its diagnostics. Hooks remain enabled. Synced project artifacts continue through `oat project push`.
 
 ## Prerequisites
 
@@ -71,11 +74,17 @@ When executing this skill, provide lightweight progress feedback so the user can
 
 ```bash
 PROJECT_PATH=$(oat config get activeProject 2>/dev/null || true)
-PROJECTS_ROOT="${OAT_PROJECTS_ROOT:-$(oat config get projects.root 2>/dev/null || echo ".oat/projects/shared")}"
-PROJECTS_ROOT="${PROJECTS_ROOT%/}"
 ```
 
-If missing/invalid, ask for project name and set active project pointer.
+**If `PROJECT_PATH` is missing/invalid:**
+
+- Ask the user for `{project-name}`
+- Run `oat project list --json` and find the named entry in `projects`. If
+  several scopes have that name, get the intended scope from the user.
+- Use the selected entry's `path` as `PROJECT_PATH`. If its synced checkout is
+  absent, run `oat project pull "$PROJECT_PATH"` first. Stop if no matching
+  project exists or its `state.md` is unavailable.
+- Set the active project pointer with `oat config set activeProject "$PROJECT_PATH"`.
 
 ### Step 1: Validate Promotion Eligibility
 
@@ -135,6 +144,9 @@ Update `"$PROJECT_PATH/state.md"` frontmatter:
 - keep `oat_workflow_origin` as-is (`native` or `imported`)
 - align `oat_phase` and `oat_phase_status` with current actual progress
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 Recommended default phase after promotion:
 
 - if implementation has not started: `plan` complete
@@ -153,8 +165,8 @@ PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || {
 if [ "$PROJECT_SCOPE" = "synced" ]; then
   oat project push "$PROJECT_PATH" --message "chore(oat): promote {project-name} to spec-driven" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
-  git add "$PROJECT_PATH/discovery.md" "$PROJECT_PATH/spec.md" "$PROJECT_PATH/design.md" "$PROJECT_PATH/state.md"
-  git diff --cached --quiet || git commit -m "chore(oat): promote {project-name} to spec-driven"
+  OWNED_COMMIT_PATHS=("$PROJECT_PATH/discovery.md" "$PROJECT_PATH/spec.md" "$PROJECT_PATH/design.md" "$PROJECT_PATH/state.md")
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-promote-spec-driven:1" --message "chore(oat): promote {project-name} to spec-driven" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```
 

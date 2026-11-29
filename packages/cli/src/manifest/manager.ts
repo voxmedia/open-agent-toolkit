@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 import { CliError } from '@errors/index';
 import { OAT_VERSION } from '@shared/oat-version';
@@ -13,7 +14,7 @@ import {
   ManifestV2Schema,
 } from './manifest.types';
 
-function formatIssuePath(path: (string | number)[]): string {
+function formatIssuePath(path: readonly PropertyKey[]): string {
   if (path.length === 0) {
     return '(root)';
   }
@@ -161,6 +162,45 @@ export async function loadManifest(manifestPath: string): Promise<Manifest> {
       2,
     );
   }
+}
+
+/**
+ * Compare against the stored record so first writes and schema upgrades are
+ * detected. The producing version and update timestamp describe a write and
+ * do not trigger one by themselves.
+ */
+export async function isManifestContentUnchanged(
+  manifestPath: string,
+  manifest: ManifestV2,
+): Promise<boolean> {
+  let stored: unknown;
+  try {
+    stored = JSON.parse(await readFile(manifestPath, 'utf8'));
+  } catch (error) {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'ENOENT'
+    ) {
+      return false;
+    }
+    throw error;
+  }
+
+  return (
+    typeof stored === 'object' &&
+    stored !== null &&
+    'oatVersion' in stored &&
+    typeof stored.oatVersion === 'string' &&
+    'lastUpdated' in stored &&
+    typeof stored.lastUpdated === 'string' &&
+    isDeepStrictEqual(stored, {
+      ...manifest,
+      oatVersion: stored.oatVersion,
+      lastUpdated: stored.lastUpdated,
+    })
+  );
 }
 
 export async function saveManifest(

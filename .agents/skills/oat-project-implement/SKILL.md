@@ -1,13 +1,13 @@
 ---
 name: oat-project-implement
-description: Use when plan.md is ready for execution. Dispatches one phase implementer per phase, owns independent phase review and bounded fix routing, and supports plan-declared worktree-isolated parallel phases.
+description: Use when the user explicitly asks to implement an OAT plan — e.g. "implement the plan", "start implementation", or accepts a previously offered implementation step. Do NOT auto-invoke just because plan.md is ready. Records plan approval before phase work for quick and spec-driven projects. Dispatches one phase implementer per phase, owns independent phase review and bounded fix routing, and supports plan-declared worktree-isolated parallel phases.
 oat_gateable: true
-argument-hint: '[--retry-limit <N>] [--dry-run]'
-disable-model-invocation: true
+argument-hint: '[--dry-run]'
+disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Bash(git:*), Bash(oat:*), Bash(oat project log:*), Glob, Grep, AskUserQuestion, Task
 metadata:
-  version: 2.3.17
+  version: 2.3.35
 ---
 
 # Implementation Phase
@@ -48,13 +48,13 @@ the helper no-ops when the feature is off.
 dirties the tree that the child's preflight and per-task commit checks require
 to be clean; each append is committed by the bookkeeping that owns it.
 
-- After every accepted subagent dispatch, record the acceptance in the generic
-  dispatch record at `$PROJECT_PATH/implementation.md#<run-anchor>`;
-  never mirror that record. Do not write the project log at acceptance; append
+- After every accepted subagent dispatch, record the acceptance as its run line
+  in `$PROJECT_PATH/implementation.md` `## Orchestration Runs` (`--format line`);
+  never paste the record. Do not write the project log at acceptance; append
   it with the phase-outcome entry after the child's report returns.
 - Implementing a phase in the root during a Tier 1 run is a deviation, never a
-  silent default: record the phase ID, reason, and root model under a sibling
-  `Root-inline phase` heading at that run anchor. Sanctioned Tier 2 needs none.
+  silent default: record the phase ID, reason, and root model on a
+  `Root-inline phase:` line under `## Orchestration Runs`. Sanctioned Tier 2 needs none.
 - Before validating the review artifact or updating project bookkeeping, consume
   exactly one brief artifact-mode confirmation of reconnaissance:
 - `**Reconnaissance:** attempted`
@@ -68,7 +68,7 @@ to be clean; each append is committed by the bookkeeping that owns it.
   child is dispatched into it.
 - For `not-attempted`, the artifact must not contain `## Review Orchestration`;
   do not invoke `oat project log append` or create a log entry.
-- Before every STOP or park return, invoke `oat project log append` for a
+- Before every STOP or park return outside a dry run, invoke `oat project log append` for a
   structural entry naming the triggering condition.
 - After every phase outcome, invoke `oat project log append` for a structural
   entry with the verdict and fix-loop count.
@@ -101,13 +101,13 @@ record only the gate decision and its review/dispatch provenance.
 
 **OAT MODE: Implementation**
 
-**Purpose:** Execute plan tasks with TDD discipline, track progress, handle blockers.
+**Purpose:** Execute plan tasks with their declared proof, track progress, handle blockers.
 
-**CRITICAL — Bookkeeping commits are mandatory, not optional.**
-After every code commit and after every phase/review-fix completion, you MUST commit the OAT tracking files (project: `implementation.md`, `state.md`, `plan.md`) as a separate bookkeeping commit. Refresh the repo dashboard with `oat state refresh` before staging when available, but do not stage `.oat/state.md`; it is generated dashboard state and is normally gitignored. Do not defer, batch, or skip these commits under the reasoning that they "aren't related to the implementation." Skipping a bookkeeping commit is the primary cause of cross-session state drift and will cause the next implementation run to fail bookkeeping cross-checks. If bookkeeping commits feel frequent, that is the intended design — they are cheap and they prevent drift.
-
-**CRITICAL — Review boundaries require a committed artifact baseline.**
-Do not enter checkpoint review, final review, revise, or PR-final handoff with dirty core project artifacts (`discovery.md`, `spec.md`, `design.md`, `plan.md`, `implementation.md`, `state.md`). If one of those boundaries is next and artifact bookkeeping is still uncommitted, stop and create the bookkeeping commit first. The per-phase review is such a boundary: commit the phase's task ledger (`references/phase-execution.md` Step 7a) before dispatching the per-phase reviewer, and write review-outcome bookkeeping after the review returns (Step 7b).
+**CRITICAL — Tracking commit cadence.**
+For a sequential phase, commit the phase's task ledger (`references/phase-execution.md` Step 7a) before dispatching the per-phase reviewer, and commit review-outcome bookkeeping after the review returns (Step 7b).
+A parallel group commits its tracking files once after fan-in. Commit tracking files (`implementation.md`, `state.md`, `plan.md`) as separate bookkeeping commits. Once no dispatched child owns the head, commit dirty tracking files before any checkpoint, pause, stop, handoff, or closeout.
+If checkpoint review, final review, revise, or PR-final handoff is next and any core project artifact (`discovery.md`, `spec.md`, `design.md`, `plan.md`, `implementation.md`, `state.md`) is dirty, stop and create the bookkeeping commit first.
+Refresh the repo dashboard with `oat state refresh` before staging when available. Leave the generated `.oat/state.md` unstaged.
 
 **CRITICAL — Intentional artifact divergence must be recorded.**
 If implementation intentionally diverges from `spec.md`, `design.md`, or `plan.md`, record the delta in `implementation.md` before the next phase/review boundary. Include what diverged, why it diverged, whether the implementation or original artifact is now source of truth, and any follow-up artifact updates or explicit deferral. Do not leave accepted design drift only in chat, a review artifact, or code comments; final summary generation depends on `implementation.md` preserving the delta.
@@ -165,12 +165,55 @@ If you catch yourself:
 
 OAT stores active project context in `.oat/config.local.json` (`activeProject`, local-only).
 
+**Freestyle projects.** The block below reads the mode before any arrival
+write, from the repository root: from the checkout when it is here, otherwise
+read-only from the synced ref (an objects-only fetch; no local ref, record,
+checkout or commit). A failed ref lookup, or a ref whose mode cannot be read,
+stops before the pull. When
+`WORKFLOW_MODE` is `freestyle`, stop there and write nothing: no synced pull,
+dispatch preflight, policy resolution, `state.md` write or phase dispatch
+runs, because a freestyle project has no lifecycle plan, phases or gates. Tell
+the user: "This is a freestyle project; OAT runs no implementation workflow
+for it. Its orchestrator works as `shape.md` says." With no checkout here yet,
+add: "Run `oat project pull <slug>` to bring it here."
+
 ```bash
 PROJECT_PATH=$(oat config get activeProject 2>/dev/null || true)
+WORKFLOW_MODE=null
 if [ -n "$PROJECT_PATH" ]; then
+  # activeProject is repo-relative: check paths from the repository root.
+  cd "$(git rev-parse --show-toplevel)" || { echo "oat: cannot resolve the repository root; refusing project arrival" >&2; exit 1; }
   PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat: cannot resolve project scope for $PROJECT_PATH; refusing project arrival" >&2; exit 1; }
+  PROJECT_SLUG=$(basename "$PROJECT_PATH")
+  if [ -f "$PROJECT_PATH/state.md" ]; then
+    WORKFLOW_MODE=$(oat project status --project-path "$PROJECT_PATH" --field project.workflowMode 2>/dev/null) || { echo "Could not resolve the workflow mode." >&2; exit 1; }
+  elif [ "$PROJECT_SCOPE" = "synced" ]; then
+    # Exit 2 means origin has no such ref: arrival continues as before. Any
+    # other failure, or a ref whose mode cannot be read, stops before the pull.
+    REF_LINE=$(git ls-remote --exit-code origin "refs/oat/projects/$PROJECT_SLUG" 2>/dev/null)
+    LS_STATUS=$?
+    if [ "$LS_STATUS" -eq 0 ]; then
+      REF_STATE=$(mktemp -d)
+      # --refmap= keeps a configured refs/oat/projects/* fetch refspec from
+      # rewriting the local ref: this fetch writes objects only.
+      git fetch --quiet --no-tags --refmap= --no-write-fetch-head origin "refs/oat/projects/$PROJECT_SLUG" 2>/dev/null &&
+        git show "${REF_LINE%%[[:space:]]*}:state.md" > "$REF_STATE/state.md" 2>/dev/null &&
+        WORKFLOW_MODE=$(oat project status --project-path "$REF_STATE" --field project.workflowMode 2>/dev/null)
+      rm -rf "$REF_STATE"
+      if [ -z "$WORKFLOW_MODE" ] || [ "$WORKFLOW_MODE" = "null" ]; then
+        echo "oat: cannot read the mode of $PROJECT_SLUG from origin; stopping before arrival" >&2
+        exit 1
+      fi
+    elif [ "$LS_STATUS" -ne 2 ]; then
+      echo "oat: cannot look up refs/oat/projects/$PROJECT_SLUG on origin (git ls-remote exit $LS_STATUS); stopping before arrival" >&2
+      exit 1
+    fi
+  fi
+  if [ "$WORKFLOW_MODE" = "freestyle" ]; then
+    echo "oat: $PROJECT_SLUG is a freestyle project; stopping before arrival" >&2
+    exit 0
+  fi
   if [ "$PROJECT_SCOPE" = "synced" ]; then
-    PROJECT_SLUG=$(basename "$PROJECT_PATH")
     if [ -f "$PROJECT_PATH.json" ] || git ls-remote --exit-code origin "refs/oat/projects/$PROJECT_SLUG" >/dev/null 2>&1; then
       oat project pull "$PROJECT_PATH" || { echo "oat: project pull failed for $PROJECT_PATH; resolve the reported state before continuing" >&2; exit 1; }
     fi
@@ -186,13 +229,15 @@ the remote ref when the current branch does not yet have a record.
 
 - Ask the user for `{project-name}`
 - Set `PROJECT_PATH` to `${PROJECTS_ROOT}/{project-name}`
+- Run the freestyle check above on it first; a freestyle project stops there,
+  before this pointer write.
 - Write it for future phases:
   ```bash
   mkdir -p .oat
   oat config set activeProject "$PROJECT_PATH"
   ```
 
-**If `PROJECT_PATH` is valid:** derive `{project-name}` as the directory name (basename of the path).
+**If `PROJECT_PATH` is valid:** derive `{project-name}` as the directory name and resolve `WORKFLOW_MODE` with `oat project status --project-path "$PROJECT_PATH" --field project.workflowMode` against the materialized checkout. If the command fails or returns an empty or unrecognized mode, stop and report "Could not resolve the workflow mode."
 
 ### Route Loading Contract
 
@@ -201,12 +246,12 @@ route when execution reaches it, complete that route, then return here to select
 the next route. The shared dispatch skill and its one active-provider reference
 remain mandatory before any launch.
 
-| When                                                                                     | Read                                    |
-| ---------------------------------------------------------------------------------------- | --------------------------------------- |
-| After resolving the active project; before capability, tier, or dispatch resolution      | `references/dispatch-and-dry-run.md`    |
-| After dispatch preflight succeeds; before plan validation or resume                      | `references/plan-and-resume.md`         |
-| When the next incomplete phase or parallel group is ready                                | `references/phase-execution.md`         |
-| Only after phase execution completes, or when handling a terminal blocker/final closeout | `references/completion-and-closeout.md` |
+| When                                                                                            | Read                                    |
+| ----------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Before dispatch preflight for quick and spec-driven Step 1; after preflight for remaining steps | `references/plan-and-resume.md`         |
+| Before capability, tier, or dispatch resolution                                                 | `references/dispatch-and-dry-run.md`    |
+| When the next incomplete phase or parallel group is ready                                       | `references/phase-execution.md`         |
+| Only after phase execution completes, or when handling a terminal blocker/final closeout        | `references/completion-and-closeout.md` |
 
 Rules:
 
@@ -223,9 +268,9 @@ Rules:
 
 ### Execution Order
 
-1. Resolve the active project below.
-2. Load `references/dispatch-and-dry-run.md`; stop there for a completed dry run.
-3. Load `references/plan-and-resume.md` and resolve the next execution boundary.
+1. Resolve the active project. For `--dry-run`, set `DRY_RUN=1` before Step 0.
+2. For quick and spec-driven only, run Step 1 of `references/plan-and-resume.md` before dispatch preflight.
+3. Load `references/dispatch-and-dry-run.md`. A dry run reports and stops. Otherwise continue in `references/plan-and-resume.md` from Step 1.5 if Step 1 already ran, or from Step 1 for other modes.
 4. Load `references/phase-execution.md` once per ready phase/group, returning to
    the plan/resume route until all phases complete.
 5. Load `references/completion-and-closeout.md` only for blockers, completion,
@@ -240,7 +285,7 @@ Rules:
 - Blocking findings returned to the original phase handle when resumable
 - Optional nested dispatch was absent by default and fully evidenced when used
 - Only plan-declared phase worktrees ran in parallel
-- TDD discipline followed
+- Each task's declared proof verified
 - Each task result and commit was verified against HEAD and its file boundary
 - Implementation.md tracks all progress
 - Final verification passes

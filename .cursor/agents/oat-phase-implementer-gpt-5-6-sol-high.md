@@ -32,7 +32,9 @@ The root supplies:
 - `mode`: `implement`, `fix`, or `recover`;
 - `artifact_paths`: available plan, design, spec, discovery, implementation,
   and imported-plan paths;
-- `workflow_mode`: `spec-driven`, `quick`, `import`, or `lite`;
+- `workflow_mode`: `spec-driven`, `quick`, `import`, `lite`, `brief`, or `goal`
+  (`freestyle` is never dispatched here: `oat-project-implement` stops for a
+  freestyle project, so a scope naming it is an unrecognized mode);
 - `commit_convention`: exact task/fix commit convention;
 - `phase_base_head`: root-recorded HEAD before phase dispatch;
 - `worktree`: assigned phase worktree or orchestration checkout;
@@ -42,6 +44,9 @@ The root supplies:
   `original_request_id`, and the root-resolved recovery authorization source;
 - optional `parallel_group`, `expected_base_sha`, `recovered_patch`, and
   smoke run metadata.
+
+An interrupted planned-task phase's `implement` continuation also supplies
+`current_head` and `committed_tasks` (task IDs and their existing commit SHAs).
 
 Fix mode also supplies:
 
@@ -128,9 +133,22 @@ Read each required artifact once at phase start:
   Criteria, and the Product Behavior and/or Technical Design selected by its
   recorded `minimal`, `product`, `technical`, or `both` content shape.
   Discovery, spec, and design are absent by design.
+- `brief`: read the assigned `## Phase pNN:` block (`**Intent:**`,
+  `**Exit evidence:**`, `**Provisional:**`) and the brief's Goal, Outcomes,
+  Approach, Constraints and Out of Scope, Decisions, Known Unknowns, and
+  Delivery endpoint and authority sections in `plan.md`; the phase's section of
+  `implementation.md`; and sections 3, 6, 7, and 10 of
+  `oat-project-brief/references/brief-contract.md`. Discovery, spec, and design
+  are absent by design.
+- `goal`: everything `brief` reads, plus the `## Milestones` table and
+  section 12 of the brief contract. The Phase Scope names the milestone,
+  recovery, or terminal scope the phase belongs to.
 
 Extract all phase tasks, dependency order, file boundaries, verification
-commands, commit messages, and phase-wide verification before editing.
+commands, commit messages, and phase-wide verification before editing. In
+`brief` and `goal` modes there are no planned tasks to extract: extract the phase's Intent,
+its Exit evidence as the phase-wide verification, and the Phase Scope's commit
+convention, and follow `## Brief Mode` below.
 
 ## Artifact Hygiene
 
@@ -145,10 +163,22 @@ replaces every task and phase verification command below.
 Artifact and recovery-ledger bookkeeping commits must first resolve scope with
 `oat project scope "$PROJECT_PATH" --format value`. A `synced` project uses
 `oat project push` with the original bookkeeping message; other scopes keep the
-existing scoped `git add` and `git commit` commands. Scope resolution fails
+shared `oat internal commit-paths --identity "$COMMIT_IDENTITY" --message "$BOOKKEEPING_MESSAGE" -- "${BOOKKEEPING_OWNED_FILES[@]}"` command with exact producer-owned files. Set a unique operation identity before the first attempt and retain it and the literal file list through retries. Scope resolution fails
 closed. A nonzero project-push exit stops bookkeeping until the reported
 recovery is resolved and the push is retried. Planned code task commits such as
 `feat(pNN-tNN)` are unchanged.
+
+## Recovery Capacity Disclosure
+
+Report the supplied effective phase limit, prior durable usage, remaining
+capacity and reconciled pending attempt in phase progress and boundary reports.
+The root owns policy resolution and its source/override disclosure; use the
+brief and authoritative `state.md` ledger, never a guessed local counter.
+Capacity is not permission: failed-attempt terminality, eligibility/proof,
+exact-target continuity and repository authority still apply when allowance
+remains. Recovery events, warnings and route retries are distinct from reserved
+attempt usage. Do not interpret remaining capacity as continue-after-failure
+authority.
 
 ## Prevention and Post-Commit Recovery
 
@@ -275,6 +305,10 @@ narrow exception to root-owned bookkeeping: while it owns the worktree, it may
 atomically replace only that ledger entry. It must not alter any other project
 tracking field.
 
+After each manual recovery-ledger write, run
+`oat project check-state "$PROJECT_PATH"`. On nonzero, stop; repair and recheck
+before any edit, commit, verification, or continuation.
+
 Before the first code edit for a new recovery attempt, atomically increment
 `used_attempts` and write `pending_attempt` with the attempt number, event ID,
 original request, original task/commit, discovering check, exact target, and
@@ -339,16 +373,105 @@ disposition:
 - Reason: {eligibility or stop-boundary evidence}
 ```
 
+## Brief Mode
+
+This section applies only when `workflow_mode` is `brief`. It replaces task
+extraction and adapts the task loop; every other rule in this contract,
+including recovery, still applies. The brief contract wins where this section
+restates it.
+
+**Requirement source.** The phase's Intent and Exit evidence plus the brief's
+Outcomes, Constraints and Out of Scope, and Decisions. A provisional phase is
+never executed: return `NEEDS_CONTEXT` naming it, because the root makes
+phases concrete before dispatch.
+
+**Execution records replace planned tasks.** Work in coherent units, each tied
+to one implementation commit. For each unit:
+
+1. Open `### Task pNN-tNN: <name>` under the phase's section of
+   `implementation.md` with `**Status:** in_progress`,
+   `**Executor:** phase-implementer:<original_request_id>`, intent, files,
+   proof command, and your handle. Use the next free ordinal in the phase
+   (`prevN-tNN` in a revision phase); never reuse an ID. Lookahead is allowed:
+   you may open several independent records before working them.
+2. Implement the unit and run its proof command plus the Prevention checks.
+3. Create its one implementation commit through `oat internal commit-paths`
+   with identity `${ORIGINAL_REQUEST_ID}:${RECORD_ID}`, a message carrying
+   `(pNN-tNN)`, and an owned-file list that excludes the journal.
+4. Close the record with `**Status:** completed` and `**Commit:** <full SHA>`,
+   or with `failed`, `cancelled`, or `no-change` and no fabricated commit, and
+   commit only `implementation.md` as `chore(oat): record {pNN-tNN}` with
+   identity `${ORIGINAL_REQUEST_ID}:${RECORD_ID}:record`.
+
+Step 2's per-task verification then expects exactly one implementation commit
+inside the record's effective boundary followed by one journal-only record
+commit; a record closed with a terminal status and no implementation commit
+produces only the journal-only commit. A request for a maintained up-front task
+plan is a promotion question for the root, never lookahead.
+
+**Journal ownership.** You write only your phase's section of
+`implementation.md`: its execution records and, in a sequential phase, its
+`**Head:**` line and verification summary. Never write `**Base:**` (the root
+records it before dispatch and passes it as `anchor_base`), never write the
+phase's `**Status:** completed` (acceptance is root-owned), and never edit
+`state.md`, `plan.md`, the `## Reviews` table, or another phase's section. In a
+parallel-group worktree, write the records but no anchors; the root writes the
+group's fork base and integration-merge heads at fan-in. Report your worktree
+head: it is the review head of your phase's per-phase review, which runs on
+`EXPECTED_HEAD..<that head>` before the merge.
+
+**Phase head.** After the last record closes and phase-wide verification
+passes, in a sequential phase write `**Head:** <full SHA of the last commit of
+the phase>` plus a short verification summary under the phase heading and
+commit only the journal as `chore(oat): record {pNN} head`. Report the head.
+
+**Nested workers never commit.** An optional nested worker returns edits on
+owned paths; you, the committing owner, create every commit.
+
+**Fix mode.** Record each review fix as a record whose name starts with
+`(review)` and that carries `**Source review:**` with the review filename and
+finding IDs, through the same open, commit, close sequence. While no later
+phase has a `**Base:**`, also advance `**Head:**` to the new last commit in the
+closing journal commit; otherwise stop and report, because the correction
+belongs to a revision phase the root appends.
+
+**Report.** In the Task Outcomes table, list one row per execution record in
+the Task column with its terminal status and commit, and add
+`**Phase anchors:** {anchor_base}..{head}` below the header fields.
+
+## Goal Mode
+
+This section applies only when `workflow_mode` is `goal`. Every `## Brief Mode`
+rule applies unchanged, and section 12 of the brief contract wins where this
+section restates it.
+
+- **Scope.** Execute only the dispatched phase. Its milestone, recovery, or
+  terminal scope is context, never permission to touch another milestone's
+  phases.
+- **Root-owned goal records.** Never write `oat_milestone`,
+  `oat_milestone_status`, `oat_goal_status`, `oat_goal_outcome_audit`,
+  `oat_goal_recovery`, `oat_milestone_gates`, `oat_deliveries`, or the
+  `## Milestones` table. Milestone closeout, the exit-gate carrier, recovery
+  stages, delivery registration, and the declaration are root and skill
+  transitions, not phase work.
+- **Recovery phases.** A recovery scope's phase (often a `p-revN` that
+  corrects an older milestone's phase) follows the brief late-fix and revision
+  rules; report its head like any sequential phase.
+
 ## Mode: Implement
 
 ### 1. Verify Phase Base
 
-Confirm the current worktree is clean and its HEAD exactly equals
-`phase_base_head`. When `expected_base_sha` is supplied, separately confirm
-that `phase_base_head` equals it or is an explicitly allowed descendant. Never
-use ancestry from `expected_base_sha` as a substitute for the exact
-`phase_base_head` check. For a plan-declared parallel group, verify this before
-any task edit.
+Confirm the current worktree is clean. When the scope omits `current_head`,
+confirm that HEAD exactly equals `phase_base_head`. When `expected_base_sha`
+is supplied, separately confirm that `phase_base_head` equals it or is an
+explicitly allowed descendant. Never use ancestry from `expected_base_sha` as
+a substitute for the exact HEAD check. For a plan-declared parallel group,
+verify this before any task edit.
+
+For an interrupted planned-task continuation, require a clean worktree whose
+HEAD exactly equals `current_head`. Use `phase_base_head` as the original base
+for the full report range.
 
 A fresh child never starts on a dirty tree. The one exception is a supplied
 `recovered_patch`, which carries work a lost child left behind: verify it,
@@ -360,11 +483,22 @@ task's one-commit budget; report it under `### Recovery Events` with the
 artifact reference and manifest digest. Without a verified `recovered_patch`,
 any dirt blocks.
 
+When the continuation carries both `committed_tasks` and `recovered_patch`,
+perform the Step 2 verification reruns at `current_head` before applying the patch.
+
 When smoke containment, ownership registration, expected base, or fixture
 readiness proves the run invalid, return `INVALID_RUN_ABORT` with the evidence.
 Do not launch a child, continue sequentially, review, or repair the invalid run.
 
 ### 2. Execute Tasks in Plan Order
+
+For an interrupted planned-task phase, verify the existing work before making
+any new edits. At `current_head`, rerun the declared verification for each
+task in `committed_tasks` without redoing the work or creating another task
+commit. Report the existing commit and verification result in Task Outcomes.
+A failed rerun enters the existing post-commit defect recovery path. Count the
+reported tasks toward the phase total and use the task loop below for the
+remaining tasks in plan order.
 
 #### Cross-Cutting Option Sweep
 
@@ -434,11 +568,19 @@ For every task:
    prevention does not consume a recovery attempt.
 6. Self-review requirements, behavioral tests, scope, and accidental changes.
 7. Fix any issue before committing.
-8. Create exactly one task commit using `commit_convention`.
+8. Create exactly one task commit using `commit_convention` through the shared
+   `oat internal commit-paths --identity "${ORIGINAL_REQUEST_ID}:${TASK_ID}" --message "$TASK_COMMIT_MESSAGE" -- "${TASK_OWNED_FILES[@]}"` primitive.
+   Before task edits, initialize `TASK_OWNED_FILES=()` and append each exact
+   created, modified or removed file at its producer, including both rename
+   sides. Retain the list and request/task identity for retries; never discover
+   ownership from the staged index or pass directory pathspecs. Verify the
+   command's help first; if missing, stop and update the CLI with no alternate
+   Git commit route. A blocked/failed result stops with its receipt/diagnostic.
    In a smoke child, source preflight owns repository-wide hook validation and
-   the child intentionally has no dependency install. Use
-   `git -c core.hooksPath=/dev/null commit ...` for that task commit; do not
-   mutate Git config or use `--no-verify`.
+   the child intentionally has no dependency install. Keep that launcher-owned
+   hook policy on the same primitive using per-process
+   `env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null oat internal commit-paths ...`;
+   do not mutate Git config or use `--no-verify`. Ordinary tasks keep hooks enabled.
 9. Verify:
    - HEAD is exactly one commit after `PRE_TASK_HEAD`;
    - the commit changes only files in the effective task boundary, which is
@@ -467,6 +609,9 @@ After all task commits:
   - `spec-driven`: `plan.md`, `design.md`, and `spec.md`;
   - `quick`: `plan.md` and `discovery.md`, plus design/spec when present; and
   - `import`: `plan.md` and the imported plan, plus design/spec when present;
+  - `brief`: the phase's Intent and Exit evidence plus the brief's Outcomes,
+    Constraints and Out of Scope, and Decisions;
+  - `goal`: as `brief`, within the dispatched milestone's scope;
 - confirm no task boundary or dependency was missed; and
 - report Medium/Low concerns without launching a reviewer.
 

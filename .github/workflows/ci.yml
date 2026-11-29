@@ -33,6 +33,9 @@ jobs:
       - name: Type check
         run: pnpm type-check
 
+      - name: Check generated docs manifest freshness
+        run: pnpm run cli:source -- docs generate-index --check --docs-dir apps/oat-docs/docs --output apps/oat-docs/index.md
+
       - name: Test
         run: pnpm test
 

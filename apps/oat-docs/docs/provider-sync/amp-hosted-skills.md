@@ -24,7 +24,8 @@ For example, a hosted copy of `authoring-docs` looks like:
 <hosted-skills-repository>/
 └── authoring-docs/
     ├── SKILL.md
-    └── references/
+    ├── references/
+    └── scripts/
 ```
 
 Do not copy an OAT checkout, `.agents/`, or an enclosing `skills/` directory
@@ -37,12 +38,16 @@ documentation for its location and scope contracts.
 
 These two bundled skills are suitable starting points based on static inspection:
 
-| Skill            | Intended task                                                         | Prerequisites                                                                                             |
-| ---------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `authoring-docs` | Write or improve technical documentation from evidence.               | Access to the target files and its documentation tools; retain all eight reference files.                 |
-| `synthesize`     | Reconcile existing analysis artifacts, or return an inline synthesis. | At least two suitable inputs for the normal path, readable files, and a writable destination when saving. |
+| Skill            | Intended task                                                         | Prerequisites                                                                                                      |
+| ---------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `authoring-docs` | Write or improve technical documentation from evidence.               | Access to the target files and documentation tools. Keep the bundled references, templates, and scripts.           |
+| `synthesize`     | Reconcile existing analysis artifacts, or return an inline synthesis. | At least two valid analysis artifacts for the normal path, readable files, and a writable destination when saving. |
 
-Neither requires OAT CLI execution or native agent dispatch for those tasks.
+Both skills handle these starter tasks directly. For `authoring-docs`, use the
+bundled guidance or provide an explicit guidance source. Reading guidance from
+OAT configuration requires a compatible `oat` CLI, and running the bundled
+guidance resolver requires Node.js. `synthesize` reads the existing artifacts
+directly.
 Use a natural-language request naming the skill; do not assume another host's
 slash-command syntax works in Amp. For example: “Use authoring-docs to improve
 this repository's setup guide using its actual package scripts.”
@@ -162,9 +167,9 @@ recheck the chosen version and the complete destination before an import.
 
 In particular, `oat-repo-knowledge-index` requests the native
 `oat-codebase-mapper` role. Importing its Markdown does not install or register
-that role in Amp. Do not invoke it on existing knowledge outputs until its
-required dispatch capability is established. The separate preflight defect is
-tracked in [OAT issue #355](https://github.com/voxmedia/open-agent-toolkit/issues/355).
+that role in Amp. The skill now checks for a usable mapper dispatch route before
+replacing generated knowledge, following the fix for
+[OAT issue #355](https://github.com/voxmedia/open-agent-toolkit/issues/355).
 Managed implementation/review and orchestration skills likewise remain outside
 the verified Amp compatibility boundary.
 

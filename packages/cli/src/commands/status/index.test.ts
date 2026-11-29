@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 
 import type { CommandContext, GlobalOptions } from '@app/command-context';
 import {
@@ -10,7 +10,10 @@ import {
 import type { PjmAdoption } from '@commands/pjm/adoption';
 import { AdoptionSourceUnavailableError } from '@commands/shared/adopt-stray';
 import type { CodexRoleStray } from '@commands/shared/codex-strays';
-import { applyNativeSkillDisposition as applyNativeSkillDispositionOnDisk } from '@commands/shared/native-skill-disposition';
+import {
+  applyNativeSkillDisposition as applyNativeSkillDispositionOnDisk,
+  type NativeSkillCandidate,
+} from '@commands/shared/native-skill-disposition';
 import type {
   PackAssetInventory,
   PackInventory,
@@ -31,10 +34,14 @@ import {
 } from '@engine/index';
 import { CliError } from '@errors/index';
 import {
+  addEntry,
+  loadManifest as loadManifestFromDisk,
   saveManifest as saveManifestToDisk,
   type Manifest,
   type ManifestEntry,
+  type ManifestV1,
 } from '@manifest/index';
+import { isManifestContentUnchanged } from '@manifest/manager';
 import { buildCodexMaterializedTargetRoleName } from '@providers/codex/codec/shared';
 import {
   computeCodexProjectExtensionPlan as computeCodexExtensionPlanFromDisk,
@@ -75,7 +82,7 @@ interface TestHarnessOptions {
   useDiskCodexExtension?: boolean;
   useDiskBundledCodexAgents?: boolean;
   /**
-   * Swap the `saveManifest` and `applyNativeSkillDisposition` stubs for the
+   * Swap the manifest I/O and `applyNativeSkillDisposition` stubs for the
    * production implementations so a case can assert on the manifest file the
    * command actually wrote instead of on a spy's arguments. Requires a real
    * `mkdtemp` `cwd`: `packages/cli/AGENTS.md` reserves the fake `/tmp/workspace`
@@ -395,9 +402,23 @@ function createHarness(options: TestHarnessOptions = {}): {
     async () => singleSelectResponses.shift() ?? null,
   );
   const confirmAction = vi.fn(async () => false);
-  const adoptStray = vi.fn(async (_scopeRoot, _stray, manifest: Manifest) => {
-    return manifest;
-  });
+  const adoptStray = vi.fn(
+    async (_scopeRoot, stray: NativeSkillCandidate, manifest: Manifest) => {
+      const { providerPath } = stray.report;
+      return addEntry(
+        manifest,
+        createManifestEntry({
+          canonicalPath: posix.join(
+            stray.mapping.canonicalDir,
+            posix.basename(providerPath),
+          ),
+          providerPath,
+          provider: stray.provider,
+          contentType: stray.mapping.contentType,
+        }),
+      );
+    },
+  );
   if (
     options.useDiskManifestPersistence &&
     (options.cwd === undefined || options.cwd === '/tmp/workspace')
@@ -521,9 +542,14 @@ function createHarness(options: TestHarnessOptions = {}): {
         ? (options.home ?? '/tmp/home')
         : (options.cwd ?? '/tmp/workspace');
     }),
-    loadManifest: vi.fn(async () =>
-      createManifest(manifestEntries, options.manifestOatVersion),
-    ),
+    loadManifest: options.useDiskManifestPersistence
+      ? loadManifestFromDisk
+      : vi.fn(async () =>
+          createManifest(manifestEntries, options.manifestOatVersion),
+        ),
+    isManifestContentUnchanged: options.useDiskManifestPersistence
+      ? isManifestContentUnchanged
+      : async () => false,
     loadSyncConfig: vi.fn(async () => syncConfig),
     resolveUserSyncConfig: vi.fn(async () => userSyncConfig),
     saveManifest,
@@ -822,6 +848,41 @@ describe('createStatusCommand', () => {
   });
 
   describe('manifest version restamp advisory', () => {
+    let project: string;
+    let manifestPath: string;
+    const legacyManifest: ManifestV1 = {
+      version: 1,
+      oatVersion: '0.0.1',
+      entries: [],
+      lastUpdated: '2026-02-14T00:00:00.000Z',
+    };
+
+    beforeEach(async () => {
+      project = await mkdtemp(join(tmpdir(), 'oat-status-manifest-'));
+      await mkdir(join(project, '.oat', 'sync'), { recursive: true });
+      manifestPath = join(project, '.oat', 'sync', 'manifest.json');
+    });
+
+    afterEach(async () => {
+      await rm(project, { recursive: true, force: true });
+    });
+
+    async function seedNativeAdoption(manifest: Manifest | ManifestV1) {
+      const source = join(project, '.cursor', 'skills', 'adopt-me');
+      await mkdir(source, { recursive: true });
+      await writeFile(join(source, 'SKILL.md'), '# Adopt me\n');
+      const bytes = `${JSON.stringify(manifest, null, 2)}\n`;
+      await writeFile(manifestPath, bytes);
+      return bytes;
+    }
+
+    const nativeAdoption = {
+      canonical: null,
+      provider: 'cursor',
+      providerPath: '.cursor/skills/adopt-me',
+      state: { status: 'stray' as const },
+    };
+
     const restampWarning = (producingVersion: string): string =>
       `Manifest version restamp [status project]: manifest produced by oat "${producingVersion}" will be restamped to oat "${OAT_VERSION}".`;
 
@@ -839,21 +900,33 @@ describe('createStatusCommand', () => {
     };
 
     it('warns before the interactive adoption save', async () => {
+      await writeFile(
+        manifestPath,
+        JSON.stringify(createManifest([], '0.0.1')),
+      );
       const { capture, command, saveManifest } = createHarness({
         ...strayHarnessOptions,
-        manifestOatVersion: '0.0.1',
+        cwd: project,
+        useDiskManifestPersistence: true,
         selectManyResponses: [['0']],
       });
 
       let warningsWhenSaved: string[] = [];
-      saveManifest.mockImplementationOnce(async () => {
+      saveManifest.mockImplementationOnce(async (path, manifest) => {
         warningsWhenSaved = [...capture.warn];
+        await saveManifestToDisk(path, manifest);
       });
 
       await runStatusCommand(command, ['--scope', 'project']);
 
       const expected = restampWarning('0.0.1');
       expect(saveManifest).toHaveBeenCalledTimes(1);
+      await expect(loadManifestFromDisk(manifestPath)).resolves.toMatchObject({
+        oatVersion: OAT_VERSION,
+        entries: [
+          expect.objectContaining({ providerPath: '.claude/skills/stray-one' }),
+        ],
+      });
       expect(warningsWhenSaved).toContain(expected);
       expect(
         capture.warn.filter((message) => message === expected),
@@ -863,6 +936,7 @@ describe('createStatusCommand', () => {
     it('stays quiet when the manifest was produced by the invoking version', async () => {
       const { capture, command, saveManifest } = createHarness({
         ...strayHarnessOptions,
+        cwd: project,
         manifestOatVersion: OAT_VERSION,
         selectManyResponses: [['0']],
       });
@@ -880,6 +954,7 @@ describe('createStatusCommand', () => {
     it('emits no advisory when the migration is aborted', async () => {
       const { capture, command, saveManifest } = createHarness({
         ...strayHarnessOptions,
+        cwd: project,
         manifestOatVersion: '0.0.1',
         // Aborting the checklist leaves the manifest untouched, so no restamp
         // is coming and the advisory must not claim one.
@@ -912,6 +987,7 @@ describe('createStatusCommand', () => {
         interactive: true,
         manifestEntries: [],
         driftReports: [],
+        cwd: project,
         manifestOatVersion: '0.0.1',
         strayReports: [
           {
@@ -947,49 +1023,6 @@ describe('createStatusCommand', () => {
       ).toEqual([]);
     });
 
-    it('saves the manifest after a native-skill adoption', async () => {
-      // A scope whose only migration is a native-skill adopt still completed a
-      // migration, so it persists and restamps like the ordinary-stray loop,
-      // `oat init`, and `oat sync` do. There are deliberately no ordinary
-      // strays here: they are the only other thing that sets `manifestChanged`,
-      // so their absence is what makes the native path the cause of the save.
-      const {
-        command,
-        saveManifest,
-        applyNativeSkillDisposition,
-        selectManyWithAbort,
-      } = createHarness({
-        adapters: [createCursorAdapter()],
-        interactive: true,
-        manifestEntries: [],
-        driftReports: [],
-        manifestOatVersion: OAT_VERSION,
-        strayReports: [
-          {
-            canonical: null,
-            provider: 'cursor',
-            providerPath: '.cursor/skills/adopt-me',
-            state: { status: 'stray' as const },
-          },
-        ],
-        singleSelectResponses: ['adopt'],
-      });
-
-      await runStatusCommand(command, ['--scope', 'project']);
-
-      expect(applyNativeSkillDisposition).toHaveBeenCalledTimes(1);
-      // No ordinary strays reached the checklist, so nothing but the native
-      // adopt could have opened the save gate.
-      expect(selectManyWithAbort).not.toHaveBeenCalled();
-      expect(saveManifest).toHaveBeenCalledTimes(1);
-      const adoptedManifest =
-        await applyNativeSkillDisposition.mock.results[0]!.value;
-      expect(saveManifest).toHaveBeenCalledWith(
-        join('/tmp/workspace', '.oat', 'sync', 'manifest.json'),
-        adoptedManifest,
-      );
-    });
-
     it('performs no save when the only native-skill disposition is keep', async () => {
       // A `keep` writes the sync config through `appendKnownStray` and returns
       // the manifest untouched (`native-skill-disposition.ts:92-94`), so it
@@ -1000,6 +1033,7 @@ describe('createStatusCommand', () => {
           interactive: true,
           manifestEntries: [],
           driftReports: [],
+          cwd: project,
           manifestOatVersion: '0.0.1',
           strayReports: [
             {
@@ -1023,27 +1057,22 @@ describe('createStatusCommand', () => {
       ).toEqual([]);
     });
 
-    it('warns before the native-skill adoption save', async () => {
+    it('warns before upgrading a legacy manifest after native adoption', async () => {
+      await seedNativeAdoption(legacyManifest);
       const { capture, command, saveManifest } = createHarness({
         adapters: [createCursorAdapter()],
         interactive: true,
-        manifestEntries: [],
         driftReports: [],
-        manifestOatVersion: '0.0.1',
-        strayReports: [
-          {
-            canonical: null,
-            provider: 'cursor',
-            providerPath: '.cursor/skills/adopt-me',
-            state: { status: 'stray' as const },
-          },
-        ],
+        cwd: project,
+        useDiskManifestPersistence: true,
+        strayReports: [nativeAdoption],
         singleSelectResponses: ['adopt'],
       });
 
       let warningsWhenSaved: string[] = [];
-      saveManifest.mockImplementationOnce(async () => {
+      saveManifest.mockImplementationOnce(async (path, manifest) => {
         warningsWhenSaved = [...capture.warn];
+        await saveManifestToDisk(path, manifest);
       });
 
       await runStatusCommand(command, ['--scope', 'project']);
@@ -1059,13 +1088,9 @@ describe('createStatusCommand', () => {
     });
 
     it('still saves when a later prompt is aborted after a native adopt succeeded', async () => {
-      // The boundary between this case and ':869'. Aborting the *first* native
-      // prompt adopts nothing, so nothing is saved. Aborting a *later* prompt
-      // cannot undo the adopt that already happened: `adoptStrayToCanonical`
-      // renamed the directory on disk before the abort, so the migration is
-      // complete and irreversible, and the manifest must record it rather than
-      // be left unrestamped. `migrationAborted` suppresses the remaining
-      // prompts, not the persistence of work already done.
+      // A later abort stops prompts. The completed adoption still reaches
+      // the save that upgrades the legacy manifest.
+      await seedNativeAdoption(legacyManifest);
       const {
         capture,
         command,
@@ -1075,16 +1100,11 @@ describe('createStatusCommand', () => {
       } = createHarness({
         adapters: [createCursorAdapter()],
         interactive: true,
-        manifestEntries: [],
         driftReports: [],
-        manifestOatVersion: '0.0.1',
+        cwd: project,
+        useDiskManifestPersistence: true,
         strayReports: [
-          {
-            canonical: null,
-            provider: 'cursor',
-            providerPath: '.cursor/skills/adopt-me',
-            state: { status: 'stray' as const },
-          },
+          nativeAdoption,
           {
             canonical: null,
             provider: 'cursor',
@@ -1108,25 +1128,16 @@ describe('createStatusCommand', () => {
     });
 
     it('still saves when the ordinary checklist is aborted after a native adopt succeeded', async () => {
-      // The other adopt-then-abort sequence. `selectManyResponses: [null]` is a
-      // real `null` here (see the `selectManyWithAbort` note in the harness),
-      // so this genuinely drives the `selectedValues === null` branch rather
-      // than an empty selection. The native adopt that preceded it still moved
-      // a directory, so the save is the record of that completed work.
+      await seedNativeAdoption(legacyManifest);
       const { command, saveManifest, selectWithAbort, selectManyWithAbort } =
         createHarness({
           adapters: [createCursorAdapter(), createAdapter()],
           interactive: true,
-          manifestEntries: [],
           driftReports: [],
-          manifestOatVersion: '0.0.1',
+          cwd: project,
+          useDiskManifestPersistence: true,
           strayReports: [
-            {
-              canonical: null,
-              provider: 'cursor',
-              providerPath: '.cursor/skills/adopt-me',
-              state: { status: 'stray' as const },
-            },
+            nativeAdoption,
             {
               canonical: null,
               provider: 'claude',
@@ -1146,9 +1157,10 @@ describe('createStatusCommand', () => {
     });
 
     it('saves after a confirmed replaceCanonical retry of a native adoption', async () => {
-      // Regression cover for the second `manifestChanged` assignment, in the
-      // conflict-replacement retry. Without a case that reaches it, that
-      // assignment could be deleted with every other new test still green.
+      await seedNativeAdoption(legacyManifest);
+      const canonical = join(project, '.agents', 'skills', 'adopt-me');
+      await mkdir(canonical, { recursive: true });
+      await writeFile(join(canonical, 'SKILL.md'), '# Existing skill\n');
       const {
         command,
         saveManifest,
@@ -1157,25 +1169,13 @@ describe('createStatusCommand', () => {
       } = createHarness({
         adapters: [createCursorAdapter()],
         interactive: true,
-        manifestEntries: [],
         driftReports: [],
-        manifestOatVersion: '0.0.1',
-        strayReports: [
-          {
-            canonical: null,
-            provider: 'cursor',
-            providerPath: '.cursor/skills/adopt-me',
-            state: { status: 'stray' as const },
-          },
-        ],
+        cwd: project,
+        useDiskManifestPersistence: true,
+        strayReports: [nativeAdoption],
         singleSelectResponses: ['adopt'],
       });
 
-      applyNativeSkillDisposition.mockRejectedValueOnce(
-        new CliError(
-          'Cannot adopt .cursor/skills/adopt-me: canonical path .agents/skills/adopt-me already exists with different content.',
-        ),
-      );
       confirmAction.mockResolvedValue(true);
 
       await runStatusCommand(command, ['--scope', 'project']);
@@ -1188,109 +1188,53 @@ describe('createStatusCommand', () => {
       expect(saveManifest).toHaveBeenCalledTimes(1);
     });
 
-    it('persists the native-skill adoption outcome to the manifest on disk', async () => {
-      const project = await mkdtemp(join(tmpdir(), 'oat-status-native-adopt-'));
-
-      try {
-        await mkdir(join(project, '.git'), { recursive: true });
-        await mkdir(join(project, '.agents', 'skills'), { recursive: true });
-        await mkdir(join(project, '.oat', 'sync'), { recursive: true });
-        await mkdir(join(project, '.cursor', 'skills', 'adopt-me'), {
-          recursive: true,
-        });
-        await writeFile(
-          join(project, '.cursor', 'skills', 'adopt-me', 'SKILL.md'),
-          '# Adopt me\n',
-          'utf8',
-        );
-
-        const unrelatedEntry = createManifestEntry({
-          canonicalPath: '.agents/agents/unrelated.md',
-          providerPath: '.claude/agents/unrelated.md',
-          contentType: 'agent',
-          isFile: true,
-        });
-
-        const { command, saveManifest } = createHarness({
+    it('keeps a version-skewed manifest byte-identical after native-skill adoption', async () => {
+      const unrelatedEntry = createManifestEntry({
+        canonicalPath: '.agents/agents/unrelated.md',
+        providerPath: '.claude/agents/unrelated.md',
+        contentType: 'agent',
+        isFile: true,
+      });
+      const manifestBytes = await seedNativeAdoption(
+        createManifest([unrelatedEntry], '0.0.1'),
+      );
+      const { capture, command, saveManifest, selectManyWithAbort } =
+        createHarness({
           adapters: [createCursorAdapter()],
           interactive: true,
-          manifestEntries: [{ ...unrelatedEntry }],
           driftReports: [],
-          canonicalEntries: [],
           cwd: project,
-          manifestOatVersion: '0.0.1',
           useDiskManifestPersistence: true,
-          strayReports: [
-            {
-              canonical: null,
-              provider: 'cursor',
-              providerPath: '.cursor/skills/adopt-me',
-              state: { status: 'stray' as const },
-            },
-          ],
+          strayReports: [nativeAdoption],
           singleSelectResponses: ['adopt'],
         });
 
-        await runStatusCommand(command, ['--scope', 'project']);
+      await runStatusCommand(command, ['--scope', 'project']);
 
-        expect(saveManifest).toHaveBeenCalledTimes(1);
+      expect(selectManyWithAbort).not.toHaveBeenCalled();
+      expect(saveManifest).not.toHaveBeenCalled();
+      expect(await readFile(manifestPath, 'utf8')).toBe(manifestBytes);
+      expect(capture.warn).not.toContain(restampWarning('0.0.1'));
 
-        // Read the file the command wrote. Nothing mocks the writer this case
-        // asserts about: both `saveManifest` and `applyNativeSkillDisposition`
-        // are the production implementations here.
-        const persisted = JSON.parse(
-          await readFile(
-            join(project, '.oat', 'sync', 'manifest.json'),
-            'utf8',
-          ),
-        ) as Manifest;
-
-        // The restamp actually happened on disk, not just in the advisory.
-        expect(persisted.oatVersion).toBe(OAT_VERSION);
-        expect(persisted.oatVersion).not.toBe('0.0.1');
-        // `saveManifest` restamps `oatVersion` and carries `lastUpdated`
-        // through from the in-memory manifest, so this pins presence and shape
-        // rather than a refresh the writer does not perform.
-        expect(persisted.lastUpdated).toEqual(expect.any(String));
-        expect(Number.isNaN(Date.parse(persisted.lastUpdated))).toBe(false);
-
-        // The unrelated row survived the write with identical fields.
-        expect(persisted.entries).toEqual([unrelatedEntry]);
-        // And no row was added for the adopted skill. Adopting a natively read
-        // projection is manifest-neutral by contract
-        // (`adopt-stray.ts:140-142`, owned by `adopt-stray.test.ts`'s "moves a
-        // native-read Cursor skill without recreating a provider view or
-        // manifest row"). BL-260906 assumed the opposite -- that an entry was
-        // written and then dropped -- so this assertion is the one that would
-        // go red if that ever became true.
-        expect(
-          persisted.entries.filter((entry) =>
-            entry.canonicalPath.includes('adopt-me'),
-          ),
-        ).toEqual([]);
-
-        // The adoption itself really moved the directory.
-        await expect(
-          readFile(
-            join(project, '.agents', 'skills', 'adopt-me', 'SKILL.md'),
-            'utf8',
-          ),
-        ).resolves.toBe('# Adopt me\n');
-        await expect(
-          readFile(
-            join(project, '.cursor', 'skills', 'adopt-me', 'SKILL.md'),
-            'utf8',
-          ),
-        ).rejects.toMatchObject({ code: 'ENOENT' });
-      } finally {
-        await rm(project, { recursive: true, force: true });
-      }
+      await expect(
+        readFile(
+          join(project, '.agents', 'skills', 'adopt-me', 'SKILL.md'),
+          'utf8',
+        ),
+      ).resolves.toBe('# Adopt me\n');
+      await expect(
+        readFile(
+          join(project, '.cursor', 'skills', 'adopt-me', 'SKILL.md'),
+          'utf8',
+        ),
+      ).rejects.toMatchObject({ code: 'ENOENT' });
     });
 
     it('does not mutate or claim restamp evidence in JSON mode', async () => {
       const { capture, command, saveManifest } = createHarness({
         ...strayHarnessOptions,
         interactive: false,
+        cwd: project,
         manifestOatVersion: '0.0.1',
       });
 
@@ -2895,7 +2839,8 @@ describe('createStatusCommand', () => {
           code: 'packs:inventory',
           message:
             'Unable to inventory managed packs: cannot read ~/.agents/skills/oat-project-new',
-          recovery: 'Run `pnpm build` and rerun `oat status`.',
+          recovery:
+            'Reinstall the OAT CLI (`npm install --global @open-agent-toolkit/cli`) or point `OAT_ASSETS_DIR` at a complete asset bundle for this CLI version, then rerun `oat status`. In an OAT source checkout, run `pnpm build` instead.',
         },
       });
       expect(payload.packs.states).toEqual([]);

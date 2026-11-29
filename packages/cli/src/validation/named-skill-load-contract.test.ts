@@ -259,9 +259,9 @@ interface FenceDefect {
  * wrong in both directions. It misses the two three-backtick defects
  * (`create-agnostic-skill/references/skill-template.md` and
  * `oat-agent-instructions-apply/references/instruction-file-templates/glob-scoped-rule.md`),
- * and it falsely reports the three legitimate bare four-backtick agent-prompt
- * blocks in `.agents/skills/oat-repo-knowledge-index/SKILL.md` at `:373`,
- * `:424`, and `:475`, whose bodies open on `subagent_type: "Explore"` and
+ * and it falsely reports the legitimate bare four-backtick mapper-prompt
+ * blocks in `.agents/skills/oat-repo-knowledge-index/SKILL.md`, whose bodies
+ * open on the provider-neutral `role: oat-codebase-mapper` request and
  * legitimately contain `## Include frontmatter:`. The first-body-line rule
  * separates the corpus exactly, and it also spares the two legitimate printed
  * console templates whose bodies open on a `━━━` rule:
@@ -824,7 +824,128 @@ const PLAN_WRITING_CONTRACT_CLAUSE =
   'load the current `oat-project-plan-writing/SKILL.md` and follow that contract as written';
 
 const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
+  // p15: optional freestyle closing work is loaded only after user consent.
+  {
+    file: '.agents/skills/oat-project-complete/references/freestyle-completion.md',
+    anchor: 'Closing a Freestyle Project',
+    match: 'Do not invoke',
+    classification: 'non-executing',
+    skills: ['oat-project-summary', 'oat-project-pr-final'],
+    reason:
+      'Explicitly excludes these lifecycle skills from freestyle completion.',
+  },
+  {
+    file: '.agents/skills/oat-project-complete/references/freestyle-completion.md',
+    anchor: '1. Resolve the project and confirm done',
+    match: 'prompt offer the optional',
+    classification: 'non-executing',
+    skills: ['oat-project-retro', 'oat-project-document'],
+    reason: 'An offer only; accepted work loads the current skills in step 2.',
+  },
+  {
+    file: '.agents/skills/oat-project-complete/references/freestyle-completion.md',
+    anchor: '2. Run the selected optional work',
+    match: 'Load the current',
+    classification: 'load-required',
+    skills: ['oat-project-retro', 'oat-project-document'],
+    requires: [
+      'Load the current `oat-project-retro/SKILL.md`',
+      '`oat-project-document/SKILL.md` only when documentation was accepted',
+    ],
+  },
+
+  // Non-executing reference, ownership and commit operation identity mentions.
+  {
+    file: '.agents/skills/oat-project-autonomous/SKILL.md',
+    anchor: 'Step 1.5: Disclose Effective Limits and Hard Stops',
+    match:
+      'Before lifecycle execution, read the owning contracts: the vendored autonomy contract/gate inventory, `oat-project-implement/references/phase-execution.md` and `oat-phase-implementer` recovery contract',
+    classification: 'non-executing',
+    skills: ['oat-project-implement'],
+    reason:
+      'Names a reference file to read before execution, rather than invoking the owning skill.',
+  },
+  {
+    file: '.agents/skills/oat-project-freestyle/references/kickoff.md',
+    anchor: 'Adapting a Copied Template',
+    match:
+      'a line that names an `oat-project-*` skill as the way to execute, review or continue the document',
+    classification: 'non-executing',
+    skills: ['oat-project-implement', 'oat-project-plan'],
+    reason:
+      'Quotes lifecycle instructions in copied templates as text to remove; nothing here invokes the named skills.',
+  },
+  {
+    file: '.agents/skills/oat-project-autonomous/references/gate-inventory.md',
+    anchor: 'Kickoff disclosure',
+    match:
+      '`oat-project-autonomous` owns the kickoff report; phase dispatch and resume refresh it from `state.md` using the phase-execution contract.',
+    classification: 'non-executing',
+    skills: ['oat-project-autonomous'],
+    reason:
+      'Declares report ownership; the dispatch verb does not invoke the named owner.',
+  },
+  {
+    file: '.agents/skills/oat-project-import-plan/SKILL.md',
+    anchor: 'Step 0 (Preflight): Inherited Git State',
+    match:
+      'oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-import-plan:1"',
+    classification: 'non-executing',
+    skills: ['oat-project-import-plan'],
+    reason:
+      'The skill name is a retained commit operation identity; the command invokes the CLI helper.',
+  },
+  {
+    file: '.agents/skills/oat-project-lite/SKILL.md',
+    anchor: 'Artifact Persistence (Required)',
+    match:
+      'oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-lite:1"',
+    classification: 'non-executing',
+    skills: ['oat-project-lite'],
+    reason:
+      'The skill name is a retained commit operation identity; the command invokes the CLI helper.',
+  },
+  {
+    file: '.agents/skills/oat-project-lite/SKILL.md',
+    anchor: 'Step 0 (Preflight): Inherited Git State',
+    match:
+      'oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-lite:2"',
+    classification: 'non-executing',
+    skills: ['oat-project-lite'],
+    reason:
+      'The skill name is a retained commit operation identity; the command invokes the CLI helper.',
+  },
+  {
+    file: '.agents/skills/oat-project-spec-driven/SKILL.md',
+    anchor: 'Step 0 (Preflight): Inherited Git State',
+    match:
+      'oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-spec-driven:1"',
+    classification: 'non-executing',
+    skills: ['oat-project-spec-driven'],
+    reason:
+      'The skill name is a retained commit operation identity; the command invokes the CLI helper.',
+  },
+  {
+    file: '.agents/skills/oat-project-quick-start/SKILL.md',
+    anchor: 'Step 0 (Preflight): Inherited Git State',
+    match:
+      'oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-quick-start:1"',
+    classification: 'non-executing',
+    skills: ['oat-project-quick-start'],
+    reason:
+      'The skill name is a retained commit operation identity; the command invokes the CLI helper.',
+  },
   // ---------------------------------------------------------------------- lite
+  {
+    file: '.agents/skills/oat-project-lite/SKILL.md',
+    anchor: 'Step 3: Author the Single-Phase Plan',
+    match: 'Load `oat-project-plan-writing/SKILL.md` before writing the plan',
+    classification: 'load-required',
+    skills: ['oat-project-plan-writing'],
+    requires: [
+      'Load `oat-project-plan-writing/SKILL.md` before writing the plan',
+    ],
+  },
   {
     file: '.agents/skills/oat-project-lite/SKILL.md',
     anchor: 'Step 5: Resolve Dispatch Ceiling',
@@ -907,6 +1028,649 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
     skills: ['oat-project-summary'],
     reason: 'Negative directive: lite explicitly does not run the named skill.',
   },
+  // --------------------------------------------------------------------- brief
+  {
+    file: '.agents/skills/oat-project-brief/SKILL.md',
+    anchor: 'Artifact Persistence (Required)',
+    match:
+      'oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-brief:1"',
+    classification: 'non-executing',
+    skills: ['oat-project-brief'],
+    reason:
+      'The skill name is a retained commit operation identity; the command invokes the CLI helper.',
+  },
+  {
+    file: '.agents/skills/oat-project-brief/SKILL.md',
+    anchor: 'Step 0 (Preflight): Inherited Git State',
+    match:
+      'oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-brief:2"',
+    classification: 'non-executing',
+    skills: ['oat-project-brief'],
+    reason:
+      'The skill name is a retained commit operation identity; the command invokes the CLI helper.',
+  },
+  {
+    file: '.agents/skills/oat-project-brief/SKILL.md',
+    anchor: 'Step 0.5: Resolve Active Project or Scaffold Brief',
+    match: 'nothing is left to author; load',
+    classification: 'load-required',
+    skills: ['oat-project-implement'],
+    requires: ['load `oat-project-implement/SKILL.md` and follow it'],
+  },
+  {
+    file: '.agents/skills/oat-project-brief/SKILL.md',
+    anchor: 'Step 3.5: Resolve Dispatch Ladder and Ceiling',
+    match: 'Managed Dispatch Readiness and Review Contract',
+    classification: 'load-required',
+    skills: ['oat-project-plan-writing'],
+    requires: [PLAN_WRITING_CONTRACT_CLAUSE],
+  },
+  {
+    file: '.agents/skills/oat-project-brief/SKILL.md',
+    anchor: 'Step 3.5: Resolve Dispatch Ladder and Ceiling',
+    match: 'follow that contract as written',
+    classification: 'load-required',
+    skills: ['oat-project-plan-writing'],
+    requires: [
+      'Invoke the complete **Managed Dispatch Readiness and Review Contract** from `oat-project-plan-writing`',
+    ],
+  },
+  {
+    file: '.agents/skills/oat-project-brief/SKILL.md',
+    anchor: 'Step 3.55: Configure Optional Phase Gate Review',
+    match: 'Shared Phase Gate Review Setup Contract',
+    classification: 'load-required',
+    skills: ['oat-project-plan-writing'],
+    requires: [PLAN_WRITING_CONTRACT_CLAUSE],
+  },
+  {
+    file: '.agents/skills/oat-project-brief/SKILL.md',
+    anchor: 'Step 3.57: Configure Lifecycle Gate Posture',
+    match: 'Shared Lifecycle Gate Posture Setup Contract',
+    classification: 'load-required',
+    skills: ['oat-project-plan-writing'],
+    requires: [PLAN_WRITING_CONTRACT_CLAUSE],
+  },
+  {
+    file: '.agents/skills/oat-project-brief/SKILL.md',
+    anchor: 'Step 3.6: Run Brief Artifact Review Loop',
+    match:
+      'Invoke the `Auto Artifact-Review Loop` from `oat-project-plan-writing`',
+    classification: 'load-required',
+    skills: ['oat-project-plan-writing'],
+    requires: [
+      'load the current `oat-project-plan-writing/SKILL.md` and follow that loop as written',
+    ],
+  },
+  {
+    file: '.agents/skills/oat-project-brief/SKILL.md',
+    anchor: 'Step 3.6: Run Brief Artifact Review Loop',
+    match: 'follow that loop as written',
+    classification: 'load-required',
+    skills: ['oat-project-plan-writing'],
+    requires: [
+      'Invoke the `Auto Artifact-Review Loop` from `oat-project-plan-writing`',
+    ],
+  },
+  {
+    file: '.agents/skills/oat-project-brief/SKILL.md',
+    anchor: 'Success Criteria',
+    match: 'Completion state was committed and routes to',
+    classification: 'non-executing',
+    skills: ['oat-project-implement'],
+    reason:
+      'Success-criteria checklist describing the terminal handoff; Step 7 owns the execution boundary.',
+  },
+  {
+    file: '.agents/skills/oat-project-brief/references/brief-contract.md',
+    anchor: '2. Phase grammar',
+    match: 'apply the proportionate proof rule in',
+    classification: 'load-required',
+    skills: ['oat-project-plan-writing'],
+    requires: [
+      '`oat-project-plan-writing/SKILL.md`, which you must load before writing the phase',
+    ],
+  },
+  {
+    file: '.agents/skills/oat-project-brief/references/brief-contract.md',
+    anchor: '5. Review ladder',
+    match:
+      'The configured gate for `oat-project-brief` runs on the committed bundle',
+    classification: 'non-executing',
+    skills: ['oat-project-brief'],
+    reason:
+      'Names the gate key the configured gate is registered under; the gate runner, not this sentence, executes it.',
+  },
+  {
+    file: '.agents/skills/oat-project-brief/references/brief-contract.md',
+    anchor: '10. Anchors and review scope',
+    match: 'Invalid or contradictory anchors stop and route to',
+    classification: 'non-executing',
+    skills: ['oat-project-reconcile'],
+    reason:
+      'Stop-and-route: a failed anchor check halts this flow and names the repair skill; it does not invoke it.',
+  },
+  {
+    file: '.agents/skills/oat-project-implement/references/phase-execution.md',
+    anchor: 'Brief-Mode Phase Execution',
+    match: 'is authoritative where the two differ',
+    classification: 'non-executing',
+    skills: ['oat-project-brief'],
+    reason:
+      'Precedence statement naming a reference file to read; it does not invoke the brief entry skill.',
+  },
+  {
+    file: '.agents/skills/oat-project-implement/references/phase-execution.md',
+    anchor: 'Brief-Mode Phase Execution',
+    match: 'a failed check routes to `oat-project-reconcile`',
+    classification: 'non-executing',
+    skills: ['oat-project-reconcile'],
+    reason:
+      'Stop-and-route: a failed anchor check halts this flow and names the repair skill; it does not invoke it.',
+  },
+  {
+    file: '.agents/skills/oat-project-implement/references/plan-and-resume.md',
+    anchor: 'Step 3: Check Implementation State',
+    match: 'already initialized the journal',
+    classification: 'non-executing',
+    skills: ['oat-project-brief'],
+    reason:
+      'Records which earlier skill wrote the journal; nothing is invoked.',
+  },
+  {
+    file: '.agents/skills/oat-project-spec-driven/SKILL.md',
+    anchor: 'Step 2: Scaffold Project (Deterministic)',
+    match: 'start from their entry skills',
+    classification: 'non-executing',
+    skills: [
+      'oat-project-brief',
+      'oat-project-freestyle',
+      'oat-project-goal',
+      'oat-project-lite',
+      'oat-project-quick-start',
+    ],
+    reason:
+      'Scope statement naming the entry skills that own other modes; this skill does not invoke them.',
+  },
+  {
+    file: '.agents/skills/oat-project-next/SKILL.md',
+    anchor: 'Step 5: Post-Implementation Router',
+    match: 'Incomplete phase-units remain in the active scope',
+    classification: 'non-executing',
+    skills: ['oat-project-implement'],
+    reason:
+      'Brief routing rule inside the router table; Step 6 owns the invocation boundary.',
+  },
+  {
+    file: '.agents/skills/oat-project-next/SKILL.md',
+    anchor: 'Step 1: Read Project State',
+    match: '`oat-project-freestyle` shapes or reshapes it when the user asks',
+    classification: 'non-executing',
+    skills: ['oat-project-freestyle'],
+    reason:
+      'Freestyle stop: the router invokes nothing and names the shaping skill for the user.',
+  },
+  {
+    file: '.agents/skills/oat-project-plan/SKILL.md',
+    anchor: 'Prerequisites',
+    match: 'shape or reshape it with `oat-project-freestyle`',
+    classification: 'non-executing',
+    skills: ['oat-project-freestyle'],
+    reason:
+      'Terminal handoff: this skill stops for a freestyle project and names the shaping skill for the user.',
+  },
+  {
+    file: '.agents/skills/oat-project-plan/SKILL.md',
+    anchor: 'Prerequisites',
+    match: 'Brief planning is owned by `oat-project-brief`',
+    classification: 'non-executing',
+    skills: ['oat-project-brief'],
+    reason:
+      'Terminal handoff: this skill stops and tells the user which entry point owns brief planning.',
+  },
+  {
+    file: '.agents/skills/oat-project-pr-progress/SKILL.md',
+    anchor: 'Step 1: Determine Scope (Phase or Range)',
+    match:
+      'resolves from the journal anchors, never from the commit grep above',
+    classification: 'non-executing',
+    skills: ['oat-project-brief'],
+    reason:
+      'Cites the brief contract section that defines anchor scope; a reference, not an invocation.',
+  },
+  {
+    file: '.agents/skills/oat-project-pr-progress/SKILL.md',
+    anchor: 'Step 1: Determine Scope (Phase or Range)',
+    match: 'under the same containment and continuity',
+    classification: 'non-executing',
+    skills: ['oat-project-review-provide'],
+    reason:
+      'Borrows the checks another skill defines by reference; it does not invoke that skill.',
+  },
+  {
+    file: '.agents/skills/oat-project-pr-progress/SKILL.md',
+    anchor: 'Step 1: Determine Scope (Phase or Range)',
+    match: 'or a contradictory ordering stops the PR',
+    classification: 'non-executing',
+    skills: ['oat-project-reconcile'],
+    reason:
+      'Stop-and-route: a failed anchor check halts this flow and names the repair skill; it does not invoke it.',
+  },
+  {
+    file: '.agents/skills/oat-project-promote-spec-driven/SKILL.md',
+    anchor: 'Promote Project To Spec-Driven Lifecycle',
+    match: 'Lite and brief projects promote through quick first',
+    classification: 'non-executing',
+    skills: ['oat-project-quick-start'],
+    reason:
+      "Eligibility note: lite and brief projects are outside this skill, and the parenthetical describes the promoted project's own resume path rather than directing this skill to run it.",
+  },
+  {
+    file: '.agents/skills/oat-project-reconcile/SKILL.md',
+    anchor: 'Step 0.5: Prerequisite Check',
+    match: 'routes here when its',
+    classification: 'non-executing',
+    skills: ['oat-project-review-provide'],
+    reason:
+      'Explains which upstream skill hands this state over; nothing is invoked.',
+  },
+  {
+    file: '.agents/skills/oat-project-review-provide/SKILL.md',
+    anchor: 'Step 2: Validate Artifacts Exist (Mode-Aware)',
+    match: 'reviewing `plan` in `brief` mode requires only `plan.md`',
+    classification: 'non-executing',
+    skills: ['oat-project-brief'],
+    reason:
+      'Artifact requirement list naming the brief contract as an upstream input; a reference, not an invocation.',
+  },
+  {
+    file: '.agents/skills/oat-project-review-provide/SKILL.md',
+    anchor: 'Step 3: Determine Scope and Commits',
+    match: '**Invalid or contradictory anchors** stop and route to',
+    classification: 'non-executing',
+    skills: ['oat-project-reconcile'],
+    reason:
+      'Stop-and-route: a failed anchor check halts this flow and names the repair skill; it does not invoke it.',
+  },
+  {
+    file: '.agents/skills/oat-project-review-provide/SKILL.md',
+    anchor: 'Step 3: Determine Scope and Commits',
+    match: 'Brief anchors are invalid or contradictory ({ANCHOR_REASON})',
+    classification: 'non-executing',
+    skills: ['oat-project-reconcile'],
+    reason: 'Quoted message telling the user which skill to run next.',
+  },
+  {
+    file: '.agents/skills/oat-project-review-provide/SKILL.md',
+    anchor: 'Step 3: Determine Scope and Commits',
+    match: 'use the supplied range without running the resolver',
+    classification: 'non-executing',
+    skills: ['oat-project-reconcile'],
+    reason:
+      'Stop-and-route: a failed anchor check halts this flow and names the repair skill; it does not invoke it.',
+  },
+  // ---------------------------------------------------------------------- goal
+  {
+    file: '.agents/skills/oat-project-goal/SKILL.md',
+    anchor: 'Mode Assertion',
+    match: '/oat-project-brief/references/brief-contract.md"`, where',
+    classification: 'non-executing',
+    skills: ['oat-project-brief'],
+    reason:
+      'Resolves the path of the shared brief contract to read; it does not invoke the brief entry skill.',
+  },
+  {
+    file: '.agents/skills/oat-project-goal/SKILL.md',
+    anchor: 'Mode Assertion',
+    match: 'Goal projects are not run by `oat-project-autonomous`',
+    classification: 'non-executing',
+    skills: ['oat-project-autonomous'],
+    reason:
+      'Negative directive: goal projects are excluded from the autonomous runner.',
+  },
+  {
+    file: '.agents/skills/oat-project-goal/SKILL.md',
+    anchor: 'Artifact Persistence (Required)',
+    match:
+      'oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-goal:1"',
+    classification: 'non-executing',
+    skills: ['oat-project-goal'],
+    reason:
+      'The skill name is a retained commit operation identity; the command invokes the CLI helper.',
+  },
+  {
+    file: '.agents/skills/oat-project-goal/SKILL.md',
+    anchor: 'Step 0 (Preflight): Inherited Git State',
+    match:
+      'oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-goal:2"',
+    classification: 'non-executing',
+    skills: ['oat-project-goal'],
+    reason:
+      'The skill name is a retained commit operation identity; the command invokes the CLI helper.',
+  },
+  {
+    file: '.agents/skills/oat-project-goal/SKILL.md',
+    anchor: 'Step 3.5: Resolve Dispatch Ladder and Ceiling',
+    match: 'Managed Dispatch Readiness and Review Contract',
+    classification: 'load-required',
+    skills: ['oat-project-plan-writing'],
+    requires: [PLAN_WRITING_CONTRACT_CLAUSE],
+  },
+  {
+    file: '.agents/skills/oat-project-goal/SKILL.md',
+    anchor: 'Step 3.5: Resolve Dispatch Ladder and Ceiling',
+    match: 'follow that contract as written',
+    classification: 'load-required',
+    skills: ['oat-project-plan-writing'],
+    requires: [
+      'Invoke the complete **Managed Dispatch Readiness and Review Contract** from `oat-project-plan-writing`',
+    ],
+  },
+  {
+    file: '.agents/skills/oat-project-goal/SKILL.md',
+    anchor: 'Step 3.55: Configure Optional Phase Gate Review',
+    match: 'Shared Phase Gate Review Setup Contract',
+    classification: 'load-required',
+    skills: ['oat-project-plan-writing'],
+    requires: [PLAN_WRITING_CONTRACT_CLAUSE],
+  },
+  {
+    file: '.agents/skills/oat-project-goal/SKILL.md',
+    anchor: 'Step 3.57: Configure Lifecycle Gate Posture',
+    match: 'Shared Lifecycle Gate Posture Setup Contract',
+    classification: 'load-required',
+    skills: ['oat-project-plan-writing'],
+    requires: [PLAN_WRITING_CONTRACT_CLAUSE],
+  },
+  {
+    file: '.agents/skills/oat-project-goal/SKILL.md',
+    anchor: 'Step 3.6: Run the Artifact Review Loop',
+    match:
+      'Invoke the `Auto Artifact-Review Loop` from `oat-project-plan-writing`',
+    classification: 'load-required',
+    skills: ['oat-project-plan-writing'],
+    requires: [
+      'load the current `oat-project-plan-writing/SKILL.md` and follow that loop as written',
+    ],
+  },
+  {
+    file: '.agents/skills/oat-project-goal/SKILL.md',
+    anchor: 'Step 3.6: Run the Artifact Review Loop',
+    match: 'follow that loop as written',
+    classification: 'load-required',
+    skills: ['oat-project-plan-writing'],
+    requires: [
+      'Invoke the `Auto Artifact-Review Loop` from `oat-project-plan-writing`',
+    ],
+  },
+  {
+    file: '.agents/skills/oat-project-brief/references/brief-contract.md',
+    anchor: '12.3 Transitions and owners',
+    match: '| From → To | Owner | Prerequisite |',
+    classification: 'non-executing',
+    skills: [
+      'oat-project-goal',
+      'oat-project-pr-progress',
+      'oat-project-review-receive',
+      'oat-project-revise',
+    ],
+    reason:
+      'Transition-ownership table naming which skill owns each goal status write; an inventory, not a directive.',
+  },
+  {
+    file: '.agents/skills/oat-project-brief/references/brief-contract.md',
+    anchor: '12.4 Approval evidence and gate carriers',
+    match:
+      '`plan` is the milestone-scoped plan gate for the brief or its amendment',
+    classification: 'non-executing',
+    skills: ['oat-project-goal'],
+    reason:
+      'Names the skill and gate key that own the milestone plan carrier; the gate runner, not this sentence, executes it.',
+  },
+  {
+    file: '.agents/skills/oat-project-brief/references/brief-contract.md',
+    anchor: '12.7 Delivery registry',
+    match: 'more than one stops and routes to `oat-project-reconcile`',
+    classification: 'non-executing',
+    skills: ['oat-project-reconcile'],
+    reason:
+      'Stop-and-route: an ambiguous registration lookup halts and names the repair skill; it does not invoke it.',
+  },
+  {
+    file: '.agents/skills/oat-project-brief/references/brief-contract.md',
+    anchor: '12.9 Terminal declaration and outcome audit',
+    match: 'then routes uncovered accepted phases to `oat-project-pr-final`',
+    classification: 'non-executing',
+    skills: ['oat-project-pr-final'],
+    reason:
+      'Describes the router’s terminal recovery order and names the owner; the router recommendation, not this sentence, invokes it.',
+  },
+  {
+    file: '.agents/skills/oat-project-brief/references/brief-contract.md',
+    anchor: '12.10 Re-alignment, project log and learnings',
+    match: 'At `delivered`, `oat-project-goal` re-aligns',
+    classification: 'non-executing',
+    skills: ['oat-project-goal'],
+    reason:
+      'Contract description of what the goal entry skill does at re-alignment; the skill itself owns the steps.',
+  },
+  {
+    file: '.agents/skills/oat-project-implement/references/plan-and-resume.md',
+    anchor: 'Goal Projects',
+    match: 'section 12 wins where this route restates it',
+    classification: 'non-executing',
+    skills: ['oat-project-brief'],
+    reason:
+      'Precedence statement naming a reference file to read; it does not invoke the brief entry skill.',
+  },
+  {
+    file: '.agents/skills/oat-project-implement/references/plan-and-resume.md',
+    anchor: 'Goal Projects',
+    match: 'stops before dispatch and routes to `oat-project-goal`',
+    classification: 'non-executing',
+    skills: ['oat-project-goal'],
+    reason:
+      'Stop-and-route: invalid milestone membership halts implementation and names the owner; it does not invoke it.',
+  },
+  {
+    file: '.agents/skills/oat-project-implement/references/completion-and-closeout.md',
+    anchor: 'Goal Milestone Closeout',
+    match:
+      'resolves the `final` hint through its state-selected recovery-exit rule',
+    classification: 'non-executing',
+    skills: ['oat-project-review-provide'],
+    reason:
+      'Describes how the already launched gate reviewer interprets a state-selected scope hint; this statement does not launch another skill.',
+  },
+  {
+    file: '.agents/skills/oat-project-implement/references/completion-and-closeout.md',
+    anchor: 'Goal Milestone Closeout',
+    match:
+      'Resolve and run the configured implement exit gate exactly as Step 14 does',
+    classification: 'non-executing',
+    skills: ['oat-project-implement'],
+    reason:
+      'The skill name is the gate key passed to `oat gate resolve`; the sentence runs the CLI gate inside implement, not another skill.',
+  },
+  {
+    file: '.agents/skills/oat-project-implement/references/completion-and-closeout.md',
+    anchor: 'Goal Milestone Closeout',
+    match:
+      "the step's target `oat-project-pr-final` registers the terminal delivery",
+    classification: 'non-executing',
+    skills: ['oat-project-pr-final'],
+    reason:
+      'Names the owner a `phase-uncovered` refusal routes to; implement stops and does not run pr-final itself.',
+  },
+  {
+    file: '.agents/skills/oat-project-complete/SKILL.md',
+    anchor: '3.0: Phase Status at Completion',
+    match: 'Stop and route back to `oat-project-implement`',
+    classification: 'non-executing',
+    skills: ['oat-project-implement'],
+    reason:
+      'Routing instruction: completion stops and the user resumes implementation; nothing is loaded here.',
+  },
+  {
+    file: '.agents/skills/oat-project-complete/SKILL.md',
+    anchor: 'Step 1.5: Closeout Invariant Gate',
+    match: 'a refusal routes to its `nextOwner.skill`',
+    classification: 'non-executing',
+    skills: [
+      'oat-project-brief',
+      'oat-project-goal',
+      'oat-project-implement',
+      'oat-project-pr-final',
+      'oat-project-pr-progress',
+    ],
+    reason:
+      'Stop boundary naming the owners a goal closeout refusal routes to; completion stops and does not run them.',
+  },
+  {
+    file: '.agents/skills/oat-project-complete/SKILL.md',
+    anchor: 'Step 2: Upfront User Questions (Batched)',
+    match: 'Step 1.5 refuses it and routes to the goal registration owner',
+    classification: 'non-executing',
+    skills: ['oat-project-pr-final', 'oat-project-pr-progress'],
+    reason:
+      'Stop-and-route: uncovered goal delivery work is refused and named for its registration owner.',
+  },
+  {
+    file: '.agents/skills/oat-project-plan/SKILL.md',
+    anchor: 'Prerequisites',
+    match: 'Goal planning is owned by `oat-project-goal`',
+    classification: 'non-executing',
+    skills: ['oat-project-goal'],
+    reason:
+      'Terminal handoff: this skill stops and tells the user which entry point owns goal planning.',
+  },
+  {
+    file: '.agents/skills/oat-project-pr-final/SKILL.md',
+    anchor: 'Step 1.5: Goal Terminal Delivery Registration (`goal` only)',
+    match:
+      'A `not-declared` or `audit-invalid` refusal routes to `oat-project-goal`',
+    classification: 'non-executing',
+    skills: ['oat-project-goal', 'oat-project-pr-progress'],
+    reason:
+      'Stop-and-route: closeout refusals other than `phase-uncovered` halt and name their owners.',
+  },
+  {
+    file: '.agents/skills/oat-project-pr-final/SKILL.md',
+    anchor: 'Step 1.5: Goal Terminal Delivery Registration (`goal` only)',
+    match: 'Same registration contract.',
+    classification: 'load-required',
+    skills: ['oat-project-pr-progress'],
+    requires: [
+      'Load the current `oat-project-pr-progress/SKILL.md` and, for each terminal delivery, run its Step 5.5 steps 1–3 and 4–7 as written',
+    ],
+  },
+  {
+    file: '.agents/skills/oat-project-pr-progress/SKILL.md',
+    anchor: 'Step 5.5: Goal Delivery Registration (`goal` only)',
+    match: 'when `oat-project-goal` hands back a stale `delivered` milestone',
+    classification: 'non-executing',
+    skills: ['oat-project-goal'],
+    reason:
+      'Names the skill that hands a stale milestone back; a trigger condition, not an invocation.',
+  },
+  {
+    file: '.agents/skills/oat-project-pr-progress/SKILL.md',
+    anchor: 'Step 5.5: Goal Delivery Registration (`goal` only)',
+    match: 'more than one stops and routes to `oat-project-reconcile`',
+    classification: 'non-executing',
+    skills: ['oat-project-reconcile'],
+    reason:
+      'Stop-and-route: an ambiguous registration lookup halts and names the repair skill; it does not invoke it.',
+  },
+  {
+    file: '.agents/skills/oat-project-progress/SKILL.md',
+    anchor: 'Step 5: Determine Next Skill',
+    match: 'which follows the goal priority that `oat-project-next` tabulates',
+    classification: 'non-executing',
+    skills: [
+      'oat-project-goal',
+      'oat-project-implement',
+      'oat-project-next',
+      'oat-project-pr-progress',
+    ],
+    reason:
+      'Reports the control-plane recommendation and the goal route order; progress recommends and does not invoke.',
+  },
+  {
+    file: '.agents/skills/oat-project-reconcile/SKILL.md',
+    anchor: 'Step 0.5: Prerequisite Check',
+    match: 'section 12 winning where this skill differs:',
+    classification: 'non-executing',
+    skills: ['oat-project-brief'],
+    reason:
+      'Precedence statement naming a reference file to read; it does not invoke the brief entry skill.',
+  },
+  {
+    file: '.agents/skills/oat-project-review-provide/SKILL.md',
+    anchor: 'Step 3: Determine Scope and Commits',
+    match:
+      'An integrated milestone or delivery review follows `oat-project-brief/references/brief-contract.md` section 12.6',
+    classification: 'non-executing',
+    skills: ['oat-project-brief'],
+    reason:
+      'Cites the brief contract sections that define goal review scope; a reference, not an invocation.',
+  },
+  {
+    file: '.agents/skills/oat-project-review-provide/SKILL.md',
+    anchor: 'Step 3: Determine Scope and Commits',
+    match: 'membership errors route to `oat-project-goal`',
+    classification: 'non-executing',
+    skills: ['oat-project-goal'],
+    reason:
+      'Stop-and-route: a scope mismatch halts the review and names the membership owner.',
+  },
+  {
+    file: '.agents/skills/oat-project-review-provide/SKILL.md',
+    anchor: 'Step 3: Determine Scope and Commits',
+    match:
+      'A missing, blocked or stale exit carrier stops and routes to `oat-project-implement` scoped closeout',
+    classification: 'non-executing',
+    skills: ['oat-project-implement'],
+    reason:
+      'Stop-and-route: the milestone exit gate precedes the integrated review, so the review halts and names the closeout owner.',
+  },
+  {
+    file: '.agents/skills/oat-project-review-provide/SKILL.md',
+    anchor: 'Step 3: Determine Scope and Commits',
+    match:
+      'Missing anchors widen to the merge-base range exactly as in Step 3.0; invalid anchors route to',
+    classification: 'non-executing',
+    skills: ['oat-project-reconcile'],
+    reason:
+      'Stop-and-route: a failed anchor check halts this flow and names the repair skill; it does not invoke it.',
+  },
+  {
+    file: '.agents/skills/oat-project-review-receive/SKILL.md',
+    anchor: 'Step 3: Determine Task Scope',
+    match: 'section 12 winning where this skill differs (12.3 transitions',
+    classification: 'non-executing',
+    skills: ['oat-project-brief'],
+    reason:
+      'Precedence statement naming a reference file to read; it does not invoke the brief entry skill.',
+  },
+  {
+    file: '.agents/skills/oat-project-review-receive/SKILL.md',
+    anchor: 'Step 3: Determine Task Scope',
+    match: '`status: undeliverable` with a not-fresh `review`',
+    classification: 'non-executing',
+    skills: ['oat-project-review-provide'],
+    reason:
+      'Stop-and-route: a stale integrated review writes no transition and names the review owner.',
+  },
+  {
+    file: '.agents/skills/oat-project-revise/SKILL.md',
+    anchor: '4c: Create Revision Phase in plan.md',
+    match: 'section 12.6 winning',
+    classification: 'non-executing',
+    skills: ['oat-project-brief'],
+    reason:
+      'Precedence statement naming a reference file to read; it does not invoke the brief entry skill.',
+  },
   // ---------------------------------------------------------------- autonomous
   {
     file: '.agents/skills/oat-project-autonomous/SKILL.md',
@@ -925,6 +1689,7 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
     match: 'Continue to Step 2, then invoke the selected creation skill',
     classification: 'non-executing',
     skills: [
+      'oat-project-brief',
       'oat-project-design',
       'oat-project-discover',
       'oat-project-implement',
@@ -939,9 +1704,14 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
   {
     file: '.agents/skills/oat-project-autonomous/SKILL.md',
     anchor: 'Step 2: Select Workflow Mode by Review Density',
-    match: 'Invoke `oat-project-new` for spec-driven mode',
+    match: 'Invoke `oat-project-spec-driven` for spec-driven mode',
     classification: 'load-required',
-    skills: ['oat-project-lite', 'oat-project-new', 'oat-project-quick-start'],
+    skills: [
+      'oat-project-brief',
+      'oat-project-lite',
+      'oat-project-spec-driven',
+      'oat-project-quick-start',
+    ],
     requires: [
       "load the selected creation skill's current `SKILL.md` and follow it",
     ],
@@ -982,12 +1752,15 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
     match: '| ID | Skill | Gate | Interactive behavior |',
     classification: 'non-executing',
     skills: [
+      'oat-project-brief',
+      'oat-project-goal',
       'oat-project-design',
       'oat-project-discover',
       'oat-project-implement',
       'oat-project-import-plan',
       'oat-project-lite',
       'oat-project-new',
+      'oat-project-spec-driven',
       'oat-project-plan',
       'oat-project-quick-start',
     ],
@@ -1017,6 +1790,8 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
     match: 'Stable prompt-site mappings',
     classification: 'non-executing',
     skills: [
+      'oat-project-brief',
+      'oat-project-goal',
       'oat-project-complete',
       'oat-project-design',
       'oat-project-discover',
@@ -1026,6 +1801,7 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
       'oat-project-import-plan',
       'oat-project-lite',
       'oat-project-new',
+      'oat-project-spec-driven',
       'oat-project-plan',
       'oat-project-pr-final',
       'oat-project-quick-start',
@@ -1050,6 +1826,7 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
       'oat-project-import-plan',
       'oat-project-lite',
       'oat-project-new',
+      'oat-project-spec-driven',
       'oat-project-plan',
       'oat-project-pr-final',
       'oat-project-quick-start',
@@ -1067,8 +1844,11 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
     match: 'use `oat-project-reconcile` instead',
     classification: 'non-executing',
     skills: [
+      'oat-project-brief',
+      'oat-project-freestyle',
+      'oat-project-goal',
       'oat-project-lite',
-      'oat-project-new',
+      'oat-project-spec-driven',
       'oat-project-quick-start',
       'oat-project-reconcile',
     ],
@@ -1291,9 +2071,13 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
   {
     file: '.agents/skills/oat-project-discover/SKILL.md',
     anchor: 'Prerequisites',
-    match: 'route to `oat-project-new` for spec-driven setup',
+    match: 'route to `oat-project-spec-driven` for spec-driven setup',
     classification: 'non-executing',
-    skills: ['oat-project-lite', 'oat-project-new', 'oat-project-quick-start'],
+    skills: [
+      'oat-project-lite',
+      'oat-project-spec-driven',
+      'oat-project-quick-start',
+    ],
     reason:
       'Terminal handoff: this skill declines and stops; the named skill is the next entry point.',
   },
@@ -1303,6 +2087,9 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
     match: 'stop and route: quick project',
     classification: 'non-executing',
     skills: [
+      'oat-project-brief',
+      'oat-project-freestyle',
+      'oat-project-goal',
       'oat-project-import-plan',
       'oat-project-lite',
       'oat-project-progress',
@@ -1315,7 +2102,7 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
     anchor: 'Step 1: Resolve Active Spec-Driven Project',
     match: 'Stop here until the user has selected/created the intended project',
     classification: 'non-executing',
-    skills: ['oat-project-new', 'oat-project-open'],
+    skills: ['oat-project-spec-driven', 'oat-project-open'],
     reason: 'User-facing instructions printed before this skill stops.',
   },
   {
@@ -1323,7 +2110,7 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
     anchor: 'Step 1: Resolve Active Spec-Driven Project',
     match: 'Stop here until `activeProject` in `.oat/config.local.json` is set',
     classification: 'non-executing',
-    skills: ['oat-project-new', 'oat-project-open'],
+    skills: ['oat-project-spec-driven', 'oat-project-open'],
     reason: 'User-facing instructions printed before this skill stops.',
   },
   {
@@ -1610,7 +2397,27 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
     ],
   },
 
+  {
+    file: '.agents/skills/oat-project-quick-start/SKILL.md',
+    anchor: 'Freestyle Projects',
+    match:
+      'with `oat-project-clear-active`, then run `oat-project-quick-start` again',
+    classification: 'non-executing',
+    skills: ['oat-project-clear-active', 'oat-project-quick-start'],
+    reason:
+      'Tells the user how to start a new quick project after the freestyle stop; this skill invokes neither.',
+  },
+
   // --------------------------------------------------------------- import-plan
+  {
+    file: '.agents/skills/oat-project-import-plan/SKILL.md',
+    anchor: 'Freestyle Projects',
+    match: 'clear the active project with `oat-project-clear-active`, then run',
+    classification: 'non-executing',
+    skills: ['oat-project-clear-active', 'oat-project-import-plan'],
+    reason:
+      'Tells the user how to import into a new project after the freestyle stop; this skill invokes neither.',
+  },
   {
     file: '.agents/skills/oat-project-import-plan/SKILL.md',
     anchor: 'Step 3: Normalize Into Canonical OAT plan.md',
@@ -1695,9 +2502,12 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
   {
     file: '.agents/skills/oat-project-next/SKILL.md',
     anchor: 'Step 0: Resolve Active Project',
-    match: '— Create a spec-driven project',
+    match: '— Choose a workflow and start a project',
     classification: 'non-executing',
     skills: [
+      'oat-project-brief',
+      'oat-project-freestyle',
+      'oat-project-goal',
       'oat-project-import-plan',
       'oat-project-lite',
       'oat-project-new',
@@ -2124,7 +2934,8 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
   {
     file: '.agents/skills/oat-project-pr-final/SKILL.md',
     anchor: 'Without arguments',
-    match: 'Run the `oat-project-pr-final` skill and it will ask for',
+    match:
+      'Run the `oat-project-pr-final` skill and it fills these from the defaults below without asking',
     classification: 'non-executing',
     skills: ['oat-project-pr-final'],
     reason: 'Usage documentation addressed to the user.',
@@ -2153,6 +2964,33 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
     classification: 'non-executing',
     skills: ['oat-project-review-provide', 'oat-project-review-receive'],
     reason: 'Quoted message telling the user which skills to re-run.',
+  },
+  {
+    file: '.agents/skills/oat-project-pr-final/SKILL.md',
+    anchor: 'Step 2.5: List Pending Required Reviews',
+    match: 'Route the resumable next step to',
+    classification: 'non-executing',
+    skills: ['oat-project-review-provide', 'oat-project-review-receive'],
+    reason:
+      'PRFINAL-06 boundary stop records the resume target; this skill stops before executing it.',
+  },
+  {
+    file: '.agents/skills/oat-project-pr-final/SKILL.md',
+    anchor: 'Step 2.5: List Pending Required Reviews',
+    match: '**Run them:** route to',
+    classification: 'non-executing',
+    skills: ['oat-project-review-provide', 'oat-project-review-receive'],
+    reason:
+      'Terminal handoff: the run option ends this skill and names the review skills the user runs next.',
+  },
+  {
+    file: '.agents/skills/oat-project-pr-progress/SKILL.md',
+    anchor: 'Step 3.5: List Pending Required Reviews',
+    match: 'run the pending reviews (route to',
+    classification: 'non-executing',
+    skills: ['oat-project-review-provide', 'oat-project-review-receive'],
+    reason:
+      'Terminal handoff: the run option ends this skill and names the review skills the user runs next.',
   },
   {
     file: '.agents/skills/oat-project-pr-final/SKILL.md',
@@ -2244,13 +3082,41 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
     reason: 'Usage documentation addressed to the user.',
   },
 
+  // --------------------------------------------------------------------- new
+  ...[
+    'oat-project-spec-driven',
+    'oat-project-quick-start',
+    'oat-project-lite',
+    'oat-project-brief',
+    'oat-project-goal',
+    'oat-project-freestyle',
+    'oat-project-import-plan',
+  ].map(
+    (skill): CallSiteRow => ({
+      file: '.agents/skills/oat-project-new/SKILL.md',
+      anchor: 'Workflow Options',
+      match: `→ Invoke \`${skill}\``,
+      classification: 'load-required',
+      skills: [skill],
+      requires: [`Invoke \`${skill}\``],
+    }),
+  ),
+  {
+    file: '.agents/skills/oat-project-new/SKILL.md',
+    anchor: 'Workflow Options',
+    match: 'then invoke `oat-project-import-plan` with the resulting plan',
+    classification: 'load-required',
+    skills: ['oat-project-import-plan'],
+    requires: ['Use the provider’s plan mode, then invoke'],
+  },
+
   // --------------------------------------------------------------- quick-start
   {
     file: '.agents/skills/oat-project-quick-start/SKILL.md',
     anchor: 'Step 0.5: Resolve Active Project',
     match: 'Create project via the same scaffolding path used by',
     classification: 'non-executing',
-    skills: ['oat-project-new'],
+    skills: ['oat-project-spec-driven'],
     reason:
       'Names the shared `oat project new` CLI scaffolding path shown below, not a directive to execute the named skill.',
   },
@@ -2576,6 +3442,16 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
   },
   {
     file: '.agents/skills/oat-project-review-receive/SKILL.md',
+    anchor: 'Step 7: Update Implementation.md',
+    match:
+      'Re-run `oat-project-review-provide {type} {scope}` then `oat-project-review-receive` to reach `passed`',
+    classification: 'non-executing',
+    skills: ['oat-project-review-provide', 'oat-project-review-receive'],
+    reason:
+      'Follow-up instruction recorded beside the journal receipt; the re-review runs later through its own skill.',
+  },
+  {
+    file: '.agents/skills/oat-project-review-receive/SKILL.md',
     anchor: 'Step 10A: Route to Next Action for Artifact Reviews',
     match: 'Re-run `oat-project-review-provide artifact {scope}`',
     classification: 'non-executing',
@@ -2702,6 +3578,15 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
     reason: 'Frontmatter description listing example user phrasings.',
   },
   {
+    file: '.agents/skills/oat-project-summary/SKILL.md',
+    anchor: 'Staged Invocation',
+    match: 'An inline fallback that follows this skill without loading it',
+    classification: 'non-executing',
+    skills: ['oat-project-complete'],
+    reason:
+      "Names the caller whose inline fallback must honor this skill's staged suspension point; not a directive to run it.",
+  },
+  {
     file: '.agents/skills/oat-project-complete-auto/SKILL.md',
     anchor: 'Autonomous Project Completion',
     match: 'A person completing a project uses',
@@ -2741,6 +3626,15 @@ const CALL_SITE_MATRIX: readonly CallSiteRow[] = [
     skills: ['oat-project-complete'],
     reason:
       'Refusal reason naming the recovery owner; the companion refuses and does not run it.',
+  },
+  {
+    file: '.agents/skills/oat-project-complete-auto/SKILL.md',
+    anchor: 'Step 3: Objective Preflight (Per Project)',
+    match: 'Refuse rather than asking in this non-interactive run',
+    classification: 'non-executing',
+    skills: ['oat-project-complete'],
+    reason:
+      'Names the interactive owner for the operator decision after this run refuses; it does not execute another completion flow.',
   },
   {
     file: '.agents/skills/oat-project-complete-auto/SKILL.md',
@@ -2979,6 +3873,59 @@ describe('named-skill execution contract', () => {
     expect(normalized).toContain('**explicit capability fallback**');
   });
 
+  it('offers all nine workflows without scaffolding from the router', async () => {
+    const repoRoot = resolve(process.cwd(), '..', '..');
+    const router = await readFile(
+      join(repoRoot, '.agents/skills/oat-project-new/SKILL.md'),
+      'utf8',
+    );
+    expect(router).toContain('disable-model-invocation: true');
+    expect(router).not.toMatch(/\boat project new\b/);
+    const labels = [...router.matchAll(/^\d+\. \*\*(.+?)\*\*/gm)].map(
+      (match) => match[1],
+    );
+    expect(labels).toEqual([
+      'Full spec-driven workflow',
+      'Quick workflow',
+      'Lite workflow',
+      'Brief workflow',
+      'Goal workflow',
+      'Freestyle project',
+      'Import external plan',
+      'Provider plan mode → import',
+      'No project workflow',
+    ]);
+    expect(normalize(router)).toContain(
+      'preselect **Quick workflow** as the default',
+    );
+    expect(normalize(router)).toContain('**Which workflow should I use?**');
+    expect(router).toMatch(
+      /^allowed-tools: Read, Glob, Grep, AskUserQuestion, Skill$/m,
+    );
+    expect(normalize(router)).toContain(
+      'Invoke the selected entry skill using the Skill tool so its tool allowances apply.',
+    );
+    expect(normalize(router)).toContain(
+      "Read the selected skill's current `SKILL.md` and follow it directly only if the provider cannot invoke skills.",
+    );
+  });
+
+  it('uses the same recommendation heuristic for unattended workflow entry', async () => {
+    const repoRoot = resolve(process.cwd(), '..', '..');
+    const router = normalize(
+      await readFile(
+        join(repoRoot, '.agents/skills/oat-project-new/SKILL.md'),
+        'utf8',
+      ),
+    );
+    expect(router).toContain(
+      'If no user-response channel is available, use the Recommendation Heuristic below with Goal and provider plan mode excluded, falling back to Quick when the heuristic does not single out one option, or when it recommends import and the request names no plan the run can read.',
+    );
+    expect(router).toContain(
+      'Announce the selected option and a one-line reason, then invoke the selected entry skill through the handoff below. This handoff authorizes entry only.',
+    );
+  });
+
   it('routes quick-mode discovery rows straight to oat-project-quick-start', async () => {
     const repoRoot = resolve(process.cwd(), '..', '..');
     const read = (skill: string): Promise<string> =>
@@ -2994,7 +3941,7 @@ describe('named-skill execution contract', () => {
             .map((cell) => cell.trim()),
         );
 
-    // next: the quick-mode discovery rows past tier 3 name quick-start, not
+    // next: the quick-mode discovery rows name quick-start, not
     // `oat-project-plan` (which only forwards to quick-start in quick mode).
     const next = await read('oat-project-next');
     const nextQuick = next.slice(
@@ -3002,7 +3949,7 @@ describe('named-skill execution contract', () => {
       next.indexOf('**Import Mode:**'),
     );
     expect(tableRows(nextQuick, 'discovery')).toEqual([
-      ['discovery', 'in_progress', 'tier 3', '—', '`oat-project-discover`'],
+      ['discovery', 'in_progress', 'tier 3', '—', '`oat-project-quick-start`'],
       ['discovery', 'in_progress', 'tier 2', '—', '`oat-project-quick-start`'],
       ['discovery', 'complete', 'tier 1', '—', '`oat-project-quick-start`'],
     ]);
@@ -3014,7 +3961,7 @@ describe('named-skill execution contract', () => {
       progress.indexOf('**Import mode'),
     );
     expect(tableRows(progressQuick, 'discovery')).toEqual([
-      ['discovery', 'in_progress', 'Continue `oat-project-discover`'],
+      ['discovery', 'in_progress', 'Continue `oat-project-quick-start`'],
       ['discovery', 'complete', '`oat-project-quick-start`'],
     ]);
   });
@@ -3473,8 +4420,8 @@ describe('named-skill execution contract', () => {
 
     // The executable disproof of the source item's acceptance criterion 2. A
     // `ticks >= 4` discriminator reports this block, which is exactly the shape
-    // of the three repaired agent-prompt templates in
-    // `oat-repo-knowledge-index/SKILL.md` at `:373`, `:424`, and `:475`.
+    // of the repaired provider-neutral mapper-prompt templates in
+    // `oat-repo-knowledge-index/SKILL.md`.
     await expect(
       assertContractCurrent(root, FIXTURE_MATRIX),
     ).resolves.toBeUndefined();
@@ -3601,9 +4548,11 @@ describe('named-skill execution contract', () => {
       expect.arrayContaining([
         '.agents/docs/agent-instruction.md',
         '.agents/docs/autonomy-contract.md',
+        '.agents/docs/bookkeeping-findings.md',
         '.agents/docs/complexity-review-fallback.md',
         '.agents/docs/cursor-rules-files.md',
         '.agents/docs/gate-approval-record.md',
+        '.agents/docs/knowledge-index-policy.md',
         '.agents/docs/provider-reference.md',
         '.agents/docs/rules-files.md',
         '.agents/docs/skills-guide.md',
@@ -3611,11 +4560,12 @@ describe('named-skill execution contract', () => {
     );
 
     // One entry per shared doc, not per link: six links resolve onto
-    // `autonomy-contract.md`, three onto `complexity-review-fallback.md`, and
-    // four onto `gate-approval-record.md`, and the realpath key collapses them.
+    // `autonomy-contract.md`, three onto `complexity-review-fallback.md`, six
+    // onto `gate-approval-record.md`, and eleven onto `bookkeeping-findings.md`,
+    // and the realpath key collapses them.
     expect(
       live.filter((file) => file.startsWith('.agents/docs/')),
-    ).toHaveLength(8);
+    ).toHaveLength(10);
 
     // Deduplication is a property of the whole inventory, not just the links.
     expect(new Set(live).size).toBe(live.length);

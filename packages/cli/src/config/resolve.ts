@@ -2,12 +2,15 @@ import { isWorkflowDispatchCandidateLadder } from './dispatch-matrix';
 import {
   BUILTIN_EXEC_TARGETS,
   DEFAULT_INSTRUCTION_SYNC_STRATEGY,
+  DEFAULT_PROJECT_LOG_DIGEST_MAX_ENTRIES,
+  DEFAULT_PROJECT_LOG_DIGEST_MAX_LINES,
   isWorkflowPostImplementStructuredSequence,
   readOatConfig,
   readOatLocalConfig,
   readUserConfig,
   type ExecTarget,
   type GateConfig,
+  type OatArchiveSettings,
   type OatConfig,
   type OatLocalConfig,
   type UserConfig,
@@ -66,6 +69,10 @@ const DEFAULT_SHARED_CONFIG = {
     },
   },
   documentation: {
+    guidance: null,
+    ia: null,
+    navOwner: null,
+    nonReaderPaths: null,
     root: null,
     tooling: null,
     config: null,
@@ -121,12 +128,17 @@ const DEFAULT_WORKFLOW_CONFIG = {
     reviewExecutionModel: null,
     autoReviewAtHillCheckpoints: null,
     autoNarrowReReviewScope: true,
+    requireKnowledgeIndex: false,
     autoArtifactReview: {
       plan: true,
       analysis: true,
     },
     projectLog: 'auto',
     projectLogLedgerPath: '.oat/repo/reference/project-observations.md',
+    projectLogDigest: {
+      maxEntries: DEFAULT_PROJECT_LOG_DIGEST_MAX_ENTRIES,
+      maxLines: DEFAULT_PROJECT_LOG_DIGEST_MAX_LINES,
+    },
     designMode: null,
     dispatchCeiling: {
       preset: null,
@@ -177,6 +189,23 @@ export async function resolveEffectiveConfig(
     dependencies.readUserConfig(userConfigDir),
   ]);
 
+  return {
+    shared,
+    local,
+    user,
+    resolved: resolveConfigLayers({ shared, local, user }, env),
+  };
+}
+
+/** Resolve values from already-normalized layers. Omit any layer not in view. */
+export function resolveConfigLayers(
+  {
+    shared,
+    local,
+    user,
+  }: Partial<Pick<ResolvedConfig, 'shared' | 'local' | 'user'>>,
+  env: NodeJS.ProcessEnv,
+): ResolvedConfig['resolved'] {
   const sharedValues = flattenConfig(shared);
   const localValues = flattenConfig(local);
   const userValues = flattenConfig(user);
@@ -231,7 +260,7 @@ export async function resolveEffectiveConfig(
   const hillAutoReview = resolved['workflow.autoReviewAtHillCheckpoints'];
   if (
     hillAutoReview?.source === 'default' &&
-    shared.autoReviewAtCheckpoints !== undefined
+    shared?.autoReviewAtCheckpoints !== undefined
   ) {
     resolved['workflow.autoReviewAtHillCheckpoints'] = {
       value: shared.autoReviewAtCheckpoints,
@@ -239,11 +268,33 @@ export async function resolveEffectiveConfig(
     };
   }
 
+  return resolved;
+}
+
+/** Resolve each archive setting independently, so partial overrides inherit other fields. */
+export async function resolveArchiveSettings(
+  repoRoot: string,
+  userConfigDir: string,
+  env: NodeJS.ProcessEnv,
+  overrides: Partial<ResolveEffectiveConfigDependencies>,
+): Promise<OatArchiveSettings> {
+  const { resolved } = await resolveEffectiveConfig(
+    repoRoot,
+    userConfigDir,
+    env,
+    overrides,
+  );
+  function getString(key: keyof OatArchiveSettings): string | undefined {
+    const value = resolved[`archive.${key}`]?.value;
+    return typeof value === 'string' ? value : undefined;
+  }
+
   return {
-    shared,
-    local,
-    user,
-    resolved,
+    s3Uri: getString('s3Uri'),
+    s3SyncOnComplete: resolved['archive.s3SyncOnComplete']?.value === true,
+    summaryExportPath: getString('summaryExportPath'),
+    awsProfile: getString('awsProfile'),
+    awsRegion: getString('awsRegion'),
   };
 }
 
@@ -566,6 +617,8 @@ function flattenConfig(value: unknown, prefix = ''): Record<string, unknown> {
 
 function isAtomicConfigLeaf(key: string, value: unknown): boolean {
   return (
+    key === 'documentation.ia' ||
+    key === 'documentation.check' ||
     isWorkflowDispatchCandidateLadder(value) ||
     (key === 'workflow.postImplementSequence' &&
       isWorkflowPostImplementStructuredSequence(value))

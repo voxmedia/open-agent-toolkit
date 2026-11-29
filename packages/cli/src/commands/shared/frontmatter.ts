@@ -1,6 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import {
+  type WorkflowMode,
+  isFreestyleState as isControlPlaneFreestyleState,
+  parseStateWorkflowMode as parseControlPlaneStateWorkflowMode,
+} from '@open-agent-toolkit/control-plane';
 import YAML, {
   isMap,
   isScalar,
@@ -20,42 +25,8 @@ export const PROJECT_STATE_PHASES = [
   'decomposition',
 ] as const;
 
-export const PROJECT_STATE_FRONTMATTER_FIELDS = [
-  'oat_kind',
-  'oat_parent',
-  'oat_siblings',
-  'oat_depends_on',
-  'oat_children',
-  'oat_inherited_context_revalidated',
-  'oat_phase',
-  'oat_phase_status',
-  'oat_status',
-  'oat_workflow_mode',
-  'oat_lifecycle',
-  'oat_current_task',
-  'oat_last_commit',
-  'oat_blockers',
-  'oat_hill_checkpoints',
-  'oat_hill_completed',
-  'oat_parallel_execution',
-  'oat_implement_exit_gate',
-  'oat_quick_start_gate',
-  'oat_skill_gate_overrides',
-  'oat_pr_status',
-  'oat_pr_url',
-  'oat_project_created',
-  'oat_project_completed',
-  'oat_project_state_updated',
-  'oat_docs_updated',
-  'oat_generated',
-  'oat_template',
-  'oat_template_name',
-] as const;
-
 export type ProjectStateKind = (typeof PROJECT_STATE_KINDS)[number];
 export type ProjectStatePhase = (typeof PROJECT_STATE_PHASES)[number];
-export type ProjectStateFrontmatterField =
-  (typeof PROJECT_STATE_FRONTMATTER_FIELDS)[number];
 
 export function isProjectStateKind(value: string): value is ProjectStateKind {
   return PROJECT_STATE_KINDS.includes(value as ProjectStateKind);
@@ -63,14 +34,6 @@ export function isProjectStateKind(value: string): value is ProjectStateKind {
 
 export function isProjectStatePhase(value: string): value is ProjectStatePhase {
   return PROJECT_STATE_PHASES.includes(value as ProjectStatePhase);
-}
-
-export function isProjectStateFrontmatterField(
-  value: string,
-): value is ProjectStateFrontmatterField {
-  return PROJECT_STATE_FRONTMATTER_FIELDS.includes(
-    value as ProjectStateFrontmatterField,
-  );
 }
 
 const hasOwnProperty = Object.prototype.hasOwnProperty;
@@ -94,6 +57,8 @@ export const SKILL_GATE_OVERRIDE_SOURCE = `state.md:${SKILL_GATE_OVERRIDE_FIELD}
  * declarations so the two cannot drift apart.
  */
 export const GATE_AWARE_SKILLS = [
+  'oat-project-brief',
+  'oat-project-goal',
   'oat-project-implement',
   'oat-project-import-plan',
   'oat-project-lite',
@@ -221,6 +186,52 @@ export function getFrontmatterBlock(content: string): string | null {
   return match?.[1] ?? null;
 }
 
+/**
+ * The `oat_workflow_mode` a `state.md` declares, read through the same parser
+ * `oat project status` uses (`@open-agent-toolkit/control-plane`): CRLF-tolerant
+ * frontmatter, YAML quotes and comments handled, the value trimmed, body text
+ * never read. Null when there is no frontmatter, no field, or an unknown mode.
+ */
+export function parseStateWorkflowMode(content: string): WorkflowMode | null {
+  return parseControlPlaneStateWorkflowMode(content);
+}
+
+/** Whether the state reads as `freestyle` under {@link parseStateWorkflowMode}. */
+export function isFreestyleState(content: string): boolean {
+  return isControlPlaneFreestyleState(content);
+}
+
+/**
+ * The LF-only frontmatter editors (`getFrontmatterBlock`, `replaceFrontmatter`
+ * and the state validator) handle a CRLF freestyle `state.md` as LF: `content`
+ * is what to edit and validate, and `restore` puts the file's own line ending
+ * back before the write. Every other state is returned unchanged, so lifecycle
+ * modes keep their existing behavior.
+ */
+export function freestyleStateLineEndings(raw: string): {
+  content: string;
+  restore: (next: string) => string;
+} {
+  if (!/^---[ \t]*\r\n/.test(raw) || !isFreestyleState(raw)) {
+    return { content: raw, restore: (next) => next };
+  }
+  return {
+    content: raw.replaceAll('\r\n', '\n'),
+    restore: (next) => next.replaceAll('\n', '\r\n'),
+  };
+}
+
+/** {@link parseStateWorkflowMode} for a file; null when it cannot be read. */
+export async function readStateWorkflowModeFile(
+  filePath: string,
+): Promise<WorkflowMode | null> {
+  try {
+    return parseStateWorkflowMode(await readFile(filePath, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
 export function getFrontmatterField(
   frontmatter: string,
   field: string,
@@ -312,7 +323,8 @@ export async function parseFrontmatterField(
  * block with a regex.
  */
 export interface ParsedSkillFrontmatter {
-  version?: string;
+  /** Top-level version. Null means the key was present with an unusable value. */
+  version?: string | null;
   metadata?: { version?: string };
   malformed: boolean;
   unusableVersionDeclaration: boolean;
@@ -429,13 +441,13 @@ export function parseSkillFrontmatter(block: string): ParsedSkillFrontmatter {
   const version = scalarStringValue(
     uniqueMapValue(document.contents, 'version'),
   );
+  const hasTopLevelVersion = hasKey(document.contents, 'version');
   const parsed: ParsedSkillFrontmatter = {
     malformed: false,
-    unusableVersionDeclaration:
-      version === undefined && hasKey(document.contents, 'version'),
+    unusableVersionDeclaration: version === undefined && hasTopLevelVersion,
   };
-  if (version !== undefined) {
-    parsed.version = version;
+  if (hasTopLevelVersion) {
+    parsed.version = version ?? null;
   }
 
   const metadata = uniqueMapValue(document.contents, 'metadata');
@@ -506,8 +518,8 @@ export function findSkillFrontmatterTypeProblems(
 }
 
 /**
- * Resolve the canonical version with `metadata.version` taking precedence over
- * the deprecated top-level `version` alias.
+ * Resolve a skill's `metadata.version`. Canonical roles still permit a
+ * top-level version, and the bump gate reads it when comparing a Git base.
  *
  * When both are present and differ the resolver still reports the
  * metadata value, but flags the conflict so callers that must not guess (the
@@ -515,13 +527,14 @@ export function findSkillFrontmatterTypeProblems(
  */
 export function resolveSkillVersion(
   parsed: ParsedSkillFrontmatter,
+  context: 'skill' | 'agent-role' | 'git-base' = 'skill',
 ): ResolvedSkillVersion | null {
   if (parsed.malformed) {
     return null;
   }
 
   const metadataVersion = parsed.metadata?.version;
-  const topLevel = parsed.version;
+  const topLevel = parsed.version ?? undefined;
 
   if (metadataVersion !== undefined) {
     if (topLevel !== undefined && topLevel !== metadataVersion) {
@@ -534,7 +547,7 @@ export function resolveSkillVersion(
     return { version: metadataVersion, source: 'metadata' };
   }
 
-  if (topLevel !== undefined) {
+  if (topLevel !== undefined && context !== 'skill') {
     return { version: topLevel, source: 'top-level' };
   }
 
@@ -543,6 +556,7 @@ export function resolveSkillVersion(
 
 async function readResolvedVersion(
   filePath: string,
+  context: 'skill' | 'agent-role',
 ): Promise<ResolvedSkillVersion | null> {
   let content: string;
   try {
@@ -552,7 +566,7 @@ async function readResolvedVersion(
   }
   const block = getFrontmatterBlock(content);
   if (!block) return null;
-  return resolveSkillVersion(parseSkillFrontmatter(block));
+  return resolveSkillVersion(parseSkillFrontmatter(block), context);
 }
 
 export async function getSkillVersion(
@@ -560,13 +574,16 @@ export async function getSkillVersion(
 ): Promise<string | null> {
   // Missing, unreadable, malformed, and empty frontmatter all normalize to
   // null here so callers keep one "no comparable version" contract.
-  const resolved = await readResolvedVersion(join(skillDir, 'SKILL.md'));
+  const resolved = await readResolvedVersion(
+    join(skillDir, 'SKILL.md'),
+    'skill',
+  );
   return resolved?.version ?? null;
 }
 
 export async function getAgentVersion(
   agentPath: string,
 ): Promise<string | null> {
-  const resolved = await readResolvedVersion(agentPath);
+  const resolved = await readResolvedVersion(agentPath, 'agent-role');
   return resolved?.version ?? null;
 }

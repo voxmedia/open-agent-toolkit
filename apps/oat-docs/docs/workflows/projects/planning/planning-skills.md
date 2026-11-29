@@ -13,7 +13,7 @@ For a spec-driven project (one using the full workflow: discovery, design, plan,
 then implementation), the usual path is discovery, then design, then plan.
 Design confirms requirements and produces `spec.md` as well as `design.md`.
 Standalone spec is optional when you want to review requirements before
-designing. Quick, lite, and import workflows author their own plans through
+designing. Quick, lite, brief, goal, and import workflows author their own plans through
 their entry skills. Do not send those projects through spec-driven planning
 just because they contain a file named `plan.md`.
 
@@ -53,10 +53,10 @@ the product. For synced-scope projects, each commit is pushed to `origin` with
 
 A _HiLL (human-in-the-loop lifecycle) checkpoint_ is a point where a skill stops
 and waits for your explicit approval before marking a phase complete. Projects
-created with `oat-project-new` have HiLL approvals on discovery and design **by
+created with `oat-project-spec-driven` have HiLL approvals on discovery and design **by
 default**: each skill stops after writing its artifact and waits for your
-explicit approval before marking it complete. Quick, lite, and import projects
-have no workflow-phase HiLL checkpoints. Configured exit gates (optional reviews
+explicit approval before marking it complete. Quick, lite, brief, goal, and import
+projects have no workflow-phase HiLL checkpoints. Configured exit gates (optional reviews
 or commands your repository runs before a skill marks its work complete) can
 also keep an artifact in progress. See [HiLL checkpoints](hill-checkpoints.md).
 The [skill catalog](../../../skills/index.md) lists the broader lifecycle tools.
@@ -76,15 +76,27 @@ Continue discovery for webhook-delivery. Clarify delivery guarantees and which f
 ```
 
 **Prerequisites:** Needs an active OAT project: yes, a spec-driven one. If none
-is active, discovery stops and points you to `oat-project-new` or
+is active, discovery stops and points you to `oat-project-spec-driven` or
 `oat-project-open`. A missing workflow-mode field is accepted only for a legacy
-spec-driven project. The repository knowledge index must exist at
-`.oat/repo/knowledge/project-index.md`. If it is missing, run
-`oat-repo-knowledge-index` first. The skill checks knowledge staleness and asks
-whether to refresh or continue when the index is stale.
+spec-driven project. Discovery reads the applicable repository instructions
+before checking the generated knowledge index at
+`.oat/repo/knowledge/project-index.md`. If the index is missing, stale, or
+unverifiable, discovery offers to run `oat-repo-knowledge-index` and continues
+if you decline. Brief and goal make the same offer when entering their
+planning interviews. Unattended runs skip the offer and note it in their
+existing run record.
 
-Quick, import, and lite projects use their own next step instead. Mentioning a
-new idea does not authorize automatic discovery invocation.
+An index is stale when it is more than seven days old or more than twenty
+files have changed since the indexed commit. To require a fresh index at
+these planning entries, enable
+[`workflow.requireKnowledgeIndex`](../../../reference/configuration.md#preference-keys).
+Spec, design, and plan use generated knowledge when available and fall back
+to applicable instruction files, authored docs, and source.
+
+Quick, import, lite, brief, and goal projects use their own next step instead,
+and a freestyle project has none: discovery declines it and points to its
+`shape.md`. Mentioning a new idea does not authorize automatic discovery
+invocation.
 
 **Example scenario:** The webhook-delivery project is active, but the team has
 not agreed whether duplicate deliveries are acceptable or how operators detect
@@ -96,8 +108,8 @@ design for the next phase.
 approaches, decisions, constraints, success criteria, and exclusions. Deferred
 ideas and open questions stay visible. The skill also evaluates whether the
 scope is one cohesive project or needs a confirmed split. If you confirm a
-split, `oat-project-split` still needs a saved split-plan JSON file. Discovery
-does not write one. See [oat-project-split](starting-projects.md#oat-project-split).
+split, `oat-project-split` turns the discovery handoff into the saved JSON
+document that the CLI needs. See [oat-project-split](starting-projects.md#oat-project-split).
 
 By default, discovery is a HiLL checkpoint: the skill stops and asks you to
 approve discovery before it continues. If you do not approve yet, discovery
@@ -117,12 +129,12 @@ eligible result to `oat-project-review-receive`. If you choose to split, it
 hands off to `oat-project-split`. In non-interactive runs that detect a split,
 it appends a "Detected Split Recommendation" section to `discovery.md` and
 exits with an error. It asks before: continuing with the active project,
-continuing on a stale knowledge index, choosing an approach, the scope check
+generating or refreshing the knowledge index when needed, choosing an approach, the scope check
 (always shown in interactive runs), and the HiLL approval.
 
 **Next step:** Run `oat-project-design` for requirements confirmation and full
-design. If you want a standalone requirements review first, check
-[oat-project-spec's readiness requirement](#oat-project-spec) before invoking it.
+design. For a separate requirements review first, run
+[oat-project-spec](#oat-project-spec).
 
 ## oat-project-spec
 
@@ -140,28 +152,14 @@ Formalize the webhook delivery requirements and acceptance criteria before we de
 **Prerequisites:** Needs an active OAT project: yes. If none is active, the
 skill asks for a project name and sets it as the active project. The existing
 project's `discovery.md` must record `oat_status: complete` and
-`oat_ready_for: oat-project-spec`. Discovery content must include the chosen
-approach with rationale, constraints, measurable success criteria, and scope
-boundaries. Relevant repository knowledge provides additional context.
-
-Current behavior: standalone spec refuses any discovery completed the normal
-way. Discovery records `oat_ready_for: oat-project-design`, and spec requires
-`oat-project-spec`. There are two ways forward:
-
-1. **Recommended:** skip standalone spec and run `oat-project-design`, which
-   confirms requirements and writes `spec.md` for you.
-2. **If you need a separate requirements review:** re-mark discovery as ready
-   for spec, commit the change (with `oat project push` for a synced project),
-   and then invoke spec. This command sets `oat_ready_for` in `discovery.md`'s
-   frontmatter after validating the project:
-
-   ```bash
-   oat project complete-discovery <project-path> --ready-for oat-project-spec
-   ```
+set `oat_ready_for` to `oat-project-design` or `oat-project-spec`. Discovery
+content must include the chosen approach with rationale, constraints, measurable
+success criteria, and scope boundaries. Relevant repository knowledge provides
+additional context.
 
 **Example scenario:** Stakeholders need to agree on retention and delivery
-guarantees before you choose infrastructure. With discovery complete and
-re-marked as ready for spec, spec translates those outcomes into functional and
+guarantees before you choose infrastructure. Once discovery is complete, spec
+translates those outcomes into functional and
 non-functional requirements, priorities, and testable acceptance criteria.
 Choose it instead of design because the immediate decision is what the system
 must do, not how its components work.
@@ -227,7 +225,7 @@ scenarios, and implementation phases give planning a starting point.
 In collaborative mode, approved sections are assembled into the file after the
 section pass. Draft mode writes the full file first. The skill self-reviews and
 commits the design before its user-review prompt. By default, design is a HiLL
-checkpoint on projects created with `oat-project-new`: after the commit, the
+checkpoint on projects created with `oat-project-spec-driven`: after the commit, the
 skill shows you where `design.md` and `spec.md` are and waits for your approval
 or change requests. It marks design complete only after you approve and any
 configured exit gate resolves. Committing the draft alone does not mean it is
@@ -270,11 +268,15 @@ skill asks for a project name and sets it as the active project. The project
 must use spec-driven mode, with `design.md` recording `oat_status: complete` and
 `oat_ready_for: oat-project-plan`.
 
-Quick, import, and lite projects never use this skill to author a plan. On a
-quick project, it resumes quick-start if the plan is not ready, and **starts
-`oat-project-implement` immediately** if the plan is ready. On an import project
+Quick, import, lite, brief, and goal projects never use this skill to author a plan, and on
+a freestyle project it stops, because there is no lifecycle plan. On a
+quick project, it resumes quick-start if the plan is not ready, and hands off to
+`oat-project-implement` if the plan is ready. On an import project
 with a plan, it points you to `oat-project-implement`. On a lite project, it
-points you to `oat-project-lite`. Do not invoke it on those projects unless you
+points you to `oat-project-lite`. On a brief project, it stops and points you
+to `oat-project-brief`, which owns the Project Brief. On a goal project, it
+stops and points you to `oat-project-goal`, which owns the brief, its
+milestones, and its amendments. Do not invoke it on those projects unless you
 intend that handoff.
 
 **Example scenario:** The webhook design now defines persistence, retries, and
@@ -306,16 +308,19 @@ and may launch a separate reviewer agent when the current model is unknown or
 below the reviewer tier. It applies unambiguous Critical and High fixes to
 `plan.md`. It runs any configured exit gate and passes an eligible result to
 `oat-project-review-receive`. It then marks the plan complete and commits
-`plan.md` and `state.md` (an `oat project push` to `origin` in synced scope). If
-you chose a project explainer, it generates one after the commit. It does not
+`plan.md`, `state.md`, and `spec.md` if planning changed the requirement index.
+In synced scope it publishes those artifacts with `oat project push` to
+`origin`. If you chose a project explainer, it generates one after the commit. It does not
 write `implementation.md`. It asks before: resuming, viewing, or overwriting an
 existing plan; generating a project explainer (once); accepting the phase
 breakdown; declaring parallel phase groups; adopting a dispatch ladder into
 config; choosing the dispatch policy; enabling an extra phase gate review; and
 keeping or disabling configured gates for this project.
 
-**Next step:** Run `oat-project-implement` after the plan is ready. If task
-decomposition exposes a missing design decision, resolve it in design instead
+**Next step:** Run `oat-project-implement` after the plan is ready. If approval
+is missing, it asks you to approve or revise the plan. It records approval in
+`plan.md` before phase work begins. Choose **Revise** to return the draft to
+planning. If task decomposition exposes a missing design decision, resolve it in design instead
 of making that decision inside the plan.
 
 ## oat-project-promote-spec-driven
@@ -324,10 +329,8 @@ Use promotion when an existing quick or imported project needs more lifecycle
 rigor. Promotion works in place and preserves the plan and implementation
 history. It is not a project reset or a fresh discovery run.
 
-**Invocation:** Make the intended project active first (for example with
-`oat-project-open`), then invoke the skill without a project-selector flag. The
-skill's argument hint lists `--project`, but the skill currently ignores it and
-always acts on the active project.
+**Invocation:** Make the intended project active with `oat-project-open`,
+then invoke the skill to promote that project.
 
 ```text
 /oat-project-promote-spec-driven
@@ -338,14 +341,14 @@ Promote the active cache-refresh project, keeping its imported plan and complete
 skill asks for a project name and sets it as the active project. The active
 project's `state.md` must record quick or import workflow mode. A spec-driven
 project is already promoted, so the skill reports a no-op unless you request
-artifact refresh. Lite must promote to quick first through the actual terminal
-command:
+artifact refresh. Lite, brief, and goal projects must promote to quick first through
+the actual terminal command:
 
 ```bash
-oat project promote <lite-project-path> --to quick
+oat project promote <lite-brief-or-goal-project-path> --to quick
 ```
 
-Use the reported lite project path, for example
+Use the reported project path, for example
 `.oat/projects/synced/retry-message` in the default synced scope. Then use this
 skill against the active quick project.
 

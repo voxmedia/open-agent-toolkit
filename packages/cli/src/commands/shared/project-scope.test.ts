@@ -249,25 +249,25 @@ describe('resolveDefaultScope', () => {
 
     await expect(
       resolveDefaultScope('/repo', {}, { resolveEffectiveConfig }),
-    ).resolves.toBe('synced');
+    ).resolves.toEqual({ scope: 'synced', source: 'default' });
   });
 
   it('honors effective config and the environment override', async () => {
     const resolveEffectiveConfig = vi.fn(async () => ({
       resolved: {
-        'projects.defaultScope': { value: 'local', source: 'shared' },
+        'projects.defaultScope': { value: 'local', source: 'shared' as const },
       },
     }));
 
     await expect(
       resolveDefaultScope('/repo', {}, { resolveEffectiveConfig }),
-    ).resolves.toBe('local');
+    ).resolves.toEqual({ scope: 'local', source: 'shared' });
     await expect(
       resolveDefaultScope(
         '/repo',
         { OAT_PROJECTS_DEFAULT_SCOPE: 'shared' },
         { resolveEffectiveConfig },
       ),
-    ).resolves.toBe('shared');
+    ).resolves.toEqual({ scope: 'shared', source: 'env' });
   });
 });

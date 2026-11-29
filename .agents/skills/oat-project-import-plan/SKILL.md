@@ -1,13 +1,13 @@
 ---
 name: oat-project-import-plan
-description: Use when you have an external markdown plan to execute with OAT. Preserves the source plan and normalizes it into canonical plan.md format.
+description: Use when the user explicitly asks to import an external markdown plan into OAT or accepts a previously offered handoff, including the workflow router's. Do NOT auto-invoke just because an external markdown plan is available. Preserves the source plan and normalizes it into canonical plan.md format.
 argument-hint: '<path-to-plan.md> [--provider codex|cursor|claude] [--project <name>]'
 oat_gateable: true
-disable-model-invocation: true
+disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.4.19
+  version: 1.4.27
 ---
 
 # Import External Plan
@@ -20,6 +20,24 @@ inherits the same import workflow contract below, including complete ladder
 adoption, the project named ceiling, the `Shared Phase Gate Review Setup Contract`,
 and the rule that readiness and completion follow only after a durable review
 disposition. It does not add a separate provider-plan prompt.
+
+## Model Invocation Gate
+
+This skill is model-invokable only when the user explicitly asks for a
+plan import or accepts an offered handoff, including a selection in
+`oat-project-new`.
+Handoffs from `oat-project-next` or `oat-project-progress` also qualify
+after an explicit user request for that source skill.
+The router's announced handoff to this skill also permits entry when no
+user-response channel is available.
+
+Every decision this skill puts to the user still requires their explicit
+answer. A model-invoked run never sets or assumes `OAT_AUTONOMOUS`.
+A handoff from `oat-project-autonomous` keeps its existing behavior.
+
+## Hook-safe exact-path commits
+
+Before a parent-branch commit, verify `oat internal commit-paths --help` succeeds. If unavailable, stop and update the OAT CLI; never fall back to a staged-index or pathspec-only commit. Set `COMMIT_IDENTITY` to a unique operation/artifact identity before the first attempt and retain it for every retry; use a new identity for a new operation. Pass only the exact produced file list, including tracked removals and both names of a rename. A blocked/failed result stops the workflow; retain its receipt and follow its diagnostics. Hooks remain enabled. Synced project artifacts continue through `oat project push`.
 
 ## Prerequisites
 
@@ -77,12 +95,40 @@ When executing this skill, provide lightweight progress feedback so the user can
 
 ## Process
 
+### Freestyle Projects
+
+Before Step 0, read the mode of the project this run would write into: the
+active project when its `state.md` exists, otherwise the existing project that
+`--project` names (`${PROJECTS_ROOT}/{project-name}`, resolved as in Step 0.5).
+
+```bash
+TARGET_PATH=$(oat config get activeProject 2>/dev/null || true)
+# When TARGET_PATH has no state.md, set it to the --project path instead.
+TARGET_MODE=$(oat project status --project-path "$TARGET_PATH" --field project.workflowMode 2>/dev/null || echo null)
+```
+
+When `TARGET_MODE` is `freestyle`, stop before any write, including Step 0's
+sync-manifest commit and Step 0.5's active-project pointer. OAT has no
+promotion from freestyle, so this skill never writes an imported `plan.md`
+into a freestyle project or changes its mode; Step 0.5 repeats this check for
+a name the user gives when it asks for one. Tell the user: "`{project-name}`
+is a freestyle project, and promotion from freestyle is not supported: this
+skill will not import a plan into it." Then give the next step that fits what
+triggered the stop:
+
+- The active project: "To import this plan as a new lifecycle project, clear
+  the active project with `oat-project-clear-active`, then run
+  `oat-project-import-plan` again with `--project <new-name>`."
+- The `--project` name, or the name the user gave when Step 0.5 asked: "Pick a
+  new project name for the import; an existing freestyle project cannot take
+  it."
+
 ### Step 0 (Preflight): Inherited Git State
 
 Before scaffolding, surface the working tree state so unrelated changes don't get carried into the project workflow's bookkeeping commits.
 
 1. Run `git status --porcelain`. If empty, continue silently to the next step.
-2. If `.oat/sync/manifest.json` is the only entry **and** its two-character status code is either `??` or made up solely of the letter `M` and blanks — a plain modification, staged, unstaged, or both — commit it without asking: `git add -- .oat/sync/manifest.json` then `git commit -m "chore: run sync"`. Report the commit in one line and continue to the next step. That file is `oat sync` output and carries no user content, so the prompt below was always answered "commit now" for it. Every other code falls through to the prompt below, including any code that pairs `M` with something else: `MD` (deleted in the worktree), `MT` (type change), `AM`, `RM`, `CM`, and every unmerged state. Auto-staging one of those would commit a deletion, a retyped file, or a half-resolved merge. Any other dirty path, in any combination, also falls through.
+2. If `.oat/sync/manifest.json` is the only entry **and** its two-character status code is either `??` or made up solely of the letter `M` and blanks — a plain modification, staged, unstaged, or both — commit it without asking: `oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-import-plan:1" --message "chore: run sync" -- .oat/sync/manifest.json`. Report the commit in one line and continue to the next step. That file is `oat sync` output and carries no user content, so the prompt below was always answered "commit now" for it. Every other code falls through to the prompt below, including any code that pairs `M` with something else: `MD` (deleted in the worktree), `MT` (type change), `AM`, `RM`, `CM`, and every unmerged state. Auto-staging one of those would commit a deletion, a retyped file, or a half-resolved merge. Any other dirty path, in any combination, also falls through.
 3. Otherwise, present the dirty list to the user.
 4. If `.oat/sync/manifest.json` or paths under `.claude/`, `.cursor/`, `.codex/` appear in the list, note: "These are generated by `oat sync` (often by `pnpm run worktree:init` or `oat-worktree-bootstrap-auto`) and are typically safe to commit as `chore: run sync`."
 5. Offer three choices via `AskUserQuestion`:
@@ -108,7 +154,12 @@ If no valid active project exists:
 
 - Use `--project` if provided, else ask user.
 - Resolve `TARGET_PROJECT_PATH="${PROJECTS_ROOT}/{project-name}"`.
-- If `TARGET_PROJECT_PATH/state.md` exists, set:
+- If `TARGET_PROJECT_PATH/state.md` exists, read its mode first:
+  ```bash
+  TARGET_MODE=$(oat project status --project-path "$TARGET_PROJECT_PATH" --field project.workflowMode 2>/dev/null || echo null)
+  ```
+  If `TARGET_MODE` is `freestyle`, stop here, before the pointer write below,
+  with the freestyle stop above and its new-name next step. Otherwise set:
   ```bash
   oat config set activeProject "$TARGET_PROJECT_PATH"
   PROJECT_PATH="$TARGET_PROJECT_PATH"
@@ -157,13 +208,23 @@ Create references directory if missing:
 
 ```bash
 mkdir -p "$PROJECT_PATH/references"
-cp "{source-path}" "$PROJECT_PATH/references/imported-plan.md"
+IMPORTED_REFERENCE_FILES=()
+IMPORTED_REFERENCE_PATH="$PROJECT_PATH/references/imported-plan.md"
+# When the default snapshot exists, choose the timestamped destination below
+# before copying; never overwrite it without user confirmation.
+cp "{source-path}" "$IMPORTED_REFERENCE_PATH" || exit 1
+IMPORTED_REFERENCE_FILES+=("$IMPORTED_REFERENCE_PATH")
 ```
 
 Never overwrite an existing source snapshot without user confirmation.
 If already present, write timestamped copy:
 
 - `references/imported-plan-YYYY-MM-DD-HHMM.md`
+
+Set `IMPORTED_REFERENCE_PATH` to that exact destination before the copy and
+append only the successfully created snapshot to `IMPORTED_REFERENCE_FILES`.
+Retain this producer list through Step 6.5 and any retry; never substitute the
+references directory or discover ownership from the staged index.
 
 ### Step 2.5: Snapshot Explicit Phase-Review Setting Before Plan Normalization
 
@@ -202,7 +263,7 @@ invent one before the shared setup contract runs.
 
 - `## Phase N`
 - `### Task pNN-tNN` (stable task IDs)
-- Step structure (RED/GREEN/Refactor/Verify/Commit)
+- Verify step with proportionate proof as defined in `oat-project-plan-writing`
 - Required sections: `## Reviews`, `## Implementation Complete`, `## References`
 - Review table preservation rules (never delete existing rows)
 
@@ -210,7 +271,7 @@ Normalization rules:
 
 - Preserve original intent and ordering from source.
 - Generate stable task IDs per `oat-project-plan-writing` format (`pNN-tNN`).
-- Where source lacks test/verify details, add explicit TODO-style placeholders with clear expected output.
+- Keep the source plan's proof and name its strategy and rationale in Verify. Where the source has no proof, add a TODO in Verify with the expected observable outcome.
 - Keep tasks executable and atomic.
 
 Dispatch Profile import handling:
@@ -259,6 +320,10 @@ commands or manual checks. Preserve the external source at
 `references/imported-plan.md`, keep `oat_plan_source: imported`, and preserve
 all `oat_import_*` fields; accepting lite changes execution mode, not import
 provenance.
+
+Import never converts a plan to brief mode: an imported plan already carries
+tasks, while a brief carries phases without tasks. To author a brief, start
+`oat-project-brief` instead.
 
 ### Step 4: Update Plan Metadata
 
@@ -325,6 +390,9 @@ maximum. Use the canonical
 project ceiling resolves. `Uncapped` and `Inherit Host Defaults` remain
 explicit modes; `Leave Unresolved` is not implementation-ready.
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 ### Step 4.25: Configure Optional Phase Gate Review
 
 After normalization has produced stable phase IDs and before Step 4.5 starts
@@ -370,6 +438,9 @@ Persist only disabled choices, and only in `"$PROJECT_PATH/state.md"`. Keeping
 every gate leaves the map absent. Never modify the shared, local, or user
 configuration layers, and never prompt or write a new map in non-interactive
 mode.
+
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
 
 ### Step 4.5: Run Import-Aware Plan Artifact Review Loop
 
@@ -424,14 +495,17 @@ Apply the shared loop exactly:
   neither route applies, fail closed before artifact review.
 - Apply Critical and High artifact-local fixes when unambiguous and limited to canonical conformance/completeness; offer Medium and Low fixes instead of silently applying them.
 - Re-dispatch after rewrites until clean or the retry bound is exhausted.
-- Update the `plan` artifact row in the `## Reviews` table to `passed` when clean. If residual findings remain, preserve the row and surface the residual findings before downstream handoff.
+- Update the `plan` artifact row in the `## Reviews` table to `passed` when clean. If residual findings remain, preserve the row and surface the residual findings before downstream handoff. The row is this review's own event row under the plan-writing one-writer rule; never append a second row for it.
 
 ### Step 4.6: Record Review Disposition and Mark Plan Complete
 
 Before changing readiness, durably record the review outcome in `plan.md`:
 
 - When review ran, update the `plan` review row in the `## Reviews` section to
-  the outcome reached by Step 4.5. Use `passed` only for a clean result. If
+  the outcome reached by Step 4.5. That row is the structured review's own
+  event row under the one-writer rule in `oat-project-plan-writing` (the
+  claimed `plan` placeholder), never a row the gate child wrote and never a
+  second row. Use `passed` only for a clean result. If
   residual findings remain, retain their actual non-passed status and add a
   concise residual-finding disposition in the same section.
 - When `workflow.autoArtifactReview.plan` is explicitly `false`, record the
@@ -465,6 +539,9 @@ Set `"$PROJECT_PATH/state.md"` frontmatter:
 - `oat_phase_status: complete`
 - `oat_current_task: null`
 - `oat_project_state_updated: "{ISO 8601 UTC timestamp, e.g. 2026-03-10T14:30:00Z}"`
+
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
 
 ### Step 5.5: Ensure Active Project Pointer
 
@@ -504,14 +581,14 @@ PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat
 if [ "$PROJECT_SCOPE" = "synced" ]; then
   oat project push "$PROJECT_PATH" --message "chore(oat): update imported plan artifacts for {project-name}" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
-  git add "$PROJECT_PATH/references/"
+  OWNED_COMMIT_PATHS=("${IMPORTED_REFERENCE_FILES[@]}")
   for path in \
     "$PROJECT_PATH/plan.md" \
     "$PROJECT_PATH/implementation.md" \
     "$PROJECT_PATH/state.md"; do
-    [ -e "$path" ] && git add "$path"
+    [ -e "$path" ] && OWNED_COMMIT_PATHS+=("$path")
   done
-  git diff --cached --quiet || git commit -m "chore(oat): update imported plan artifacts for {project-name}"
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-import-plan:2" --message "chore(oat): update imported plan artifacts for {project-name}" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```
 
@@ -566,11 +643,29 @@ Before reporting this skill as complete, run the configured gate as the final st
    - `receiveEligible: false` is a hard stop even when `artifactPath` is present. Never receive `targeting_correlation_failed`; correct the project/run routing and run a new gate.
    - Keep `artifact_validation_failed` outside receive until the artifact is corrected and the gate successfully revalidates it. Treat `review_failed`, unknown statuses, null handoffs, and contradictory eligibility fields as operational failures.
    - `blocked` exits nonzero but is receive-eligible; `ok` exits zero and still requires durable receive disposition. Route by structured status and eligibility, not by exit code.
+   - Pass review-receive the gate result's event (`artifactPath`, `scope`, `reviewType`, `runId` and `reviewedHead`) as its Step 1 gate event, so receive consumes exactly that artifact through `oat review resolve` and stops on a mismatch instead of selecting the newest review.
 
 6. If the command exits nonzero, use `description` to orient the next steps and handle `onFailure`:
    - `block`: read gate feedback, remediate, and re-run the gate up to `maxAttempts` attempts (default `2`). If attempts are exhausted, escalate to the human with accumulated feedback and append that feedback to `implementation.md`. Treat a launch failure, missing CLI, or no eligible runtime as escalation-biased and do not spend it as a remediation attempt.
    - `prompt`: surface the gate failure and ask the human how to proceed.
    - `warn`: record the gate failure and continue.
+
+   A receive-eligible `blocked` result that review-receive settled in its
+   bookkeeping-only mode (every finding bookkeeping under
+   `references/docs/bookkeeping-findings.md`, fixed in one tracking-file commit,
+   receipt Outcome `passed — bookkeeping-only fixes applied at receive`) has
+   satisfied the gate: skip `onFailure`, count no attempt toward `maxAttempts`,
+   and do not re-run the gate. A result with any finding that is not bookkeeping
+   follows the policies above unchanged.
+
+   Review-receive records one class per finding of the gate result, in its
+   Step 2.6 under `references/docs/bookkeeping-findings.md`. A finding it
+   routes to the operator (`new-hardening`, or an `accepted-requirement` that
+   cites no source) gets no remediation edit until the operator decides it;
+   under `OAT_AUTONOMOUS=1` receive stops at `REVIEWRECEIVE-10` for a Critical
+   or High one and records a Medium or Low one `awaiting operator` without
+   stopping. The `onFailure` policy and the attempt count apply to the result
+   unchanged, whatever the operator decides.
 
 7. Runtime selection note: the review-only declaration carries producer
    identity, not reviewer runtime identity. By default, `oat gate review` and

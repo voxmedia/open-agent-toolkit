@@ -61,6 +61,7 @@ function createHarness(options: HarnessOptions): {
     resolveProjectRoot: vi.fn(async () => options.cwd),
     resolveAssetsRoot: vi.fn(async () => '/tmp/assets'),
     readFile: vi.fn(async (path: string) => {
+      if (!path.startsWith('/tmp/assets/')) return readFile(path, 'utf8');
       const content = assetFiles[path];
       if (content === undefined) {
         throw new Error(`ENOENT: no such file or directory, open '${path}'`);
@@ -1072,8 +1073,10 @@ describe('oat config', () => {
     await runCommand(command, ['describe', 'archive.s3Uri']);
 
     expect(capture.info[0]).toContain('Key: archive.s3Uri');
-    expect(capture.info[0]).toContain('Scope: shared repo');
-    expect(capture.info[0]).toContain('File: .oat/config.json');
+    expect(capture.info[0]).toContain('Scope: local, shared, or user');
+    expect(capture.info[0]).toContain(
+      'File: .oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+    );
     expect(capture.info[0]).toContain('Type: string');
     expect(capture.info[0]).toContain('Default: unset');
     expect(capture.info[0]).toContain(
@@ -1094,8 +1097,8 @@ describe('oat config', () => {
       entries: [
         expect.objectContaining({
           key: 'archive.s3Uri',
-          file: '.oat/config.json',
-          scope: 'shared repo',
+          file: '.oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+          scope: 'local, shared, or user',
         }),
       ],
     });
@@ -1328,6 +1331,201 @@ describe('oat config', () => {
     expect(process.exitCode).toBe(0);
   });
 
+  it('describes each settable key with a working setter', async () => {
+    const cwd = await createRepoRoot();
+    const home = join(cwd, 'home');
+    const validateMatrixCell = async () => 'valid' as const;
+    const list = createHarness({ cwd, home });
+    await runCommand(list.command, ['list'], ['--json']);
+    expect(process.exitCode).toBe(0);
+    const { values } = list.capture.jsonPayloads[0] as {
+      values: { key: string }[];
+    };
+    const readOnly = [
+      'pjm.remote',
+      'pjm.remote.policy',
+      'pjm.remote.schemaVersion',
+    ];
+    const samples: Record<string, string> = {
+      activeIdea: '.oat/ideas/demo.md',
+      activeProject: '.oat/projects/shared/demo',
+      lastPausedProject: '.oat/projects/shared/demo',
+      'archive.s3Uri': 's3://example-bucket/archive',
+      'archive.summaryExportPath': 'summaries',
+      'archive.wrapUpExportPath': 'wrap-ups',
+      'archive.awsProfile': 'example-profile',
+      'archive.awsRegion': 'us-east-1',
+      'documentation.check': '{}',
+      'documentation.ia':
+        '{"preset":"flat-small","decision":"decisions/example.md"}',
+      'documentation.navOwner': 'nav-sync',
+      'documentation.root': 'docs',
+      'documentation.tooling': 'markdown',
+      'documentation.config': 'docs/config.json',
+      'documentation.index': 'docs/index.md',
+      'documentation.guidance': 'docs/guidance.md',
+      'documentation.nonReaderPaths': 'drafts/**',
+      'documentation.excludes': 'internal/**',
+      'explainers.defaults.style': 'clean-neutral',
+      'explainers.defaults.palette': 'neutral',
+      'explainers.defaults.themeBundlePath': 'themes/oat.json',
+      'explainers.defaults.visualProfile': 'default',
+      'git.defaultBranch': 'main',
+      'instructions.claude.shims': 'pointer',
+      'instructions.claude.excludes': 'vendor',
+      'projects.defaultScope': 'shared',
+      'projects.root': '.oat/projects',
+      'pjm.remote.storage.state': 'local',
+      'workflow.hillCheckpointDefault': 'every',
+      'workflow.postImplementSequence': 'wait',
+      'workflow.retro.filing.repo': 'issues',
+      'workflow.retro.filing.upstream': 'none',
+      'workflow.retro.apply': 'ask',
+      'workflow.retro.upstreamRepo': 'example/oat',
+      'workflow.reviewExecutionModel': 'inline',
+      'workflow.projectLogLedgerPath': 'observations.md',
+      'workflow.projectLogDigest.maxEntries': '12',
+      'workflow.projectLogDigest.maxLines': '60',
+      'workflow.designMode': 'draft',
+      'workflow.dispatchPolicy.mode': 'inherit',
+      'workflow.dispatchPolicy.policy': 'balanced',
+      'workflow.dispatchCeiling.preset': 'balanced',
+      'workflow.dispatchCeiling.providers.claude': 'sonnet',
+      'workflow.dispatchCeiling.providers.codex': 'high',
+      'workflow.dispatchCeiling.providers.cursor': 'composer-2.5',
+      'workflow.dispatchCeiling.providers.acme.cloud.economy': 'example-model',
+      'workflow.dispatchCeiling.providers.cursor.balanced': 'composer-2.5',
+      'workflow.dispatchCeiling.providers.cursor.high': 'composer-2.5',
+      'workflow.dispatchCeiling.providers.cursor.frontier': 'composer-2.5',
+      'workflow.explainers.projectExplainer': 'ask',
+      'workflow.explainers.projectRecap': 'ask',
+      'workflow.gateTimeouts.code': '120000',
+      'workflow.gateTimeouts.artifact': '120000',
+      'worktrees.root': '.worktrees',
+    };
+
+    const keys = [
+      ...values.map(({ key }) => key).filter((key) => !readOnly.includes(key)),
+      ...Object.keys(samples).filter(
+        (key) => !values.some((entry) => entry.key === key),
+      ),
+    ];
+    for (const key of keys) {
+      const describeHarness = createHarness({ cwd, home });
+      await runCommand(describeHarness.command, ['describe', key], ['--json']);
+      expect(describeHarness.capture.jsonPayloads[0], key).toMatchObject({
+        status: 'ok',
+        entries: expect.arrayContaining([
+          expect.objectContaining({ owningCommand: expect.any(String) }),
+        ]),
+      });
+      const { entries } = describeHarness.capture.jsonPayloads[0] as {
+        entries: { key: string; owningCommand: string }[];
+      };
+      for (const entry of entries) {
+        const [binary, group, command, describedKey, value] =
+          entry.owningCommand.split(' ');
+        expect([binary, group, command, describedKey], key).toEqual([
+          'oat',
+          'config',
+          'set',
+          entry.key,
+        ]);
+        const sample =
+          samples[key] ??
+          (key.includes('.authority.')
+            ? 'read-only'
+            : key.endsWith('.description')
+              ? 'none'
+              : 'true');
+        expect(value, key).toBeDefined();
+        const args = [
+          'set',
+          key,
+          value && !value.includes('<') ? value : sample,
+        ];
+        const scope = entry.owningCommand.match(/ --(?:shared|user|local)$/);
+        if (scope) args.push(scope[0].trim());
+        const set = createHarness({ cwd, home, validateMatrixCell });
+        await runCommand(set.command, args, ['--json']);
+        expect(
+          set.capture.jsonPayloads[0],
+          `${key}: ${JSON.stringify(set.capture.jsonPayloads[0])}`,
+        ).toMatchObject({
+          status: 'ok',
+          key,
+        });
+      }
+    }
+  });
+
+  it.each([
+    [
+      'sync.defaultStrategy',
+      ['Edit .oat/sync/config.json', 'Edit ~/.oat/sync/config.json'],
+    ],
+    [
+      'workflow.dispatchCeiling.providers.cursor',
+      ['providers.<provider> <value>'],
+    ],
+    [
+      'workflow.dispatchCeiling.providers.acme.cloud.economy',
+      [
+        'providers.<provider>.<tier> <value>',
+        'economy, balanced, high, frontier',
+        'may contain dots',
+      ],
+    ],
+    [
+      'tools.core',
+      [
+        'oat tools install core --scope user',
+        'records intent in ~/.oat/config.json',
+        'shared setter records intent in .oat/config.json',
+      ],
+    ],
+    [
+      'tools.docs',
+      ['File: .oat/config.json | ~/.oat/config.json', 'oat tools install'],
+    ],
+    [
+      'pjm.remote.storage.state',
+      [
+        'oat config set pjm.remote.storage.state local --shared',
+        'oat pjm remote storage shared',
+        'approval',
+      ],
+    ],
+    [
+      'pjm.remote.policy.providers.github.description',
+      ['Default: inherit pjm.remote.policy.description'],
+    ],
+  ])(
+    'describes the actual scope, grammar, or ownership of %s',
+    async (key, details) => {
+      const { command, capture } = createHarness({
+        cwd: await createRepoRoot(),
+      });
+      await runCommand(command, ['describe', key]);
+      expect(process.exitCode).toBe(0);
+      for (const detail of details) expect(capture.info[0]).toContain(detail);
+    },
+  );
+
+  it.each([
+    'workflow.dispatchCeiling.recommendationVersion',
+    'workflow.dispatchCeiling.providers.acme.cloud',
+    'workflow.dispatchCeiling.providers.acme..economy',
+  ])('rejects %s in describe and set', async (key) => {
+    const cwd = await createRepoRoot();
+    const describeHarness = createHarness({ cwd });
+    await runCommand(describeHarness.command, ['describe', key]);
+    expect(process.exitCode).toBe(1);
+    const set = createHarness({ cwd });
+    await runCommand(set.command, ['set', key, 'example-value']);
+    expect(process.exitCode).toBe(1);
+  });
+
   it('describe returns exit code 1 for unknown keys', async () => {
     const root = await createRepoRoot();
     const { command, capture } = createHarness({ cwd: root });
@@ -1366,6 +1564,76 @@ describe('oat config', () => {
       tempDirs.push(home);
       return home;
     }
+
+    it('defaults workflow.requireKnowledgeIndex to false', async () => {
+      const root = await createRepoRoot();
+      const home = await createHome();
+      const { command, capture } = createHarness({ cwd: root, home });
+
+      await runCommand(
+        command,
+        ['get', 'workflow.requireKnowledgeIndex'],
+        ['--json'],
+      );
+
+      expect(capture.jsonPayloads[0]).toMatchObject({
+        key: 'workflow.requireKnowledgeIndex',
+        value: 'false',
+        source: 'default',
+      });
+    });
+
+    it('sets and reads workflow.requireKnowledgeIndex in shared repo config', async () => {
+      const root = await createRepoRoot();
+      const home = await createHome();
+      const setter = createHarness({ cwd: root, home });
+      const key = 'workflow.requireKnowledgeIndex';
+
+      await runCommand(
+        setter.command,
+        ['set', key, 'true', '--shared'],
+        ['--json'],
+      );
+      expect(setter.capture.jsonPayloads[0]).toMatchObject({
+        key,
+        value: 'true',
+        source: 'shared',
+      });
+      const raw = await readFile(join(root, '.oat', 'config.json'), 'utf8');
+      expect(JSON.parse(raw)).toMatchObject({
+        workflow: { requireKnowledgeIndex: true },
+      });
+
+      const getter = createHarness({ cwd: root, home });
+      await runCommand(getter.command, ['get', key], ['--json']);
+      expect(getter.capture.jsonPayloads[0]).toMatchObject({
+        key,
+        value: 'true',
+        source: 'shared',
+      });
+    });
+
+    it('describes workflow.requireKnowledgeIndex as a shared Boolean', async () => {
+      const root = await createRepoRoot();
+      const home = await createHome();
+      const { command, capture } = createHarness({ cwd: root, home });
+      const key = 'workflow.requireKnowledgeIndex';
+
+      await runCommand(command, ['describe', key], ['--json']);
+
+      expect(capture.jsonPayloads[0]).toMatchObject({
+        key,
+        entries: [
+          {
+            key,
+            file: '.oat/config.json',
+            scope: 'shared repo',
+            type: 'boolean',
+            defaultValue: 'false',
+          },
+        ],
+      });
+    });
 
     it('set workflow.archiveOnComplete without flag writes to config.local.json', async () => {
       const root = await createRepoRoot();
@@ -1910,6 +2178,73 @@ describe('oat config', () => {
       expect(listHarness.capture.info[0]).toContain('workflow.projectLog');
       expect(listHarness.capture.info[0]).toContain(
         'workflow.projectLogLedgerPath',
+      );
+    });
+
+    it('sets, gets and lists the project-log digest bounds and refuses a non-integer', async () => {
+      const root = await createRepoRoot();
+      const defaultGet = createHarness({ cwd: root });
+      await runCommand(
+        defaultGet.command,
+        ['get', 'workflow.projectLogDigest.maxEntries'],
+        ['--json'],
+      );
+      expect(defaultGet.capture.jsonPayloads[0]).toMatchObject({
+        status: 'ok',
+        key: 'workflow.projectLogDigest.maxEntries',
+        source: 'default',
+      });
+      expect(String(defaultGet.capture.jsonPayloads[0]?.value)).toBe('12');
+
+      for (const [key, value] of [
+        ['workflow.projectLogDigest.maxEntries', '4'],
+        ['workflow.projectLogDigest.maxLines', '30'],
+        ['workflow.projectLog', 'false'],
+      ] as const) {
+        const setHarness = createHarness({ cwd: root });
+        await runCommand(setHarness.command, ['set', key, value, '--shared']);
+        expect(process.exitCode).toBe(0);
+      }
+      const raw = JSON.parse(
+        await readFile(join(root, '.oat', 'config.json'), 'utf8'),
+      );
+      expect(raw.workflow).toMatchObject({
+        projectLog: false,
+        projectLogDigest: { maxEntries: 4, maxLines: 30 },
+      });
+
+      const sharedGet = createHarness({ cwd: root });
+      await runCommand(
+        sharedGet.command,
+        ['get', 'workflow.projectLogDigest.maxEntries'],
+        ['--json'],
+      );
+      expect(sharedGet.capture.jsonPayloads[0]).toMatchObject({
+        status: 'ok',
+        source: 'shared',
+      });
+      expect(String(sharedGet.capture.jsonPayloads[0]?.value)).toBe('4');
+
+      for (const invalid of ['2.5', '0', 'twelve', '1e3']) {
+        const bad = createHarness({ cwd: root });
+        await runCommand(
+          bad.command,
+          ['set', 'workflow.projectLogDigest.maxLines', invalid, '--shared'],
+          ['--json'],
+        );
+        expect(process.exitCode).toBe(1);
+        expect(JSON.stringify(bad.capture.jsonPayloads[0])).toContain(
+          'expected a positive integer',
+        );
+      }
+
+      const listHarness = createHarness({ cwd: root });
+      await runCommand(listHarness.command, ['list']);
+      expect(listHarness.capture.info[0]).toContain(
+        'workflow.projectLogDigest.maxEntries',
+      );
+      expect(listHarness.capture.info[0]).toContain(
+        'workflow.projectLogDigest.maxLines',
       );
     });
 
@@ -3000,11 +3335,12 @@ describe('oat config', () => {
         ),
       ) as Record<string, unknown>;
 
-      expect(recommendation.version).toBe('2026-10-01.1');
+      expect(recommendation.version).toBe('2026-11-21.3');
       expect(recommendation.providers).toMatchObject({
         codex: {
           economy: {
             candidates: [
+              { model: 'gpt-6.1-terra', effort: 'low' },
               { model: 'gpt-6-luna', effort: 'low' },
               { model: 'gpt-6-luna', effort: 'medium' },
               { model: 'gpt-6-luna', effort: 'high' },
@@ -3012,22 +3348,23 @@ describe('oat config', () => {
           },
           balanced: {
             candidates: [
+              { model: 'gpt-6.1-terra', effort: 'medium' },
               { model: 'gpt-6-luna', effort: 'xhigh' },
               { model: 'gpt-6-luna', effort: 'max' },
             ],
           },
           high: {
             candidates: [
-              { model: 'gpt-6.1-sol', effort: 'low' },
-              { model: 'gpt-6.1-sol', effort: 'medium' },
-              { model: 'gpt-6.1-sol', effort: 'high' },
+              { model: 'gpt-6.2-sol', effort: 'low' },
+              { model: 'gpt-6.2-sol', effort: 'medium' },
+              { model: 'gpt-6.2-sol', effort: 'high' },
             ],
           },
           frontier: {
             candidates: [
-              { model: 'gpt-6.1-sol', effort: 'xhigh' },
-              { model: 'gpt-6-astra', effort: 'high' },
-              { model: 'gpt-6-astra', effort: 'xhigh' },
+              { model: 'gpt-6.2-sol', effort: 'xhigh' },
+              { model: 'gpt-6.2-astra', effort: 'high' },
+              { model: 'gpt-6.2-astra', effort: 'xhigh' },
             ],
           },
         },
@@ -3052,7 +3389,7 @@ describe('oat config', () => {
             candidates: [
               { model: 'claude-opus-5-5', effort: 'xhigh' },
               { model: 'claude-opus-5-5', effort: 'max' },
-              { model: 'claude-fable-5-1', effort: 'high' },
+              { model: 'claude-fable-5-2', effort: 'high' },
             ],
           },
         },
@@ -3061,6 +3398,7 @@ describe('oat config', () => {
             candidates: [
               'composer-2.5',
               'gpt-5.6-luna-high',
+              'gemini-4-hydrogen-medium',
               'gpt-5.6-luna-xhigh',
             ],
           },
@@ -3068,25 +3406,23 @@ describe('oat config', () => {
             candidates: [
               'cursor-grok-4.6-medium',
               'gpt-5.6-terra-high',
+              'gemini-4-neon-medium',
               'claude-opus-5-5-low',
             ],
           },
           high: {
             candidates: [
-              'gpt-5.6-sol-medium',
               'claude-opus-5-5-low',
-              'gpt-5.6-sol-high',
               'claude-opus-5-5-medium',
+              'gemini-4-neon-high',
               'claude-opus-5-5-high',
             ],
           },
           frontier: {
             candidates: [
-              'gpt-5.6-sol-xhigh',
-              'gpt-5.6-sol-max',
               'claude-opus-5-5-high',
               'claude-opus-5-5-xhigh',
-              'claude-fable-5-1-thinking-high',
+              'claude-fable-5-2-high',
             ],
           },
         },
@@ -3114,9 +3450,9 @@ describe('oat config', () => {
       ],
       [
         'frontier',
-        'claude-fable-5-1',
+        'claude-fable-5-2',
         'high',
-        'oat-reviewer-claude-claude-fable-5-1-high',
+        'oat-reviewer-claude-claude-fable-5-2-high',
       ],
     ] as const)(
       'resolves the bundled Claude %s terminal reviewer pair through the real resolver',
@@ -3179,7 +3515,7 @@ describe('oat config', () => {
       },
     );
 
-    it('resolves the bundled Codex Frontier terminal reviewer to Astra xhigh', async () => {
+    it('resolves the bundled Codex Frontier terminal reviewer to GPT-6.2 Astra xhigh', async () => {
       const root = await createRepoRoot();
       const home = await createHome();
       const recommendation = await readFile(
@@ -3220,14 +3556,14 @@ describe('oat config', () => {
         providers: {
           codex: {
             dispatchArgs: {
-              variant: 'oat-reviewer-gpt-6-astra-xhigh',
+              variant: 'oat-reviewer-gpt-6-2-astra-xhigh',
             },
-            modelAxis: 'selected:gpt-6-astra',
+            modelAxis: 'selected:gpt-6.2-astra',
             effortAxis: 'selected:xhigh',
             selection: {
               ceilingTier: 'frontier',
               selectedValue: 'xhigh',
-              target: { model: 'gpt-6-astra', effort: 'xhigh' },
+              target: { model: 'gpt-6.2-astra', effort: 'xhigh' },
             },
           },
         },
@@ -4670,6 +5006,185 @@ describe('oat config', () => {
     });
   });
 
+  describe('documentation.nonReaderPaths', () => {
+    function realHarness(root: string) {
+      const capture = createLoggerCapture();
+      return {
+        capture,
+        command: createConfigCommand({
+          buildCommandContext: (options: GlobalOptions): CommandContext => ({
+            cwd: root,
+            home: root,
+            scope: 'project',
+            dryRun: false,
+            verbose: false,
+            json: options.json ?? false,
+            interactive: false,
+            logger: capture.logger,
+          }),
+          resolveProjectRoot: async () => root,
+        }),
+      };
+    }
+    async function writeSharedConfig(root: string, value: unknown) {
+      await writeFile(join(root, '.oat/config.json'), JSON.stringify(value));
+    }
+    it('round-trips shared globs, preserves siblings, clears and repairs invalid values', async () => {
+      const root = await createRepoRoot();
+      const siblings = {
+        root: 'apps/docs',
+        excludes: ['CLAUDE.md'],
+        guidance: ['guide.md'],
+        navOwner: 'hand-authored',
+        future: { keep: true },
+      };
+      await writeSharedConfig(root, { documentation: siblings });
+      const { command, capture } = realHarness(root);
+      await runCommand(command, [
+        'set',
+        'documentation.nonReaderPaths',
+        ' templates/ , **/draft*.md ,templates/',
+      ]);
+      expect(capture.error).toEqual([]);
+      expect(process.exitCode).toBe(0);
+      expect(
+        JSON.parse(await readFile(join(root, '.oat/config.json'), 'utf8'))
+          .documentation,
+      ).toEqual({
+        ...siblings,
+        nonReaderPaths: ['templates/', '**/draft*.md'],
+      });
+      await runCommand(
+        command,
+        ['get', 'documentation.nonReaderPaths'],
+        ['--json'],
+      );
+      expect(capture.jsonPayloads.at(-1)).toMatchObject({
+        value: ['templates/', '**/draft*.md'],
+        source: 'shared',
+      });
+      await runCommand(command, ['set', 'documentation.nonReaderPaths', '']);
+      expect(
+        JSON.parse(await readFile(join(root, '.oat/config.json'), 'utf8'))
+          .documentation,
+      ).toEqual(siblings);
+      await writeSharedConfig(root, {
+        documentation: { ...siblings, nonReaderPaths: 5 },
+      });
+      await runCommand(command, ['get', 'documentation.nonReaderPaths']);
+      expect(process.exitCode).toBe(1);
+      expect(capture.error.at(-1)).toContain(
+        'Invalid documentation.nonReaderPaths',
+      );
+      await runCommand(command, [
+        'set',
+        'documentation.nonReaderPaths',
+        'drafts/',
+      ]);
+      expect(process.exitCode).toBe(0);
+      await runCommand(command, ['unset', 'documentation.nonReaderPaths']);
+      expect(
+        JSON.parse(await readFile(join(root, '.oat/config.json'), 'utf8'))
+          .documentation,
+      ).toEqual(siblings);
+    });
+
+    it.each(['--local', '--user'])('refuses %s scope', async (scope) => {
+      const root = await createRepoRoot();
+      const { command, capture } = realHarness(root);
+      await runCommand(command, [
+        'set',
+        'documentation.nonReaderPaths',
+        'templates/',
+        scope,
+      ]);
+      expect(process.exitCode).toBe(1);
+      expect(capture.error.at(-1)).toContain('documentation.nonReaderPaths');
+    });
+
+    it.each(['documentation.nonReaderPaths', 'documentation.excludes'])(
+      '%s accepts a JSON string array and rejects other JSON-looking input',
+      async (key) => {
+        const root = await createRepoRoot();
+        await writeSharedConfig(root, { documentation: { root: 'docs' } });
+        const { command, capture } = realHarness(root);
+        const field = key.slice('documentation.'.length);
+        const stored = async () =>
+          JSON.parse(await readFile(join(root, '.oat/config.json'), 'utf8'))
+            .documentation[field];
+        await runCommand(command, [
+          'set',
+          key,
+          '["**/AGENTS.md", "drafts/{a,b}/**"]',
+        ]);
+        expect(process.exitCode).toBe(0);
+        expect(await stored()).toEqual(['**/AGENTS.md', 'drafts/{a,b}/**']);
+        for (const invalid of ['["ok", 3]', '{"glob":"x"}', '[unterminated']) {
+          process.exitCode = undefined;
+          await runCommand(command, ['set', key, invalid]);
+          expect(process.exitCode).toBe(1);
+          expect(capture.error.at(-1)).toContain(
+            `Invalid ${key} value: a value starting with [ or { must be a JSON array of non-empty strings; otherwise use comma-separated globs.`,
+          );
+          expect(await stored()).toEqual(['**/AGENTS.md', 'drafts/{a,b}/**']);
+        }
+      },
+    );
+  });
+
+  describe('documentation.index', () => {
+    it('is a catalogued key that get, describe and set accept', async () => {
+      const root = await createRepoRoot();
+      await writeFile(
+        join(root, '.oat/config.json'),
+        JSON.stringify({
+          documentation: { root: 'apps/docs', index: 'apps/docs/index.md' },
+        }),
+      );
+      const capture = createLoggerCapture();
+      const command = createConfigCommand({
+        buildCommandContext: (options: GlobalOptions): CommandContext => ({
+          cwd: root,
+          home: root,
+          scope: 'project',
+          dryRun: false,
+          verbose: false,
+          json: options.json ?? false,
+          interactive: false,
+          logger: capture.logger,
+        }),
+        resolveProjectRoot: async () => root,
+      });
+      await runCommand(command, ['get', 'documentation.index'], ['--json']);
+      expect(process.exitCode).toBe(0);
+      expect(capture.jsonPayloads.at(-1)).toMatchObject({
+        key: 'documentation.index',
+        value: 'apps/docs/index.md',
+        source: 'shared',
+      });
+      await runCommand(
+        command,
+        ['describe', 'documentation.index'],
+        ['--json'],
+      );
+      expect(process.exitCode).toBe(0);
+      expect(capture.jsonPayloads.at(-1)).toMatchObject({
+        status: 'ok',
+        entries: [expect.objectContaining({ key: 'documentation.index' })],
+      });
+      await runCommand(command, [
+        'set',
+        'documentation.index',
+        'apps/docs/llms.md',
+      ]);
+      expect(process.exitCode).toBe(0);
+      expect(
+        JSON.parse(await readFile(join(root, '.oat/config.json'), 'utf8'))
+          .documentation,
+      ).toEqual({ root: 'apps/docs', index: 'apps/docs/llms.md' });
+    });
+  });
+
   describe('documentation.excludes', () => {
     async function readSharedConfig(root: string): Promise<unknown> {
       return JSON.parse(
@@ -4896,7 +5411,7 @@ describe('oat config', () => {
       expect(capture.info[0]).toContain('Type: string[]');
       expect(capture.info[0]).toContain('File: .oat/config.json');
       expect(capture.info[0]).toContain(
-        'Owning command: oat config set documentation.excludes <glob[,glob...]>',
+        'Owning command: oat config set documentation.excludes <glob[,glob...]|JSON-array>',
       );
       expect(process.exitCode).toBe(0);
     });
@@ -5622,8 +6137,10 @@ describe('oat config', () => {
       await runCommand(command, ['describe', 'archive.awsProfile']);
 
       expect(capture.info[0]).toContain('Key: archive.awsProfile');
-      expect(capture.info[0]).toContain('Scope: shared repo');
-      expect(capture.info[0]).toContain('File: .oat/config.json');
+      expect(capture.info[0]).toContain('Scope: local, shared, or user');
+      expect(capture.info[0]).toContain(
+        'File: .oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+      );
       expect(capture.info[0]).toContain(
         'Owning command: oat config set archive.awsProfile <value>',
       );
@@ -5644,8 +6161,8 @@ describe('oat config', () => {
         entries: [
           expect.objectContaining({
             key: 'archive.awsProfile',
-            file: '.oat/config.json',
-            scope: 'shared repo',
+            file: '.oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+            scope: 'local, shared, or user',
             description: expect.stringContaining(
               archiveAwsPrecedenceDescription,
             ),
@@ -5662,8 +6179,10 @@ describe('oat config', () => {
       await runCommand(command, ['describe', 'archive.awsRegion']);
 
       expect(capture.info[0]).toContain('Key: archive.awsRegion');
-      expect(capture.info[0]).toContain('Scope: shared repo');
-      expect(capture.info[0]).toContain('File: .oat/config.json');
+      expect(capture.info[0]).toContain('Scope: local, shared, or user');
+      expect(capture.info[0]).toContain(
+        'File: .oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+      );
       expect(capture.info[0]).toContain(
         'Owning command: oat config set archive.awsRegion <value>',
       );
@@ -6181,18 +6700,280 @@ describe('oat config', () => {
       expect(capture.error[0]).toContain('documentation.root');
     });
 
-    it('unset of an absent key reports already-unset with exit 0', async () => {
-      const root = await createRepoRoot();
-      const { command, capture } = createHarness({ cwd: root });
+    it.each(['user', 'shared'])(
+      'bare unset refuses when only %s config holds the key',
+      async (layer) => {
+        const cwd = await createRepoRoot();
+        const home = await createHome();
+        const key = 'workflow.autoArtifactReview.plan';
+        const flag = `--${layer}`;
+        const set = createHarness({ cwd, home });
+        await runCommand(set.command, ['set', key, 'false', flag]);
+        expect(process.exitCode).toBe(0);
 
-      await runCommand(command, ['unset', 'git.defaultBranch']);
+        const bare = createHarness({ cwd, home });
+        await runCommand(bare.command, ['unset', key]);
+        const bareExitCode = process.exitCode;
 
+        const retained = createHarness({ cwd, home });
+        await runCommand(retained.command, ['get', key], ['--json']);
+        const effective = retained.capture.jsonPayloads[0];
+        expect(effective).toMatchObject({ value: 'false', source: layer });
+        expect({
+          exitCode: bareExitCode,
+          output: [...bare.capture.info, ...bare.capture.error],
+          effective,
+        }).toMatchObject({
+          exitCode: 1,
+          output: [expect.stringContaining(`oat config unset ${key} ${flag}`)],
+          effective: { value: 'false', source: layer },
+        });
+
+        const named = createHarness({ cwd, home });
+        await runCommand(named.command, ['unset', key, flag], ['--json']);
+        expect(process.exitCode).toBe(0);
+        expect(named.capture.jsonPayloads[0]).toMatchObject({
+          removed: true,
+          source: layer,
+        });
+
+        const cleared = createHarness({ cwd, home });
+        await runCommand(cleared.command, ['get', key], ['--json']);
+        expect(cleared.capture.jsonPayloads[0]).toMatchObject({
+          value: 'true',
+          source: 'default',
+        });
+      },
+    );
+
+    async function runConfigJson(
+      cwd: string,
+      home: string,
+      ...args: string[]
+    ): Promise<unknown> {
+      const { command, capture } = createHarness({
+        cwd,
+        home,
+        validateMatrixCell: async () => 'valid',
+      });
+      await runCommand(command, args, ['--json']);
+      return capture.jsonPayloads[0];
+    }
+
+    it('bare unset names the user provider value when shared config holds only a tier', async () => {
+      const cwd = await createRepoRoot();
+      const home = await createHome();
+      const key = 'workflow.dispatchCeiling.providers.codex';
+      await runConfigJson(cwd, home, 'set', key, 'high', '--user');
       expect(process.exitCode).toBe(0);
-      expect(capture.info[0]).toBe(
-        'git.defaultBranch is already unset in shared config',
+      await runConfigJson(
+        cwd,
+        home,
+        'set',
+        `${key}.economy`,
+        'medium',
+        '--shared',
       );
-      expect(capture.error).toHaveLength(0);
+      expect(process.exitCode).toBe(0);
+      expect(await runConfigJson(cwd, home, 'get', key)).toMatchObject({
+        source: 'user',
+        value: 'high',
+      });
+
+      expect(await runConfigJson(cwd, home, 'unset', key)).toMatchObject({
+        status: 'error',
+        message: expect.stringContaining(`oat config unset ${key} --user`),
+      });
+      expect(process.exitCode).toBe(1);
+
+      expect(
+        await runConfigJson(cwd, home, 'unset', key, '--user'),
+      ).toMatchObject({
+        removed: true,
+        source: 'user',
+      });
+      expect(
+        await runConfigJson(cwd, home, 'get', `${key}.economy`),
+      ).toMatchObject({
+        source: 'shared',
+        value: { candidates: ['medium'] },
+      });
     });
+
+    it('bare unset names the legacy alias when it supplies the shared value', async () => {
+      const cwd = await createRepoRoot();
+      const home = await createHome();
+      const key = 'workflow.autoReviewAtHillCheckpoints';
+      await writeSharedConfig(cwd, { autoReviewAtCheckpoints: true });
+      expect(await runConfigJson(cwd, home, 'get', key)).toMatchObject({
+        source: 'shared',
+        value: 'true',
+      });
+
+      const result = await runConfigJson(cwd, home, 'unset', key);
+      expect({ exit: process.exitCode, result }).toMatchObject({
+        exit: 1,
+        result: {
+          status: 'error',
+          message: expect.stringContaining(
+            'oat config unset autoReviewAtCheckpoints --shared',
+          ),
+        },
+      });
+
+      expect(
+        await runConfigJson(
+          cwd,
+          home,
+          'unset',
+          'autoReviewAtCheckpoints',
+          '--shared',
+        ),
+      ).toMatchObject({
+        removed: true,
+        source: 'shared',
+      });
+      expect(await runConfigJson(cwd, home, 'get', key)).toMatchObject({
+        source: 'default',
+      });
+    });
+
+    it('preserves unsupported user archive fields across unrelated writes and supported-key removal', async () => {
+      const cwd = await createRepoRoot();
+      const home = await createHome();
+      const configPath = join(home, '.oat', 'config.json');
+      const archive = {
+        wrapUpExportPath: 'legacy-wrap-ups/',
+        future: { mode: 'keep', values: [false, 0, null] },
+      };
+      await mkdir(dirname(configPath), { recursive: true });
+      await writeFile(configPath, JSON.stringify({ version: 1, archive }));
+
+      expect(
+        await runConfigJson(
+          cwd,
+          home,
+          'set',
+          'updateNotifications',
+          'false',
+          '--user',
+        ),
+      ).toMatchObject({
+        status: 'ok',
+      });
+      expect(JSON.parse(await readFile(configPath, 'utf8'))).toEqual({
+        version: 1,
+        updateNotifications: false,
+        archive,
+      });
+      expect(
+        await runConfigJson(cwd, home, 'get', 'archive.wrapUpExportPath'),
+      ).toMatchObject({
+        source: 'default',
+        value: null,
+      });
+
+      await runConfigJson(
+        cwd,
+        home,
+        'set',
+        'archive.s3Uri',
+        's3://test/archive',
+        '--user',
+      );
+      expect(
+        await runConfigJson(cwd, home, 'unset', 'archive.s3Uri', '--user'),
+      ).toMatchObject({
+        removed: true,
+      });
+      expect(JSON.parse(await readFile(configPath, 'utf8'))).toEqual({
+        version: 1,
+        updateNotifications: false,
+        archive,
+      });
+    });
+
+    it('removes the final archive key from user config without restoring it', async () => {
+      const cwd = await createRepoRoot();
+      const home = await createHome();
+      const key = 'archive.s3Uri';
+      const set = createHarness({ cwd, home });
+      await runCommand(set.command, ['set', key, 's3://user-bucket', '--user']);
+      expect(process.exitCode).toBe(0);
+
+      const bare = createHarness({ cwd, home });
+      await runCommand(bare.command, ['unset', key], ['--json']);
+      expect(process.exitCode).toBe(1);
+      expect(bare.capture.jsonPayloads[0]).toMatchObject({
+        status: 'error',
+        message: expect.stringContaining(`oat config unset ${key} --user`),
+      });
+
+      const named = createHarness({ cwd, home });
+      await runCommand(named.command, ['unset', key, '--user'], ['--json']);
+      expect(process.exitCode).toBe(0);
+      expect(named.capture.jsonPayloads[0]).toMatchObject({ removed: true });
+
+      const stored: unknown = JSON.parse(
+        await readFile(join(home, '.oat', 'config.json'), 'utf8'),
+      );
+      expect(stored).not.toHaveProperty('archive');
+      const cleared = createHarness({ cwd, home });
+      await runCommand(cleared.command, ['get', key], ['--json']);
+      expect(cleared.capture.jsonPayloads[0]).toMatchObject({
+        source: 'default',
+        value: null,
+      });
+    });
+
+    it.each(['--local', '--user'])(
+      'keeps archive.wrapUpExportPath shared-only at %s',
+      async (flag) => {
+        const cwd = await createRepoRoot();
+        const home = await createHome();
+        for (const args of [
+          ['set', 'archive.wrapUpExportPath', 'wrap-ups', flag],
+          ['unset', 'archive.wrapUpExportPath', flag],
+        ]) {
+          const { command, capture } = createHarness({ cwd, home });
+          await runCommand(command, args);
+          expect(process.exitCode).toBe(1);
+          expect(capture.error[0]).toContain('shared scope');
+        }
+      },
+    );
+
+    it.each([
+      { key: 'git.defaultBranch', source: 'shared' },
+      { key: 'archive.s3Uri', source: 'shared' },
+      {
+        key: 'workflow.dispatchCeiling.providers.codex',
+        source: 'local',
+        child: 'workflow.dispatchCeiling.providers.codex.economy',
+      },
+    ])(
+      'unset of $key reports already-unset when only unrelated values may be stored',
+      async ({ key, source, child }) => {
+        const cwd = await createRepoRoot();
+        const home = await createHome();
+        if (child) {
+          await runConfigJson(cwd, home, 'set', child, 'medium', '--shared');
+          expect(process.exitCode).toBe(0);
+        }
+
+        const result = await runConfigJson(cwd, home, 'unset', key);
+        expect({ exit: process.exitCode, result }).toMatchObject({
+          exit: 0,
+          result: { status: 'ok', key, source, removed: false },
+        });
+        if (child) {
+          expect(await runConfigJson(cwd, home, 'get', child)).toMatchObject({
+            source: 'shared',
+            value: { candidates: ['medium'] },
+          });
+        }
+      },
+    );
 
     it('unset of an unknown key errors with exit 1', async () => {
       const root = await createRepoRoot();

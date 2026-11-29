@@ -2,12 +2,25 @@ import {
   readFile as defaultReadFile,
   writeFile as defaultWriteFile,
 } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import { buildCommandContext, type CommandContext } from '@app/command-context';
+import { readStateWorkflowMode } from '@commands/project/closeout-check/closeout-invariant';
 import {
   checkProjectCloseout,
+  DEFAULT_CLOSEOUT_CHECK_DEPENDENCIES,
   formatCloseoutRefusal,
+  formatCloseoutWaivers,
+  type CloseoutInputDependencies,
 } from '@commands/project/closeout-check/index';
+import {
+  evaluateJournal,
+  formatJournalRefusal,
+} from '@commands/project/journal-check/index';
+import {
+  freestyleStateLineEndings,
+  isFreestyleState,
+} from '@commands/shared/frontmatter';
 import { readGlobalOptions } from '@commands/shared/shared.utils';
 import { resolveEffectiveConfig } from '@config/resolve';
 import { CliError } from '@errors/cli-error';
@@ -23,7 +36,7 @@ interface ProjectCompleteStateOptions {
   autonomous?: boolean;
 }
 
-interface ProjectCompleteStateDependencies {
+interface ProjectCompleteStateDependencies extends CloseoutInputDependencies {
   buildCommandContext: (
     options: Parameters<typeof buildCommandContext>[0],
   ) => CommandContext;
@@ -39,6 +52,12 @@ interface ProjectCompleteStateDependencies {
 }
 
 const DEFAULT_DEPENDENCIES: ProjectCompleteStateDependencies = {
+  // Goal boundary observation (gh, git, project reader, child lookup) is
+  // read-only and shared with closeout-check.
+  gh: DEFAULT_CLOSEOUT_CHECK_DEPENDENCIES.gh,
+  git: DEFAULT_CLOSEOUT_CHECK_DEPENDENCIES.git,
+  getProjectState: DEFAULT_CLOSEOUT_CHECK_DEPENDENCIES.getProjectState,
+  listDirectories: DEFAULT_CLOSEOUT_CHECK_DEPENDENCIES.listDirectories,
   buildCommandContext,
   resolveProjectRoot,
   readFile: defaultReadFile,
@@ -65,6 +84,7 @@ async function runProjectCompleteState(
       statePath,
       stateContent: content,
       result,
+      waivers,
     } = await checkProjectCloseout(
       projectPath,
       { autonomous: options.autonomous ?? false },
@@ -75,8 +95,66 @@ async function runProjectCompleteState(
       throw new CliError(formatCloseoutRefusal(projectPath, result), 1);
     }
 
+    // Immediately before the write, the final journal evaluator: a project
+    // that has a journal completes only when that journal holds its terminal
+    // shape. Both guards refuse before any write; no override bypasses the
+    // closeout invariant above.
+    const journalPath = join(targetProjectPath, 'implementation.md');
+    const planPath = join(targetProjectPath, 'plan.md');
+    // Freestyle has no lifecycle journal contract: its documents follow the
+    // project's own shape, so neither journal guard applies to it.
+    const freestyle = isFreestyleState(content);
+    const hasJournal =
+      !freestyle && (await dependencies.fileExists(journalPath));
+    if (
+      !freestyle &&
+      !hasJournal &&
+      (await dependencies.fileExists(planPath))
+    ) {
+      // A planned project completes only through its journal: a missing
+      // journal must never silently turn the final evaluator off.
+      throw new CliError(
+        formatJournalRefusal(projectPath, {
+          status: 'refused',
+          boundary: 'completion',
+          workflowMode: readStateWorkflowMode(content) ?? 'spec-driven',
+          scope: null,
+          reasons: [
+            {
+              code: 'journal-missing',
+              path: 'implementation.md',
+              line: null,
+              owner: 'oat-project-implement',
+              message:
+                'plan.md exists but implementation.md is missing; a planned project completes only with its journal.',
+            },
+          ],
+          warnings: [],
+          overrides: [],
+        }),
+        1,
+      );
+    }
+    if (hasJournal) {
+      const journal = evaluateJournal({
+        boundary: 'completion',
+        scope: null,
+        planContent: (await dependencies.fileExists(planPath))
+          ? await dependencies.readFile(planPath, 'utf8')
+          : '',
+        journalContent: await dependencies.readFile(journalPath, 'utf8'),
+        stateContent: content,
+      });
+      if (journal.status === 'refused') {
+        throw new CliError(formatJournalRefusal(projectPath, journal), 1);
+      }
+    }
+
     const now = dependencies.now();
-    const updatedContent = renderCompletedProjectState(content, {
+    // A CRLF freestyle state is rendered and validated as LF, then written
+    // back with its own line ending.
+    const lineEndings = freestyleStateLineEndings(content);
+    const updatedContent = renderCompletedProjectState(lineEndings.content, {
       archived: options.archived ?? false,
       nowUtc: now.toISOString(),
       today: now.toISOString().slice(0, 10),
@@ -85,8 +163,9 @@ async function runProjectCompleteState(
       filePath: statePath,
       projectPath: targetProjectPath,
     });
-    if (updatedContent !== content) {
-      await dependencies.writeFile(statePath, updatedContent, 'utf8');
+    const writtenContent = lineEndings.restore(updatedContent);
+    if (writtenContent !== content) {
+      await dependencies.writeFile(statePath, writtenContent, 'utf8');
     }
 
     if (context.json) {
@@ -95,9 +174,15 @@ async function runProjectCompleteState(
         projectPath,
         statePath,
         archived: options.archived ?? false,
+        waivers,
       });
     } else {
-      context.logger.info(`Updated completed project state: ${projectPath}`);
+      context.logger.info(
+        [
+          `Updated completed project state: ${projectPath}`,
+          ...formatCloseoutWaivers(waivers),
+        ].join('\n'),
+      );
     }
 
     process.exitCode = 0;

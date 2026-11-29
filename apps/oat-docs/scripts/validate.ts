@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   decodeMarkdownFragment,
   markdownAnchors,
+  markdownH1Count,
   markdownInlineCode,
   markdownLinkTargets,
 } from '@docs-tools/markdown';
@@ -74,6 +75,25 @@ function sourceText(markdown: string): string {
     .join('\n');
 }
 
+export async function validateDocumentHeadings(
+  docsRoot: string,
+): Promise<void> {
+  const errors: string[] = [];
+  async function scan(directory: string): Promise<void> {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) await scan(path);
+      else if (entry.name.endsWith('.md') || entry.name.endsWith('.mdx')) {
+        const count = markdownH1Count(await readFile(path, 'utf8'));
+        if (count !== 1)
+          errors.push(`${path}: expected exactly one H1; found ${count}`);
+      }
+    }
+  }
+  await scan(docsRoot);
+  if (errors.length) throw new Error(errors.join('\n'));
+}
+
 export async function validateSourceRoutes(docsRoot: string): Promise<void> {
   const pages: string[] = [];
   async function scan(directory: string): Promise<void> {
@@ -131,34 +151,21 @@ export async function validateSourceTargets(
   if (errors.length) throw new Error(errors.join('\n'));
 }
 
-export async function validateTopicMap(
-  docsRoot: string,
-  skillPath: string,
-): Promise<number> {
-  const markdown = await readFile(skillPath, 'utf8');
-  const lines = sourceText(markdown).split('\n');
-  const header = lines.findIndex((line) =>
-    /^\|\s*Topic Area\s*\|\s*Docs Path\s*\|/.test(line),
+/** Validate the runtime topic map from the installed docs entrypoint. */
+export async function validateTopicMap(docsRoot: string): Promise<number> {
+  const source = join(docsRoot, 'index.md');
+  const lines = sourceText(await readFile(source, 'utf8')).split('\n');
+  const header = lines.findIndex((line) => /^## Contents\s*$/.test(line));
+  if (header < 0) throw new Error(`${source}: missing Contents topic map`);
+  const end = lines.findIndex(
+    (line, index) => index > header && /^## /.test(line),
   );
-  if (header < 0) throw new Error(`${skillPath}: missing docs topic table`);
-  const targets: Array<{ source: string; href: string }> = [];
-  for (const line of lines.slice(header + 2)) {
-    if (!line.startsWith('|')) break;
-    const cell = line.split('|')[2] ?? '';
-    const paths = [...cell.matchAll(/`([^`]+)`/g)].map((match) => match[1]!);
-    if (!paths.length)
-      throw new Error(`${skillPath}: missing topic path in ${line}`);
-    for (const path of paths) {
-      if (
-        path.startsWith('/') ||
-        path.split('/').includes('..') ||
-        !/^(?:[^?#]+\.md(?:#[^?]+)?|[^?#]+\/)$/.test(path)
-      )
-        throw new Error(`${skillPath}: unsupported topic path ${path}`);
-      targets.push({ source: join(docsRoot, 'index.md'), href: path });
-    }
-  }
-  if (!targets.length) throw new Error(`${skillPath}: empty docs topic table`);
+  const section = lines.slice(header + 1, end < 0 ? undefined : end).join('\n');
+  const targets = markdownLinkTargets(section).map((href) => ({
+    source,
+    href,
+  }));
+  if (!targets.length) throw new Error(`${source}: empty Contents topic map`);
   await validateSourceTargets(docsRoot, targets);
   return targets.length;
 }
@@ -217,10 +224,7 @@ export async function validateHostedReadmes(
 
 export async function validateLiveConsumers(root: string): Promise<void> {
   const docsRoot = join(root, 'apps/oat-docs/docs');
-  const topics = await validateTopicMap(
-    docsRoot,
-    join(root, '.agents/skills/oat-docs/SKILL.md'),
-  );
+  const topics = await validateTopicMap(docsRoot);
   const hosted = await validateHostedReadmes(
     docsRoot,
     [
@@ -241,9 +245,10 @@ if (
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href
 ) {
   runNavigation(appRoot);
+  await validateDocumentHeadings(join(appRoot, 'docs'));
   await validateSourceRoutes(join(appRoot, 'docs'));
   await validateLiveConsumers(repoRoot);
   process.stdout.write(
-    'Committed navigation freshness and source routes/anchors validated.\n',
+    'Committed navigation freshness, document H1s and source routes/anchors validated.\n',
   );
 }

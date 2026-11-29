@@ -22,8 +22,8 @@ For the deep file-by-file reference, see:
 | Surface                   | File                      | Typical contents                                                                                                                                                        | Primary CLI surface                                  |
 | ------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | Shared repo config        | `.oat/config.json`        | Repo-wide non-sync settings such as `projects.root`, `git.defaultBranch`, `documentation.*`, `instructions.*`, `archive.*`, `tools.*`, and shared `workflow.*` defaults | `oat config get/set/unset/list/describe`, `oat gate` |
-| Repo-local config         | `.oat/config.local.json`  | Per-developer state for this checkout, such as `activeProject`, `lastPausedProject`, repo-local `activeIdea`, and local `workflow.*` overrides                          | `oat config get/set/unset/list/describe`, `oat gate` |
-| User config               | `~/.oat/config.json`      | User-level state such as global `activeIdea` fallback and personal `workflow.*` defaults                                                                                | `oat config get/set/unset/describe`, `oat gate`      |
+| Repo-local config         | `.oat/config.local.json`  | Per-developer state for this checkout, such as `activeProject`, `lastPausedProject`, repo-local `activeIdea`, and local workflow and archive overrides                  | `oat config get/set/unset/list/describe`, `oat gate` |
+| User config               | `~/.oat/config.json`      | User-level state such as global `activeIdea` fallback and personal workflow and archive defaults                                                                        | `oat config get/set/unset/describe`, `oat gate`      |
 | Project sync config       | `.oat/sync/config.json`   | Provider enablement, sync strategy, and repo-level known stray settings                                                                                                 | `oat providers set`, `oat config describe`           |
 | User provider sync config | `~/.oat/sync/config.json` | User sync strategy and personal known provider strays                                                                                                                   | Provider-sync commands, `oat config describe`        |
 
@@ -34,6 +34,52 @@ The main split is:
 - `~/.oat/config.json` for user-scope fallback and workflow state
 - `.oat/sync/config.json` for project provider sync
 - `~/.oat/sync/config.json` for user provider sync
+
+For one key, OAT checks an environment override first (only a few keys have
+one), then `.oat/config.local.json`, `.oat/config.json` and
+`~/.oat/config.json`, and falls back to the built-in default; the first surface
+that holds a value wins and names the [source label](#source-labels). The two
+sync configs are not part of that chain: each sync scope reads its own file.
+
+=== "Diagram"
+
+    ![Config keys resolve from env, then local, shared and user config, then the default; sync config is read per scope from .oat/sync or ~/.oat/sync](/diagrams/config-precedence-light.svg)
+    ![Config keys resolve from env, then local, shared and user config, then the default; sync config is read per scope from .oat/sync or ~/.oat/sync](/diagrams/config-precedence-dark.svg)
+
+=== "Mermaid source"
+
+    ```mermaid
+    flowchart TD
+      accTitle: Config surfaces and precedence
+      accDescr: To resolve one general config key, OAT checks an environment override (only projects.root, projects.defaultScope and worktrees.root), then .oat/config.local.json, .oat/config.json and ~/.oat/config.json, then the built-in default; the first surface that holds a value wins and is reported as the source label env, local, shared, user or default. Separately, oat sync and oat status read .oat/sync/config.json for project scope and ~/.oat/sync/config.json for user scope, and oat status project scans also read the user known strays.
+      subgraph general["General config: each key resolves top-down"]
+        Q["Resolve one key\nThe first surface that holds a value wins"]
+        ENV["Environment override\nOnly for projects.root, projects.defaultScope\nand worktrees.root"]
+        LOCAL[".oat/config.local.json\nRepo-local, per developer"]
+        SHARED[".oat/config.json\nShared repo config"]
+        USER["~/.oat/config.json\nUser config"]
+        DEF["Built-in default\nnull when the CLI has no default"]
+        OUT["Resolved value\nand its source label"]
+        Q --> ENV
+        ENV -->|"not set"| LOCAL
+        LOCAL -->|"not set"| SHARED
+        SHARED -->|"not set"| USER
+        USER -->|"not set"| DEF
+        ENV -->|"env"| OUT
+        LOCAL -->|"local"| OUT
+        SHARED -->|"shared"| OUT
+        USER -->|"user"| OUT
+        DEF -->|"default"| OUT
+      end
+      subgraph sync["Provider sync config: chosen by scope, not layered"]
+        S["oat sync · oat status\nEach scope reads its own sync config"]
+        PS[".oat/sync/config.json\nProject sync config"]
+        US["~/.oat/sync/config.json\nUser sync config"]
+        S -->|"project scope"| PS
+        S -->|"user scope"| US
+        US -.->|"oat status also reads user known strays"| PS
+      end
+    ```
 
 ## The fastest way to inspect config
 
@@ -52,7 +98,7 @@ What each command is for:
 - `oat config list` shows the currently resolved command-surface values for shared and repo-local keys.
 - `oat config get <key>` reads one supported key value.
 - `oat config set <key> <value>` updates supported shared, repo-local, or user keys according to per-key restrictions. Writes to the shared `.oat/config.json` keep the file's existing key order, and a write that would not change any value leaves the file byte-identical.
-- `oat config unset <key>` removes a supported key from one surface, using the same `--shared`/`--local`/`--user` flags and per-key restrictions as `set`. The resolved value then falls back to the next surface down, or to the built-in default. A key the surface does not hold exits 0 as already-unset (`--json` adds a `removed` boolean to tell the two apart). Unknown keys, lifecycle state, `tools.*` pack intent, aggregate read views, read-only remote-policy structure, and environment-shadowed keys with nothing stored are refused with exit 1 — see [CLI Reference](cli-reference.md#oat-config-surface-flags).
+- `oat config unset <key>` removes a supported key from one surface, using the same `--shared`/`--local`/`--user` flags and per-key restrictions as `set`. The resolved value then falls back to the next surface down, or to the built-in default. With no surface flag, the command exits 1 if the default surface lacks the key and another layer supplies it. The error names that layer and the flag to remove from it. If the key is absent everywhere, or absent from an explicitly named surface, the command exits 0 as already unset. On success, `--json` reports whether it removed anything in the `removed` field. Unknown keys, lifecycle state, `tools.*` pack intent, aggregate read views, read-only remote-policy structure, and environment-shadowed keys with nothing stored are refused with exit 1 — see [CLI Reference](cli-reference.md#oat-config-surface-flags).
 - `oat config describe` shows the supported config catalog across shared repo, repo-local, user, and sync/provider surfaces.
 - `oat config describe <key>` shows file, scope, default, mutability, owning command, and description for one key. A deprecated key also prints `Deprecated: prefer <successor>`, and `--json` carries the same fact as a `deprecated` object (`supersededBy`, plus `note` and `legacyValues` where they apply).
 
@@ -92,9 +138,14 @@ Common keys in `.oat/config.json`:
   omitted (`synced` by default). `OAT_PROJECTS_DEFAULT_SCOPE` overrides the
   configured value for the current process.
 - `worktrees.root` — where OAT-managed worktrees live
-- `git.defaultBranch` — base branch fallback for PR workflows
+- `git.defaultBranch` — the configured PR base branch. `oat-project-pr-final`, `oat-project-pr-progress`, `oat-docs-apply`, and `oat-agent-instructions-apply` honor an explicit `base=` argument first. `oat-project-complete` uses the observed base first when available. The fallback after this setting is `origin/HEAD`, then `main`. The skills distinguish configuration from the built-in default using the `source` field of `oat config get git.defaultBranch --json`.
 - `documentation.root`, `documentation.tooling`, `documentation.config` — docs-surface ownership. With tooling `markdown`, root is the literal content directory (including nested `docs`) and `documentation.index` is authored `<root>/index.md`; Markdown adds no framework config. Framework roots retain app/source semantics. Use `oat docs init --framework markdown` or explicit `--adopt` for setup; optional manifests need external output and never change the authored index. See [Documentation path resolution](oat-directory-structure.md#documentation-path-resolution)
+- `documentation.ia` — shared repository-only mirror of the accepted authored IA. Set JSON with required `preset` (one of the `oat docs init --ia-preset` IDs: `product-engineering-qa`, `consumer-maintainer`, `domain-engineering`, `task-type`, `toolkit-cli` or `flat-small`; the matching approved label, such as `Flat Small`, is accepted as an exact alias) and repo-relative `decision`, optional `tracks: [{path, principle}]`, and optional `verification: "triad" | "agent-only" | "none"`. The decision record plus Information architecture section in framework docs-app `AGENTS.md` or Markdown contributing page remain authoritative. Use `oat config set documentation.ia '{"preset":"flat-small","decision":".oat/repo/reference/decisions/DR-example.md","verification":"none"}'`; unset removes the mirror only. Invalid shapes, unknown presets and absolute, URL or `..` paths are rejected, both when set and when stored config is read: from 0.3.32 a stored unknown preset makes config-reading commands fail until repaired with `oat config set documentation.ia '<JSON>'` or `oat config unset documentation.ia --shared`; the CLI does not check that the decision file exists, and analyze reports a missing record as `ask_user`; neither `--user` nor `--local` is supported.
+- `documentation.navOwner` — shared `nav-sync | hand-authored`, independent of recorded IA, for Fumadocs/MkDocs only. Set with `oat config set documentation.navOwner hand-authored`. Absent is undeclared (`get --json` reports null/default), never implied nav-sync; analyze asks the operator and no automatic regeneration is authorized. Markdown ignores this field. Fresh Fumadocs/MkDocs init explicitly seeds nav-sync and generates navigation after scaffold/config succeeds. Existing apps are not regenerated through bootstrap; explicit nav-sync commands retain their behavior.
+- `documentation.guidance` — advisory Markdown IA source paths/URLs, as a string or ordered non-empty string array. Repo config overrides user config; explicit skill input overrides both. Absent values use the installed `authoring-docs` IA reference. Use `oat config set documentation.guidance ./docs/ia/index.md` or `oat config set documentation.guidance '["~/guidance/index.md","https://example.com/docs/index.md"]' --user`. Arrays retain order; commas in paths are literal. `--local` is unsupported. `get --json` reports `shared`, `user`, or `default` provenance; `unset` reveals the next tier. Only locators are stored, with unrelated config fields preserved. Sources stay read-only, external packs have `index.md` and `## Contents`, and local AGENTS/contributing rules remain authoritative. Conflicts become `ask_user`. See [IA selection](../docs-tooling/workflows.md#ia-selection-and-guidance).
+- `documentation.nonReaderPaths` — shared repository-only array of content-root-relative globs for drafts/templates. Set with `oat config set documentation.nonReaderPaths 'templates/,drafts/**'` or a JSON string array such as `'["**/AGENTS.md"]'`; other JSON-looking input is rejected; empty value clears and `unset` removes it. Entries are trimmed/de-duplicated; non-arrays, empty or non-string entries are rejected. Local/user writes are refused. The [bounded grammar](../docs-tooling/commands.md#exclusion-patterns) matches nav inventory, explicit Contents targets, nav checks and manifests only for the configured app/content root; excluded metadata is not rewritten. Fumadocs source collections also exclude rendering when wired through OAT source config. Pinned MkDocs 1.4.2 still renders excluded pages as routes; only nav/manifest exclusion is supported.
 - `documentation.excludes` — a JSON array of globs, relative to the docs directory, that `oat docs generate-index` leaves out of the generated index. `oat config set` takes the list as one comma-separated value (`"a/**,b.md"`) and stores it as an array; repeated `--exclude` flags extend it, and an empty value clears the key
+- `documentation.check` — shared checker policy: stable rule severities, named numeric thresholds, reason-bearing bounded path/rule exceptions, ticket/milestone regex patterns and optional diagram base ref. Set/get/dump/unset preserve and validate the object. See [Check Documentation](../docs-tooling/check.md#configure-narrow-policy) for exact fields/defaults and repair commands.
 - `documentation.requireForProjectCompletion` — whether docs sync is a completion gate
 - `instructions.claude.shims` — how `oat instructions sync` keeps a `CLAUDE.md` beside each `AGENTS.md`: `none` (the default: no shims; sync removes the ones OAT created and warns about any other `CLAUDE.md`, all or nothing: it removes none while any `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` has content of its own; see [All or nothing](../provider-sync/instruction-sync.md#all-or-nothing)), `pointer`, `symlink`, or `copy`. The `--strategy` flag overrides it for one run. Set it with `oat config set instructions.claude.shims pointer` when contributors need `CLAUDE.md` (see [Claude Code and AGENTS.md](../provider-sync/instruction-sync.md#claude-code-and-agentsmd)); `oat config unset` returns to `none`. Any other value is rejected with exit code `2` rather than read as unset, and `oat config set` can still replace it
 - `instructions.claude.excludes` — a JSON array of repository-relative directories that `oat instructions sync` and `oat instructions validate` must not treat as pointer sites, additive to the documentation content root they already skip by default (see [Instruction Sync](../provider-sync/instruction-sync.md#documentation-trees)). `oat config set` takes the list as one comma-separated value (`"vendor/generated,apps/oat-docs/docs"`) and stores it as an array of repository-relative POSIX paths, trimmed and de-duplicated; an empty value clears the key, and `oat config unset instructions.claude.excludes` removes it. An entry that could never exclude anything — an absolute path, or one escaping the repository with `..` — is rejected with exit code `1` rather than stored. A structurally malformed value already on disk (a non-array, or an empty or non-string entry) is rejected with exit code `2` and a repair message, and `oat config set` can still replace it. Entries that are well formed but cannot exclude anything — among them absolute paths, paths escaping the repository, paths that match no directory (matching is case-sensitive, and the warning names the on-disk spelling when the path differs only in case), paths that resolve elsewhere through a symlink (the warning names the resolved target instead of blaming case-sensitivity), and the unexcludable `.oat/repo` carve-in root — never abort the command; they are reported as warnings and are not counted as protection. Warnings go to stderr in human mode and to the `exclusionWarnings` field under `--json`
@@ -315,14 +366,20 @@ must be integer milliseconds from `1,000` through `14,400,000`.
 }
 ```
 
+Archive settings resolve per key in this order: repo-local
+(`.oat/config.local.json`), shared (`.oat/config.json`), then user
+(`~/.oat/config.json`). Archive writes default to shared. Use `--local` for a
+private checkout or `--user` for a personal fallback across repositories.
+Set the wrap-up destination with `archive.wrapUpExportPath` in shared config.
+
 Archive example:
 
 ```bash
-oat config set archive.s3Uri s3://example-bucket/oat-archive
+oat config set archive.s3Uri s3://example-bucket/oat-archive --user
 oat config set archive.s3SyncOnComplete true
 oat config set archive.summaryExportPath .oat/repo/reference/project-summaries
 oat config set archive.wrapUpExportPath .oat/repo/reference/wrap-ups
-oat config set archive.awsProfile work-sso
+oat config set archive.awsProfile work-sso --local
 oat config set archive.awsRegion us-east-1
 ```
 
@@ -340,12 +397,12 @@ With those values configured:
 Profile and region resolve with the following precedence per `aws` invocation, highest first:
 
 1. CLI flag passed to `oat repo archive sync` (`--profile <profile>`, `--region <region>`)
-2. The repo's shared `archive.awsProfile` / `archive.awsRegion` config
+2. The effective `archive.awsProfile` / `archive.awsRegion` value (local, then shared, then user)
 3. The parent shell's existing `AWS_PROFILE` / `AWS_REGION` env vars
 
 If none of the three are present for a given var, OAT does not inject it — the AWS CLI's own resolution chain takes over.
 
-`archive.awsProfile` is treated as deliberate, OAT-archive-scoped intent: if the repo declares the identity it wants to archive under, that value wins over whatever profile happens to be in the calling shell. Use `--profile` for one-off overrides; clear `archive.awsProfile` (set it to an empty string) to fall back to shell `AWS_PROFILE`.
+Use `--profile` for one-off overrides. To use shell `AWS_PROFILE`, clear `archive.awsProfile` from the layers that define it.
 
 The `oat repo archive sync` flags only override for that single invocation:
 
@@ -353,7 +410,7 @@ The `oat repo archive sync` flags only override for that single invocation:
 oat repo archive sync --profile work-sso --region us-east-1
 ```
 
-`oat-project-complete` does not accept per-invocation flags. Set the shared config (or your shell env) ahead of time if completion needs a specific profile.
+`oat-project-complete` does not accept per-invocation flags. Set the archive config (or your shell environment) ahead of time if completion needs a specific profile.
 
 Raw access keys (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and friends) remain a shell-environment concern. OAT does not expose config keys for them — set them in your shell before running `oat-project-complete` or `oat repo archive sync` and they are inherited by the spawned `aws` process unchanged.
 
@@ -365,9 +422,10 @@ Use `.oat/config.local.json` for checkout-specific workflow state:
 - `lastPausedProject`
 - repo-scoped `activeIdea`
 
-Use `~/.oat/config.json` for user fallback state when no repo-local value is set:
+Use `~/.oat/config.json` for user fallback state when no higher-priority value is set:
 
 - `activeIdea`
+- [`documentation.guidance`](#shared-repo-config-you-will-touch-most-often) — advisory IA sources when shared repo guidance is unset
 
 Repo-local and user config can also hold workflow defaults, including
 `workflow.gates.*`. This is useful for personal runtime availability: for
@@ -506,12 +564,12 @@ even when the reusable ladder is user-owned.
 The example above is illustrative rather than a copy of the bundled ladder; its
 tiers are trimmed for readability.
 
-The bundled recommendation covers 11 Codex model/effort combinations: GPT-6
-Luna at `low` through `max`, GPT-6.1 Sol at `low` through `high` plus `xhigh`,
-and GPT-6 Astra at `high` and `xhigh`.
+The bundled recommendation covers 13 Codex model/effort combinations: GPT-6.1
+Terra at `low` and `medium`, GPT-6 Luna at `low` through `max`, GPT-6.2 Sol at
+`low` through `high` plus `xhigh`, and GPT-6.2 Astra at `high` and `xhigh`.
 Claude covers `haiku`, plus explicit Sonnet, Opus, and Fable
 model/effort pairs. Effort-pinned Claude cells require a recognized versioned
-model ID (`fable-5-1`, `fable-5`, `opus-5-5`, `sonnet-5-5`, `sonnet-5`,
+model ID (`fable-5-2`, `fable-5-1`, `fable-5`, `opus-5-5`, `sonnet-5-5`, `sonnet-5`,
 `opus-4-7`, `opus-4-6`, or `sonnet-4-6`) or a matching
 `ANTHROPIC_DEFAULT_<FAMILY>_MODEL` pin. A custom provider pin must declare
 matching capability through `<PIN>_SUPPORTED_CAPABILITIES`: `effort` enables
@@ -521,21 +579,22 @@ rungs. A present declaration is authoritative. Host-managed routing through
 bare effort-pinned alias fails closed when its generation cannot be proven.
 Model-only Claude aliases remain compatible through the per-call model argument
 and report `effortAxis: not-applicable` because the Agent API exposes no
-per-call effort argument. The recommendation carries 16 Cursor candidates
+per-call effort argument. The recommendation carries 15 Cursor candidates
 across four tiers, drawn from a materialization
-catalogue with 31 catalogued multi-family flat IDs spanning Composer, Claude
-(Sonnet 5, Sonnet 5.5, Opus 5.5, Fable 5, and Fable 5.1), GPT, and Grok 4.5 and 4.6; the two figures differ because some
-approved mappings stay materializable without being recommended. An explicit
-mapping connects each flat ladder ID to its verified frontmatter model.
-Existing mappings keep their bracket selectors; Sonnet 5.5 uses per-pin
-verified exact IDs. The 31 mappings produce 62 pinned role variants.
+catalogue with 39 flat IDs spanning Composer, Claude, Gemini, GPT, and Grok.
+An explicit mapping connects each ladder ID to its verified frontmatter model,
+using an approved bracket selector or exact ID. Sonnet 5.5, Fable 5.2, and
+Gemini 4 use exact IDs. The 39 mappings produce 78 pinned role variants.
 Configuration and skills never derive selectors or admit arbitrary flat IDs.
+Verified Cursor entries include `gpt-5.6-luna-high`, `gpt-5.6-luna-xhigh`,
+`gpt-5.6-terra-high`, `gpt-5.6-sol-high`, and `gpt-5.6-sol-max`.
 
 The corresponding pinned Codex variant catalogue includes
-`gpt-6-1-sol-high` and `gpt-6-1-sol-max`, alongside compatible older targets
-such as `gpt-5.6-luna-high`, `gpt-5.6-terra-xhigh`, `gpt-5.6-sol-high`, and
-`gpt-5.6-sol-max`. Configuration selects from that materialized catalogue; it
-does not construct an unregistered role during dispatch.
+`oat-phase-implementer-gpt-6-2-sol-high` and
+`oat-reviewer-gpt-6-2-astra-xhigh`. The catalogue also includes older targets
+such as `oat-phase-implementer-gpt-6-1-sol-high` and
+`oat-reviewer-gpt-5-6-sol-max`. Dispatch selects a registered role from this
+catalogue.
 
 The final candidate in a named tier defines that tier's reviewer ceiling. For
 implementation and fix tasks, all candidates from the lowest tier through the
@@ -610,7 +669,7 @@ oat project dispatch-ceiling resolve \
   --provider cursor \
   --role implementer \
   --ceiling-tier high \
-  --candidate-model gpt-5.6-sol-high \
+  --candidate-model gemini-4-neon-high \
   --task-class default-implementation \
   --report-scope p02 \
   --report-action implementation \
@@ -714,6 +773,8 @@ Workflow preferences let power users answer repetitive confirmation prompts once
 
 Workflow preference keys live under the `workflow.*` namespace:
 
+- `workflow.requireKnowledgeIndex` — shared repository Boolean, default `false`. Set to `true` to stop spec-driven discovery and the brief and goal planning interviews until the generated knowledge index is fresh. Set it with `oat config set workflow.requireKnowledgeIndex true --shared`. See [Planning skills](../workflows/projects/planning/planning-skills.md#oat-project-discover).
+
 - `workflow.designMode` — `collaborative`, `selective`, or `draft`. Default design interaction mode. `selective` applies only to full `oat-project-design`; quick-start lightweight design treats it as collaborative because quick-start keeps the smaller collaborative/draft choice.
 - `workflow.hillCheckpointDefault` — `every` or `final`. Default HiLL checkpoint behavior in `oat-project-implement` (a HiLL, or human-in-the-loop, checkpoint is a stop for your review): pause after every phase or only after the last phase. When unset, the skill prompts. See [Choosing a checkpoint default](#choosing-a-checkpoint-default).
 - `workflow.archiveOnComplete` — boolean. Skip the "Archive after completion?" prompt in `oat-project-complete`. When unset, the skill prompts.
@@ -731,12 +792,14 @@ Workflow preference keys live under the `workflow.*` namespace:
 - `workflow.autoArtifactReview.analysis` — boolean, default `true`. Automatically run the bounded accuracy-review loop for generated docs and agent-instructions analysis artifacts before the matching apply workflow consumes them.
 - `workflow.projectLog` — `auto`, `true`, or `false`; default `auto`. `auto` creates the append-only `project-log.md` on the first lifecycle append, `true` also enables scaffold-time creation, and `false` skips appends when no log exists. An existing artifact remains enabled regardless of the current setting.
 - `workflow.projectLogLedgerPath` — repository-relative string; default `.oat/repo/reference/project-observations.md`. Sets the durable ledger target for `general` judgments written by `oat project log rollup`.
+- `workflow.projectLogDigest.maxEntries` — positive integer; default `12`. The most judgment entries `oat project log rollup` renders in the `## Workflow Observations` digest it writes into `summary.md`; entries beyond the bound are counted, not copied, and every `general` judgment still graduates to the ledger.
+- `workflow.projectLogDigest.maxLines` — positive integer; default `60`. The most rendered lines in that digest. The bound counts the omitted-count trailer and the cross-reference line (two lines each with their blank separator), which are reserved before any item is placed, so the minimum useful value is about 6: a two-line first item plus that reserve. Below it the digest renders no item, only the trailer and cross-reference; at `1` or `2` the cross-reference is left out (and at `1` the trailer is the whole section), so the bound always holds. Both bounds sit beside `workflow.projectLog` rather than inside it and resolve independently of it (local > shared > user > default); a value that is not a positive integer is refused by `oat config set` and ignored when read from a config file, so the default applies.
 - `workflow.dispatchPolicy.mode` — `managed` or `inherit`. `managed` means OAT selects model/effort controls from `workflow.dispatchPolicy.policy`; `inherit` means OAT leaves controls to host/provider defaults.
 - `workflow.dispatchPolicy.policy` — `economy`, `balanced`, `high`, `frontier`, or `uncapped`. `economy` through `frontier` are capped managed policies; `uncapped` keeps OAT-managed preferred selection without provider caps. It is distinct from `workflow.dispatchPolicy.mode=inherit`, which leaves controls to the host/provider.
 - `workflow.dispatchCeiling.preset` — legacy compatibility alias (`balanced`, `maximum`, or `cost-conscious`) for capped managed policy setup.
-- `workflow.dispatchCeiling.providers.<provider>` — dispatch matrix provider column or legacy bare provider target.
-- `workflow.dispatchCeiling.providers.<provider>.<tier>` — one matrix cell for `economy`, `balanced`, `high`, or `frontier`.
-- `workflow.dispatchCeiling.recommendationVersion` — bundle version last written by adoption; not an effective-ladder parity indicator.
+- `workflow.dispatchCeiling.providers.<provider>` — dispatch matrix provider column or legacy bare provider target. Use the bare key with `oat config set` for provider names with no dots.
+- `workflow.dispatchCeiling.providers.<provider>.<tier>` — one matrix cell for `economy`, `balanced`, `high`, or `frontier`. The provider name before the tier can contain dots.
+- `workflow.dispatchCeiling.recommendationVersion` — bundle version last written by adoption. Inspect it in the config file or with `oat config dump`. Use the effective ladder itself to check which targets will run.
 - `workflow.gates.skills` / `workflow.gates.execTargets` — structured per-skill final gate commands and exec-target registry. Use `oat gate set`, `oat gate target set`, `oat gate review`, and `oat gate cross-provider-exec`; do not use `oat config set` for these objects.
 - `workflow.gateTimeouts.code` / `workflow.gateTimeouts.artifact` — validated default gate-review budgets in milliseconds. Both resolve through `local > shared > user`.
 
@@ -807,7 +870,7 @@ The loops use `oat-reviewer` structured-output mode. They do not write standalon
 
 ### Three-layer resolution
 
-Workflow preferences resolve through three config surfaces, with `local > shared > user > default` precedence per key. `oat config dump` can also report an `env` source for keys that have explicit environment aliases, such as `projects.root` and `worktrees.root`; `workflow.autoArtifactReview.plan` and `workflow.autoArtifactReview.analysis` do not have environment aliases and use config-file/default resolution.
+Most workflow preferences resolve through three config surfaces, with `local > shared > user > default` precedence per key. `workflow.requireKnowledgeIndex` resolves from shared repository config or its built-in default. `oat config dump` can also report an `env` source for keys that have explicit environment aliases, such as `projects.root` and `worktrees.root`; `workflow.autoArtifactReview.plan` and `workflow.autoArtifactReview.analysis` do not have environment aliases and use config-file/default resolution.
 
 - **User-level** (`~/.oat/config.json`): personal defaults that apply to every repo. This is where most power users should start — set preferences once, never worry about them again.
 - **Shared repo** (`.oat/config.json`): team decisions for this repo. Overrides user defaults when present.
@@ -815,7 +878,7 @@ Workflow preferences resolve through three config surfaces, with `local > shared
 
 ### Setting preferences
 
-`oat config set` and `oat config unset` support the same mutually exclusive surface flags for workflow keys:
+`oat config set` and `oat config unset` support the same mutually exclusive surface flags for multi-surface workflow keys:
 
 ```bash
 # User-level: applies to all repos on this machine
@@ -836,6 +899,7 @@ oat config set workflow.dispatchCeiling.providers.cursor.high composer-2.5 --sha
 oat config set workflow.autoArtifactReview.plan false --shared
 oat config set workflow.projectLog auto --shared
 oat config set workflow.projectLogLedgerPath .oat/repo/reference/project-observations.md --shared
+oat config set workflow.projectLogDigest.maxEntries 12 --shared
 
 # Repo-local: personal override for this repo (default when no flag)
 oat config set workflow.hillCheckpointDefault every
@@ -874,7 +938,7 @@ adoption for new configurations.
 > project chose for itself in its `state.md`. Leave the policy keys unset when
 > each project should choose its own policy.
 
-Default (no flag) targets `.oat/config.local.json` for workflow keys. Pass at most one of `--user`, `--shared`, or `--local`. Structural keys (`projects.root`, `worktrees.root`, `git.*`, `documentation.*`, `instructions.*`, `archive.*`, `tools.*`) are still shared-only regardless of flag.
+Default (no flag) targets `.oat/config.local.json` for workflow keys. Pass at most one of `--user`, `--shared`, or `--local`. Structural keys (`projects.root`, `worktrees.root`, `git.*`, `documentation.*`, `instructions.*`, `archive.wrapUpExportPath`, `tools.*`) are shared-only, except `documentation.guidance`, which also supports `--user`. The five project archive keys support all three layers and default to shared writes.
 
 ### Choosing the right surface (personal vs per-repo)
 
@@ -896,7 +960,7 @@ Other preferences **depend on per-repo configuration** to be safe. These should 
 - `workflow.archiveOnComplete` — correctness depends on the repo's `archive.s3Uri` / `archive.s3SyncOnComplete` being configured. A user-level `true` would try to archive in repos that aren't set up for it.
 - `workflow.postImplementSequence` — correctness depends on `documentation.requireForProjectCompletion`. Setting `pr` at user level would foot-gun you in any repo that requires docs, because completion would later block on the docs gate while the PR is already open.
 - `workflow.createPrOnComplete` — this key is almost always redundant with `postImplementSequence`-driven flows. When it's meaningful, its correctness depends on the same per-repo docs and PR gates. Prefer shared scope, or omit it entirely and rely on `postImplementSequence: pr` or `docs-pr` to handle PR creation at the end of implement.
-- `workflow.autonomousComplete` — authorizes unattended completion, which archives with the repo's `workflow.archiveOnComplete` and `archive.*` settings. It never creates a PR: it reads and reports `workflow.createPrOnComplete` without acting on it, and only updates the description of an already tracked PR. A user-level `true` would authorize autonomous completion in every repo, including ones whose archive settings were never chosen for it. Set it with `--shared` (or `--local` for one checkout) in each repo whose completion settings you have reviewed.
+- `workflow.autonomousComplete` — authorizes unattended completion, which archives with the effective `workflow.archiveOnComplete` and project archive settings. It reads and reports `workflow.createPrOnComplete` without treating it as publication authority. A durable (shared or synced) merged project needs existing explicit task authority covering its separate bookkeeping PR preparation and publication; without it the companion refuses before writes. With it the completion skill creates or reuses the follow-up, keeping the original identity and body. Tracked open projects still update their existing PR. This opt-in grants no new publication authority. A user-level `true` would authorize autonomous completion in every repo, including ones whose archive settings were never chosen for it. Set it with `--shared` (or `--local` for one checkout) in each repo whose completion settings you have reviewed.
 
 **Cross-repo foot-gun example:** If you set `workflow.createPrOnComplete: true --user`, it applies to every repo you work on. In a repo with `documentation.requireForProjectCompletion: true` and `postImplementSequence: pr` (no docs step), running `oat-project-complete` would try to auto-create a PR, then immediately hit the docs gate and block you — leaving you with an open PR and a stuck completion. Your user-level preference silently asserted something that only holds in a specific shared-config shape.
 
@@ -966,14 +1030,15 @@ Examples:
 
 ```bash
 oat config describe sync.defaultStrategy
-oat config describe sync.providers.<name>.enabled
+oat config describe sync.providers.claude.enabled
 oat providers set --scope project --enabled claude,codex
 ```
 
 Use:
 
 - `oat config describe ...` to understand sync keys
-- `oat providers set ...` to mutate sync/provider settings
+- `oat providers set ...` to enable or disable providers
+- Edit `defaultStrategy` in `.oat/sync/config.json` or `~/.oat/sync/config.json` to change the default for that scope
 
 Known provider strays follow sync ownership: repo-wide `knownStrays` entries
 live in `.oat/sync/config.json`, while personal entries live in

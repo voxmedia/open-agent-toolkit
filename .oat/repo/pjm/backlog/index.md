@@ -4,6 +4,82 @@
 
 ## Curated Overview
 
+- 2026-11-20: [BL-261120-evaluate-project-links — Evaluate project links for goal and milestone modes](items/BL-261120-evaluate-project-links.md)
+  follows the freestyle mode (#420), which ships project links first. Plan it
+  after freestyle links have been used in a real project.
+
+- 2026-11-01: the `wave-1-correctness` project (lockstep 0.3.39) delivered
+  Wave 1 of the [backlog and roadmap review](reviews/backlog-and-roadmap-review.md)
+  and archived its seven items:
+  [BL-261002-clean-up-stale-provider-views — Clean up stale provider views and Codex entries when a canonical agent is deleted or renamed](archived/BL-261002-clean-up-stale-provider-views.md),
+  [BL-261002-stop-oat-sync-from-changing — Stop oat sync from changing user values in .codex/config.toml](archived/BL-261002-stop-oat-sync-from-changing.md),
+  [BL-261002-honor-the-requested-scope — Honor the requested scope for every pack in tools install and init --setup](archived/BL-261002-honor-the-requested-scope.md),
+  [BL-261002-correct-misleading-init-status — Correct misleading init, status, and doctor messages and stop scripts from defaulting to user-scope sync](archived/BL-261002-correct-misleading-init-status.md),
+  [BL-261002-align-implement-complete — Align implement, complete, and pr-final skill contracts with their actual behavior](archived/BL-261002-align-implement-complete.md),
+  [BL-261012-commit-paths-should-accept — commit-paths should accept tracked files under ignored directories](archived/BL-261012-commit-paths-should-accept.md)
+  and
+  [BL-261011-clean-up-the-isolated-home — Clean up the isolated HOME directories that evidence-grade test runs leave under TMPDIR](archived/BL-261011-clean-up-the-isolated-home.md).
+
+- 2026-10-30: triage of #353–#385 adds a goal-mode delivery-evidence cluster
+  from one stacked-milestone run:
+  [BL-261030-evaluate-stacked-goal-delivery — Evaluate stacked goal-delivery exit carriers against the stack tip](archived/BL-261030-evaluate-stacked-goal-delivery.md),
+  [BL-261030-admit-goal-exit-gate-review — Admit goal exit-gate review artifacts as milestone bookkeeping evidence](archived/BL-261030-admit-goal-exit-gate-review.md)
+  and
+  [BL-261030-flag-rewritten-committed — Flag rewritten committed journal lines in journal check](archived/BL-261030-flag-rewritten-committed.md).
+  They touch the same delivery evidence code and are best planned together.
+  Record: [2026-10-30 triage](../triage/2026-10-30-untriaged-issues.md).
+
+- 2026-10-25: the nineteen docs-rollout follow-ups (`BL-261025-*`) are
+  consolidated into three items:
+  [BL-261025-tighten-oat-docs-check-rules — Tighten oat docs check rules and diagnostics](items/BL-261025-tighten-oat-docs-check-rules.md),
+  [BL-261025-make-oat-docs-generators — Add a stale-index check to oat docs generate-index](archived/BL-261025-make-oat-docs-generators.md)
+  and
+  [BL-261025-close-docs-skill-workflow-gaps — Close docs skill workflow gaps found in the consumer rollout](archived/BL-261025-close-docs-skill-workflow-gaps.md)
+  (high: pre-0.3.31 nav-sync adoption). The sources are archived as `wont_do`
+  with a disposition note; their criteria carried over verbatim. On 2026-11-28 the generator and workflow items
+  were narrowed to one slice each, and the remaining workflow groups moved to
+  [BL-261128-close-the-remaining-docs-skill — Close the remaining docs skill workflow gaps from the rollout](items/BL-261128-close-the-remaining-docs-skill.md).
+
+- 2026-10-24: #367's merged phase PRs deliver the OAT docs front door,
+  approval classes and offline drift. [BL-260911-make-docs-bootstrap-a-front — Make docs bootstrap a front door for existing docs and support the docs-directory convention](archived/BL-260911-make-docs-bootstrap-a-front.md)
+  is transfer-qualified closed, superseding the 2026-10-01 open-work note below.
+  All external AC2/5/6 obligations transferred to the item below, which was archived as shipped on 2026-11-28:
+  [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](archived/BL-261024-roll-out-the-shipped-oat-docs.md).
+  The two docs-contract/stale-path items are archived with E12/E13 and inherited
+  seeded-regression evidence; no consumer acceptance or publication is claimed.
+
+- 2026-10-12: the `artifact-cleanup` project (lockstep 0.3.22) shipped the
+  readable-artifact contracts and filed six follow-ups:
+  `BL-261012-read-only-journal-lint`, `BL-261012-convert-legacy-journals`,
+  `BL-261012-rename-the-project-retro`, `BL-261012-commit-paths-should-accept`,
+  `BL-261012-oat-wave-execute-writes-into` and
+  `BL-261012-complete-state-json-refusals`. Its post-PR fix round added
+  `BL-261012-wrap-up-pr-cross-reference` (archives no longer keep `pr/`),
+  `BL-261012-regenerate-the-archive-aware` (resumed completion skips the PR
+  body sync) and `BL-261012-archive-metadata-reads-map` (EACCES reads as a
+  missing marker); `BL-261012-raise-the-timeout` was filed and closed in the
+  same round.
+- 2026-10-11: the `brief-goal-workflow-modes` project (lockstep 0.3.20; v1 as
+  [PR #361](https://github.com/voxmedia/open-agent-toolkit/pull/361), goal seam
+  stacked on it) closed
+  [BL-261011-fix-the-phase-commit-grep](archived/BL-261011-fix-the-phase-commit-grep.md)
+  and
+  [BL-261011-resolve-validate-plan-project](archived/BL-261011-resolve-validate-plan-project.md)
+  and filed six follow-ups: `BL-261011-add-brief-to-the-legacy`,
+  `BL-261011-route-a-standalone-out`, `BL-261011-persist-pre-registration`,
+  `BL-261011-guard-goal-brief-amendments`,
+  `BL-261011-re-project-oat-pr-status-from`, and
+  `BL-261011-automate-goal-phase-extraction`. The lifecycle-artifact
+  cleanup findings from the archived-project audit are planned as the
+  `artifact-cleanup` project rather than as backlog items.
+
+- 2026-10-10: Three CLI follow-ups are implemented in `feat/october-backlog-fixes`:
+  [BL-260907-ignore-backslash-escaped — Ignore escaped emphasis in script references](archived/BL-260907-ignore-backslash-escaped.md),
+  [BL-260928-serialize-concurrent-agents-md — Serialize concurrent AGENTS.md guidance appends](archived/BL-260928-serialize-concurrent-agents-md.md),
+  and [BL-260927-add-a-side-effect-free-dry-run — Preview project-log appends](archived/BL-260927-add-a-side-effect-free-dry-run.md).
+  Their source records are archived with the capability PR; independent review,
+  merge, and publication remain pending.
+
 - 2026-10-03: The [approved issue triage](../triage/2026-10-02-untriaged-issues.md) captures nine new items and refines bookkeeping-only recovery for GitHub #339–#341 and #343–#349. Policy interviews and an Opus 5.5 medium second opinion are complete; items are ready for planning, with focused technical design retained in their acceptance criteria. The receipt and archive defects are separate slices linked to the broader provenance-envelope and exact-path commit owners.
 
 - 2026-10-02: the `backlog-wave-4` project (lockstep 0.3.16) closed eleven
@@ -316,7 +392,8 @@
   base updates (`BL-260719-avoid-final-gate-reruns`), then evaluate the
   lower-priority broader policy only if usage evidence shows CI, Bugbot, and
   lifecycle self-review leave meaningful gaps
-  (`BL-260719-evaluate-broader-final-gate`).
+  (`BL-260719-evaluate-broader-final-gate`, dropped as `wont_do` on 2026-11-01
+  with no observed gap; file a concrete item if one appears).
 - Review-loop bookkeeping is now the urgent reliability priority:
   `BL-260711-skip-re-review-for-bookkeeping` expands the existing reporting-only
   classification into a semantic, auditable disposition for direct reviews and
@@ -339,9 +416,10 @@
   owner (including `oat gate review`), and project-start preflights auto-commit
   a manifest-only dirty tree. General sync-ownership classification was
   designed, reviewed three times, and cut — `BL-260725-classify-general-sync-owned`
-  (Classify general sync-owned dirt in project-start preflight) is parked at low
-  priority and carries the design traps, since prompting is the correct answer
-  for every case the classifier existed to handle.
+  (Classify general sync-owned dirt in project-start preflight) was dropped as
+  `wont_do` on 2026-11-01, since prompting is the correct answer for every case
+  the classifier existed to handle; its design remains in git history at
+  `13155512`.
 - Wave-workflow follow-ups now track the grouped CLI-family and stable-artifact
   contract work, a tested TypeScript bootstrap-group rewrite, and removal of
   the temporary reviews-row watch after one more clean W6 gate. The proposed
@@ -367,10 +445,10 @@
 - Dispatch matrix normalization consolidation, pass-scoped Cursor catalog caching, and the Dispatch Report V1 schema/formatter are shipped.
 - The live workflow smoke fixture is complete: deterministic root verification, an opt-in authenticated runner, root-owned phase-agent topology, safe recovery/cleanup, public runbooks, and a canonical Codex packet passing 10/10 assertions.
 - Reusable dispatch contracts are split between a provider-neutral utility engine and a project lifecycle adapter. Analytical callers can use bounded reconnaissance without importing project phase/task/gate policy; a separate root-owned exact-launch broker remains optional backlog work for specialized nesting.
-- Reusable pinned reconnaissance is now tracked in
-  `BL-260719-add-pinned-recon-agents`: define read-only, non-recursive recon
-  roles that `oat-dispatch-subagents` can select by task-class floor for review
-  and non-review orchestration without recursively reusing full reviewers.
+- Reusable pinned reconnaissance (`BL-260719-add-pinned-recon-agents`) was
+  merged on 2026-11-01 into the deferred `BL-260830-integrate-recon-across` as a
+  conditional criterion: build a generic read-only, non-recursive pinned recon
+  role only when a second non-recon orchestrator needs it.
 - GPT-5.6 live Task/subagent slug eligibility remains an active recheck: structured controls exposed no Task events, so the current Cursor candidates remain configured but unvalidated. Re-run after a qualifying client rollout or Cursor support evidence, with a 2026-08-08 review-by date.
 - Bounded `oat-reviewer` reconnaissance is shipped: broad reviews can use
   cheaper/faster, read-only evidence lanes while the primary reviewer retains
@@ -387,8 +465,9 @@
   adaptive recap set, independent browser-backed critic, exact non-linear
   topology, commit-pinned backlinks, initiative catalogs, authenticated resume,
   and trusted Chromium evidence all ship in CLI `0.2.27`. The four recovery
-  successors and umbrella are archived; only
-  `BL-260728-additional-visual-workflows` remains open for lower-priority diff,
+  successors and umbrella are archived; the last follow-up,
+  `BL-260728-additional-visual-workflows`, was dropped as `wont_do` on 2026-11-01
+  for lack of observed demand; it had covered lower-priority diff,
   plan, fact-check, dashboard, complex-table, and richer-composition work.
 - The broader high-priority review redesign is tracked separately in
   `BL-260729-implement-reviewplan-first`: enforce artifact-only intake,
@@ -399,139 +478,40 @@
 
 <!-- OAT BACKLOG-INDEX -->
 
-| ID                                       | Title                                                                                                    | Status | Priority | Scope      | Estimate |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------ | -------- | ---------- | -------- |
-| BL-260711-skip-re-review-for-bookkeeping | Skip re-review for bookkeeping-only review findings                                                      | open   | urgent   | feature    | L        |
-| BL-260711-add-activity-aware-gate        | Add activity-aware gate timeouts                                                                         | open   | high     | feature    | M        |
-| BL-261002-add-an-explicit-plan-approval  | Add an explicit plan-approval step to quick and spec-driven projects                                     | open   | high     | feature    | M        |
-| BL-260718-add-oat-wave-lifecycle-cli     | Add oat wave lifecycle CLI command family                                                                | open   | high     | feature    | L        |
-| BL-260711-add-root-owned-dispatch-broker | Add root-owned dispatch broker for exact OAT subagent launches                                           | open   | high     | feature    | M        |
-| BL-260820-bind-each-gate-review          | Bind each gate review disposition to its exact received ledger event                                     | open   | high     | task       | M        |
-| BL-261002-clean-up-stale-provider-views  | Clean up stale provider views and Codex entries when a canonical agent is deleted or renamed             | open   | high     | task       | M        |
-| BL-260820-emit-source-qualified          | Emit source-qualified provenance envelopes for review and gate receipts                                  | open   | high     | feature    | M        |
-| BL-261002-enforce-remote-planning        | Enforce remote planning approval caps, storage scope, and binding locations                              | open   | high     | task       | M        |
-| BL-261002-gitignore-project-review       | Gitignore project review artifacts instead of committing them                                            | open   | high     | task       | M        |
-| BL-260906-harden-dispatch-launch         | Harden dispatch launch baselines and terminal reconciliation                                             | open   | high     | feature    | M        |
-| BL-260729-implement-reviewplan-first     | Implement ReviewPlan-first reviewer workflow                                                             | open   | high     | feature    | L        |
-| BL-261002-keep-hand-written-knowledge    | Keep hand-written knowledge files and unrelated staged changes safe during knowledge-index refresh       | open   | high     | task       | S        |
-| BL-260911-make-docs-bootstrap-a-front    | Make docs bootstrap a front door for existing docs and support the docs-directory convention             | open   | high     | feature    | M        |
-| BL-261002-preserve-pjm-remote-settings   | Preserve pjm.remote settings when oat pjm init or migrate --apply reruns                                 | open   | high     | task       | S        |
-| BL-260724-support-provider-directory     | Support provider directory symlinks as full collection sync                                              | open   | high     | feature    | M        |
-| BL-260820-track-pr-closeout-evidence     | Track PR-closeout evidence freshness against the current head                                            | open   | high     | feature    | L        |
-| BL-261002-warn-when-the-default-branch   | Warn when the default branch has changed planned paths since the branch base                             | open   | high     | feature    | M        |
-| BL-260718-add-generated-runbook          | Add generated-runbook verification command pass                                                          | open   | medium   | feature    | M        |
-| BL-260719-add-pinned-recon-agents        | Add pinned recon agents for reusable orchestration                                                       | open   | medium   | feature    | M        |
-| BL-260830-add-remote-review-respond      | Add remote review respond and summarize skill set                                                        | open   | medium   | feature    | L        |
-| BL-261002-align-implement-complete       | Align implement, complete, and pr-final skill contracts with their actual behavior                       | open   | medium   | task       | S        |
-| BL-260902-append-only-lifecycle-history  | Append-only lifecycle history after completion                                                           | open   | medium   | feature    | M        |
-| BL-260830-cli-flag-help-p2-p3-cleanup    | CLI flag/help P2-P3 cleanup                                                                              | open   | medium   | task       | M        |
-| BL-261002-catch-hardcoded-docs-paths     | Catch hardcoded docs paths in skill tests when docs pages move                                           | open   | medium   | task       | S        |
-| BL-260819-classify-canonical-skills-by   | Classify canonical skills by distribution, lifecycle, and tenant scope                                   | open   | medium   | feature    | M        |
-| BL-261002-commit-a-headless-rendered     | Commit a headless rendered-site QA tour for the docs app                                                 | open   | medium   | task       | M        |
-| BL-260830-complete-control-plane-backed  | Complete control-plane-backed lifecycle reads                                                            | open   | medium   | initiative | M        |
-| BL-260928-settle-codex-read-authority    | Confirm /recon launches Codex worker lanes as contract-enforced on the released CLI                      | open   | medium   | task       | S        |
-| BL-261002-correct-docs-bootstrap-docs    | Correct docs-bootstrap, docs-apply, and docs-analyze skill contracts                                     | open   | medium   | task       | S        |
-| BL-261002-decide-a-supported-permission  | Decide a supported permission setup for unattended cross-runtime review                                  | open   | medium   | idea       | M        |
-| BL-261002-decide-first-run-defaults      | Decide first-run defaults for project scope without origin and non-interactive pack install              | open   | medium   | idea       | M        |
-| BL-260830-decide-generic-oat-ownership   | Decide generic OAT ownership of Jira backlog refinement                                                  | open   | medium   | idea       | L        |
-| BL-261002-decide-how-teams-enforce       | Decide how teams enforce shared gate and checkpoint rules                                                | open   | medium   | idea       | M        |
-| BL-261002-decide-whether-an-existing     | Decide whether an existing provider folder should activate sync without opt-in                           | open   | medium   | idea       | S        |
-| BL-260927-derive-current-lifecycle-state | Derive current lifecycle state from one authority for review, phase, and publication status              | open   | medium   | feature    | L        |
-| BL-260818-distinguish-operator-directed  | Design the budget-exhausted decision point for reviews and gates review-cycle cap                        | open   | medium   | task       | L        |
-| BL-260927-detect-unfilled-placeholders   | Detect unfilled placeholders and frontmatter-body drift at PR-final and completion                       | open   | medium   | task       | M        |
-| BL-261003-diagnose-review-finding        | Diagnose review finding overcounts and revalidate format-only repairs without relaunch                   | open   | medium   | bug        | M        |
-| BL-260718-document-execution-program     | Document execution-program artifact as stable OAT contract                                               | open   | medium   | feature    | M        |
-| BL-261003-enforce-reconnaissance         | Enforce reconnaissance evidence and reconcile original-run review receipts                               | open   | medium   | bug        | M        |
-| BL-260912-evaluate-replacing-explainer   | Evaluate replacing Explainer Kit authoring guidance with a pinned Effective HTML subset                  | open   | medium   | task       | M        |
-| BL-260927-export-only-the-recap-page     | Export only the recap page to project-recaps and fix its broken source links                             | open   | medium   | feature    | M        |
-| BL-260902-file-deferred-repository       | File deferred repository follow-ups from a passing receive                                               | open   | medium   | feature    | M        |
-| BL-261002-fix-oat-config-describe-gaps   | Fix oat config describe gaps and make config unset reach the layer that holds the key                    | open   | medium   | task       | S        |
-| BL-261002-fix-project-planning-skill     | Fix project planning skill handoffs and inputs across discover, spec, promote, split, and plan           | open   | medium   | task       | M        |
-| BL-260706-front-load-recurring-gate      | Front-load recurring gate-finding classes into implementer briefs                                        | open   | medium   | feature    | L        |
-| BL-260927-give-gate-receipts-portable    | Give gate receipts portable ownership, path-neutral identities, and a shipped ignore rule                | open   | medium   | feature    | M        |
-| BL-261002-honor-the-requested-scope      | Honor the requested scope for every pack in tools install and init --setup                               | open   | medium   | task       | M        |
-| BL-260830-integrate-recon-across         | Integrate recon across analysis and research workflows                                                   | open   | medium   | feature    | L        |
-| BL-260830-integrate-recon-with-oat       | Integrate recon with OAT discovery and quick start                                                       | open   | medium   | feature    | M        |
-| BL-261003-leave-backlog-archive-staging  | Leave backlog archive staging to callers and report complete result paths                                | open   | medium   | bug        | S        |
-| BL-261002-let-plans-declare-an-evidence  | Let plans declare an evidence tier per phase and reconcile tracking on driver takeover                   | open   | medium   | feature    | L        |
-| BL-261002-list-pending-required-reviews  | List pending required reviews when a project reaches a pull request                                      | open   | medium   | feature    | S        |
-| BL-260830-live-dogfood-oat-brainstorm    | Live dogfood oat-brainstorm destination and fold-back safety                                             | open   | medium   | task       | M        |
-| BL-260830-make-documentation-aware       | Make documentation-aware discovery prerequisites configurable                                            | open   | medium   | feature    | M        |
-| BL-261002-make-explainer-kit-accept-or   | Make explainer-kit accept or reject source-code inputs explicitly                                        | open   | medium   | task       | S        |
-| BL-260904-make-quick-the-default-oat     | Make quick the default OAT workflow mode and spec-driven the explicit larger mode                        | open   | medium   | feature    | L        |
-| BL-261002-make-the-copy-sync-strategy    | Make the copy sync strategy checkout-independent and settable from the CLI                               | open   | medium   | task       | M        |
-| BL-260906-make-the-dispatch-stamp        | Make the dispatch-stamp contract helper reject bold-step boundaries and normal-path shim permissions     | open   | medium   | task       | S        |
-| BL-260927-mark-gate-findings-as-new-or   | Mark gate findings as new or carried over between attempts                                               | open   | medium   | feature    | M        |
-| BL-261002-offer-a-strict-gate-reviewer   | Offer a strict gate-reviewer independence mode and align gate skill wording and decision records         | open   | medium   | feature    | M        |
-| BL-261003-persist-separate-review        | Persist separate review artifacts and validate plain-file ledger references                              | open   | medium   | bug        | M        |
-| BL-261002-port-the-complexity-review     | Port the complexity-review skill into an OAT pack                                                        | open   | medium   | task       | M        |
-| BL-261003-preserve-documented-structured | Preserve documented structured blockers in project status output                                         | open   | medium   | bug        | S        |
-| BL-261002-provide-a-complete-oat         | Provide a complete OAT uninstall path and make pack removal clean up after itself                        | open   | medium   | feature    | L        |
-| BL-260830-re-evaluate-same-target-gate   | Re-evaluate same-target gate execution                                                                   | open   | medium   | idea       | L        |
-| BL-260906-re-evaluate-universal-plan     | Re-evaluate universal plan proof strategy and test-first guidance                                        | open   | medium   | feature    | L        |
-| BL-261002-re-review-a-phase-only-after   | Re-review a phase only after Critical or High findings                                                   | open   | medium   | feature    | M        |
-| BL-261003-reassess-lite-execution-scope  | Reassess Lite execution scope and preserve completed work on promotion                                   | open   | medium   | feature    | L        |
-| BL-260907-recognize-phase-level          | Recognize phase-level completion records so bullet-list revision phases do not read as incomplete        | open   | medium   | task       | S        |
-| BL-261003-reconcile-oat-tracking-commit  | Reconcile OAT tracking commit cadence with resumable phase/group batching                                | open   | medium   | bug        | M        |
-| BL-260827-refresh-provider-codex-md      | Refresh provider-codex.md for the ultra effort tier, the GPT-5.4 retirement, and per-subcommand flags    | open   | medium   | task       | S        |
-| BL-260908-remove-the-top-level-skill     | Remove the top-level skill version read after the alias error has been quiet                             | open   | medium   | task       | S        |
-| BL-261002-require-exactly-one-h1-per     | Require exactly one H1 per docs page in docs:validate                                                    | open   | medium   | task       | S        |
-| BL-261003-require-proportional           | Require proportional adversarial probes at changed review boundaries                                     | open   | medium   | task       | M        |
-| BL-260909-restamp-a-stale-copy-strategy  | Restamp a stale copy-strategy contentHash on skip and retire the pre-framing digest bridge               | open   | medium   | task       | M        |
-| BL-260718-rewrite-worktree-bootstrap     | Rewrite worktree bootstrap-group as tested TypeScript command                                            | open   | medium   | feature    | M        |
-| BL-261002-route-validated-archive        | Route validated archive receipts from oat-project-complete-auto to the interactive resume tail           | open   | medium   | task       | M        |
-| BL-261002-settle-dispatch-policy         | Settle dispatch policy precedence and stop legacy presets overwriting ladder columns                     | open   | medium   | task       | M        |
-| BL-260927-share-one-hook-safe-exact-path | Share one hook-safe exact-path commit primitive across CLI and skill lifecycle commits                   | open   | medium   | feature    | L        |
-| BL-261003-show-autonomous-hard-stop      | Show autonomous hard-stop conditions and effective recovery limits at kickoff                            | open   | medium   | task       | S        |
-| BL-260827-span-based-prose-guards        | Span-based prose guards, anchored probe records, and a shared probe runner for skill contract tests      | open   | medium   | task       | S        |
-| BL-261002-stop-oat-sync-from-changing    | Stop oat sync from changing user values in .codex/config.toml                                            | open   | medium   | task       | S        |
-| BL-260911-support-per-tool-scope         | Support per-tool scope migration in oat tools migrate                                                    | open   | medium   | task       | S        |
-| BL-260909-surface-config-warnings        | Surface config warnings on every reader path and document the warnings field                             | open   | medium   | task       | M        |
-| BL-261002-teach-check-skill-bumps        | Teach check:skill-bumps to follow vendored .agents/docs symlinks                                         | open   | medium   | task       | S        |
-| BL-260907-type-check-cli-test-files      | Type-check CLI test files with a test-scoped tsconfig gate                                               | open   | medium   | task       | M        |
-| BL-260726-validate-cursor-pin-effort     | Validate Cursor pin effort rungs at sync time                                                            | open   | medium   | task       | S        |
-| BL-260708-verify-cursor-gpt-5-6-subagent | Verify Cursor GPT-5.6 subagent model slugs                                                               | open   | medium   | task       | S        |
-| BL-261002-verify-local-scope-lifecycle   | Verify local-scope lifecycle commits and empty HiLL phase defaults                                       | open   | medium   | task       | S        |
-| BL-260830-wire-bounded-durable-reference | Wire bounded durable-reference reads into lifecycle skills                                               | open   | medium   | feature    | M        |
-| BL-260830-wire-provide-remote-skills     | Wire provide-remote skills to the review-remote helper CLI                                               | open   | medium   | feature    | L        |
-| BL-261002-wire-the-complexity-review     | Wire the complexity review into the sibling gate-capable skills                                          | open   | medium   | task       | M        |
-| BL-260925-add-grok-4-7-cursor-pin        | Add Grok 4.7 Cursor pin mappings                                                                         | open   | low      | task       | S        |
-| BL-260909-add-a-grep-by-shape-control    | Add a grep-by-shape control for own-key sweeps keyed to variable names                                   | open   | low      | task       | S        |
-| BL-260927-add-a-side-effect-free-dry-run | Add a side-effect-free dry run to oat project log append                                                 | open   | low      | task       | S        |
-| BL-260830-add-per-claude-md-adoption-opt | Add per-CLAUDE.md adoption opt-out for instruction sync                                                  | open   | low      | feature    | M        |
-| BL-260728-additional-visual-workflows    | Additional visual workflows                                                                              | open   | low      | feature    | L        |
-| BL-260908-align-the-provider-view-json   | Align the provider-view JSON, evidence states, and docs with the human row                               | open   | low      | task       | XS       |
-| BL-260830-benchmark-listprojects-before  | Benchmark listProjects before approving a summary fast path                                              | open   | low      | idea       | M        |
-| BL-260725-classify-general-sync-owned    | Classify general sync-owned dirt in project-start preflight                                              | open   | low      | task       | M        |
-| BL-260903-close-claude-runtime-lineage   | Close Claude runtime lineage depth and unverified provider shapes                                        | open   | low      | task       | S        |
-| BL-260901-consolidate-terminal-remote    | Consolidate terminal remote-ref advertisement parsing                                                    | open   | low      | task       | M        |
-| BL-261002-correct-misleading-init-status | Correct misleading init, status, and doctor messages and stop scripts from defaulting to user-scope sync | open   | low      | task       | S        |
-| BL-260908-date-decision-record-ids       | Date decision-record IDs in local time or document UTC                                                   | open   | low      | task       | XS       |
-| BL-260830-decide-whether-oat-owns        | Decide whether OAT owns dependency intelligence                                                          | open   | low      | idea       | L        |
-| BL-260719-evaluate-broader-final-gate    | Evaluate broader final-gate freshness policy after narrow optimization                                   | open   | low      | feature    | M        |
-| BL-261002-fix-brainstorm-and-pjm         | Fix brainstorm and PJM template contract gaps for lite mode and archive-dated                            | open   | low      | task       | S        |
-| BL-260906-give-project-state-frontmatter | Give PROJECT_STATE_FRONTMATTER_FIELDS a production consumer or delete it                                 | open   | low      | task       | S        |
-| BL-260928-harden-the-backlog-reference   | Harden the backlog reference rewriter's atomic replace edge cases                                        | open   | low      | task       | S        |
-| BL-260907-ignore-backslash-escaped       | Ignore backslash-escaped emphasis in skill-script reference extraction                                   | open   | low      | task       | XS       |
-| BL-261002-let-skills-declare-their-side  | Let skills declare their side effects in metadata                                                        | open   | low      | feature    | M        |
-| BL-260909-make-findsection-comment-aware | Make findSection comment-aware in the bundled-docs contract test                                         | open   | low      | task       | S        |
-| BL-261001-make-recon-controller-setup    | Make recon controller setup and preflight self-serve                                                     | open   | low      | feature    | M        |
-| BL-260906-make-the-phase-implementer     | Make the phase-implementer sweep contract test negation-aware                                            | open   | low      | task       | S        |
-| BL-260830-memory-subsystem-ownership     | Memory subsystem ownership decision for OAT                                                              | open   | low      | idea       | XL       |
-| BL-260906-project-journal-reservation    | Project journal reservation state into the smoke evidence bundle                                         | open   | low      | task       | S        |
-| BL-261002-publish-an-owner-statement     | Publish an owner statement on project stability, support, and non-goals                                  | open   | low      | task       | XS       |
-| BL-260909-re-source-the-surviving-codex  | Re-source the surviving Codex provider claims and repair the dead provider-reference URLs                | open   | low      | task       | S        |
-| BL-261001-record-mixed-native-and-cli    | Record mixed native and CLI recon continuations in the manifest                                          | open   | low      | feature    | M        |
-| BL-260908-repair-or-exempt-archived      | Repair or exempt archived project ledgers that fail the pr-final path guard                              | open   | low      | task       | S        |
-| BL-260908-restructure-the-authoring      | Restructure the authoring skills for progressive disclosure and decide proactive invocation              | open   | low      | feature    | M        |
-| BL-260903-retire-deprecated-pack         | Retire deprecated pack placement and dead evidence diagnostics                                           | open   | low      | task       | M        |
-| BL-260928-serialize-concurrent-agents-md | Serialize concurrent AGENTS.md guidance appends                                                          | open   | low      | task       | S        |
-| BL-260909-show-the-brainstorm-pack       | Show the brainstorm pack in the oat-doctor dashboard example and pack enumeration                        | open   | low      | task       | XS       |
-| BL-261002-split-the-tool-packs-page      | Split the Tool Packs page and restructure the Workflow Gates and Dispatch Policy pages                   | open   | low      | task       | M        |
-| BL-261002-theme-mermaid-diagrams         | Theme Mermaid diagrams and keep them readable on phones                                                  | open   | low      | task       | M        |
-| BL-260909-use-handle-bound-traversal     | Use handle-bound traversal in the managed-copy and manifest filesystem readers                           | open   | low      | task       | M        |
-| BL-260909-wave-7-review-polish-leftovers | Wave-7 review polish leftovers                                                                           | open   | low      | task       | S        |
-| BL-260903-project-document-should-prompt | project-document should prompt a re-run when review fixes change a shipped contract                      | open   | low      | task       | S        |
+| ID                                       | Title                                                                                            | Status | Priority | Scope   | Estimate |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------ | ------ | -------- | ------- | -------- |
+| BL-260711-add-activity-aware-gate        | Add activity-aware gate timeouts                                                                 | open   | high     | feature | M        |
+| BL-261103-codex-gate-target-loses        | Codex gate target loses the branch-local route receipt                                           | open   | high     | task    | S        |
+| BL-260820-emit-source-qualified          | Emit source-qualified provenance envelopes for review and gate receipts                          | open   | high     | feature | M        |
+| BL-261002-enforce-remote-planning        | Enforce remote planning approval caps, storage scope, and binding locations                      | open   | high     | task    | M        |
+| BL-260906-harden-dispatch-launch         | Harden dispatch launch baselines and terminal reconciliation                                     | open   | high     | feature | M        |
+| BL-260820-track-pr-closeout-evidence     | Track PR-closeout evidence freshness against the current head                                    | open   | high     | feature | L        |
+| BL-261002-warn-when-the-default-branch   | Warn when the default branch has changed planned paths since the branch base                     | open   | high     | feature | M        |
+| BL-260902-append-only-lifecycle-history  | Append-only lifecycle history after completion                                                   | open   | medium   | feature | M        |
+| BL-261002-commit-a-headless-rendered     | Commit a headless rendered-site QA tour for the docs app                                         | open   | medium   | task    | M        |
+| BL-260927-derive-current-lifecycle-state | Derive current lifecycle state from one authority for review, phase, and publication status      | open   | medium   | feature | L        |
+| BL-260818-distinguish-operator-directed  | Design the budget-exhausted decision point for reviews and gates review-cycle cap                | open   | medium   | task    | L        |
+| BL-261003-diagnose-review-finding        | Diagnose review finding overcounts and revalidate format-only repairs without relaunch           | open   | medium   | bug     | M        |
+| BL-261003-enforce-reconnaissance         | Enforce reconnaissance evidence and reconcile original-run review receipts                       | open   | medium   | bug     | M        |
+| BL-260706-front-load-recurring-gate      | Front-load recurring gate-finding classes into implementer briefs                                | open   | medium   | feature | M        |
+| BL-261002-offer-a-strict-gate-reviewer   | Keep failed planning gates blocking and align gate wording and decision records                  | open   | medium   | feature | S        |
+| BL-261002-make-explainer-kit-accept-or   | Make explainer-kit accept or reject source-code inputs explicitly                                | open   | medium   | task    | S        |
+| BL-261002-make-the-copy-sync-strategy    | Make the copy sync strategy checkout-independent and settable from the CLI                       | open   | medium   | task    | M        |
+| BL-261003-persist-separate-review        | Persist separate review artifacts and validate plain-file ledger references                      | open   | medium   | bug     | M        |
+| BL-261002-port-the-complexity-review     | Port the complexity-review skill into an OAT pack                                                | open   | medium   | task    | M        |
+| BL-261002-re-review-a-phase-only-after   | Re-review a phase only after Critical or High findings                                           | open   | medium   | feature | M        |
+| BL-261109-recover-invalid-review         | Recover invalid review artifacts under bounded autonomous authority                              | open   | medium   | feature | M        |
+| BL-261030-report-gate-project-log        | Report gate project-log finalization in the terminal JSON envelope                               | open   | medium   | feature | M        |
+| BL-261002-settle-dispatch-policy         | Settle dispatch policy precedence and stop legacy presets overwriting ladder columns             | open   | medium   | task    | M        |
+| BL-260927-give-gate-receipts-portable    | Ship the gate-receipts ignore rule from oat init and make gate receipt paths repository-relative | open   | medium   | feature | S        |
+| BL-261108-simplify-m03-gate-convergence  | Simplify m03 gate convergence and finding-class machinery                                        | open   | medium   | task    | M        |
+| BL-261025-tighten-oat-docs-check-rules   | Tighten oat docs check rules and diagnostics                                                     | open   | medium   | feature | M        |
+| BL-260907-type-check-cli-test-files      | Type-check CLI test files with a test-scoped tsconfig gate                                       | open   | medium   | task    | M        |
+| BL-261012-archive-metadata-reads-map     | Archive metadata reads map EACCES to a missing file                                              | open   | low      | task    | XS       |
+| BL-261128-close-the-remaining-docs-skill | Close the remaining docs skill workflow gaps from the rollout                                    | open   | low      | feature |          |
+| BL-261120-evaluate-project-links         | Evaluate project links for goal and milestone modes                                              | open   | low      | task    | S        |
+| BL-260909-re-source-the-surviving-codex  | Re-source the surviving Codex provider claims and repair the dead provider-reference URLs        | open   | low      | task    | S        |
+| BL-261129-remove-duplicated-base-branch  | Remove duplicated base-branch prose and duplicate contract test pins                             | open   | low      | task    | S        |
 
 <!-- END OAT BACKLOG-INDEX -->
 

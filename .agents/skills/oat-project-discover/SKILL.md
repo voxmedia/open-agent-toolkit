@@ -5,18 +5,20 @@ disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Bash(git:*), Bash(oat:*), Bash(pnpm:*), Glob, Grep, AskUserQuestion
 metadata:
-  version: 2.2.8
+  version: 2.2.17
 ---
 
 # Discovery Phase
 
 Gather requirements and understand the problem space through natural collaborative dialogue.
 
+## Hook-safe exact-path commits
+
+Before a parent-branch commit, verify `oat internal commit-paths --help` succeeds. If unavailable, stop and update the OAT CLI; never fall back to a staged-index or pathspec-only commit. Set `COMMIT_IDENTITY` to a unique operation/artifact identity before the first attempt and retain it for every retry; use a new identity for a new operation. Pass only the exact produced file list, including tracked removals and both names of a rename. A blocked/failed result stops the workflow; retain its receipt and follow its diagnostics. Hooks remain enabled. Synced project artifacts continue through `oat project push`.
+
 ## Prerequisites
 
-**Required:** Knowledge base must exist. If missing, run the `oat-repo-knowledge-index` skill first.
-
-**Required for model invocation:** An active spec-driven OAT project must already exist. If no active project exists, route to `oat-project-new` for spec-driven setup, `oat-project-quick-start` for quick workflow, or `oat-project-lite` for single-sitting lite work. If the active project is quick, import, or lite mode, decline this skill and route to the current mode's next step instead.
+**Required for model invocation:** An active spec-driven OAT project must already exist. If no active project exists, route to `oat-project-spec-driven` for spec-driven setup, `oat-project-quick-start` for quick workflow, or `oat-project-lite` for single-sitting lite work. If the active project is quick, import, or lite mode, decline this skill and route to the current mode's next step instead. A freestyle project has no lifecycle next step: decline and point to its `shape.md`.
 
 ## Model Invocation Gate
 
@@ -28,7 +30,7 @@ Before acting:
 2. Confirm `{PROJECT_PATH}/state.md` exists.
 3. Confirm `oat_workflow_mode` is `spec-driven` or absent only in a legacy spec-driven project.
 
-If any check fails, decline this skill. Offer `oat-project-new` for a new spec-driven project, `oat-project-quick-start` for a quick project, `oat-project-lite` for single-sitting work, or `oat-project-open` for switching to an existing project. When the gate passes, summarize the active project and ask before continuing discovery.
+If any check fails, decline this skill. Offer `oat-project-spec-driven` for a new spec-driven project, `oat-project-quick-start` for a quick project, `oat-project-lite` for single-sitting work, `oat-project-brief` for one delivery planned as a Project Brief, `oat-project-goal` for an outcome delivered over several milestones, `oat-project-freestyle` for a project with OAT's records and no lifecycle workflow, or `oat-project-open` for switching to an existing project. When the gate passes, summarize the active project and ask before continuing discovery.
 
 ## Mode Assertion
 
@@ -87,7 +89,7 @@ If you catch yourself:
 
 OAT stores active project context in `.oat/config.local.json` (`activeProject`, local-only).
 
-**Recommendation:** Prefer creating projects via the `oat-project-new` skill (scaffolds all artifacts up front). `oat-project-new` is the canonical "create project" step; this discovery skill should not be responsible for directory/template scaffolding.
+**Recommendation:** Prefer creating projects via the `oat-project-spec-driven` skill (scaffolds all artifacts up front). `oat-project-spec-driven` is the canonical "create project" step; this discovery skill should not be responsible for directory/template scaffolding.
 
 ```bash
 PROJECT_PATH=$(oat config get activeProject 2>/dev/null || true)
@@ -103,98 +105,37 @@ PROJECTS_ROOT="${PROJECTS_ROOT%/}"
 - If `oat_workflow_mode` is present and not `spec-driven`, stop and route:
   - quick project: continue with `oat-project-quick-start` / `oat-project-progress`
   - lite project: continue with `oat-project-lite` / `oat-project-progress`
+  - brief project: continue with `oat-project-brief` / `oat-project-progress`
+  - goal project: continue with `oat-project-goal` / `oat-project-progress`
   - import project: continue with `oat-project-import-plan` / `oat-project-progress`
+  - freestyle project: no lifecycle skill continues it; it runs as its
+    `shape.md` says (`oat-project-freestyle` shapes or reshapes it). An informal
+    discovery pass in conversation is a shaping detour, not this skill.
 - Ask user:
   - **Continue** with active project, or
   - **Switch projects**:
     - Existing project: run the `oat-project-open` skill
-    - New project: run the `oat-project-new` skill
+    - New project: run the `oat-project-spec-driven` skill
   - Stop here until the user has selected/created the intended project.
 
 **If `PROJECT_PATH` is missing/invalid:**
 
 - Tell the user an active project is required for discovery.
 - Offer:
-  - New project: run the `oat-project-new` skill with `{project-name}`
+  - New project: run the `oat-project-spec-driven` skill with `{project-name}`
   - Existing project: run the `oat-project-open` skill
 - Stop here until `activeProject` in `.oat/config.local.json` is set to a valid project directory.
 
-### Step 2: Check Knowledge Base Exists
+### Step 2: Read Repository Instructions
 
-```bash
-test -f .oat/repo/knowledge/project-index.md
-```
+Read the applicable repository instructions, starting with root
+`AGENTS.md`/`CLAUDE.md` and following `.oat/repo/AGENTS.md` when present.
 
-**If missing:** Block and require the `oat-repo-knowledge-index` skill first.
+### Step 3: Check the Knowledge Index
 
-### Step 3: Check Knowledge Staleness
-
-Extract frontmatter values from `.oat/repo/knowledge/project-index.md`:
-
-```bash
-# Extract SHAs and generation date from frontmatter
-SOURCE_HEAD_SHA=$(grep "^oat_source_head_sha:" .oat/repo/knowledge/project-index.md | awk '{print $2}')
-SOURCE_MERGE_BASE_SHA=$(grep "^oat_source_main_merge_base_sha:" .oat/repo/knowledge/project-index.md | awk '{print $2}')
-GENERATED_AT=$(grep "^oat_generated_at:" .oat/repo/knowledge/project-index.md | awk '{print $2}')
-
-# Get current state
-CURRENT_HEAD=$(git rev-parse HEAD)
-CURRENT_MERGE_BASE=$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD)
-```
-
-**Enhanced staleness check:**
-
-1. **Age check:** Compare `$GENERATED_AT` vs today (warn if >7 days)
-
-   ```bash
-   # Skip age check if GENERATED_AT is missing or invalid
-   if [ -n "$GENERATED_AT" ] && echo "$GENERATED_AT" | grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'; then
-     # macOS: use date -j -f, Linux: use date -d
-     if date -j -f "%Y-%m-%d" "$GENERATED_AT" +%s >/dev/null 2>&1; then
-       GENERATED_TS=$(date -j -f "%Y-%m-%d" "$GENERATED_AT" +%s)
-     else
-       GENERATED_TS=$(date -d "$GENERATED_AT" +%s 2>/dev/null || echo "")
-     fi
-
-     if [ -n "$GENERATED_TS" ]; then
-       DAYS_OLD=$(( ($(date +%s) - $GENERATED_TS) / 86400 ))
-     else
-       DAYS_OLD="unknown"
-     fi
-   else
-     DAYS_OLD="unknown"
-   fi
-   ```
-
-2. **Git diff check:** Compare recorded index HEAD to current HEAD
-   ```bash
-   # Use --numstat for reliable file count (one line per file)
-   if [ -n "$SOURCE_HEAD_SHA" ]; then
-     FILES_CHANGED=$(git diff --numstat "$SOURCE_HEAD_SHA..HEAD" 2>/dev/null | wc -l | tr -d ' ')
-     # Also get summary for display
-     CHANGES_SUMMARY=$(git diff --shortstat "$SOURCE_HEAD_SHA..HEAD" 2>/dev/null)
-   else
-     FILES_CHANGED="unknown"
-     CHANGES_SUMMARY=""
-   fi
-   ```
-
-**Staleness thresholds:**
-
-- Age: >7 days old
-- Changes: >20 files changed
-
-**If stale (age or changes exceed thresholds):**
-
-- Display prominent warning with specifics (days old, files changed)
-- Show `$CHANGES_SUMMARY` if available
-- Recommend the `oat-repo-knowledge-index` skill to refresh
-- Ask user: "Continue with stale knowledge or refresh first?"
-
-**If unable to determine staleness (missing SHAs/dates):**
-
-- Warn that staleness could not be verified
-- Recommend refreshing knowledge base to ensure accuracy
+Apply `references/docs/knowledge-index-policy.md` (DISC-02). Carry any
+unattended note into the existing discovery evidence in `discovery.md`; if
+initializing the template below, retain the note after initialization.
 
 ### Step 4: Initialize State
 
@@ -224,7 +165,8 @@ Update with user's initial request.
 
 ### Step 6: Read Relevant Knowledge
 
-Read for context:
+Read the following generated files when present; otherwise use the repository
+instructions, any authored docs, and source.
 
 - `.oat/repo/knowledge/project-index.md`
 - `.oat/repo/knowledge/architecture.md`
@@ -233,7 +175,7 @@ Read for context:
 
 ### Step 7: Infer Gray Areas
 
-Based on the initial request and knowledge base context, infer 3-5 "gray areas" - topics that need clarification.
+Based on the initial request and repository context, infer 3-5 "gray areas" - topics that need clarification.
 
 **Examples of gray areas:**
 
@@ -486,6 +428,10 @@ gate as the last check before the completion boundary:
    - `blocked` exits nonzero but is receive-eligible; `ok` exits zero and still
      requires durable receive disposition. Route by structured status and
      eligibility, not by exit code.
+   - Pass review-receive the gate result's event (`artifactPath`, `scope`,
+     `reviewType`, `runId` and `reviewedHead`) as its Step 1 gate event, so
+     receive consumes exactly that artifact through `oat review resolve` and
+     stops on a mismatch instead of selecting the newest review.
 
 5. If the command exits nonzero, use `description` to orient the next steps and
    handle `onFailure`:
@@ -496,6 +442,23 @@ gate as the last check before the completion boundary:
      runtime as escalation-biased and do not spend it as a remediation attempt.
    - `prompt`: surface the gate failure and ask the human how to proceed.
    - `warn`: record the gate failure and continue.
+
+   A receive-eligible `blocked` result that review-receive settled in its
+   bookkeeping-only mode (every finding bookkeeping under
+   `references/docs/bookkeeping-findings.md`, fixed in one tracking-file commit,
+   receipt Outcome `passed — bookkeeping-only fixes applied at receive`) has
+   satisfied the gate: skip `onFailure`, count no attempt toward `maxAttempts`,
+   and do not re-run the gate. A result with any finding that is not bookkeeping
+   follows the policies above unchanged.
+
+   Review-receive records one class per finding of the gate result, in its
+   Step 2.6 under `references/docs/bookkeeping-findings.md`. A finding it
+   routes to the operator (`new-hardening`, or an `accepted-requirement` that
+   cites no source) gets no remediation edit until the operator decides it;
+   under `OAT_AUTONOMOUS=1` receive stops at `REVIEWRECEIVE-10` for a Critical
+   or High one and records a Medium or Low one `awaiting operator` without
+   stopping. The `onFailure` policy and the attempt count apply to the result
+   unchanged, whatever the operator decides.
 
 6. Runtime selection note (V1): the step runs the gate `command` as-is and reads
    no OAT runtime env var. By default, `oat gate review` and
@@ -548,6 +511,9 @@ Update `"$PROJECT_PATH/state.md"`:
 
 **Note:** Only append to `oat_hill_completed` when the phase is configured as a HiLL gate. This keeps `oat_hill_completed` meaning "HiLL gates passed" rather than "phases completed" (which is tracked by `oat_phase` and `oat_phase_status`).
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 **Content updates:**
 
 - Set **Last Updated:** to today
@@ -575,14 +541,14 @@ Key decisions:
 Ready for design phase" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
   PROJECT_OUTPUT_PATHS=("$PROJECT_PATH/discovery.md" "$PROJECT_PATH/state.md")
-  git add -- "${PROJECT_OUTPUT_PATHS[@]}"
-  git commit -m "docs: complete discovery for {project-name}
+  OWNED_COMMIT_PATHS=("${PROJECT_OUTPUT_PATHS[@]}")
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-discover:1" --message "docs: complete discovery for {project-name}
 
 Key decisions:
 - {Decision 1}
 - {Decision 2}
 
-Ready for design phase"
+Ready for design phase" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```
 

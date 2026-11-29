@@ -6,12 +6,16 @@ disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.2.5
+  version: 1.2.7
 ---
 
 # Ad-Hoc Review
 
 Request and execute a code/file review that is not tied to an OAT project lifecycle.
+
+## Hook-safe exact-path commits
+
+Before a parent-branch commit, verify `oat internal commit-paths --help` succeeds. If unavailable, stop and update the OAT CLI; never fall back to a staged-index or pathspec-only commit. Set `COMMIT_IDENTITY` to a unique operation/artifact identity before the first attempt and retain it for every retry; use a new identity for a new operation. Pass only the exact produced file list, including tracked removals and both names of a rename. A blocked/failed result stops the workflow; retain its receipt and follow its diagnostics. Hooks remain enabled. Synced project artifacts continue through `oat project push`.
 
 ## Prerequisites
 
@@ -187,6 +191,9 @@ Set `oat_generated_at` in the artifact frontmatter to the matching full UTC time
 Use the same severity model and checklist as project reviews:
 
 - Critical / High / Medium / Low findings
+- the same bar for a finding: raise what the change broke, made materially worse, or promised and did not deliver. Leave out an edge case that is not likely, unless its consequence is a security hole, data loss or a broken assurance contract
+- pre-existing defects: one the change did not worsen is a finding only when it stops the change from delivering what it promised, or has one of those three consequences; otherwise describe it in the summary, outside the severity sections, and only when it is likely to bite or plainly cheapest to fix now
+- proportion: flag machinery, defensive code and tests the change added with neither a requirement nor a credible failure behind them, and recommend the smallest fix
 - file:line references
 - actionable fix guidance
 - verification commands
@@ -207,8 +214,8 @@ If artifact is in tracked storage (e.g., `.oat/repo/reviews`), ask whether to co
 Suggested commit (when approved):
 
 ```bash
-git add "{artifact-path}"
-git commit -m "chore(oat): record ad-hoc review artifact"
+OWNED_COMMIT_PATHS=("{artifact-path}")
+oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-review-provide:1" --message "chore(oat): record ad-hoc review artifact" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 ```
 
 For local-active or inline modes, do not commit unless user explicitly requests.

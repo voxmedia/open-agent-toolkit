@@ -63,14 +63,16 @@ Where to start:
 - **Worth exploring:** `oat-idea-new`. `oat-idea-ideate` resumes an idea, can
   start one from a scratchpad seed, and can reopen a summarized idea.
 - **Scoped work for later:** `oat-pjm-add-backlog-item` (needs `oat pjm init`).
-- **Ready to build:** `oat-project-lite`, `oat-project-quick-start`,
-  `oat-project-new`, or `oat-project-import-plan` for a plan written elsewhere.
+- **Ready to build:** `oat-project-lite`, `oat-project-brief`,
+  `oat-project-goal`, `oat-project-quick-start`, `oat-project-spec-driven`,
+  `oat-project-freestyle` when an orchestrating agent will run it without a
+  lifecycle, or `oat-project-import-plan` for a plan written elsewhere.
 
 Optional moves:
 
 - Seed to idea: `oat-idea-new`.
 - Idea to summarized idea: `oat-idea-summarize`.
-- Summarized idea to project: the documented route is `oat-project-new` and
+- Summarized idea to project: the documented route is `oat-project-spec-driven` and
   then `oat-project-discover`, with `summary.md` as the request. That is a
   spec-driven project.
 - Backlog item to project: start any project skill and give it the item (or
@@ -90,18 +92,26 @@ Good to know:
   (shared scope), pushed to a project ref (synced scope, the default on a
   fresh install), or kept on your machine (local scope).
 
-> [!WARNING]
-> Backlog items need project management (PJM, OAT's file-backed backlog,
-> roadmap, and decision records) adopted with `oat pjm init`. Run it once.
-> Running `oat pjm init` again, or running `oat pjm migrate --apply`,
-> currently deletes any `pjm.remote` settings from `.oat/config.json`. If
-> you rerun either command, check `git diff .oat/config.json` afterwards and
-> restore `pjm.remote` if it was removed.
+Backlog items need project management (PJM, OAT's file-backed backlog,
+roadmap, and decision records) adopted with `oat pjm init`. Run it once.
 
-1. Quick capture: `oat-idea-scratchpad` to review or capture idea seeds
-2. Start brainstorming: `oat-idea-new` (scaffolds directory, then invokes `oat-idea-ideate`)
-3. Resume brainstorming: `oat-idea-ideate` (multiple sessions over time)
-4. Finalize: `oat-idea-summarize` (generates summary, updates backlog)
+```docs-steps title="Ideas flow"
+1. Quick capture
+
+   `oat-idea-scratchpad` reviews or captures idea seeds.
+
+2. Start brainstorming
+
+   `oat-idea-new` scaffolds the idea directory, then invokes `oat-idea-ideate`.
+
+3. Resume brainstorming
+
+   `oat-idea-ideate` runs as many sessions as you need over time.
+
+4. Finalize
+
+   `oat-idea-summarize` generates the summary and updates the ideas backlog.
+```
 
 ## Relationship to `oat-brainstorm`
 
@@ -115,30 +125,28 @@ The always-on `oat-brainstorm` skill (in the `brainstorm` tool pack) can feed in
 
 ## Directory structure
 
-```text
-# Project level
-.oat/ideas/
-├── backlog.md              # Aggregated list of all ideas
-├── scratchpad.md           # Quick-capture pad for idea seeds
-└── {idea-name}/
-    ├── discovery.md        # Brainstorming document
-    └── summary.md          # Generated when finalized
-
-# User level (global) — same structure
-~/.oat/ideas/
-├── backlog.md
-├── scratchpad.md
-└── {idea-name}/
-    ├── discovery.md
-    └── summary.md
+```docs-tree title="Project level"
+- .oat/ideas/
+  - backlog.md — aggregated list of all ideas
+  - scratchpad.md — quick-capture pad for idea seeds
+  - {idea-name}/
+    - discovery.md — brainstorming document
+    - summary.md — generated when finalized
 ```
+
+The user level (global, `~/.oat/ideas/`) has the same structure.
 
 ## State model
 
-Ideas track two states in `discovery.md` frontmatter:
+Ideas track two states in `discovery.md` frontmatter, `brainstorming` and
+`summarized`. A seed in the scratchpad comes before both and has no
+`discovery.md` yet:
 
-- `brainstorming` — actively being explored
-- `summarized` — finalized with a summary document
+```docs-timeline title="Idea states"
+- seed: captured in scratchpad.md, before any state is recorded
+- **brainstorming: actively being explored (the state while you ideate)**
+- *summarized: finalized with a summary document (the state after oat-idea-summarize)*
+```
 
 No `state.md` per idea. No HiLL gates. No knowledge base dependency.
 
@@ -177,7 +185,7 @@ The backlog (`backlog.md`) aggregates all ideas in three sections:
 
 To promote a summarized idea to a Spec-Driven OAT project:
 
-1. Run the `oat-project-new` skill with the idea name to scaffold the project
+1. Run the `oat-project-spec-driven` skill with the idea name to scaffold the project
 2. Run the `oat-project-discover` skill and use the idea's `summary.md` as the initial request
 3. Update the ideas backlog entry to Archived with reason: promoted to project
 

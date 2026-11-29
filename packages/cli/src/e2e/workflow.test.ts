@@ -228,6 +228,36 @@ describe('e2e workflow', () => {
     }
   });
 
+  it('reports an outdated installed skill as an update in a pack dry run', async () => {
+    const root = await createWorkspace();
+    tempDirs.push(root);
+    const installed = await runCli(root, [
+      'tools',
+      'install',
+      'ideas',
+      '--no-sync',
+      '--no-project-guidance',
+    ]);
+    expect(installed.exitCode, installed.stderr).toBe(0);
+
+    const skill = join(root, '.agents', 'skills', 'oat-idea-new', 'SKILL.md');
+    const content = await readFile(skill, 'utf8');
+    await writeFile(
+      skill,
+      content.replace(/^  version: .*$/m, '  version: 0.0.1'),
+    );
+
+    const preview = await runCli(root, [
+      'tools',
+      'update',
+      '--pack',
+      'ideas',
+      '--dry-run',
+    ]);
+    expect(preview.exitCode, preview.stderr).toBe(0);
+    expect(preview.stdout).toContain('Would update: oat-idea-new (0.0.1 -> ');
+  });
+
   it.each([
     ['separate', ['--scope', 'user']],
     ['joined', ['--scope=user']],

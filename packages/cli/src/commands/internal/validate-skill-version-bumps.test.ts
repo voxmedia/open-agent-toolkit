@@ -9,10 +9,9 @@ import {
   createLoggerCapture,
   type LoggerCapture,
 } from '@commands/__tests__/helpers';
-import {
-  validateChangedSkillVersionBumps as runVersionBumpValidation,
-  type ValidateChangedSkillVersionBumpsOptions,
-  type ValidateChangedSkillVersionBumpsResult,
+import type {
+  ValidateChangedSkillVersionBumpsOptions,
+  ValidateChangedSkillVersionBumpsResult,
 } from '@validation/index';
 import { Command } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -90,7 +89,7 @@ async function runCommand(
 }
 
 describe('createValidateSkillVersionBumpsCommand', () => {
-  let originalExitCode: number | undefined;
+  let originalExitCode: typeof process.exitCode;
 
   beforeEach(() => {
     originalExitCode = process.exitCode;
@@ -237,7 +236,7 @@ describe('validate-skill-version-bumps gate outcomes', () => {
    * production validator and real `git diff`/`git show` reads, not a stub.
    */
   async function createRepo(
-    baseVersionLines: readonly string[],
+    baseVersionLines: readonly string[] | null,
     headVersionLines: readonly string[],
   ): Promise<string> {
     const root = await mkdtemp(join(tmpdir(), 'oat-bump-gate-'));
@@ -247,13 +246,15 @@ describe('validate-skill-version-bumps gate outcomes', () => {
     const skillPath = join(skillDir, 'SKILL.md');
 
     await git(root, ['init', '--initial-branch=base', '--quiet', root]);
-    await writeFile(
-      skillPath,
-      skillContent(baseVersionLines, 'Base instructions.'),
-      'utf8',
-    );
+    if (baseVersionLines !== null) {
+      await writeFile(
+        skillPath,
+        skillContent(baseVersionLines, 'Base instructions.'),
+        'utf8',
+      );
+    }
     await git(root, ['add', '.']);
-    await git(root, ['commit', '--quiet', '-m', 'base']);
+    await git(root, ['commit', '--quiet', '--allow-empty', '-m', 'base']);
     await git(root, ['checkout', '--quiet', '-b', 'work']);
     await writeFile(
       skillPath,
@@ -266,14 +267,10 @@ describe('validate-skill-version-bumps gate outcomes', () => {
     return root;
   }
 
-  function createGateHarness(
-    repoRoot: string,
-    validate: (
-      repoRoot: string,
-      options: ValidateChangedSkillVersionBumpsOptions,
-    ) => Promise<ValidateChangedSkillVersionBumpsResult> = (root, options) =>
-      runVersionBumpValidation(root, options),
-  ): { capture: LoggerCapture; command: Command } {
+  function createGateHarness(repoRoot: string): {
+    capture: LoggerCapture;
+    command: Command;
+  } {
     const capture = createLoggerCapture();
     const command = createValidateSkillVersionBumpsCommand({
       buildCommandContext: (globalOptions: GlobalOptions): CommandContext => ({
@@ -286,26 +283,41 @@ describe('validate-skill-version-bumps gate outcomes', () => {
         interactive: !(globalOptions.json ?? false),
         logger: capture.logger,
       }),
-      validateChangedSkillVersionBumps: validate,
     });
     return { capture, command };
   }
 
-  it('exits 0 for an alias-only skill with a valid bump', async () => {
-    const repoRoot = await createRepo(['version: 1.2.3'], ['version: 1.2.4']);
-    const { command, capture } = createGateHarness(repoRoot);
+  it.each([
+    { state: 'changed', base: ['version: 1.2.3'] },
+    { state: 'added', base: null },
+  ])(
+    'exits 1 with one migration error for an alias-only $state skill',
+    async ({ base }) => {
+      const repoRoot = await createRepo(base, ['version: 1.2.4']);
+      const { command, capture } = createGateHarness(repoRoot);
 
-    await runCommand(command, [], ['--base-ref', 'base']);
+      await runCommand(command, ['--json'], ['--base-ref', 'base']);
 
-    expect(process.exitCode).toBe(0);
-    expect(capture.error).toEqual([]);
-    expect(capture.info.join('\n')).toContain(
-      'OK: validated 1 changed canonical skill and agent role version bump checks against base',
+      expect(process.exitCode).toBe(1);
+      expect(capture.jsonPayloads[0]).toMatchObject({
+        status: 'failed',
+        findings: [
+          {
+            code: 'skill-version-unusable',
+            severity: 'error',
+            message:
+              'Top-level version no longer resolves for skills. Declare a valid semver string in metadata.version and remove the top-level version',
+          },
+        ],
+      });
+    },
+  );
+
+  it('exits 1 when a skill migrates the alias without increasing the version', async () => {
+    const repoRoot = await createRepo(
+      ['version: 1.2.3'],
+      ['metadata:', '  version: 1.2.3'],
     );
-  });
-
-  it('exits 1 for a real missing bump', async () => {
-    const repoRoot = await createRepo(['version: 1.2.3'], ['version: 1.2.3']);
     const { command, capture } = createGateHarness(repoRoot);
 
     await runCommand(command, [], ['--base-ref', 'base']);
@@ -342,48 +354,5 @@ describe('validate-skill-version-bumps gate outcomes', () => {
     await runCommand(command, [], ['--base-ref', 'base']);
 
     expect(process.exitCode).toBe(0);
-  });
-
-  it('fails the gate when an alias finding is routed into the bump result', async () => {
-    // Negative control for the routing boundary: the wrapper sets exit 1 on
-    // any finding regardless of severity, so an alias deprecation finding
-    // emitted here would fail the bump gate for every unmigrated skill. This
-    // is why `skill-version-alias` is emitted only by structural validation.
-    // The severity below is `error` since step 1 of the retirement schedule in
-    // `DR-260908-bundled-skills-declare`, which makes the separation matter
-    // more, not less: the promotion must not leak into this gate.
-    const repoRoot = await createRepo(['version: 1.2.3'], ['version: 1.2.4']);
-    const { command, capture } = createGateHarness(
-      repoRoot,
-      async (root, options) => {
-        const result = await runVersionBumpValidation(root, options);
-        return {
-          ...result,
-          findings: [
-            ...result.findings,
-            {
-              file: join(
-                root,
-                '.agents',
-                'skills',
-                'oat-gate-fixture',
-                'SKILL.md',
-              ),
-              code: 'skill-version-alias',
-              severity: 'error' as const,
-              message:
-                'Frontmatter version 1.2.4 uses the deprecated top-level alias; move it to metadata.version (metadata.version wins when both are present)',
-            },
-          ],
-        };
-      },
-    );
-
-    await runCommand(command, [], ['--base-ref', 'base']);
-
-    expect(process.exitCode).toBe(1);
-    expect(capture.error.join('\n')).toContain(
-      'uses the deprecated top-level alias',
-    );
   });
 });

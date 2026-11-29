@@ -35,6 +35,7 @@ carrier names where it lives and what it adds.
 | Gate outcome                                                    | Record                                                      |
 | --------------------------------------------------------------- | ----------------------------------------------------------- |
 | Passed its threshold                                            | `allowed` / `passed`                                        |
+| Blocked only by bookkeeping findings fixed at receive           | `allowed` / `passed` (no attempt counted, no relaunch)      |
 | Failed under `onFailure: warn`                                  | `allowed` / `warned`                                        |
 | Failed under `onFailure: prompt`, operator explicitly continued | `allowed` / `prompt_approved`                               |
 | Failed under `onFailure: prompt`, operator declined or deferred | `blocked` / `null`                                          |
@@ -48,6 +49,31 @@ deferring, giving no response, or running under `OAT_AUTONOMOUS=1` writes
 `blocked`, never anything that reads as approval. A rerun of the same gate
 replaces the record.
 
+**Bookkeeping-only gate results.** When a blocking gate result's findings are
+all bookkeeping under the shared definition (`bookkeeping-findings.md`,
+vendored as `references/docs/bookkeeping-findings.md` by the skills that
+receive reviews), and `oat-project-review-receive` fixed them at receive in one
+commit, the gate is satisfied: write `allowed` / `passed`. No attempt is
+counted and the gate is not relaunched. `reviewed_head` stays the commit the
+gate reviewed, never the fix commit. The gate receipt keeps the raw verdict
+and counts: the `### Review Received` receipt's `**Findings:**` line and the
+gate's terminal line under `## Reviews and Gates` record the reported verdict
+and counts unchanged, with the note `bookkeeping-only fixes applied at
+receive`. A result with any finding that is not bookkeeping follows the rows
+above unchanged.
+
+After each manual carrier write described above, run the shared read-only
+frontmatter check before committing, stopping, or continuing the workflow:
+
+```bash
+oat project check-state "$PROJECT_PATH" || exit 1
+```
+
+On nonzero, stop; repair the frontmatter and rerun the same check before any
+later workflow effect. This checks YAML syntax and a mapping only; it does not
+validate gate approval or lifecycle semantics. One successful invocation covers
+one write, including a write governed by several linked contracts.
+
 ## Carriers
 
 - **`oat_implement_exit_gate`** (`oat-project-implement`,
@@ -58,6 +84,19 @@ replaces the record.
   record is current.
 - **`oat_quick_start_gate`** (`oat-project-quick-start`, Gate Execution) carries
   exactly the core.
+- **`oat_brief_gate`** (`oat-project-brief`, Gate Execution) carries exactly the
+  core, written and read under the same rules as `oat_quick_start_gate`. It is
+  absent when no gate is configured, and nothing routes on it: it is provenance
+  only.
+- **`oat_milestone_gates[mNN].plan` and `.exit`** (goal mode;
+  `oat-project-goal` writes `plan` after each milestone's approval, and
+  `oat-project-implement`'s milestone closeout writes `exit`) carry the core
+  plus `resolution` (`configured`, `no_gate`, or `project_disabled`), a
+  `subject` binding (`plan` or `code` and the milestone's ordered phase set),
+  and derived `freshness` with `freshness_reason`. `reviewed_head` is `null`
+  for `no_gate` and `project_disabled`, and `no_gate` is written rather than
+  omitted because routing reads these carriers. `oat-project-brief`'s
+  `references/brief-contract.md` section 12.4 is their contract.
 
 ## Reading a quick-start record
 

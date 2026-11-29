@@ -1,8 +1,10 @@
+import { execFileSync } from 'node:child_process';
 import {
   chmod,
   mkdir,
   mkdtemp,
   readdir,
+  realpath,
   readFile,
   readlink,
   rm,
@@ -15,7 +17,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import type { CommandContext, GlobalOptions } from '@app/command-context';
 import { createLoggerCapture } from '@commands/__tests__/helpers';
+import { checkDocs } from '@commands/docs/check/checker';
+import { createDocsNavSyncCommand } from '@commands/docs/nav/sync';
 import { resolveAssetsRoot } from '@fs/assets';
+import { DOCS_FENCES } from '@open-agent-toolkit/docs-transforms';
 import { OAT_VERSION } from '@shared/oat-version';
 import { Command } from 'commander';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -65,6 +70,464 @@ describe('scaffold integration', () => {
     createdRoots.length = 0;
   });
 
+  it.each([
+    ['fumadocs', false],
+    ['mkdocs', false],
+    ['fumadocs', true],
+    ['mkdocs', true],
+  ] as const)(
+    'fresh %s init and its build guard execute with source workspace=%s',
+    { timeout: 60_000 },
+    async (framework, sourceWorkspace) => {
+      assetsRoot = await bundleAssets();
+      const root = await mkdtemp(join(tmpdir(), 'oat-fresh-build-'));
+      createdRoots.push(root);
+      const target = 'apps/docs site';
+      const appRoot = join(root, target);
+      const cli = `${JSON.stringify(join(REPO_ROOT, 'node_modules/.bin/tsx'))} --tsconfig ${JSON.stringify(join(REPO_ROOT, 'packages/cli/tsconfig.json'))} ${JSON.stringify(join(REPO_ROOT, 'packages/cli/src/index.ts'))}`;
+      await mkdir(join(root, '.oat'), { recursive: true });
+      await mkdir(join(root, 'old/docs'), { recursive: true });
+      await writeFile(
+        join(root, 'old/docs/meta.json'),
+        '{"pages":["authored"]}',
+      );
+      await writeFile(
+        join(root, '.oat/config.json'),
+        JSON.stringify({
+          version: 1,
+          documentation: {
+            root: 'old',
+            tooling: framework,
+            navOwner: 'hand-authored',
+            unknown: 'preserve',
+          },
+        }),
+      );
+      await writeFile(
+        join(root, 'package.json'),
+        JSON.stringify({
+          private: true,
+          scripts: { 'cli:source': cli },
+        }),
+      );
+      await writeFile(
+        join(root, 'pnpm-workspace.yaml'),
+        'packages:\n  - apps/*\n',
+      );
+      execFileSync('git', ['init', '-q', root]);
+      if (sourceWorkspace) {
+        for (const name of [
+          'cli',
+          'docs-config',
+          'docs-theme',
+          'docs-transforms',
+        ]) {
+          await mkdir(join(root, 'packages', name), { recursive: true });
+          await writeFile(join(root, 'packages', name, 'package.json'), '{}');
+        }
+      }
+      const capture = createLoggerCapture();
+      const program = new Command().addCommand(
+        createDocsInitCommand({
+          buildCommandContext: () => ({
+            scope: 'project',
+            cwd: root,
+            home: root,
+            interactive: false,
+            dryRun: false,
+            json: true,
+            verbose: false,
+            logger: capture.logger,
+          }),
+          resolveAssetsRoot: async () => assetsRoot,
+        }),
+      );
+      const priorExit = process.exitCode;
+      try {
+        process.exitCode = undefined;
+        await program.parseAsync(
+          [
+            'init',
+            '--framework',
+            framework,
+            '--target-dir',
+            target,
+            '--yes',
+            '--lint',
+            'none',
+            '--format',
+            'none',
+            ...(sourceWorkspace ? [] : ['--no-root-patch']),
+          ],
+          { from: 'user' },
+        );
+        expect(capture.jsonPayloads).toEqual([
+          expect.objectContaining({ status: 'ok' }),
+        ]);
+        expect(process.exitCode ?? 0).toBe(0);
+      } finally {
+        process.exitCode = priorExit;
+      }
+      const config = JSON.parse(
+        await readFile(join(root, '.oat/config.json'), 'utf8'),
+      );
+      expect(config.documentation).toMatchObject({
+        root: target,
+        navOwner: 'nav-sync',
+        unknown: 'preserve',
+      });
+      expect(await readFile(join(root, 'old/docs/meta.json'), 'utf8')).toBe(
+        '{"pages":["authored"]}',
+      );
+      if (framework === 'fumadocs') {
+        expect(capture.jsonPayloads[0]).toMatchObject({
+          rootPackagePatch: sourceWorkspace
+            ? { status: 'skipped', reason: 'no-build-script' }
+            : { status: 'disabled' },
+          installationAdvice: [
+            expect.stringContaining(
+              'effective install-root pnpm-workspace.yaml',
+            ),
+            expect.stringContaining(
+              '--no-root-patch controls root scripts only',
+            ),
+          ],
+        });
+        await expect(
+          readFile(join(appRoot, 'pnpm-workspace.yaml'), 'utf8'),
+        ).rejects.toThrow();
+        expect(await readFile(join(root, 'pnpm-workspace.yaml'), 'utf8')).toBe(
+          'packages:\n  - apps/*\n',
+        );
+        expect(
+          JSON.parse(await readFile(join(appRoot, 'docs/meta.json'), 'utf8'))
+            .pages,
+        ).toEqual(['index', 'getting-started', 'contributing']);
+      } else {
+        const mkdocs = parseYaml(
+          await readFile(join(appRoot, 'mkdocs.yml'), 'utf8'),
+        );
+        expect(mkdocs.nav).toEqual([
+          { Home: 'index.md' },
+          { 'Getting Started': 'getting-started.md' },
+          {
+            Contributing: [
+              'contributing/index.md',
+              { 'Authoring Contract': 'contributing.md' },
+              { 'Docs Toolchain': 'contributing/docs-toolchain.md' },
+            ],
+          },
+        ]);
+        const contributorNav = mkdocs.nav[2].Contributing;
+        const sourcePaths: string[] = [
+          contributorNav[0],
+          contributorNav[1]['Authoring Contract'],
+          contributorNav[2]['Docs Toolchain'],
+        ];
+        // MkDocs 1.4.2 files.py destination mapping, independently confirmed
+        // with its real default-theme build. Default directory URLs overwrite
+        // the authoring contract with the child index; .html URLs keep both.
+        const destinations = sourcePaths.map((source) => {
+          if (mkdocs.use_directory_urls === false)
+            return source.replace(/\.md$/, '.html');
+          return source
+            .replace(/\.md$/, '/index.html')
+            .replace(/\/index\/index\.html$/, '/index.html');
+        });
+        expect(destinations).toEqual([
+          'contributing/index.html',
+          'contributing.html',
+          'contributing/docs-toolchain.html',
+        ]);
+        expect(new Set(destinations).size).toBe(3);
+      }
+      const appAgents = await readFile(join(appRoot, 'AGENTS.md'), 'utf8');
+      expect(appAgents).toContain("cd 'apps/docs site'");
+      expect(appAgents).toContain('## Information architecture');
+      expect(appAgents).toContain('## How agents should use these docs');
+      expect(appAgents).not.toMatch(/\{\{[A-Z_]+\}\}/);
+      expect(appAgents).not.toContain('\\"');
+      expect(appAgents).toContain(
+        framework === 'fumadocs' ? 'docs/**/meta.json' : 'MkDocs 1.4.2',
+      );
+      if (framework === 'mkdocs')
+        expect(appAgents).not.toContain('fumadocs-mdx');
+      const contributor = await readFile(
+        join(appRoot, 'docs/contributing.md'),
+        'utf8',
+      );
+      expect(contributor).toContain('`../AGENTS.md`');
+      if (framework === 'fumadocs') {
+        // Every figure fence is documented with a rendered example, so a new
+        // fence cannot ship without contributing guidance.
+        for (const fence of Object.keys(DOCS_FENCES)) {
+          expect(contributor).toMatch(
+            new RegExp(`=== "Rendered"\n\n {4}\`{3,4}${fence} `),
+          );
+        }
+        expect(appAgents).toContain('## When you add a figure');
+      } else {
+        expect(contributor).toContain(
+          'MkDocs renders them as plain code blocks',
+        );
+      }
+      expect(
+        await readFile(join(appRoot, 'docs/getting-started.md'), 'utf8'),
+      ).not.toContain('pnpm install');
+      expect(
+        await readFile(join(appRoot, 'docs/contributing/index.md'), 'utf8'),
+      ).toContain('(docs-toolchain.md)');
+      const pkg = JSON.parse(
+        await readFile(join(appRoot, 'package.json'), 'utf8'),
+      );
+      const script =
+        pkg.scripts[framework === 'fumadocs' ? 'prebuild' : 'docs:build'];
+      const bin = join(root, 'bin');
+      await mkdir(bin);
+      for (const [name, body] of Object.entries({
+        oat: `exec ${cli} "$@"`,
+        'fumadocs-mdx': 'exit 0',
+        mkdocs: 'exit 0',
+      })) {
+        await writeFile(join(bin, name), `#!/bin/sh\n${body}\n`);
+        await chmod(join(bin, name), 0o755);
+      }
+      const runBuild = () =>
+        execFileSync('bash', ['-c', script], {
+          cwd: appRoot,
+          env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+          encoding: 'utf8',
+          stdio: 'pipe',
+        });
+      expect(() => runBuild()).not.toThrow();
+      expect(
+        (await checkDocs({ cwd: root, targetDir: 'apps/docs site' })).summary
+          .errors,
+      ).toBe(0);
+      const source = await readFile(join(appRoot, 'docs/index.md'), 'utf8');
+      await writeFile(
+        join(appRoot, 'docs/index.md'),
+        source.replace(/^description:.*$/m, ''),
+      );
+      expect(
+        (await checkDocs({ cwd: root, targetDir: 'apps/docs site' })).findings,
+      ).toContainEqual({
+        ruleId: 'description',
+        severity: 'error',
+        path: 'index.md',
+        line: 1,
+        message: 'Frontmatter description is required and must be nonempty.',
+      });
+      expect(() => runBuild()).toThrow();
+      await writeFile(join(appRoot, 'docs/index.md'), source);
+      if (framework === 'fumadocs') {
+        await writeFile(join(appRoot, 'docs/meta.json'), '{"pages":[]}');
+      } else {
+        const yaml = await readFile(join(appRoot, 'mkdocs.yml'), 'utf8');
+        await writeFile(
+          join(appRoot, 'mkdocs.yml'),
+          yaml.replace('Getting Started:', 'Stale label:'),
+        );
+      }
+      expect(() => runBuild()).toThrow();
+    },
+  );
+
+  it(
+    'runs the documented app-cwd navigation command for a quoted nested target',
+    { timeout: 30_000 },
+    async () => {
+      assetsRoot = await bundleAssets();
+      const root = await mkdtemp(
+        join(tmpdir(), 'oat-integration-nav-command-'),
+      );
+      createdRoots.push(root);
+      const result = await scaffoldDocsApp({
+        assetsRoot,
+        repoRoot: root,
+        repoShape: 'nested-standalone',
+        framework: 'fumadocs',
+        appName: 'docs',
+        siteName: 'Docs',
+        targetDir: 'apps/docs "site',
+        siteDescription: 'Documentation',
+        lint: 'none',
+        format: 'none',
+      });
+      await mkdir(join(root, '.oat'), { recursive: true });
+      await writeFile(
+        join(root, '.oat/config.json'),
+        JSON.stringify({
+          version: 1,
+          documentation: { root: 'apps/docs "site', tooling: 'fumadocs' },
+        }),
+      );
+      const contributing = await readFile(
+        join(result.appRoot, 'docs/contributing/docs-toolchain.md'),
+        'utf8',
+      );
+      const command = contributing.match(/^(oat docs nav sync[^\n]*)$/m)?.[1];
+      const cd = contributing.match(/^cd (.+)$/m)?.[0];
+      expect(cd).toBeDefined();
+      expect(contributing).not.toContain('\\"');
+      expect(
+        execFileSync('bash', ['-c', `${cd} && pwd`], {
+          cwd: root,
+          encoding: 'utf8',
+        }).trim(),
+      ).toBe(await realpath(result.appRoot));
+      const pkg = JSON.parse(
+        await readFile(join(result.appRoot, 'package.json'), 'utf8'),
+      );
+      expect(pkg.scripts.prebuild).toContain('oat docs nav sync');
+      expect(command).toBeDefined();
+      const args = execFileSync('bash', ['-c', `printf "%s\\0" ${command}`], {
+        cwd: root,
+        encoding: 'utf8',
+      })
+        .split('\0')
+        .filter(Boolean);
+      await writeFile(
+        join(result.appRoot, 'docs/meta.json'),
+        JSON.stringify({ pages: [] }),
+      );
+      const capture = createLoggerCapture();
+      const program = new Command()
+        .name('oat')
+        .exitOverride()
+        .addCommand(
+          createDocsNavSyncCommand({
+            buildCommandContext: () => ({
+              scope: 'project',
+              dryRun: false,
+              verbose: false,
+              json: true,
+              cwd: result.appRoot,
+              home: root,
+              interactive: false,
+              logger: capture.logger,
+            }),
+          }),
+        );
+      const priorExitCode = process.exitCode;
+      try {
+        process.exitCode = undefined;
+        await program.parseAsync(args.slice(3), { from: 'user' });
+        expect(capture.jsonPayloads).toEqual([
+          expect.objectContaining({ status: 'ok', framework: 'fumadocs' }),
+        ]);
+        expect(process.exitCode ?? 0).toBe(0);
+        expect(
+          JSON.parse(
+            await readFile(join(result.appRoot, 'docs/meta.json'), 'utf8'),
+          ).pages,
+        ).toEqual(['index', 'getting-started', 'contributing']);
+      } finally {
+        process.exitCode = priorExitCode;
+      }
+    },
+  );
+
+  it.each([
+    ['standalone root', '.', false, false],
+    ['nested standalone', 'docs', false, false],
+    ['workspace member', 'apps/docs', true, false],
+    ['enclosing workspace', 'docs', true, true],
+    ['enclosing workspace through alias', 'docs', true, true],
+  ] as const)(
+    'keeps serializer policy at the effective install root: %s',
+    { timeout: 30_000 },
+    async (_name, targetDir, workspace, nestedRepo) => {
+      assetsRoot = await bundleAssets();
+      const root = await mkdtemp(join(tmpdir(), 'oat-install-root-'));
+      createdRoots.push(root);
+      const policy =
+        'packages:\n  - apps/*\n  - nested/*\nonlyBuiltDependencies: [sharp]\noverrides:\n  mdast-util-to-markdown: 2.2.0\n  unrelated: 1.0.0\n';
+      if (workspace) await writeFile(join(root, 'pnpm-workspace.yaml'), policy);
+      let repoRoot = nestedRepo ? join(root, 'nested') : root;
+      if (nestedRepo) await mkdir(repoRoot);
+      if (_name.includes('alias')) {
+        const aliasRoot = await mkdtemp(join(tmpdir(), 'oat-workspace-alias-'));
+        createdRoots.push(aliasRoot);
+        await symlink(repoRoot, join(aliasRoot, 'repo'));
+        repoRoot = join(aliasRoot, 'repo');
+      }
+      const result = await scaffoldDocsApp({
+        assetsRoot,
+        repoRoot,
+        repoShape: workspace && !nestedRepo ? 'monorepo' : 'single-package',
+        framework: 'fumadocs',
+        appName: 'docs',
+        siteName: 'Docs',
+        targetDir,
+        siteDescription: 'Documentation',
+        lint: 'none',
+        format: 'none',
+        rootPatch: false,
+      });
+      const appPolicy = join(result.appRoot, 'pnpm-workspace.yaml');
+      if (workspace) {
+        await expect(readFile(appPolicy, 'utf8')).rejects.toThrow();
+        expect(result.createdFiles).not.toContain('pnpm-workspace.yaml');
+        expect(await readFile(join(root, 'pnpm-workspace.yaml'), 'utf8')).toBe(
+          policy,
+        );
+        expect(result.installationAdvice?.[0]).toContain('approve or manually');
+      } else {
+        expect(parseYaml(await readFile(appPolicy, 'utf8'))).toEqual({
+          packages: [],
+          overrides: { 'mdast-util-to-markdown': '2.1.2' },
+        });
+        expect(result.createdFiles).toContain('pnpm-workspace.yaml');
+        expect(result.installationAdvice?.[0]).toContain(
+          'Created app-install-root',
+        );
+      }
+    },
+  );
+
+  it.each([
+    ['nested-standalone', true],
+    ['single-package', false],
+  ] as const)(
+    'uses the expected Turbopack root policy for %s',
+    { timeout: 30_000 },
+    async (repoShape, needsAppRoot) => {
+      assetsRoot = await bundleAssets();
+      const root = await mkdtemp(join(tmpdir(), 'oat-integration-root-'));
+      createdRoots.push(root);
+      const result = await scaffoldDocsApp({
+        assetsRoot,
+        repoRoot: root,
+        repoShape,
+        framework: 'fumadocs',
+        appName: 'docs',
+        siteName: 'Docs',
+        targetDir: 'docs',
+        siteDescription: 'Documentation',
+        lint: 'none',
+        format: 'none',
+      });
+      const nextConfig = await readFile(
+        join(result.appRoot, 'next.config.js'),
+        'utf8',
+      );
+      if (needsAppRoot) {
+        expect(nextConfig).toContain("import { dirname } from 'node:path';");
+        expect(nextConfig).toContain(
+          "import { fileURLToPath } from 'node:url';",
+        );
+        expect(nextConfig).toContain(
+          'turbopack: { root: dirname(fileURLToPath(import.meta.url)) }',
+        );
+      } else {
+        expect(nextConfig).not.toContain('turbopack:');
+        expect(nextConfig).not.toContain('node:path');
+        expect(nextConfig).not.toContain('node:url');
+      }
+    },
+  );
+
   it(
     'scaffolds a Fumadocs app from real templates with full token replacement',
     { timeout: 30_000 },
@@ -73,6 +536,7 @@ describe('scaffold integration', () => {
       const root = await mkdtemp(join(tmpdir(), 'oat-integration-fuma-'));
       createdRoots.push(root);
       await mkdir(join(root, 'apps'), { recursive: true });
+      await writeFile(join(root, '.nvmrc'), '24.4.1\n', 'utf8');
 
       // Seed OAT package dirs so detectIsOatRepo returns true
       for (const pkg of [
@@ -134,12 +598,19 @@ describe('scaffold integration', () => {
         join(result.appRoot, 'next.config.js'),
         'utf8',
       );
-      expect(nextConfig).toContain(
-        'createDocsConfig(basePath ? { basePath } : {})',
-      );
+      expect(nextConfig).toContain('export default createDocsConfig({');
+      expect(nextConfig).toContain('...(basePath ? { basePath } : {}),');
+      expect(nextConfig).not.toContain('turbopack:');
       expect(nextConfig).not.toContain('title:');
       expect(nextConfig).not.toContain('description:');
       expect(nextConfig).toContain('NEXT_PUBLIC_BASE_PATH');
+
+      expect(
+        await readFile(
+          join(result.appRoot, 'docs/contributing/docs-toolchain.md'),
+          'utf8',
+        ),
+      ).toContain('- Node.js 24.4.1');
 
       // Verify layout has Next metadata and branding
       const layout = await readFile(
@@ -172,6 +643,25 @@ describe('scaffold integration', () => {
       expect(page).toContain('export async function generateMetadata');
       expect(page).toContain('title: page.data.title');
       expect(page).toContain('description: page.data.description');
+      // docs-* figure fences render with no manual wiring.
+      expect(page).toMatch(
+        /import \{[^}]*\bwithDocsFigures\b[^}]*\} from '@open-agent-toolkit\/docs-theme';/,
+      );
+      expect(page.replace(/\s+/g, ' ')).toContain(
+        'const mdxComponents = withDocsFigures({ ...defaultComponents, Mermaid, Tab, Tabs, img: ZoomImage, });',
+      );
+      expect(page).toContain('<MDX components={mdxComponents} />');
+
+      const globalsCss = await readFile(
+        join(result.appRoot, 'app', 'globals.css'),
+        'utf8',
+      );
+      expect(globalsCss).toContain(
+        "@import 'fumadocs-ui/css/preset.css';\n@import '@open-agent-toolkit/docs-theme/figures.css';\n",
+      );
+      expect(globalsCss).toContain(
+        "@source '../node_modules/@open-agent-toolkit/docs-theme/dist/**/*.js';",
+      );
 
       const tsconfig = JSON.parse(
         await readFile(join(result.appRoot, 'tsconfig.json'), 'utf8'),
@@ -203,25 +693,27 @@ describe('scaffold integration', () => {
         'utf8',
       );
       expect(gettingStarted).toContain(
-        "description: 'Set up the local docs toolchain and preview the site.'",
+        "description: 'Reach the first safe reader result with Test Docs.'",
       );
-      expect(gettingStarted).toContain('pnpm install');
-      expect(gettingStarted).toContain('pnpm --filter test-docs dev');
-      expect(gettingStarted).toContain('pnpm --filter test-docs build');
+      expect(gettingStarted).not.toContain('pnpm install');
+      const toolchain = await readFile(
+        join(result.appRoot, 'docs/contributing/docs-toolchain.md'),
+        'utf8',
+      );
+      expect(toolchain).toContain('pnpm install');
+      expect(toolchain).toContain('pnpm dev');
+      expect(toolchain).toContain('pnpm build');
 
       const contributing = await readFile(
         join(result.appRoot, 'docs', 'contributing.md'),
         'utf8',
       );
       expect(contributing).toContain(
-        "description: 'Authoring conventions and navigation rules.'",
+        "description: 'Authoring contract, generated files, supported syntax and validation.'",
       );
-      expect(contributing).toContain('pnpm install');
-      expect(contributing).toContain('pnpm --filter test-docs dev');
-      expect(contributing).toContain(
-        'Run Markdown formatting as configured for this docs app.',
-      );
-      expect(contributing).not.toContain('formatting and linting');
+      expect(contributing).toContain('`../AGENTS.md`');
+      expect(contributing).toContain('formatting is enabled (oxfmt)');
+      expect(contributing).toContain('lint is disabled');
 
       // Verify package.json is valid JSON with OAT workspace deps
       const packageJson = JSON.parse(
@@ -339,7 +831,7 @@ describe('scaffold integration', () => {
         'fumadocs-mdx && oat docs generate-index --docs-dir docs --output index.md',
       );
       expect(packageJson.scripts['prebuild']).toBe(
-        'fumadocs-mdx && oat docs generate-index --docs-dir docs --output index.md',
+        'oat docs check --target-dir . && oat docs nav sync --target-dir . --check && fumadocs-mdx && oat docs generate-index --docs-dir docs --output index.md',
       );
     },
   );
@@ -380,6 +872,12 @@ describe('scaffold integration', () => {
       }
 
       expect(result.documentationConfig.tooling).toBe('mkdocs');
+      // MkDocs renders docs-* fences as plain code: no figure wiring.
+      for (const file of allFiles) {
+        const content = await readFile(file, 'utf8');
+        expect(content, file).not.toContain('withDocsFigures');
+        expect(content, file).not.toContain('docs-theme/figures.css');
+      }
       const packageJson = JSON.parse(
         await readFile(join(result.appRoot, 'package.json'), 'utf8'),
       ) as { packageManager?: string };
@@ -424,9 +922,7 @@ describe('scaffold integration', () => {
         join(result.appRoot, 'docs', 'contributing.md'),
         'utf8',
       );
-      expect(contributing).toContain(
-        'Run Markdown formatting and linting as configured for this docs app.',
-      );
+      expect(contributing).toContain('lint is enabled (markdownlint-cli2)');
     },
   );
 });

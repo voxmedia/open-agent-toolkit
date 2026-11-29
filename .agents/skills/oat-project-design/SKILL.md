@@ -3,14 +3,18 @@ name: oat-project-design
 description: Use when discovery is complete and implementation-ready decisions are needed. Runs a collaborative, selective collaborative, or draft-and-review design flow, confirms requirements and produces both `spec.md` and `design.md`, and commits artifacts before the user-review gate.
 disable-model-invocation: true
 user-invocable: true
-allowed-tools: Read, Write, Bash(git:*), Bash(oat template:*), Glob, Grep, AskUserQuestion
+allowed-tools: Read, Write, Bash(git:*), Bash(oat project check-state:*), Bash(oat template:*), Glob, Grep, AskUserQuestion
 metadata:
-  version: 2.3.7
+  version: 2.3.14
 ---
 
 # Design Phase
 
 Transform specification requirements into a detailed technical design with architecture, components, and implementation strategy.
+
+## Hook-safe exact-path commits
+
+Before a parent-branch commit, verify `oat internal commit-paths --help` succeeds. If unavailable, stop and update the OAT CLI; never fall back to a staged-index or pathspec-only commit. Set `COMMIT_IDENTITY` to a unique operation/artifact identity before the first attempt and retain it for every retry; use a new identity for a new operation. Pass only the exact produced file list, including tracked removals and both names of a rename. A blocked/failed result stops the workflow; retain its receipt and follow its diagnostics. Hooks remain enabled. Synced project artifacts continue through `oat project push`.
 
 ## Prerequisites
 
@@ -47,21 +51,37 @@ OAT stores active project context in `.oat/config.local.json` (`activeProject`, 
 
 ```bash
 PROJECT_PATH=$(oat config get activeProject 2>/dev/null || true)
-PROJECTS_ROOT="${OAT_PROJECTS_ROOT:-$(oat config get projects.root 2>/dev/null || echo ".oat/projects/shared")}"
-PROJECTS_ROOT="${PROJECTS_ROOT%/}"
 ```
 
 **If `PROJECT_PATH` is missing/invalid:**
 
 - Ask the user for `{project-name}`
-- Set `PROJECT_PATH` to `${PROJECTS_ROOT}/{project-name}`
+- Run `oat project list --json` and find the named entry in `projects`. If
+  several scopes have that name, get the intended scope from the user.
+- Use the selected entry's `path` as `PROJECT_PATH`. If its synced checkout is
+  absent, run `oat project pull "$PROJECT_PATH"` first. Stop if no matching
+  project exists or its `state.md` is unavailable.
+- Run the freestyle check below on it first; a freestyle project stops there,
+  before this pointer write.
 - Write it for future phases:
   ```bash
   mkdir -p .oat
   oat config set activeProject "$PROJECT_PATH"
   ```
 
-**If `PROJECT_PATH` is valid:** derive `{project-name}` as the directory name (basename of the path).
+Once `PROJECT_PATH` is resolved, derive `{project-name}` as the directory name (basename of the path).
+
+**Freestyle projects.** Read the resolved project's mode before Step 1:
+
+```bash
+WORKFLOW_MODE=$(oat project status --project-path "$PROJECT_PATH" --field project.workflowMode) || exit 1
+```
+
+If `WORKFLOW_MODE` is `freestyle`, stop here, before any template copy, write
+or commit: a freestyle project has no lifecycle design phase, and its
+documents are the ones `shape.md` lists. Tell the user: "This is a freestyle
+project; OAT writes no lifecycle design or `spec.md` for it. Agree its documents in
+`shape.md`."
 
 ### Step 1: Check Specification Complete
 
@@ -328,8 +348,8 @@ PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat
 if [ "$PROJECT_SCOPE" = "synced" ]; then
   oat project push "$PROJECT_PATH" --message "docs: confirm requirements for {project-name}" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
-  git add "$PROJECT_PATH/spec.md"
-  git commit -m "docs: confirm requirements for {project-name}"
+  OWNED_COMMIT_PATHS=("$PROJECT_PATH/spec.md")
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-design:1" --message "docs: confirm requirements for {project-name}" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```
 
@@ -371,7 +391,7 @@ Record confirmed approach in design.md §Overview before Step 4 (section iterato
 
 ### Step 3: Read Knowledge Base for Design Context
 
-Read for architectural context and conventions:
+Read the generated knowledge below when present, and otherwise report its absence and work from applicable instruction files, any authored docs, and source.
 
 - `.oat/repo/knowledge/project-index.md` - Overview
 - `.oat/repo/knowledge/architecture.md` - Existing patterns
@@ -603,8 +623,8 @@ PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat
 if [ "$PROJECT_SCOPE" = "synced" ]; then
   oat project push "$PROJECT_PATH" --message "docs: draft design for {project-name} (awaiting review)" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
-  git add "$PROJECT_PATH/spec.md" "$PROJECT_PATH/design.md" "$PROJECT_PATH/state.md"
-  git diff --cached --quiet || git commit -m "docs: draft design for {project-name} (awaiting review)"
+  OWNED_COMMIT_PATHS=("$PROJECT_PATH/spec.md" "$PROJECT_PATH/design.md" "$PROJECT_PATH/state.md")
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-design:2" --message "docs: draft design for {project-name} (awaiting review)" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```
 
@@ -646,8 +666,7 @@ Wait for user response:
     if [ "$PROJECT_SCOPE" = "synced" ]; then
       oat project push "$PROJECT_PATH" --message "docs: revise design after user review feedback" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
     else
-      git add "$PROJECT_PATH/spec.md" "$PROJECT_PATH/design.md"
-      git commit -m "docs: revise design after user review feedback"
+      oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-design:3" --message "docs: revise design after user review feedback" -- "$PROJECT_PATH/spec.md" "$PROJECT_PATH/design.md" || exit 1
     fi
   Re-present this prompt.
 - If user does not approve yet (wants to pause without explicit change
@@ -716,6 +735,10 @@ gate as the last check before the completion boundary:
    - `blocked` exits nonzero but is receive-eligible; `ok` exits zero and still
      requires durable receive disposition. Route by structured status and
      eligibility, not by exit code.
+   - Pass review-receive the gate result's event (`artifactPath`, `scope`,
+     `reviewType`, `runId` and `reviewedHead`) as its Step 1 gate event, so
+     receive consumes exactly that artifact through `oat review resolve` and
+     stops on a mismatch instead of selecting the newest review.
 
 5. If the command exits nonzero, use `description` to orient the next steps and
    handle `onFailure`:
@@ -726,6 +749,23 @@ gate as the last check before the completion boundary:
      runtime as escalation-biased and do not spend it as a remediation attempt.
    - `prompt`: surface the gate failure and ask the human how to proceed.
    - `warn`: record the gate failure and continue.
+
+   A receive-eligible `blocked` result that review-receive settled in its
+   bookkeeping-only mode (every finding bookkeeping under
+   `references/docs/bookkeeping-findings.md`, fixed in one tracking-file commit,
+   receipt Outcome `passed — bookkeeping-only fixes applied at receive`) has
+   satisfied the gate: skip `onFailure`, count no attempt toward `maxAttempts`,
+   and do not re-run the gate. A result with any finding that is not bookkeeping
+   follows the policies above unchanged.
+
+   Review-receive records one class per finding of the gate result, in its
+   Step 2.6 under `references/docs/bookkeeping-findings.md`. A finding it
+   routes to the operator (`new-hardening`, or an `accepted-requirement` that
+   cites no source) gets no remediation edit until the operator decides it;
+   under `OAT_AUTONOMOUS=1` receive stops at `REVIEWRECEIVE-10` for a Critical
+   or High one and records a Medium or Low one `awaiting operator` without
+   stopping. The `onFailure` policy and the attempt count apply to the result
+   unchanged, whatever the operator decides.
 
 6. Runtime selection note (V1): the step runs the gate `command` as-is and reads
    no OAT runtime env var. By default, `oat gate review` and
@@ -787,6 +827,9 @@ Update `"$PROJECT_PATH/state.md"`:
 
 **Note:** Only append to `oat_hill_completed` when the phase is configured as a HiLL gate.
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 Update content:
 
 ```markdown
@@ -813,8 +856,8 @@ PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat
 if [ "$PROJECT_SCOPE" = "synced" ]; then
   oat project push "$PROJECT_PATH" --message "chore(oat): mark design complete for {project-name}" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
-  git add "$PROJECT_PATH/design.md" "$PROJECT_PATH/state.md"
-  git diff --cached --quiet || git commit -m "chore(oat): mark design complete for {project-name}"
+  OWNED_COMMIT_PATHS=("$PROJECT_PATH/design.md" "$PROJECT_PATH/state.md")
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-design:4" --message "chore(oat): mark design complete for {project-name}" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```
 

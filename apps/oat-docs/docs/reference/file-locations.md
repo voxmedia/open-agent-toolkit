@@ -59,7 +59,7 @@ Pack intent is stored per scope:
 - Projects root config: `projects.root` in `.oat/config.json` (read via `oat config get projects.root`)
 - Default project scope: `projects.defaultScope` in `.oat/config.json`
   (`synced` by default; override with `OAT_PROJECTS_DEFAULT_SCOPE`)
-- Archive config: `archive.s3Uri`, `archive.s3SyncOnComplete`, `archive.summaryExportPath`, `archive.wrapUpExportPath`, `archive.awsProfile`, and `archive.awsRegion` in `.oat/config.json`
+- Archive config: `archive.s3Uri`, `archive.s3SyncOnComplete`, `archive.summaryExportPath`, `archive.awsProfile`, and `archive.awsRegion` resolve per key from `.oat/config.local.json`, `.oat/config.json`, then `~/.oat/config.json`. Store `archive.wrapUpExportPath` in `.oat/config.json`.
 - Workflow gate config: `workflow.gates.skills` and `workflow.gates.execTargets` in `.oat/config.json`, `.oat/config.local.json`, or `~/.oat/config.json` (manage via `oat gate`)
 - Project sync manifest/config: `.oat/sync/`
 - User sync manifest/config: `~/.oat/sync/`
@@ -134,7 +134,7 @@ and do not hand-edit the managed entry.
 Archive sync surfaces:
 
 - Local archive root: `.oat/projects/archived/`
-- Remote archive base: `archive.s3Uri` in `.oat/config.json`
+- Remote archive base: effective `archive.s3Uri` (local, then shared, then user)
 - Archive sync command: `oat repo archive sync` or `oat repo archive sync <project-name>`
 - Remote archive snapshot shape: `<archive.s3Uri>/<repo-slug>/projects/YYYYMMDD-<project-name>/`
 - Terminal archive metadata:
@@ -192,8 +192,8 @@ OAT. They matter only if you are working on OAT itself.
 ## Docs shared packages
 
 - `packages/docs-config/` — config factories for Fumadocs (`createDocsConfig`, `createSourceConfig`, `createSearchConfig`)
-- `packages/docs-theme/` — shared React components for Fumadocs apps (`DocsLayout`, `DocsPage`, `Mermaid`)
-- `packages/docs-transforms/` — remark plugins for docs processing (`remarkTabs`, `remarkMermaid`)
+- `packages/docs-theme/` — shared React components for Fumadocs apps (`DocsLayout`, `DocsPage`, `Mermaid`, the `docs-*` figure components with `withDocsFigures`, and `figures.css`)
+- `packages/docs-transforms/` — remark plugins for docs processing (`remarkTabs`, `remarkDocsFences`, `remarkLinks`, `remarkMermaid`)
 
 ## Docs scaffold templates
 

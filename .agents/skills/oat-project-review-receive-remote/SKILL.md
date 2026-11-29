@@ -5,12 +5,16 @@ disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.5.3
+  version: 1.5.9
 ---
 
 # Project Remote Review Receive
 
 Fetch unresolved GitHub PR feedback and convert it into review-fix tasks inside the active OAT project.
+
+## Hook-safe exact-path commits
+
+Before a parent-branch commit, verify `oat internal commit-paths --help` succeeds. If unavailable, stop and update the OAT CLI; never fall back to a staged-index or pathspec-only commit. Set `COMMIT_IDENTITY` to a unique operation/artifact identity before the first attempt and retain it for every retry; use a new identity for a new operation. Pass only the exact produced file list, including tracked removals and both names of a rename. A blocked/failed result stops the workflow; retain its receipt and follow its diagnostics. Hooks remain enabled. Synced project artifacts continue through `oat project push`.
 
 ## Prerequisites
 
@@ -92,6 +96,13 @@ PROJECTS_ROOT="${OAT_PROJECTS_ROOT:-$(oat config get projects.root 2>/dev/null |
 PROJECTS_ROOT="${PROJECTS_ROOT%/}"
 ```
 
+**If `"$PROJECT_PATH/state.md"` records `oat_workflow_mode: freestyle`:** stop
+here, before the validation below, the PR fetch and any write. A freestyle
+project has no plan tasks, review table or journal bookkeeping for this skill
+to update, and OAT commits nothing for it automatically. Tell the user: "This
+is a freestyle project; receive the PR feedback with
+`oat-review-receive-remote` and record its outcome as `shape.md` says."
+
 Validation:
 
 - `PROJECT_PATH` exists
@@ -161,9 +172,11 @@ If no unresolved comments:
      never mutate another row by scope alone.
    - Populate `Reviewed Head`, `Invocation`, and `Gate Target` only from the
      validated source-review provenance above; use `-` when it is unknown.
-4. Commit `plan.md` and the clean review artifact atomically with
-   `chore(oat): record clean remote review (pr-#<N>)`. Do not stop with
-   uncommitted bookkeeping.
+4. Use the fail-closed scope routing in Step 6.5 with
+   `chore(oat): record clean remote review (pr-#<N>)`. For a synced project,
+   publish `plan.md` and the clean review artifact atomically in the project
+   ref. For a shared project, use `OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md")`.
+   Do not stop with uncommitted bookkeeping.
 5. Report clean status and stop.
 
 ### Step 3: Classify and Normalize Findings
@@ -174,6 +187,7 @@ For each comment:
 - classify severity using 4-tier model.
 - use review state (e.g., `CHANGES_REQUESTED`) as a hint, not a hard override.
 - assign stable IDs by severity bucket (`C`, `H`, `M`, `L`).
+- a pre-existing defect the change did not cause or worsen is a finding only when it stops the change from delivering what it promised, or its consequence is a security hole, data loss or a broken assurance contract. Otherwise it is a note, whether it stands alone or sits beside findings in a review body: relay it with the overview and a fix-now-or-leave recommendation, and give it no ID, severity, count or disposition. When only notes remain, follow the clean path in Step 2 and include them in its report.
 
 ### Step 4: Present Findings Overview and Triage
 
@@ -188,7 +202,7 @@ Disposition options:
 - `defer`
 - `dismiss`
 
-Require concrete rationale for `defer`/`dismiss` at any severity, including low. Small findings are usually cheaper to fix inline than to track as backlog items, so a low `defer` must be justified just like any other deferral.
+Require concrete rationale for `defer`/`dismiss` at any severity, including low. `dismiss` covers a false positive, a duplicate, and a finding that is true but not worth its cost (an unlikely edge case, or a test for one). Propose `defer` only for work worth its own backlog item: a credible consequence, too large to do here, and a concrete reason to wait. Anything smaller is fixed now or dismissed.
 
 ### Step 5: Convert Findings to Plan Tasks
 
@@ -245,12 +259,16 @@ Update `plan.md`:
 
 Update `implementation.md`:
 
-- Add "Remote Review Received" section with:
-  - date
-  - PR number
+- Add a `### Remote Review Received: PR #<N>` receipt under `## Reviews and Gates`
+  (never after `## References`) with:
+  - date and PR number (the PR comments are the citation; nothing local is
+    required to read the receipt)
   - severity counts
-  - new task IDs
-  - deferred/dismissed notes
+  - one line per finding: identity (comment author and anchor) and one-line
+    substance, disposition and rationale, and the fix task ID or approved
+    deferral it links to
+  - final outcome (fixes queued, dismissed, or passed)
+- Write each approved deferral as one line under `## Deferred Findings`.
 - Set `oat_current_task_id` to first new review-fix task ID when tasks were added.
 - If no new tasks: keep current task pointer unchanged or set `null` if all work is complete.
 
@@ -261,11 +279,16 @@ Update `state.md`:
 - `oat_current_task: <first-new-task-id|null>`
 - `oat_project_state_updated: "{ISO 8601 UTC timestamp}"`
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 ### Step 6.5: Commit Review Bookkeeping (Required)
 
-**CRITICAL — DO NOT SKIP.** This skill modifies the event-distinct review artifact, `plan.md`, `implementation.md`, and `state.md` when processing GitHub PR comments. When it runs in a separate agent session (subagent, fresh session, or different conversation), uncommitted bookkeeping updates cause state drift for the original agent. The commit below is the safety net.
+**CRITICAL — DO NOT SKIP.** This skill writes an event-distinct review artifact and updates `plan.md`, `implementation.md`, and `state.md` when processing GitHub PR comments. When it runs in a separate agent session (subagent, fresh session, or different conversation), uncommitted bookkeeping updates cause state drift for the original agent. The commit below is the safety net.
 
-Commit all modified OAT tracking files atomically:
+Commit all modified OAT tracking files atomically. A remote receive writes
+its review artifact directly to the archive, which stays local in a shared
+project, so the branch commit holds tracking files only.
 
 ```bash
 PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat: cannot resolve project scope for $PROJECT_PATH; refusing to commit artifacts" >&2; exit 1; }
@@ -273,12 +296,12 @@ PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat
 if [ "$PROJECT_SCOPE" = "synced" ]; then
   oat project push "$PROJECT_PATH" --message "chore(oat): record remote review findings and add fix tasks (pr-#$PR_NUMBER)" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
-  git add "$PROJECT_PATH/plan.md" "$PROJECT_PATH/implementation.md" "$PROJECT_PATH/state.md" "$REMOTE_REVIEW_PATH"
-  git diff --cached --quiet || git commit -m "chore(oat): record remote review findings and add fix tasks (pr-#$PR_NUMBER)"
+  OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md" "$PROJECT_PATH/implementation.md" "$PROJECT_PATH/state.md")
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-review-receive-remote:1" --message "chore(oat): record remote review findings and add fix tasks (pr-#$PR_NUMBER)" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```
 
-Do not use `git add -A` or glob patterns. Do not include unrelated implementation or code files. Do not defer this commit without explicit user approval.
+Retain the exact branch commit list across retries so the helper can verify a previously committed source removal. Do not use `git add -A` or glob patterns. Do not include unrelated implementation or code files. Do not defer this commit without explicit user approval.
 
 **Worktree handling:** If the project was resolved via a worktree in Step 0, run the git commands scoped to the worktree (`git -C "$WORKTREE_PATH" ...`) so the commit lands on the worktree branch.
 

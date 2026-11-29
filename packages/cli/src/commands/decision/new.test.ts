@@ -62,7 +62,7 @@ describe('createDecisionRecord', () => {
     tempDirs.length = 0;
   });
 
-  it('writes a record from the stripped template and regenerates the index', async () => {
+  it('writes a UTC-dated record from the stripped template and regenerates the index', async () => {
     const root = await mkdtemp(join(tmpdir(), 'oat-decision-new-'));
     tempDirs.push(root);
     const decisionsRoot = join(root, '.oat', 'repo', 'reference', 'decisions');
@@ -81,7 +81,7 @@ describe('createDecisionRecord', () => {
       context: 'Shared monoliths collide across worktrees.',
       decision: 'Split project management into file-backed records.',
       consequences: 'Parallel worktrees can update independent records.',
-      createdAt: '2026-06-22T10:30:00Z',
+      createdAt: '2026-06-21T23:30:00-05:00',
     });
 
     expect(result.id).toBe('DR-260622-adopt-pjm-split');

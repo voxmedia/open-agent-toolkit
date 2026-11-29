@@ -23,6 +23,15 @@ export interface ReviewGateVerdict {
     medium: number;
     low: number;
   };
+  findings: ReviewFindingRecord[];
+  /**
+   * True only when all four severity sections are present and the records for
+   * each severity exactly cover `counts`. Gate convergence marking reads it:
+   * records that do not cover `counts` cannot show which findings a run
+   * carried over or resolved, so such a run is reported unavailable rather
+   * than compared.
+   */
+  findingsComplete: boolean;
   blocking: boolean;
   normalization?: {
     insertedSeverities: Severity[];
@@ -50,6 +59,38 @@ export interface ReviewDispatchAudit {
 }
 
 export type Severity = keyof ReviewGateVerdict['counts'];
+
+/**
+ * One identified finding. `id` is unique within the artifact: a reviewer's
+ * explicit ID (`**M1 — …**`, `- **M1: …**`, `- **M1:** …`) is kept when it is
+ * the first use of that ID and carries its section's severity prefix; every
+ * other finding receives the next free generated ID for its severity, never
+ * one any explicit ID in the artifact claims. `title` and `location` are the
+ * reviewer's own text, with an explicit ID prefix removed from the title.
+ */
+export interface ReviewFindingRecord {
+  id: string;
+  severity: Severity;
+  title: string;
+  location: string | null;
+}
+
+export type ReviewVerdictValidationCode =
+  | 'finding_count_disagreement'
+  | 'finding_detail_ambiguous'
+  | 'finding_detail_orphaned'
+  | 'findings_unrecognizable';
+
+export class ReviewVerdictValidationError extends Error {
+  override readonly name = 'ReviewVerdictValidationError';
+
+  constructor(
+    readonly code: ReviewVerdictValidationCode,
+    message: string,
+  ) {
+    super(message);
+  }
+}
 
 export interface ReviewGateArtifactSnapshot {
   readonly content: string;
@@ -268,27 +309,6 @@ function sectionContentIsEmpty(content: string): boolean {
   return cleaned.length === 0 || /^none\.?$/i.test(cleaned);
 }
 
-/**
- * Count the findings a severity section declares.
- *
- * Only top-level markdown list items count. Prose shapes are deliberately not
- * counted — a bold lead-in paragraph, a wrapped continuation line, and a nested
- * detail bullet are indistinguishable from a finding title without parsing the
- * prose, so counting them would miscount and double-count. The cost of that
- * choice is that a reviewer who writes findings as paragraphs gets a zero
- * tally, so every diagnostic built on this count must name the list-item
- * requirement (see `FINDING_LIST_ITEM_CONTRACT_HINT`).
- */
-function countFindingsInSection(content: string): number {
-  if (sectionContentIsEmpty(content)) {
-    return 0;
-  }
-
-  return content
-    .split('\n')
-    .filter((line) => /^([-*+]\s+\S|\d+\.\s+\S)/.test(line)).length;
-}
-
 function normalizeHeading(value: string): Severity | null {
   const normalized = value.trim().toLowerCase();
   if ((SEVERITIES as readonly string[]).includes(normalized)) {
@@ -374,6 +394,19 @@ const FINDINGS_SECTION_HEADING = /^##\s+Findings\b/i;
 const SEVERITY_SECTION_HEADING =
   /^#{3,6}\s+(?:Critical|High|Medium|Low)\s*#*\s*$/i;
 const LIST_MARKER = /^(?:[-*+]|\d+[.)])\s+/;
+const FINDING_LIST_MARKER = /^(?:[-*+]|\d+\.)\s+/;
+const EXPLICIT_FINDING_TITLE =
+  /^\*\*([CHML]\d+)\s+—\s+(.+?)\*\*(?:\s+\((?:`([^`]+)`|([^()]+))\)[.,]?)?\s*$/;
+const DETAIL_LABELS = [
+  'Issue:',
+  'Fix:',
+  'Fix (optional):',
+  'Requirement:',
+  'Cause:',
+  'Impact:',
+  'Reproduction:',
+  'Coverage gap:',
+] as const;
 const DISPATCH_TOKEN = /(^|[\s`])Dispatch:/;
 const POLICY_VIEW_LABEL = /policy\s+view/i;
 /** After a closing backtick: nothing, punctuation, or one parenthetical. */
@@ -537,6 +570,262 @@ function findSeverityHeadings(content: string): SeverityHeading[] {
     .filter((heading): heading is SeverityHeading => heading.severity !== null);
 }
 
+interface ParsedFindingTitle {
+  id: string | null;
+  title: string;
+  location: string | null;
+}
+
+/** A finding as written, before artifact-wide ID assignment. */
+interface IdentifiedFinding extends ParsedFindingTitle {
+  severity: Severity;
+}
+
+interface SeveritySectionAnalysis {
+  counts: ReviewGateVerdict['counts'];
+  findings: ReviewFindingRecord[];
+}
+
+function parseExplicitFindingTitle(text: string): ParsedFindingTitle | null {
+  const match = EXPLICIT_FINDING_TITLE.exec(text);
+  if (!match?.[1] || !match[2]) {
+    return null;
+  }
+  return {
+    id: match[1],
+    title: match[2].trim(),
+    location: (match[3] ?? match[4] ?? '').trim() || null,
+  };
+}
+
+/**
+ * A list item's trailing location parenthetical, as the title shapes write it:
+ * `(\`path:line\`)` or `(path)`, optionally followed by `.` or `,`.
+ */
+function splitTrailingLocation(text: string): {
+  title: string;
+  location: string | null;
+} {
+  const location = /\s+\((?:`([^`]+)`|([^()]+))\)[.,]?\s*$/.exec(text);
+  return {
+    title: location ? text.slice(0, location.index).trim() : text.trim(),
+    location: (location?.[1] ?? location?.[2] ?? '').trim() || null,
+  };
+}
+
+/**
+ * Reviewer ID prefixes a list-item finding carries in its bold lead, taken
+ * from captured gate artifacts: `**M1: title**` (the m02 exit-gate runs) and
+ * `**L1:** text` (the backlog-wave-5 returned message). The ID is identity
+ * only: it never changes how the item is counted.
+ */
+const LIST_TITLE_ID_IN_BOLD = /^([CHML]\d+):\s+(\S.*)$/;
+const LIST_TITLE_ID_ONLY_BOLD = /^([CHML]\d+):$/;
+
+function parseListFindingTitle(text: string): ParsedFindingTitle {
+  const bold = /^\*\*(.+?)\*\*(.*)$/.exec(text);
+  if (bold?.[1]) {
+    const explicit = parseExplicitFindingTitle(
+      `**${bold[1]}**${bold[2] ?? ''}`,
+    );
+    if (explicit) {
+      return explicit;
+    }
+    const lead = bold[1].trim();
+    const suffix = (bold[2] ?? '').trim();
+    const idOnly = LIST_TITLE_ID_ONLY_BOLD.exec(lead);
+    if (idOnly?.[1] && suffix.length > 0) {
+      return { id: idOnly[1], ...splitTrailingLocation(suffix) };
+    }
+    const idInBold = LIST_TITLE_ID_IN_BOLD.exec(lead);
+    const location = /^\((?:`([^`]+)`|([^()]+))\)[.,]?$/.exec(suffix) ?? null;
+    return {
+      id: idInBold?.[1] ?? null,
+      title: (idInBold?.[2] ?? lead).trim(),
+      location: (location?.[1] ?? location?.[2] ?? '').trim() || null,
+    };
+  }
+
+  return { id: null, ...splitTrailingLocation(text) };
+}
+
+function detailLabel(text: string): (typeof DETAIL_LABELS)[number] | null {
+  const plain = DETAIL_LABELS.find(
+    (label) => text === label || text.startsWith(`${label} `),
+  );
+  if (plain) {
+    return plain;
+  }
+  return (
+    DETAIL_LABELS.find((label) => {
+      const boldLabel = `**${label}**`;
+      return text === boldLabel || text.startsWith(`${boldLabel} `);
+    }) ?? null
+  );
+}
+
+function findingPrefix(severity: Severity): string {
+  return severity === 'critical'
+    ? 'C'
+    : severity === 'high'
+      ? 'H'
+      : severity === 'medium'
+        ? 'M'
+        : 'L';
+}
+
+function identifyFindingsInSection(
+  content: string,
+  severity: Severity,
+  artifactPath: string,
+): IdentifiedFinding[] {
+  if (sectionContentIsEmpty(content)) {
+    return [];
+  }
+
+  const findings: IdentifiedFinding[] = [];
+  let detailOwnerState: 'none' | 'awaiting' | 'active' | 'ended' = 'none';
+  let ownedDetailLabels = new Set<(typeof DETAIL_LABELS)[number]>();
+  let activeFence: ReturnType<typeof fenceMarker> = null;
+
+  const addFinding = (parsed: ParsedFindingTitle): void => {
+    findings.push({ ...parsed, severity });
+  };
+
+  for (const line of markdownLines(content)) {
+    const marker = fenceMarker(line.text);
+    if (marker) {
+      detailOwnerState = 'none';
+      ownedDetailLabels.clear();
+      if (!activeFence) {
+        activeFence = marker;
+      } else if (
+        marker.marker === activeFence.marker &&
+        marker.length >= activeFence.length &&
+        marker.trailing.trim() === ''
+      ) {
+        activeFence = null;
+      }
+      continue;
+    }
+    if (activeFence) {
+      continue;
+    }
+
+    const explicitTitle = parseExplicitFindingTitle(line.text);
+    if (explicitTitle) {
+      addFinding(explicitTitle);
+      detailOwnerState = 'awaiting';
+      ownedDetailLabels = new Set();
+      continue;
+    }
+
+    if (line.text.trim().length === 0) {
+      if (detailOwnerState === 'active') {
+        detailOwnerState = 'ended';
+      }
+      continue;
+    }
+
+    const listMatch = FINDING_LIST_MARKER.exec(line.text);
+    if (listMatch) {
+      const listText = line.text.slice(listMatch[0].length);
+      const label = detailLabel(listText);
+      if (label) {
+        if (detailOwnerState === 'none') {
+          throw new ReviewVerdictValidationError(
+            'finding_detail_orphaned',
+            `Review artifact at ${artifactPath} has an orphaned ${label} detail bullet in ${severityDisplayName(severity)}; closed-label column-zero details require an immediately preceding explicit bold finding title in the same severity section, and any other line between them, including an indented or wrapped continuation line, ends that title's detail run.`,
+          );
+        }
+        if (detailOwnerState === 'ended' || ownedDetailLabels.has(label)) {
+          const reason =
+            detailOwnerState === 'ended'
+              ? 'starts a second detail run after ownership ended'
+              : 'repeats a label already used by the same finding';
+          throw new ReviewVerdictValidationError(
+            'finding_detail_ambiguous',
+            `Review artifact at ${artifactPath} has an ambiguous ${label} detail bullet in ${severityDisplayName(severity)} because it ${reason}; use one contiguous run with each closed label at most once.`,
+          );
+        }
+        ownedDetailLabels.add(label);
+        detailOwnerState = 'active';
+        continue;
+      }
+
+      addFinding(parseListFindingTitle(listText));
+      detailOwnerState = 'none';
+      ownedDetailLabels.clear();
+      continue;
+    }
+
+    if (!/^<!--.*-->$/.test(line.text.trim())) {
+      detailOwnerState = 'none';
+      ownedDetailLabels.clear();
+    }
+  }
+
+  return findings;
+}
+
+/**
+ * Give every identified finding an ID that is unique within the artifact,
+ * independent of the order in which explicit and unlabeled findings appear.
+ *
+ * Pass one reserves each explicit ID at its first use when it carries its
+ * section's severity prefix. Pass two keeps those reservations and gives every
+ * other finding (unlabeled, a repeated explicit ID, or an ID whose prefix names
+ * another severity) the next free ID for its severity, starting from its
+ * 1-based position in that severity and skipping every reserved or already
+ * assigned ID. Nothing is refused: the stable finding key never reads IDs, and
+ * an ID only has to name one record of its run unambiguously.
+ */
+function assignFindingIds(
+  identified: readonly IdentifiedFinding[],
+): ReviewFindingRecord[] {
+  const keepsExplicitId = identified.map(() => false);
+  const reserved = new Set<string>();
+  for (const [index, finding] of identified.entries()) {
+    if (
+      finding.id !== null &&
+      finding.id.startsWith(findingPrefix(finding.severity)) &&
+      !reserved.has(finding.id)
+    ) {
+      reserved.add(finding.id);
+      keepsExplicitId[index] = true;
+    }
+  }
+
+  const assigned = new Set<string>(reserved);
+  const positions: Record<Severity, number> = {
+    critical: 0,
+    high: 0,
+    medium: 0,
+    low: 0,
+  };
+  return identified.map((finding, index) => {
+    positions[finding.severity] += 1;
+    let id: string;
+    if (keepsExplicitId[index] && finding.id !== null) {
+      id = finding.id;
+    } else {
+      const prefix = findingPrefix(finding.severity);
+      let ordinal = positions[finding.severity];
+      while (assigned.has(`${prefix}${ordinal}`)) {
+        ordinal += 1;
+      }
+      id = `${prefix}${ordinal}`;
+      assigned.add(id);
+    }
+    return {
+      id,
+      severity: finding.severity,
+      title: finding.title,
+      location: finding.location,
+    };
+  });
+}
+
 function missingSeverityHeadings(
   severityHeadings: readonly SeverityHeading[],
 ): Severity[] {
@@ -653,9 +942,10 @@ function legacySeverityError(
  * canonical heading set, so it can cross-check explicit counts without changing
  * how a body-only artifact is validated.
  */
-function tallySeveritySections(
+function analyzeSeveritySections(
   content: string,
-): ReviewGateVerdict['counts'] | null {
+  artifactPath: string,
+): SeveritySectionAnalysis | null {
   const findingsSection = findFindingsSection(content);
   const severityHeadings = findSeverityHeadings(content);
 
@@ -669,6 +959,7 @@ function tallySeveritySections(
     medium: 0,
     low: 0,
   };
+  const identified: IdentifiedFinding[] = [];
 
   for (const [offset, heading] of severityHeadings.entries()) {
     const nextHeading = severityHeadings[offset + 1];
@@ -677,20 +968,44 @@ function tallySeveritySections(
       nextHeading?.index ?? findingsSection?.end ?? content.length;
     // Accumulate rather than assign: a repeated heading for one tier must not
     // erase findings already counted under an earlier occurrence.
-    counts[heading.severity] += countFindingsInSection(
+    const sectionFindings = identifyFindingsInSection(
       content.slice(sectionStart, sectionEnd),
+      heading.severity,
+      artifactPath,
     );
+    counts[heading.severity] += sectionFindings.length;
+    identified.push(...sectionFindings);
   }
 
-  return counts;
+  return { counts, findings: assignFindingIds(identified) };
+}
+
+function findingRecordsAreComplete(
+  content: string,
+  counts: ReviewGateVerdict['counts'],
+  analysis: SeveritySectionAnalysis | null,
+): boolean {
+  if (!analysis) {
+    return false;
+  }
+  const presentSeverities = new Set(
+    findSeverityHeadings(content).map((heading) => heading.severity),
+  );
+  return SEVERITIES.every(
+    (severity) =>
+      presentSeverities.has(severity) &&
+      analysis.counts[severity] === counts[severity] &&
+      analysis.findings.filter((finding) => finding.severity === severity)
+        .length === counts[severity],
+  );
 }
 
 function parseFindingsSectionCounts(
   content: string,
   artifactPath: string,
+  analysis: SeveritySectionAnalysis | null,
 ): ReviewGateVerdict['counts'] | null {
-  const counts = tallySeveritySections(content);
-  if (counts === null) {
+  if (analysis === null) {
     return null;
   }
 
@@ -703,7 +1018,7 @@ function parseFindingsSectionCounts(
     );
   }
 
-  return counts;
+  return analysis.counts;
 }
 
 function parseFrontmatterObject(
@@ -829,7 +1144,7 @@ interface CountSource {
  * the arithmetic, is what the parser objected to.
  */
 const FINDING_LIST_ITEM_CONTRACT_HINT =
-  'Only markdown list items count as findings in a Findings section: a line starting with `- `, `* `, `+ `, or `1. `. A finding written as a bold paragraph, a heading, or any other prose shape counts as zero, which is the usual reason a section tallies lower than the declared counts. Rewrite each finding as a list item, or correct the declared counts to match.';
+  'Findings in a Findings severity section must be either markdown list items (a line starting with `- `, `* `, `+ `, or `1. `) or an explicit bold title marker such as `**M1 — title**` with an optional location suffix; the title separator is exactly one em dash (`—`). An explicit title may own one contiguous run of following column-zero detail bullets only for the exact labels Issue:, Fix:, Fix (optional):, Requirement:, Cause:, Impact:, Reproduction:, and Coverage gap: (plain or with the label itself bold). A top-level list item beginning with an exact closed label is treated as a detail, so a standalone finding must not start with one. Orphaned or ambiguous detail bullets are refused. Rewrite unsupported prose findings or correct the declared counts to match.';
 
 function formatCounts(counts: ReviewGateVerdict['counts']): string {
   return SEVERITIES.map((severity) => `${counts[severity]} ${severity}`).join(
@@ -860,7 +1175,8 @@ function assertAgreeingCounts(
   const sectionsInvolved =
     left.fromSections === true || right.fromSections === true;
 
-  throw new Error(
+  throw new ReviewVerdictValidationError(
+    'finding_count_disagreement',
     `Review artifact at ${artifactPath} contradicts itself about finding counts (${differing.join(', ')}): declared counts are ${formatCounts(left.counts)} (${left.name}) but ${formatCounts(right.counts)} (${right.name}). Reconcile them before the gate can evaluate the review.${sectionsInvolved ? ` ${FINDING_LIST_ITEM_CONTRACT_HINT}` : ''}`,
   );
 }
@@ -875,6 +1191,7 @@ function resolveCounts(
   content: string,
   frontmatter: Record<string, unknown>,
   artifactPath: string,
+  bodyAnalysis: SeveritySectionAnalysis | null,
 ): ReviewGateVerdict['counts'] | null {
   const explicitSources: CountSource[] = [];
 
@@ -904,8 +1221,7 @@ function resolveCounts(
     assertAgreeingCounts(artifactPath, primarySource!, source, comparableTiers);
   }
 
-  const bodyCounts = tallySeveritySections(content);
-  if (bodyCounts) {
+  if (bodyAnalysis) {
     // Only tiers the body actually has a heading for are comparable. A missing
     // heading is not a claim of zero findings, it is a malformed body, and the
     // completeness and normalization checks own that diagnosis.
@@ -916,7 +1232,7 @@ function resolveCounts(
     ];
     const bodySource: CountSource = {
       name: 'the Findings sections',
-      counts: bodyCounts,
+      counts: bodyAnalysis.counts,
       tiers: bodyTiers,
       fromSections: true,
     };
@@ -978,7 +1294,8 @@ export async function parseReviewGateVerdict(
     throw retiredTierError;
   }
 
-  let counts = resolveCounts(content, frontmatter, artifactPath);
+  let bodyAnalysis = analyzeSeveritySections(content, artifactPath);
+  let counts = resolveCounts(content, frontmatter, artifactPath, bodyAnalysis);
   let insertedSeverities: Severity[] = [];
   let normalizationPersisted = false;
 
@@ -992,14 +1309,16 @@ export async function parseReviewGateVerdict(
     content = normalized.content;
     insertedSeverities = normalized.insertedSeverities;
     normalizationPersisted = normalized.persisted;
+    bodyAnalysis = analyzeSeveritySections(content, artifactPath);
   }
 
   if (!counts) {
-    counts = parseFindingsSectionCounts(content, artifactPath);
+    counts = parseFindingsSectionCounts(content, artifactPath, bodyAnalysis);
   }
 
   if (!counts) {
-    throw new Error(
+    throw new ReviewVerdictValidationError(
+      'findings_unrecognizable',
       `Review artifact at ${artifactPath} does not contain recognizable review findings or explicit verdict counts.`,
     );
   }
@@ -1025,6 +1344,8 @@ export async function parseReviewGateVerdict(
     ...(gateInvocation ? { gateInvocation } : {}),
     ...(hasDispatchAudit ? { dispatchAudit } : {}),
     counts,
+    findings: bodyAnalysis?.findings ?? [],
+    findingsComplete: findingRecordsAreComplete(content, counts, bodyAnalysis),
     blocking: hasBlockingFindings(counts),
     ...(insertedSeverities.length > 0
       ? {

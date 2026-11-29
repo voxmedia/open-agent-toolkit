@@ -45,20 +45,37 @@ archive metadata own terminal reachability and retry identity.
 - `spec.md`: requirements + acceptance criteria
 - `design.md`: architecture and implementation approach (full in spec-driven mode; optional lightweight version in quick mode covering architecture, components, and testing strategy)
 - `plan.md`: phase/task breakdown and review tracking
-- `implementation.md`: execution log, verification, final summary
+- `implementation.md`: the execution journal — phase sections with task blocks, run lines, review and gate receipts, deferred findings, deviations, and the final summary (see [The implementation journal](#the-implementation-journal))
 - `summary.md`: institutional memory artifact — generated from project artifacts at closeout, used as PR description source and archive cover page
+
+After every manual lifecycle write to `state.md` frontmatter, run the installed
+CLI check before committing or taking another workflow step:
+
+```bash
+oat project check-state /absolute/path/to/project || exit 1
+```
+
+A nonzero result stops the workflow until the frontmatter is repaired and the
+check succeeds. The check is read-only: it requires a frontmatter block, valid
+YAML, and a mapping, without validating lifecycle transitions or field values.
+Comments remain valid and the file is never rewritten. CLI-owned state writes
+retain their command’s validation. Plan validation and dashboard refresh can
+tolerate malformed state and are not replacements.
 
 Mode-sensitive notes:
 
-- `state.md` includes workflow mode metadata (`spec-driven`, `quick`, `import`, `lite`) for routing.
-- `plan.md` remains the canonical execution artifact across all modes.
+- `state.md` includes workflow mode metadata (`spec-driven`, `quick`, `import`, `lite`, `brief`, `goal`, `freestyle`) for routing; a freestyle project routes to no skill.
+- `plan.md` remains the canonical execution artifact across all lifecycle modes. A freestyle project needs no `plan.md`.
 
-| Mode          | Core authored artifacts                                                                                                                | Optional artifacts                         |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| `spec-driven` | `discovery.md`, `spec.md`, `design.md`, `plan.md`                                                                                      | -                                          |
-| `quick`       | `discovery.md`, `plan.md`                                                                                                              | Lightweight `design.md`, `spec.md`         |
-| `import`      | `references/imported-plan.md`, `plan.md`                                                                                               | `spec.md`, `design.md`                     |
-| `lite`        | Single-phase `plan.md` with Summary, Decisions, Assumptions, Out of Scope, Validation Criteria, and an explicit adaptive content shape | `summary.md` and documentation at closeout |
+| Mode          | Core authored artifacts                                                                                                                | Optional artifacts                                                                                  |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `spec-driven` | `discovery.md`, `spec.md`, `design.md`, `plan.md`                                                                                      | -                                                                                                   |
+| `quick`       | `discovery.md`, `plan.md`                                                                                                              | Lightweight `design.md`, `spec.md`                                                                  |
+| `import`      | `references/imported-plan.md`, `plan.md`                                                                                               | `spec.md`, `design.md`                                                                              |
+| `lite`        | Single-phase `plan.md` with Summary, Decisions, Assumptions, Out of Scope, Validation Criteria, and an explicit adaptive content shape | `summary.md` and documentation at closeout                                                          |
+| `brief`       | `plan.md` as a Project Brief (phases with Intent and Exit evidence) and `implementation.md` as the per-phase journal                   | `references/research/`, `project-log.md`                                                            |
+| `goal`        | The brief artifacts, with a `## Milestones` table in `plan.md` and the goal fields in `state.md`                                       | `references/research/`, `project-log.md`                                                            |
+| `freestyle`   | `state.md` (no lifecycle fields), the OAT-owned project `AGENTS.md`, `shape.md`, `decisions.md` and `memories.md`                      | The documents `shape.md` lists, `linked-projects.md`, `lanes.md`, `lane-reports/`, `project-log.md` |
 
 Every Lite plan keeps Summary, Decisions, Assumptions, Out of Scope, and
 Validation Criteria. User-visible changes add numbered, testable Product
@@ -68,17 +85,301 @@ section covers current operation, proposed changes, and data flow when data or
 state crosses a boundary. The Decisions section records the selected shape and
 why it fits.
 
-Each Lite task also records an implementation and proof strategy: the risk it
-covers, why the evidence is proportionate, and the exact command or manual
-proof. Strategies may be test-first, characterization-first,
-implementation-then-regression, static/build, or manual/visual. Static or build
-checks alone fit only changes that cannot affect runtime behavior; every
-behavioral change needs evidence that fails without the change.
+Each managed workflow plans proof proportionate to the observable risk of the
+work. Record the strategy and why it fits, followed by the exact command or
+`manual:` proof. Use the task's Verify step in spec-driven, quick, and import
+plans, the existing Implementation and Proof Strategy block and verification
+in Lite, or the phase's Exit evidence in brief and goal. Freestyle leaves proof
+to the owner.
+
+Strategies include test-first, characterization-first, implementation followed
+by a focused regression, static or build checks, and manual or visual proof.
+Static or build checks alone fit changes that cannot affect runtime behavior.
+Behavioral changes need evidence that fails without the change. Bug fixes
+keep a pre-fix reproduction, user-interface changes require visual proof, and
+assurance-sensitive changes require reproduction-grade negative and valid
+controls.
+
+In brief mode, `plan.md` is the Project Brief: Goal, numbered Outcomes (each
+naming its intended evidence), Approach with an optional `### Design`,
+Constraints and Out of Scope, Decisions, Known Unknowns, Delivery endpoint and
+authority, an empty `## Milestones` section reserved for goal mode, and
+`## Phase pNN:` blocks with `**Intent:**`, `**Exit evidence:**`, and
+`**Provisional:**` lines instead of tasks. `implementation.md` is the
+per-phase journal: each phase section carries exact `**Status:**`,
+`**Base:**`, `**Head:**`, and `**Executor:**` marker lines, followed by
+`### Task pNN-tNN` execution records opened as work happens. Progress counts
+phase-units, and `**Status:** completed` under a phase heading is what accepts
+it. The journal's Final Summary adds an `**Outcomes audit:**` block with one
+line per numbered Outcome. When a brief artifact gate is configured,
+`state.md` records its outcome as `oat_brief_gate`, with the same core fields
+as `oat_quick_start_gate`.
+
+In goal mode, `plan.md` is the same Project Brief with a filled
+`## Milestones` table: one `| Milestone | Phases |` row per milestone listing
+its ordered phase IDs, every phase (revision phases included) in exactly one
+milestone. Later milestones are appended at re-alignment, and a phase frozen in
+a registered delivery is never removed or reassigned. `state.md` adds the
+goal fields:
+
+- `oat_milestone` and `oat_milestone_status` (`aligning`, `implementing`,
+  `reviewing`, `delivering`, `delivered`), the active milestone;
+- `oat_goal_status` (`active` or `declared_met`) and
+  `oat_goal_outcome_audit`, the exhaustive per-phase and per-outcome audit
+  written at the terminal declaration;
+- `oat_goal_recovery`, the record of an interrupted recovery, which may target
+  an older milestone without moving the active one;
+- `oat_milestone_gates`, one `plan` and one `exit` gate carrier per
+  milestone; and
+- `oat_deliveries`, the delivery registry: one entry per delivery (`dNN`) with
+  its milestone, frozen phase scope, agreed endpoint, status, member pull
+  requests and their observed revisions, the integrated review it was
+  delivered on, its exit-gate binding and the first observed endpoint
+  attainment. A delivery's `kind` is `pr` for one pull request or `stack` for
+  an existing gh-stack, whose members are recorded base to tip; a stack's
+  configured code exit carrier is judged at the tip member, and every lower
+  member's observed head must be an ancestor of the tip (`stack-order`
+  otherwise). A delivery's `status` is `registering`, `open`, `at_endpoint`,
+  or `superseded`, and its agreed `endpoint` is `open` or `merged`. A
+  replacement delivery names its one direct predecessor in `covers_scope_of`,
+  and the predecessor's `superseded_by` points back; only a delivery that never
+  reached its agreed endpoint may be replaced. A correction of a delivery that
+  did reach it is additive (`corrects_delivery_id`, new phase IDs, no inherited
+  coverage). `oat_pr_status` and `oat_pr_url` project the latest member pull
+  request, which is the tip member for a stack. A delivery also carries its
+  append-only `freshness_waivers`, oldest first, written only by
+  `oat project delivery waive`: each entry records `waived_by`, `reason`,
+  `waived_at` and `members` (each member's `url` and `waived_head`).
+
+Delivery evidence stays fresh across later commits that change only bookkeeping:
+`state.md`, `plan.md` (outside its approved content), `implementation.md`,
+`project-log.md` appends, `summary.md`, any single file directly under the
+project's `reviews/` or `reviews/archived/` (whichever delivery, sibling or
+gate run it belongs to; not a deeper directory or another project's
+`reviews/`), and any path under `.oat/repo/pjm/backlog/` (backlog items, the
+archive, `completed.md` and the generated index). Decision records and every
+other `.oat/repo` path stay substantive. Path membership only admits a commit:
+in evidence scopes built for an exit carrier, the gate's own artifact is
+listed as shared evidence if its `## Reviews` row has Type `code`, Invocation
+`gate` and a non-placeholder Reviewed Head equal to the carrier's
+`reviewed_head`, and the artifact is under `reviews/` (including
+`reviews/archived/`). That artifact is never integrated-review evidence and
+never one of a delivery's own review artifacts.
+
+A delivery's evidence identity is set once: its `exit_gate`, its
+`integrated_review` identity (`artifact`, `scope`, `bound_revisions`), and each
+member's `reviewed_head`. They change only in a commit that records a new
+review artifact of that delivery, one its own `## Reviews` rows name and never
+a sharing delivery's; any other change to them is not bookkeeping. A bound
+revision that disagrees with its member's `reviewed_head` is not fresh
+(`bound-revision-mismatch`).
+
+A changed observed member base stales the old review. Recover by reviewing the
+actual observed bases and heads in a new timestamped artifact belonging to
+that delivery, then receive it with those `bound_revisions`, matching member
+`reviewed_head` values, and current exit evidence in one commit. Preserve the
+original registered `members[].base` and first endpoint attainment. Reusing
+an old or sibling review artifact cannot authorize this rebinding. Changed-base
+recovery checks the committed transition introducing the current binding,
+including merge parents, so commit the receive before checking it. It does
+not inspect unrelated current-branch code as historical delivery coverage.
+
+Git evidence inspection permits up to 64 MiB per output stream. Exceeding
+that limit is a system error; truncated output is never accepted as evidence.
+
+`oat project delivery refresh` writes only observations and derived staleness
+into `oat_deliveries` and the milestone carriers. `oat project delivery waive`
+is the one writer that moves a delivery stale only through head movement back
+to `passed`: in one `state.md` write it records the live observations, appends
+a waiver bound to each member's observed head, restores the
+`integrated_review.disposition`, sets the milestone exit carrier fresh when the
+delivery is its milestone's latest, and clears an `oat_goal_recovery` that
+targets it. The freshness evaluator then judges later commits from the waived
+heads, so a later substantive commit stales the delivery again. The terminal
+declaration is recorded as one `**Goal declared met:**` line in the journal's
+Final Summary; the outcome audit records no waivers, and closeout lists them
+in its own output instead.
+
+Extraction of goal work into another project is manual. A phase moved to a
+linked project gets `**Extracted to:** <slug>` in the brief and the marker pair
+`**Status:** extracted` / `**Extracted to:** <slug>` in the journal, and the
+child project records `oat_extracted_from: <goal slug>` in its `state.md`. The
+brief and journal targets must match. The outcome audit requires the child to
+be complete or its outstanding obligation to carry an approved deferral, and
+promotion of the goal to quick refuses any extracted phase.
+
+## The implementation journal
+
+`implementation.md` has fixed slots, and every writer targets them:
+
+- **Phase sections** (`## Phase …`) hold each phase's `**Status:**`, one
+  `### Task pNN-tNN:` block per plan task with exactly one `**Status:**` and,
+  once completed, one `**Commit:**` SHA (brief and goal: execution records and
+  the phase's `**Base:**`/`**Head:**` anchors), one free-text verification
+  line, and the phase's review receipt. Tables and checklists are display,
+  never completion evidence.
+- `## Orchestration Runs` holds one run line per dispatch request ID, rendered
+  by `oat project dispatch record --format line` (`run/v1 · request=… · stamp=Dispatch: … · launch=… · outcome=… · terminal=…`)
+  and updated in place with the terminal outcome. Record and event JSON is
+  never pasted into the journal.
+- `## Reviews and Gates` holds final and multi-phase review receipts and one
+  terminal line per gate run (`**Gate:** … · **Scope:** … · **Outcome:** …`).
+  `state.md` owns gate transitions; the journal keeps the outcome, waivers and
+  operator choices.
+- `## Deferred Findings` holds one line per approved deferral, excluded
+  parallel phase, and unmerged worktree.
+- `## Deviations from Plan / Design` holds deviations, exception blocks, and
+  override lines:
+  `**Override:** <scope-disposition-approved|evidence-lost|operator-accepted-gap> · **Authorized by:** <decision id> · **Scope:** <pNN-tNN|pNN> · <reason>`.
+- `## Final Summary (for PR/docs)` is rewritten at closeout from observed
+  facts, and `## References` is always the last section.
+
+A receipt carries the finding identity and substance, the disposition and its
+rationale, the fix task or approved deferral it links to, and the final
+outcome, so the journal and plan stand without the review file. Shared review
+paths cite local files. Synced reviews are published in the project ref. Project
+archive snapshots omit review files, so an unresolved review path is never a
+completion defect. `oat project journal check` validates these
+slots at implement's pre-Step-16 boundary, at review with an explicit phase
+scope, and at completion; see the [CLI reference](cli-reference.md).
+
+`oat-project-complete` writes `oat_pr_status_observed_at` (UTC) beside
+`oat_pr_status` before archive: in an archived `state.md`, `oat_pr_status` and
+`oat_pr_url` are observations at that time, not live PR state.
+
+## Archive identity
+
+`oat project archive` (and completion's archive step) records each archive's
+identity in `.oat-archive-source.json` inside the local snapshot: the project
+name, its originating scope, the dated export identity `<YYYYMMDD>-<project>`
+(the summary export file stem and the S3 key), the synced source-ref SHA where
+one applies, the generation (`1` for the first archive), and `manifestHash`.
+The manifest hash covers every retained file of the project as sorted
+`<sha256>  <path>` lines; it excludes the top-level `reviews/` and `pr/`
+directories (review and PR evidence are process artifacts and are never
+archived), a synced checkout's `.git`, and the archive-owned
+`.oat-archive-source.json` itself, so a project and its archive hash equal.
+One retention set defines the archive: the local copy, the manifest, the S3
+upload and `oat repo archive sync` all leave out `reviews/`, `pr/` and `.git`,
+so an archive restored from S3 hashes equal to the one that was uploaded.
+
+A retry resolves to that identity before anything is written:
+
+- an identical retry (the source's manifest matches exactly one archive of the
+  same project and scope) reuses its local snapshot, dated export identity, S3
+  destination and receipt, on a later date too;
+- a retry whose source is gone resumes the single archive of that project and
+  scope;
+- changed content, more than one matching archive, or a non-empty directory at
+  the project's archive path that does not identify itself refuses before any
+  export, copy, overwrite or S3 upload, and points reopened work at a
+  follow-up project;
+- the same slug from a different scope is a separate identity; when the other
+  archive already holds the project's archive path or the dated export
+  identity, the new one is qualified with the scope in both: local path
+  `<project>-<scope>` and export identity `<YYYYMMDD>-<project>-<scope>`. An
+  empty directory at the archive path is reused. Local paths always derive
+  from the identity, never from the clock.
+
+Reopened work can instead be archived as a new generation with
+`oat project archive --new-generation <reason>` (shared and local projects).
+The option needs exactly one latest generation of the same project and scope as
+its predecessor and refuses otherwise. The new generation lives at
+`<project>-gN` with export identity `<YYYYMMDD>-<project>-gN`. Both carry the
+scope (`<project>-gN-<scope>` and `<YYYYMMDD>-<project>-gN-<scope>`) when the
+predecessor's own name carries it, so a family qualified at its first archive
+stays qualified in every generation, or when the same project's archive from
+another scope already holds that path or identity. Anything else at the path refuses. `oat repo
+archive sync` reads the same `<project>[-gN][-<scope>]` contract: by name,
+`<project>-<scope>` restores that scope's latest generation and `<project>`
+restores every family of the project at its latest generation. Its
+metadata records `predecessor`, `generationReason` and `generationRequest`, the
+`sha256` of the project, scope, predecessor snapshot and manifest. That
+metadata is written with `allocation: pending` before any export, copy or S3
+upload, so an interrupted run resumes the same generation; the marker is
+removed once the copy completes. A first archive writes the same pending
+marker. The marker exists so an interrupted run resumes the same identity: a
+run killed mid-copy leaves a pending allocation that the next identical archive
+resumes. OAT does not serialize concurrent archive runs of one project and does
+not attempt to. A stray occupant that is not this run's archive (content at the
+path when the marker would be written) refuses as `archive-occupant-unverifiable`
+and is not touched, and an archive whose metadata is final is never removed or
+overwritten. Running the request again with the same
+content resolves to the same generation, while changed content after it
+completes becomes the next generation. Without the option, changed content
+still refuses.
+
+`--dry-run` runs the same read-only evaluation and reports the identity an
+apply would use, so a retry previews the persisted snapshot rather than
+today's date. The synced protections (recordless retry by completed ref,
+stale-source refusal, exact project-root checks) are unchanged.
+
+Every refusal fails closed before any write. Its message starts with a stable
+reason code, and `--json` reports the same code as `code` in the error object:
+
+| Code                                       | Refused when                                                                                                                                                                                                                                                |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `archive-retry-ambiguous`                  | more than one same-scope archive matches the retry, or a persisted snapshot resolves to several local archives                                                                                                                                              |
+| `archive-retry-conflict`                   | the retained artifacts differ from the project's archive                                                                                                                                                                                                    |
+| `archive-occupant-unverifiable`            | a non-empty directory at the archive path does not identify itself as this project; if it is a partial copy left by an interrupted archive from before pending allocations were written, inspect and remove it, then retry                                  |
+| `archive-generation-synced`                | `--new-generation` was given for a synced project                                                                                                                                                                                                           |
+| `archive-generation-reason`                | the `--new-generation` reason is empty, multi-line or longer than 200 characters                                                                                                                                                                            |
+| `archive-generation-source-absent`         | `--new-generation` was given but the project directory is absent                                                                                                                                                                                            |
+| `archive-generation-no-predecessor`        | `--new-generation` found no archive of the project and scope                                                                                                                                                                                                |
+| `archive-generation-ambiguous-predecessor` | more than one archive holds the latest generation                                                                                                                                                                                                           |
+| `archive-generation-pending`               | the latest generation is still allocated but not copied                                                                                                                                                                                                     |
+| `archive-generation-path-occupied`         | the `<project>-gN` path is held by something other than another scope's archive of the project (or its scope-qualified path is occupied)                                                                                                                    |
+| `archive-synced-recordless-unbound`        | a synced project without a record has no archive whose identity matches its authoritative completed ref                                                                                                                                                     |
+| `archive-synced-recordless-ambiguous`      | a synced project without a record has several archives matching its completed ref                                                                                                                                                                           |
+| `archive-retry-candidate-damaged`          | the matched archive's current bytes no longer match the manifest recorded when it was written (or the project it would replace); restore it from S3 (`oat repo archive sync <snapshot> --force`, naming the archive's exact snapshot) or backup, then retry |
+
+When `--new-generation` content is identical to an existing archive, the
+command resolves to that generation and warns that no new generation was
+allocated, naming the persisted reason when that archive was itself an
+explicit generation (otherwise the warning says the reason was not recorded).
+
+The exported summary finalizes source locators: each
+`oat-project:<project>#<entry-id>` token becomes
+`oat-archive:<YYYYMMDD>-<project>#<entry-id>`, and a relative link to the
+archived-only `project-log.md` or legacy `oat-execution-learnings.md` becomes
+plain text naming the archive identity. A relative link into `reviews/` or
+`pr/` becomes its label plus the review or PR artifact file name, marked local
+to the project and not archived, since neither is ever archived; external
+links are kept. The summary inside the archive keeps its original bytes.
+
+## Blockers in state.md
+
+`oat_blockers` accepts legacy reason strings and structured workflow records:
+
+```yaml
+oat_blockers:
+  - task_id: p01-t03
+    reason: Waiting on API contract
+    since: '2026-10-03'
+  - waiting on review
+```
+
+The control plane exposes `ProjectBlocker` as
+`string | { task_id: string; reason: string; since: string }`.
+`oat project status --json` preserves the three literal fields. Human status
+shows the task, reason and date for records, and the reason for legacy strings.
+`--field project.blockers` emits JSON; `--shell BLOCKERS=project.blockers`
+emits a shell-quoted JSON assignment. Select a single field such as
+`--field project.blockers.0.reason` to read a structured reason alone.
+
+Empty lists remain empty. Mixed lists retain entries in order, with
+legacy string normalization unchanged. Records missing any nonempty string
+field, nested lists and non-string scalars become diagnostic legacy strings:
+`Malformed blocker entry: <JSON>`. They remain visible to blocker checks and
+human output without `[object Object]` coercion. The parser also accepts
+JSON-encoded blocker lists for compatibility. These representations do not change workflow recommendations
+or the state refresh command's existing raw-frontmatter handling.
 
 ## Supporting artifacts
 
-- `summary.md`: generated by `oat-project-summary` — re-runnable, tracks its own state via frontmatter for incremental updates after revisions
-- `reviews/*.md`: phase/final review files
+- `summary.md`: generated by `oat-project-summary` — re-runnable, tracks its own state via frontmatter for incremental updates after revisions. Its `## Workflow Observations` section is written only by `oat project log rollup`: a bounded digest of judgment entries, omitted when none qualifies
+- `project-log.md`: the append-only observation log, written only with `oat project log append`. Learnings from autonomous, cloud and goal runs are judgment entries whose body opens with `**Category:**`, `**Source:**`, `**Origin:**` and `**Recorded:**` lines (see [Project Log](../workflows/projects/execution/project-log.md)). A legacy `oat-execution-learnings.md` from an older project is still read by summary and retro after the log, and no new run creates one; with the log disabled, learnings are not recorded
+- `reviews/*.md` holds review files. Shared projects keep them local and ignored. Receive a shared review in the producing checkout or rerun it. Synced projects publish reviews in the project ref. Project archive snapshots omit the files, and a synced project retains its published commit. The review event lives in `plan.md` and the per-finding receipt in `implementation.md`. See [Reviews](../workflows/projects/reviews/index.md#storage-contract) for how to stop tracking shared review files already in Git.
 - `pr/*.md`: generated PR descriptions
 - `references/imported-plan.md`: preserved source plan for import mode
 - `references/split-plan.json`: persisted split plan for a coordination parent, used as the durable resume source when `oat-project-split` is interrupted
@@ -99,9 +400,12 @@ different retention contracts:
   the tracked branch with the active project tree. It remains only in the local
   archived project.
 - A selected final `project-recap` is a durable completion record. Before a
-  shared project is removed, archive copies the complete selected run to
-  `.oat/repo/reference/project-recaps/<YYYYMMDD-project-slug>/`, verifies its
-  package inventory and hashes, and reports that tracked export path. Summary
+  shared project is removed, archive verifies the complete selected run and
+  exports one self-contained HTML page to
+  `.oat/repo/reference/project-recaps/<YYYYMMDD-project-slug>.html`. The
+  report identifies the run, original page/hash, exported hash, and verified
+  artifact count. The full original run, manifest, source, and QA evidence
+  remain in the archived project. Summary
   and PR links use this export, never the gitignored local archive. Lifecycle
   callers identify the selected project-relative run with:
 
@@ -110,12 +414,16 @@ different retention contracts:
     --project-recap-run explainers/<recap-slug>
   ```
 
-The archive exports at most one selected recap package. It rejects an existing
-dated destination and requires the selected path to stay under the project's
+The archive exports at most one selected recap page, with local assets embedded
+and unavailable project-source links removed. It adopts a byte-identical dated
+page on retry and refuses a differing existing destination without overwriting
+it. It creates no tracked manifest, fact-base, QA, or hash sidecar and requires the selected path to stay under the project's
 `explainers/` directory with a `project-recap` manifest. Verification checks
-the manifest's exact inventory, every declared file byte, the fact base and
-ledger, resolved theme, authored page, and QA result before deleting the active
-project.
+the manifest version's exact inventory and raw immutable file-byte hashes before
+deleting the active project. Direct CLI archive also accepts legacy v1 recaps:
+the v1 contract verifies canonical fact-base and resolved-theme JSON identities
+and build-record run/outcome agreement. The v2 contract additionally requires
+ledger and QA evidence coverage. Project completion selects v2 recap runs.
 
 Both `built` and `built-needs-review` are complete, archivable outcomes.
 `built-needs-review` means the browser rung was unavailable or found an issue;

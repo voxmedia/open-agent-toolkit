@@ -29,11 +29,106 @@ copying their content here. -->
 - [Project Log](../../../apps/oat-docs/docs/workflows/projects/execution/project-log.md)
   defines append-only project observations, validated CLI mutations, and
   roll-up-before-archive behavior.
+- [Project Artifacts](../../../apps/oat-docs/docs/reference/project-artifacts.md)
+  defines the fixed journal slots, run lines, the override line, archive
+  identity and the `archive-*` refusal codes.
 - [Tool-pack lifecycle/config cleanup summary](../reference/project-summaries/20260830-tool-pack-lifecycle-config-cleanup.md)
   records the shipped contracts, decisions, verification, and the isolated PJM
   layout-cleanup follow-up for PR #240.
 
 ## What's Implemented
+
+- CLI `0.3.50` (`complete-after-merge-and-state-parse`, implementation and
+  exit review complete, delivered in PR #421 and archived) adds `oat project check-state`
+  after manual lifecycle frontmatter writes and completion bookkeeping for
+  already-merged PRs. Durable projects prepare/reuse a fresh-base follow-up
+  under existing explicit authority; original merged identity/body and goal
+  coverage stay intact. Local projects retain their branch. The automatic
+  companion binds authority per project and original PR. Terminal synced
+  receipts also survive a later original-PR merge: delivered results resume
+  without push or recap/body/link rewrites. A continuation carrying the verified
+  terminal receipt skips local export checks and link rendering; earlier receipt
+  recovery keeps its current-checkout preconditions. Pending bookkeeping or
+  divergent local work retains the pointer and receipt for recovery. See
+  [the project summary](../reference/project-summaries/20261112-complete-after-merge-and-state-parse.md)
+  and decisions [state parsing](../reference/decisions/DR-261111-check-manual-lifecycle-state.md)
+  and [merged completion](../reference/decisions/DR-261111-reuse-authority-for-merged.md).
+
+- CLI `0.3.39` (`wave-1-correctness`, implementation complete, final PR
+  pending) delivers Wave 1 of the
+  [backlog and roadmap review](backlog/reviews/backlog-and-roadmap-review.md).
+  Sync cleans up after a deleted or renamed agent: dangling agent links no
+  longer abort `oat sync` or `oat status`, and stale provider views, Codex
+  roles, variants and `[agents.*]` tables are removed on full sync and on pack
+  removal, with canonical-derived Codex roles stamped `project-config` or
+  `user-config`. Sync keeps explicit Codex `multi_agent` and `max_depth`
+  values. `oat tools install` and `oat init --setup` honor the requested scope,
+  and setup never runs `gh`. The `--no-hook` help, `packs:inventory` remedies,
+  local-scope scaffold status, `EPIPE` exit and sync guidance are corrected.
+  The implement, complete and pr-final skill contracts match their behavior.
+  `oat internal commit-paths` commits tracked files under ignored directories,
+  and `pnpm test:evidence` with `scripts/with-isolated-home.sh` removes its
+  temporary HOME. The seven items are archived; the base-branch chain masked
+  by `git.defaultBranch` defaults is deferred to the operator at closeout.
+
+- CLI `0.3.22` (`artifact-cleanup`, implementation complete, open as
+  [PR #365](https://github.com/voxmedia/open-agent-toolkit/pull/365))
+  makes lifecycle artifacts readable for projects archived from now on:
+  category-bearing project-log judgment entries with a bounded observations
+  digest in `summary.md` (`workflow.projectLogDigest`); a shared journal record
+  reader and `oat project journal check` at three lifecycle boundaries, with
+  `complete-state` writing nothing on refusal; `dispatch record --format line`
+  run records; journal templates with `## Reviews and Gates` and
+  `## Deferred Findings` slots targeted by sixteen writer skills; learnings
+  written into `project-log.md` by the autonomous, cloud and goal producers
+  (the legacy learnings file is read, never written); archive retry identity by
+  manifest hash with dry-run parity, thirteen `archive-*` refusal codes, and
+  `archive --new-generation <reason>`. Archives retain neither `reviews/` nor
+  `pr/`, locally or on S3, and by-name `oat repo archive sync` resolves `-gN`
+  generations and scope-qualified names. Simultaneous archive runs of one
+  project are unsupported by decision (the ownership protocol grown during the
+  exit-gate loop was deleted). Decisions `DR-261012-*` (ten records);
+  follow-ups `BL-261012-*` (nine items).
+
+- CLI `0.3.20` (`brief-goal-workflow-modes`, implementation complete; v1 open
+  as [PR #361](https://github.com/voxmedia/open-agent-toolkit/pull/361), the
+  goal seam staged on it) adds two workflow modes: `brief`, one delivery from
+  one reviewed Project Brief whose phases carry intent and exit evidence while
+  tasks are recorded as execution happens, and `goal`, a greenfield effort
+  delivered in milestones with a delivery registry in `state.md`,
+  `oat project delivery refresh|check`, bookkeeping-successor evidence
+  freshness, goal closeout by verified delivery coverage after a user
+  declaration and an exhaustive outcome audit, and goal → quick promotion.
+  Entry skills `oat-project-brief` and `oat-project-goal`, the shared
+  `brief-contract.md`, brief/goal branches across the lifecycle skills and
+  agent roles, new `plan-brief.md`/`implementation-brief.md` templates, docs
+  and lane diagrams, eleven decision records (`DR-261011-*`) and six backlog
+  follow-ups shipped; existing modes are unchanged. Goal is excluded from
+  autonomous runs. Twelve phases, nineteen independent review rounds, final
+  integrated review passed at round four with every Definition-of-Done gate
+  green. A planned, not-yet-active `artifact-cleanup` project carries the
+  lifecycle-artifact noise fixes identified by an audit of all 102 archived
+  projects during this run.
+
+- The October CLI follow-ups on `feat/october-backlog-fixes` implement escaped
+  emphasis handling, cross-process guidance append serialization, and a
+  side-effect-free project-log append preview. The three source items are
+  archived in this PR; public package versions are prepared at `0.3.18`.
+  Independent review, merge, and publication remain pending.
+
+- Backlog Wave 5 ([PR #356](https://github.com/voxmedia/open-agent-toolkit/pull/356),
+  `wave/2026-10-03-backlog-wave-5`) completes ten maintenance tickets and the
+  Plain Markdown guided-init option. All 44 tasks, 41 acceptance criteria,
+  required checks and independent final/phase/configured exit reviews passed.
+  Five public packages are prepared at `0.3.17`; they are not published.
+  The ten items are closed; two individually scoped review follow-ups remain
+  open. Lifecycle is complete and archived locally, with a
+  [durable project record](../reference/project-summaries/20261005-backlog-wave-5.md)
+  and [verified recap page](../reference/project-recaps/20261005-backlog-wave-5.html).
+  The recap remains built-needs-review because browser verification is unavailable.
+  Original run evidence is conserved locally and in the configured S3 archive.
+  All 39,682 remote objects match local content; all seven original recap hashes
+  were independently verified from downloads. PR is open; merge and release are not authorized.
 
 <!-- Summarize shipped capabilities and important repo conventions here. -->
 
@@ -87,10 +182,13 @@ copying their content here. -->
   passed. Both Low artifact-alignment findings are addressed. Existing closeout
   steps and final approval are complete; lifecycle is complete and the project is archived. See the
   [project record](../reference/project-summaries/20261002-markdown-docs-bootstrap.md).
-  **BL-260911-make-docs-bootstrap-a-front: Make docs bootstrap a front door
-  for existing docs and support the docs-directory convention** remains open
-  for package drift, approval classes, pntr automation and external-repository
-  acceptance.
+  Update 2026-10-24: [BL-260911-make-docs-bootstrap-a-front — Make docs bootstrap a front door for existing docs and support the docs-directory convention](backlog/archived/BL-260911-make-docs-bootstrap-a-front.md)
+  is transfer-qualified closed after OAT capability delivery in #367's merged
+  phase PRs. The remaining rollout was transferred to
+  [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](backlog/archived/BL-261024-roll-out-the-shipped-oat-docs.md).
+  That item shipped after the last consumer merged its Markdown docs config and
+  unattended approval policy in voxmedia/pntr#87. The archive records the
+  acceptance checks that were not exercised.
 
 - CLI `0.3.11` (`backlog-wave-3`, branch `wave/2026-09-30-backlog-wave-3`)
   closes thirteen backlog items. Project scaffold, promote, PJM, backlog, and
@@ -364,10 +462,10 @@ copying their content here. -->
   and materializes the worker at user scope only when installed inventory is
   current and matches the bundled definition. All 36 implementation and
   revision tasks across revisions p-rev1 through p-rev9, independent reviews,
-  and the configured cross-family exit gate passed. First-class
-  discovery/quick-start integration and broader analysis and research
-  integration remain separately tracked in `BL-260830-integrate-recon-with-oat`
-  and `BL-260830-integrate-recon-across`.
+  and the configured cross-family exit gate passed. Discovery and quick-start
+  integration (`BL-260830-integrate-recon-with-oat`) was closed as won’t do on
+  2026-11-28. Broader analysis and research integration
+  (`BL-260830-integrate-recon-across`) was closed as won’t do on 2026-11-02.
 - CLI `0.2.55` (recon receipt-chain removal, 2026-09-04) removes the
   prepared/approved/accepted/completed dispatch receipts, catalog recheck, and
   typed stage topology from the recon packet contract and reverts the
@@ -568,7 +666,8 @@ copying their content here. -->
   Authenticated `ekrt2` resume tokens bind the complete canonical request.
   Three portable real-Chromium golden cases, five public package payloads, and
   the 65-measurement release visual gate pass. Additional visual workflows
-  remain separately tracked as `BL-260728-additional-visual-workflows`.
+  (`BL-260728-additional-visual-workflows`) were dropped as `wont_do` on
+  2026-11-01 for lack of observed demand.
 - CLI `0.2.26` makes managed-capped implementation and fix dispatches
   auditable without changing compatibility exit behavior. Dispatch Report V1
   now carries provider-neutral task classification, applicable Codex task
@@ -785,9 +884,9 @@ also covers adaptive idle-kill and early-artifact semantics beyond the shipped
 gate liveness evidence, a per-project external-gate override,
 trimming the largest implementation reference, rechecking Cursor GPT-5.6
 eligibility by 2026-08-08, optional root-owned exact dispatch, and avoiding
-redundant bookkeeping-only re-reviews. `BL-260719-add-pinned-recon-agents` tracks a
-reusable pinned recon-role contract for review and non-review orchestration if
-observed value justifies the additional provider role matrix.
+redundant bookkeeping-only re-reviews. A reusable pinned recon role is now a
+conditional criterion of the deferred `BL-260830-integrate-recon-across`, into
+which `BL-260719-add-pinned-recon-agents` was merged on 2026-11-01.
 
 PR #242 closes the remaining unenforced portable-read direction with a
 dependency-owned `${AGENT_PROVIDER_ROOT}` contract and an

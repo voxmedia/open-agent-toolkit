@@ -15,6 +15,54 @@ oat_analysis_commit: { commitHash }
 **Surface Type:** {mkdocs-app|oat-fumadocs-app|docs-tree|root-markdown}
 **Commit:** {short-hash}
 
+## IA guidance and proposal
+
+- Selected sources in order: {locator + explicit/conversation/shared/user/builtin provenance}
+- Resolved index entries: {entry paths/URLs; external Markdown has index.md + Contents}
+- Local authority: {AGENTS/contributing source citations}
+- Conflicts/unreadable sources: {ask_user with both citations, or none}
+- IA proposal: {when --ia, embed the shared authoring-docs IA Proposal template:
+  two two-level trees, 5–8 placements each, page jobs, nearest approved presets,
+  evidence and tradeoffs; otherwise not requested}
+
+Do not copy private guidance contents or persist an IA decision from this report.
+
+## Information Architecture Fit
+
+- Authored decision and Information architecture section: {paths/lines or missing}
+- Config mirror: {preset, decision, tracks/principles, verification; agrees/conflicts}
+- Missing IA / conflicting authority: {ask_user recommendation ID or none}
+- Sidebar owner: {nav-sync / hand-authored / undeclared; Markdown: ignored}
+- Undeclared framework owner: {explicit nav-sync recommendation ID with local guidance and passing check evidence, ask_user recommendation ID, or none}
+
+| Declared reader/track                                    | Landing route and section reachability | Placement/coverage evidence               | Reader impact                                                  | Severity              |
+| -------------------------------------------------------- | -------------------------------------- | ----------------------------------------- | -------------------------------------------------------------- | --------------------- |
+| {Product / QA / consumer / agent / other declared track} | {exact links}                          | {sources; page purpose; missing coverage} | {blocked first success/verification, material detour, or none} | {High / Medium / N/A} |
+
+Assess root breadth and implementation-directory mirroring using reader evidence.
+Do not invent missing audiences or choose an IA without approval.
+
+## Offline Package Drift
+
+- Bundle metadata: {running CLI public-package-versions.json path or unverified}
+- Docs app manifest: {path; Markdown: not applicable}
+
+| Package                                       | Declared / installed                | Bundled   | Status                                 | Exact upgrade command                                                          | Recommendation ID                                       |
+| --------------------------------------------- | ----------------------------------- | --------- | -------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| {@open-agent-toolkit/docs-\* or declared cli} | {range / actual version or missing} | {version} | {current / drift / ahead / unverified} | {drift only: helper upgrade command adapted to actual manager; otherwise none} | {drift only: R-NNN; approval: explicit; otherwise none} |
+
+Only older installed packages (`drift`) receive a package-upgrade command and
+stable recommendation ID with `approval: explicit`. Docs-package drift and
+app-local `@open-agent-toolkit/cli` drift share one `tooling-update` ID, each row
+keeping its own dependency section in its command; apply then regenerates the
+manifest with the upgraded app-local CLI. `current` needs no tooling
+recommendation and has no command. For `ahead`, select
+or update the intended CLI installation, then re-analyze; do not recommend a docs
+package downgrade. `unverified` requires manual verification before a package
+recommendation; record the helper's `reason` (for example, not installed).
+
+Unsupported app config/routes/scripts: {manual changes required; never automatic}.
+
 ## Summary
 
 - **Files evaluated:** {N}
@@ -202,6 +250,29 @@ runtime-only behavior here.
 
 {Or: "No repo-checkable substantive claims required accuracy verification."}
 
+### Conditional triad source assessments (P24)
+
+- Gate: {accepted authored IA + local section citations and mirror agreement;
+  non-triad: not applicable; missing/conflict: unverified / ask_user}
+- Role/subset mapping: {Product, QA, Engineering feature roots and citations;
+  hybrid domain exclusions; flat applicability; never folder names/array order}
+- Literal helper: {exact invocation; scope, searched files and skipped reasons;
+  occurrence candidates only, not a runtime verdict}
+
+| Assessment                 | Docs / canonical evidence                                      | Candidate and judgment                                                                  |
+| -------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Slug parity                | {mapped feature keys and missing/extra peers}                  | {verdict or unverified / not applicable}                                                |
+| Paired documentation       | {peer links + resolved target anchors; QA Scope accepted}      | {correct peers, not just any resolving link}                                            |
+| Quoted literals / concepts | {helper path:line + canonical source / conceptual explanation} | {found requires relevance judgment; not-found initially unverified}                     |
+| Test-ID registry           | {actual registry path:line + exact member}                     | {membership; absent registry unverified / ask_user}                                     |
+| Scoped scenarios           | {both rows + feature/seed/platform/config scope}               | {duplicate ID / same Given+When with differing Then candidate; explained or unresolved} |
+| Raw authored Contents      | {map entry + template purpose / nonReaderPaths}                | {flag reader links to templates even when nav excludes them}                            |
+
+Keep one strict HTML entity decode per side and physical-source-line matching
+limits visible. No JS/i18n evaluation, runtime claim, invented mapping/registry,
+or automatic contradiction from absence. Recommendations retain existing
+approval classes and docs/source citations.
+
 ## Coverage Review by Surface
 
 Summarize which documentable surfaces were proven by repo evidence and how well
@@ -258,14 +329,18 @@ canonical docs/config/examples.
 
 1. **{Action}** — {rationale}
    - Target: `{path}`
-   - Action Type: {create / update / move / scaffold / sync-nav}
+   - ID: {R-NNN; unique and stable}
+   - approval: {explicit | default}
+   - Action Type: {create / update / move / scaffold / sync-nav / record-ia / restructure / tooling-update / manual}
    - Evidence: {exact refs}
    - Confidence: {high | medium | low}
    - Disclosure: {inline | link_only | omit | ask_user}
    - Link Targets: {path or URL / N/A}
 2. **{Action}** — {rationale}
    - Target: `{path}`
-   - Action Type: {create / update / move / scaffold / sync-nav}
+   - ID: {R-NNN; unique and stable}
+   - approval: {explicit | default}
+   - Action Type: {create / update / move / scaffold / sync-nav / record-ia / restructure / tooling-update / manual}
    - Evidence: {exact refs}
    - Confidence: {high | medium | low}
    - Disclosure: {inline | link_only | omit | ask_user}
@@ -274,6 +349,9 @@ canonical docs/config/examples.
 
 ## Apply Contract
 
+- `oat-docs-apply` input is this artifact path plus approved recommendation IDs.
+- Every recommendation has a unique stable ID and approval: explicit | default.
+- Explicit items need individual approval by ID; blanket/unattended approval skips them and reports the reason.
 - `oat-docs-apply` may only implement recommendations backed by evidence in this artifact.
 - Findings based on contradicted claims must be resolved against cited repo sources before `oat-docs-apply` acts on them.
 - Generated artifacts must not be hand-edited by `oat-docs-apply`. If a

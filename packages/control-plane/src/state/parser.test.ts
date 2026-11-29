@@ -1,9 +1,35 @@
 import { describe, expect, it } from 'vitest';
 
-import { WORKFLOW_MODES } from '../index';
+import {
+  isBriefMode,
+  type JournalPhaseStatus,
+  parsePhaseMarkers,
+  parseProvisionalPhaseIds,
+  parseTaskProgress,
+  type PhaseMarkers,
+  selectPhaseUnits,
+  type TaskProgressOptions,
+  WORKFLOW_MODES,
+} from '../index';
 import { parseStateFrontmatter } from './parser';
 
 describe('parseStateFrontmatter', () => {
+  it('reads a lifecycle CRLF state whose last field is quoted (m01 R3-1)', () => {
+    const parsed = parseStateFrontmatter(
+      [
+        '---',
+        'oat_workflow_mode: quick',
+        'oat_phase: plan',
+        'oat_project_state_updated: "2026-11-22T00:00:00Z"',
+        '---',
+        '',
+      ].join('\r\n'),
+    );
+    expect(parsed.workflowMode).toBe('quick');
+    expect(parsed.phase).toBe('plan');
+    expect(parsed.projectStateUpdated).toBe('2026-11-22T00:00:00Z');
+  });
+
   it('parses valid state frontmatter into typed fields', () => {
     const content = `---
 oat_current_task: p01-t03
@@ -76,6 +102,73 @@ oat_template: false
       generated: false,
       template: false,
     });
+  });
+
+  it.each([
+    `oat_blockers:
+  - task_id: p01-t03
+    reason: ' Waiting on API contract '
+    since: '2026-10-03'
+  - waiting on review
+  - { task_id: p01-t04, reason: missing date }
+  - { task_id: p01-t05, reason: 42, since: '2026-10-03' }
+  - { task_id: '', reason: empty task, since: '2026-10-03' }
+  - null
+  - 42
+  - true
+  - ['nested']`,
+    `oat_blockers: '${JSON.stringify([
+      {
+        task_id: 'p01-t03',
+        reason: ' Waiting on API contract ',
+        since: '2026-10-03',
+      },
+      'waiting on review',
+      { task_id: 'p01-t04', reason: 'missing date' },
+      { task_id: 'p01-t05', reason: 42, since: '2026-10-03' },
+      { task_id: '', reason: 'empty task', since: '2026-10-03' },
+      null,
+      42,
+      true,
+      ['nested'],
+    ])}'`,
+  ])(
+    'preserves typed mixed blockers and diagnoses malformed entries (%s)',
+    (blockers) => {
+      expect(parseStateFrontmatter(`---\n${blockers}\n---\n`).blockers).toEqual(
+        [
+          {
+            task_id: 'p01-t03',
+            reason: ' Waiting on API contract ',
+            since: '2026-10-03',
+          },
+          'waiting on review',
+          'Malformed blocker entry: {"task_id":"p01-t04","reason":"missing date"}',
+          'Malformed blocker entry: {"task_id":"p01-t05","reason":42,"since":"2026-10-03"}',
+          'Malformed blocker entry: {"task_id":"","reason":"empty task","since":"2026-10-03"}',
+          'Malformed blocker entry: null',
+          'Malformed blocker entry: 42',
+          'Malformed blocker entry: true',
+          'Malformed blocker entry: ["nested"]',
+        ],
+      );
+    },
+  );
+
+  it('keeps cyclic YAML blocker aliases visible as bounded malformed diagnostics', () => {
+    // Legal YAML from PR #356 review comment M1; the alias refers to its own map.
+    const content = `---
+oat_phase: implement
+oat_blockers: [&b {task_id: p01-t03, reason: Waiting, extra: *b}]
+---
+`;
+
+    const state = parseStateFrontmatter(content);
+
+    expect(state.phase).toBe('implement');
+    expect(state.blockers).toHaveLength(1);
+    expect(state.blockers[0]).toMatch(/^Malformed blocker entry: .+/);
+    expect((state.blockers[0] as string).length).toBeLessThan(100);
   });
 
   it('returns null/defaults for missing optional fields', () => {
@@ -154,7 +247,291 @@ oat_workflow_mode: bogus
   });
 
   it('exports the complete ordered workflow mode list', () => {
-    expect(WORKFLOW_MODES).toEqual(['spec-driven', 'quick', 'import', 'lite']);
+    expect(WORKFLOW_MODES).toEqual([
+      'spec-driven',
+      'quick',
+      'import',
+      'lite',
+      'brief',
+      'goal',
+      'freestyle',
+    ]);
+  });
+
+  it('parses freestyle workflow mode from a minimal state with no lifecycle fields', () => {
+    expect(
+      parseStateFrontmatter(`---
+oat_workflow_mode: freestyle
+oat_project_created: '2026-11-21T00:00:00.000Z'
+---
+`),
+    ).toMatchObject({
+      workflowMode: 'freestyle',
+      phase: null,
+      phaseStatus: null,
+      hillCheckpoints: [],
+    });
+  });
+
+  it('exports the phase-unit parser surface from the package barrel', () => {
+    const options: TaskProgressOptions = { phaseUnits: true };
+    const status: JournalPhaseStatus = 'completed';
+    const markers: PhaseMarkers = {
+      status,
+      base: null,
+      head: null,
+      extractedTo: null,
+    };
+
+    expect(typeof parsePhaseMarkers).toBe('function');
+    expect(typeof parseProvisionalPhaseIds).toBe('function');
+    expect(typeof parseTaskProgress).toBe('function');
+    expect(typeof selectPhaseUnits).toBe('function');
+    expect(
+      parsePhaseMarkers(
+        '## Phase p01: Research\n\n**Status:** completed\n',
+      ).get('p01'),
+    ).toEqual(markers);
+    expect(
+      selectPhaseUnits(
+        parseTaskProgress('## Phase p01: Research\n', '', options),
+        null,
+      ).map((phase) => phase.phaseId),
+    ).toEqual(['p01']);
+  });
+
+  it('parses brief workflow mode', () => {
+    expect(
+      parseStateFrontmatter(`---
+oat_workflow_mode: brief
+---
+`),
+    ).toMatchObject({ workflowMode: 'brief' });
+  });
+
+  it('identifies the brief mode family with isBriefMode', () => {
+    expect(isBriefMode('brief')).toBe(true);
+    expect(isBriefMode('goal')).toBe(true);
+    expect(isBriefMode('quick')).toBe(false);
+    expect(isBriefMode('lite')).toBe(false);
+    expect(isBriefMode('spec-driven')).toBe(false);
+    expect(isBriefMode('import')).toBe(false);
+    expect(isBriefMode(null)).toBe(false);
+    expect(isBriefMode(undefined)).toBe(false);
+  });
+
+  it('parses goal state fields only for goal projects', () => {
+    const goalState = `oat_milestone: m2
+oat_milestone_status: reviewing
+oat_goal_status: active
+oat_goal_outcome_audit: null
+oat_goal_recovery:
+  milestone: m01
+  delivery_id: d01
+  phase_ids: [p01, p02]
+  stage: exit_gate
+  review_artifact: null
+oat_deliveries:
+  - delivery_id: d01
+    milestone: m01
+    scope: [p01, p02]
+    endpoint: merged
+    kind: pr
+    status: open
+    superseded_by: null
+    corrects_delivery_id: null
+    covers_scope_of: null
+    lookup:
+      repository: owner/name
+      head_branch: feat/demo
+      head_sha_at_registration: ${'a'.repeat(40)}
+    members:
+      - url: https://example.com/pull/1
+        base: ${'b'.repeat(40)}
+        reviewed_head: ${'c'.repeat(40)}
+        observed_head: ${'d'.repeat(40)}
+        observed_base: ${'b'.repeat(40)}
+        status: open
+    integrated_review:
+      artifact: reviews/review-m01.md
+      scope: [p01, p02]
+      bound_revisions: [{ member: 0, base: ${'b'.repeat(40)}, head: ${'c'.repeat(40)} }]
+      disposition: passed
+    endpoint_attainment: null
+  - not-a-delivery
+oat_milestone_gates:
+  m01:
+    plan:
+      status: allowed
+      resolution: configured
+      disposition: passed
+      config_fingerprint: abc
+      reviewed_head: ${'e'.repeat(40)}
+      subject: { kind: plan, scope: [p01, p02], ref: plan.md }
+      decided_at: '2026-10-11T00:00:00Z'
+    exit:
+      status: allowed
+      resolution: no_gate
+      disposition: no_gate
+      config_fingerprint: null
+      reviewed_head: null
+      subject: { kind: code, scope: [p01, p02] }
+      decided_at: '2026-10-11T00:00:00Z'
+      freshness: stale
+      freshness_reason: member base changed
+  bogus: {}`;
+
+    const goal = parseStateFrontmatter(
+      `---\noat_workflow_mode: goal\n${goalState}\n---\n`,
+    );
+    expect(goal).toMatchObject({
+      workflowMode: 'goal',
+      milestone: 'm02',
+      milestoneStatus: 'reviewing',
+      goalStatus: 'active',
+      goalOutcomeAudit: null,
+      goalRecovery: {
+        milestone: 'm01',
+        delivery_id: 'd01',
+        phase_ids: ['p01', 'p02'],
+        stage: 'exit_gate',
+        review_artifact: null,
+      },
+    });
+    expect(goal.deliveries).toHaveLength(1);
+    expect(goal.deliveries?.[0]).toMatchObject({
+      delivery_id: 'd01',
+      milestone: 'm01',
+      scope: ['p01', 'p02'],
+      endpoint: 'merged',
+      status: 'open',
+      superseded_by: null,
+      covers_scope_of: null,
+      lookup: { repository: 'owner/name', head_branch: 'feat/demo' },
+      members: [{ status: 'open', reviewed_head: 'c'.repeat(40) }],
+      integrated_review: {
+        scope: ['p01', 'p02'],
+        bound_revisions: [
+          { member: 0, base: 'b'.repeat(40), head: 'c'.repeat(40) },
+        ],
+        disposition: 'passed',
+      },
+      exit_gate: null,
+      endpoint_attainment: null,
+    });
+    expect(Object.keys(goal.milestoneGates ?? {})).toEqual(['m01']);
+    expect(goal.milestoneGates?.m01?.exit).toEqual({
+      status: 'allowed',
+      resolution: 'no_gate',
+      disposition: 'no_gate',
+      config_fingerprint: null,
+      reviewed_head: null,
+      subject: { kind: 'code', scope: ['p01', 'p02'], ref: null },
+      decided_at: '2026-10-11T00:00:00Z',
+      freshness: 'stale',
+      freshness_reason: 'member base changed',
+    });
+    expect(goal.milestoneGates?.m01?.plan?.freshness).toBeNull();
+
+    // The same keys under brief are not goal state.
+    const brief = parseStateFrontmatter(
+      `---\noat_workflow_mode: brief\n${goalState}\n---\n`,
+    );
+    expect(brief).not.toHaveProperty('milestone');
+    expect(brief).not.toHaveProperty('deliveries');
+  });
+
+  it('reads delivery freshness waivers in order and defaults to an empty list', () => {
+    const goal = parseStateFrontmatter(`---
+oat_workflow_mode: goal
+oat_deliveries:
+  - delivery_id: d01
+    milestone: m01
+    freshness_waivers:
+      - waived_by: Operator
+        reason: squash-merged post-gate fix
+        waived_at: '2026-11-09T12:00:00.000Z'
+        members:
+          - url: https://example.com/pull/1
+            waived_head: ${'d'.repeat(40)}
+          - not-a-member
+      - not-a-waiver
+      - waived_by: Second
+        reason: later push
+        waived_at: '2026-11-10T12:00:00.000Z'
+        members: nope
+  - delivery_id: d02
+    milestone: m02
+---
+`);
+    expect(goal.deliveries?.[0]?.freshness_waivers).toEqual([
+      {
+        waived_by: 'Operator',
+        reason: 'squash-merged post-gate fix',
+        waived_at: '2026-11-09T12:00:00.000Z',
+        members: [
+          { url: 'https://example.com/pull/1', waived_head: 'd'.repeat(40) },
+        ],
+      },
+      {
+        waived_by: 'Second',
+        reason: 'later push',
+        waived_at: '2026-11-10T12:00:00.000Z',
+        members: [],
+      },
+    ]);
+    expect(goal.deliveries?.[1]?.freshness_waivers).toEqual([]);
+  });
+
+  it('normalizes persisted phase-id lists and drops rejected tokens', () => {
+    const goal = parseStateFrontmatter(`---
+oat_workflow_mode: goal
+oat_goal_recovery:
+  milestone: m01
+  delivery_id: d01
+  phase_ids: [p1, p-rev01, phase-two]
+  stage: implementing
+oat_deliveries:
+  - delivery_id: d01
+    milestone: m01
+    scope: [p1, p02, m01]
+    integrated_review:
+      scope: [p001, nope]
+oat_milestone_gates:
+  m01:
+    exit:
+      status: allowed
+      subject: { kind: code, scope: [p1, p2-t01] }
+---
+`);
+    expect(goal.goalRecovery?.phase_ids).toEqual(['p01', 'p-rev1']);
+    expect(goal.deliveries?.[0]?.scope).toEqual(['p01', 'p02']);
+    expect(goal.deliveries?.[0]?.integrated_review?.scope).toEqual(['p01']);
+    expect(goal.milestoneGates?.m01?.exit?.subject?.scope).toEqual(['p01']);
+  });
+
+  it('reads unknown goal enum values and malformed records as null', () => {
+    expect(
+      parseStateFrontmatter(`---
+oat_workflow_mode: goal
+oat_milestone: first
+oat_milestone_status: shipping
+oat_goal_status: done
+oat_goal_outcome_audit: [met]
+oat_goal_recovery: { milestone: m01, stage: later }
+oat_deliveries: not-a-list
+oat_milestone_gates: []
+---
+`),
+    ).toMatchObject({
+      milestone: null,
+      milestoneStatus: null,
+      goalStatus: null,
+      goalOutcomeAudit: null,
+      goalRecovery: null,
+      deliveries: [],
+      milestoneGates: {},
+    });
   });
 
   it('parses complete lifecycle values when present', () => {

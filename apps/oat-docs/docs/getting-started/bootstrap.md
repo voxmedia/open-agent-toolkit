@@ -50,7 +50,7 @@ After core initialization completes, `oat init` can enter an interactive guided 
    - after placement is chosen, repository `AGENTS.md` guidance is a separate opt-in. Accepting creates the root file with the managed `OAT tools` section when it is absent, and appends that section to an existing file or contained symlink target that lacks it, with one append-only write. An existing file is never replaced: when the section exists but differs, OAT prints a repository-relative, copy-pasteable managed-block patch instead. Declining leaves `AGENTS.md` unchanged
    - installing `project-management` installs the capability only. Adopting it for this repository is a third, separate choice made with `oat pjm init` — see [Install vs. initialize](tool-packs.md#install-vs-initialize)
 2. **Local paths** — multi-select from default gitignored artifact paths (analysis, PR, reviews, ideas). Pre-existing paths are pre-checked; only new paths are added.
-3. **Documentation** — detect or enter docs metadata for the repo when documentation exists.
+3. **Documentation** — detect or enter docs metadata for the repo when documentation exists. For existing plain documentation, choose **Plain Markdown** in the manual tooling menu and enter its docs root. Guided setup saves `documentation.tooling: "markdown"` and the normalized `documentation.root` while preserving the other documentation/config settings. Fumadocs remains the manual menu default; MkDocs, Docusaurus, VitePress and Nextra remain available. This choice does not add automatic Markdown detection or scaffold a framework.
 4. **Provider sync** — sync provider project views via `oat sync --scope project`.
 5. **Summary** — reports what was configured: active providers, tool packs status, local paths added/existing, and provider sync status. Includes suggested next steps.
 
@@ -73,9 +73,8 @@ on your `PATH`. OAT adds its lines between `# >>> oat pre-commit hook >>>` and
 
 To remove the hook, run `oat init --scope project --no-hook` in the
 repository. (Without `--scope project`, `oat init` uses scope `all` and also
-writes under your home directory.) Although its
-help text reads "Skip optional pre-commit hook install", the flag also removes
-an OAT hook that is already installed. It deletes only the marked OAT block
+writes under your home directory.) As its help text says, `--no-hook` removes
+an installed optional pre-commit hook and skips installing one. It deletes only the marked OAT block
 and keeps any other hook content; if the file contained nothing but the OAT
 block, the file is deleted (or emptied, when it is a symlink). You can also
 delete the lines between the two markers by hand. To install the hook later
@@ -99,8 +98,7 @@ oat init --scope project
 
 ### Where tool packs install
 
-Guided setup uses the same per-pack defaults as `oat tools install`, with one
-difference described at the end of this section. The `--scope` option of `oat tools install` and `oat tools remove` lists `all` as
+Guided setup uses the same per-pack defaults as `oat tools install`. The `--scope` option of `oat tools install` and `oat tools remove` lists `all` as
 its default in `--help`. For `oat tools install`, that default does not mean
 both scopes:
 
@@ -114,21 +112,21 @@ both scopes:
 The `core` pack can only live under your home directory:
 
 - `oat tools install --scope project`, with no pack name, installs the other
-  seven packs in this repository and still installs `core` under your home
-  directory.
-- `oat tools install core --scope project` exits successfully and prints
-  `Installed core tool pack.`, but it writes nothing, neither in the
-  repository nor in your home directory.
-- `oat tools remove --all --scope project` fails with
-  `Pack core does not allow project scope`, and so does
-  `oat tools remove --all` with no `--scope`.
+  seven packs in this repository, skips `core`, and reports that core is
+  user-scope only.
+- `oat tools install core --scope project` exits 1 with a message that core is
+  user-scope only and writes nothing.
+- `oat tools remove --all --scope project` skips `core`. Omit `--scope`
+  to remove packs from both scopes, including user-scope `core`.
 
-The difference: guided setup does not take its pack scope from `--scope`.
-`oat init --scope project --setup`, run without an interactive terminal,
-installed all eight packs under the home directory. In an interactive
-terminal, answer **Yes** to the per-pack scope question to choose project
-scope, or install packs afterwards with `oat tools install <pack> --scope project`. See [Where packs install](tool-packs.md#where-packs-install) for
-the full rules and how to remove packs.
+Guided setup takes its pack scope from an explicit `--scope`:
+`oat init --scope project --setup` installs the selected packs in this
+repository, skips `core`, and writes nothing under your home directory, and
+`--scope user --setup` installs them at user scope only. Without an
+explicit scope, guided setup keeps the per-pack defaults above. Guided setup
+detects the default branch from `origin/HEAD`, then `main`, and does not run
+`gh`. See [Where packs install](tool-packs.md#where-packs-install) for the full
+rules and how to remove packs.
 
 Related commands:
 

@@ -7,7 +7,7 @@ import {
   createLoggerCapture,
   type LoggerCapture,
 } from '@commands/__tests__/helpers';
-import type { OatConfig } from '@config/oat-config';
+import { readOatConfig, type OatConfig } from '@config/oat-config';
 import { CliError } from '@errors/cli-error';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -212,6 +212,8 @@ describe('archive sync runner', () => {
         'reviews/*',
         '--exclude',
         'pr/*',
+        '--exclude',
+        '.git/*',
       ],
       expect.objectContaining({
         cwd: '/tmp/workspace/open-agent-toolkit',
@@ -229,6 +231,8 @@ describe('archive sync runner', () => {
         'reviews/*',
         '--exclude',
         'pr/*',
+        '--exclude',
+        '.git/*',
       ],
       expect.objectContaining({
         cwd: '/tmp/workspace/open-agent-toolkit',
@@ -236,6 +240,207 @@ describe('archive sync runner', () => {
     );
     expect(process.exitCode).toBe(0);
   });
+
+  it('resolves archive generations when syncing by project name', async () => {
+    const listOutput = [
+      '                           PRE 20261011-demo/',
+      '                           PRE 20261012-demo-g2/',
+    ].join('\n');
+    const prefix =
+      's3://example-bucket/oat-archive/open-agent-toolkit/projects';
+    const syncCalls = (harness: ReturnType<typeof createHarness>) =>
+      harness.execFile.mock.calls
+        .map(([, args]) => args as string[])
+        .filter((args) => args[1] === 'sync')
+        .map((args) => [args[2], args[3]]);
+
+    // By base name: the latest generation, into its own directory.
+    const byName = createHarness({ listOutput });
+    await runSync(byName, { projectName: 'demo' });
+    expect(syncCalls(byName)).toEqual([
+      [`${prefix}/20261012-demo-g2`, '.oat/projects/archived/demo-g2'],
+    ]);
+
+    // A full generation name and an exact snapshot name still match exactly.
+    const byFullName = createHarness({ listOutput });
+    await runSync(byFullName, { projectName: 'demo-g2' });
+    expect(syncCalls(byFullName)).toEqual([
+      [`${prefix}/20261012-demo-g2`, '.oat/projects/archived/demo-g2'],
+    ]);
+    const bySnapshot = createHarness({ listOutput });
+    await runSync(bySnapshot, { projectName: '20261011-demo' });
+    expect(syncCalls(bySnapshot)).toEqual([
+      [`${prefix}/20261011-demo`, '.oat/projects/archived/demo'],
+    ]);
+
+    // An unnamed sync hydrates every generation into its own directory.
+    const unnamed = createHarness({ listOutput });
+    await runSync(unnamed);
+    expect(syncCalls(unnamed)).toEqual([
+      [`${prefix}/20261011-demo`, '.oat/projects/archived/demo'],
+      [`${prefix}/20261012-demo-g2`, '.oat/projects/archived/demo-g2'],
+    ]);
+
+    // A later generation outranks a later-dated earlier generation.
+    const reordered = createHarness({
+      listOutput: [
+        '                           PRE 20261012-demo-g2/',
+        '                           PRE 20261020-demo/',
+      ].join('\n'),
+    });
+    await runSync(reordered, { projectName: 'demo' });
+    expect(syncCalls(reordered)).toEqual([
+      [`${prefix}/20261012-demo-g2`, '.oat/projects/archived/demo-g2'],
+    ]);
+    expect(process.exitCode).toBe(0);
+  });
+
+  it('resolves scope-qualified generation families by name', async () => {
+    const listOutput = [
+      '                           PRE 20261011-demo/',
+      '                           PRE 20261011-demo-local/',
+      '                           PRE 20261012-demo-g2/',
+      '                           PRE 20261013-demo-g2-local/',
+      '                           PRE 20261014-my-g2-project/',
+    ].join('\n');
+    const prefix =
+      's3://example-bucket/oat-archive/open-agent-toolkit/projects';
+    const syncCalls = (harness: ReturnType<typeof createHarness>) =>
+      harness.execFile.mock.calls
+        .map(([, args]) => args as string[])
+        .filter((args) => args[1] === 'sync')
+        .map((args) => [args[2], args[3]]);
+    const run = async (projectName?: string) => {
+      const harness = createHarness({ listOutput });
+      await runSync(harness, projectName ? { projectName } : {});
+      return syncCalls(harness);
+    };
+
+    // A scope family restores its latest generation.
+    expect(await run('demo-local')).toEqual([
+      [
+        `${prefix}/20261013-demo-g2-local`,
+        '.oat/projects/archived/demo-g2-local',
+      ],
+    ]);
+    // The base project restores every family at its latest generation.
+    expect(await run('demo')).toEqual([
+      [`${prefix}/20261012-demo-g2`, '.oat/projects/archived/demo-g2'],
+      [
+        `${prefix}/20261013-demo-g2-local`,
+        '.oat/projects/archived/demo-g2-local',
+      ],
+    ]);
+    // Exact snapshot and full generation names keep precedence.
+    expect(await run('20261011-demo-local')).toEqual([
+      [`${prefix}/20261011-demo-local`, '.oat/projects/archived/demo-local'],
+    ]);
+    expect(await run('demo-g2-local')).toEqual([
+      [
+        `${prefix}/20261013-demo-g2-local`,
+        '.oat/projects/archived/demo-g2-local',
+      ],
+    ]);
+    // A literal project name containing `-gN` stays its own project.
+    expect(await run('my-g2-project')).toEqual([
+      [
+        `${prefix}/20261014-my-g2-project`,
+        '.oat/projects/archived/my-g2-project',
+      ],
+    ]);
+    // Unnamed sync is unchanged: every local archive name, latest date.
+    expect((await run()).map(([, target]) => target)).toEqual([
+      '.oat/projects/archived/demo',
+      '.oat/projects/archived/demo-local',
+      '.oat/projects/archived/demo-g2',
+      '.oat/projects/archived/demo-g2-local',
+      '.oat/projects/archived/my-g2-project',
+    ]);
+    expect(process.exitCode).toBe(0);
+  });
+
+  it.each(['local', 'user', 'competing'] as const)(
+    'uses %s archive settings in a dry-run sync',
+    async (scenario) => {
+      const cwd = await createRepoRoot();
+      const home = join(cwd, 'home');
+      const primaryRepoRoot = '/tmp/workspace/open-agent-toolkit';
+      const harness = createHarness({ cwd, primaryRepoRoot });
+      harness.context.home = home;
+      harness.dependencies.readOatConfig = readOatConfig;
+      await mkdir(join(home, '.oat'), { recursive: true });
+      const privateLayer = scenario === 'local' ? 'local' : 'user';
+      const privateConfig = {
+        archive: {
+          s3Uri: `s3://${privateLayer}-bucket/archive`,
+          s3SyncOnComplete: true,
+          awsProfile: `${privateLayer}-profile`,
+          awsRegion: 'us-east-2',
+        },
+      };
+      const localPath = join(cwd, '.oat', 'config.local.json');
+      const userPath = join(home, '.oat', 'config.json');
+      await writeFile(
+        privateLayer === 'local' ? localPath : userPath,
+        JSON.stringify(privateConfig),
+      );
+
+      let { s3Uri, s3SyncOnComplete, awsProfile } = privateConfig.archive;
+      const { awsRegion } = privateConfig.archive;
+      if (scenario === 'competing') {
+        await writeFile(
+          join(cwd, '.oat', 'config.json'),
+          JSON.stringify({
+            archive: {
+              s3Uri: 's3://shared-bucket/archive',
+              s3SyncOnComplete: false,
+              awsProfile: 'shared-profile',
+            },
+          }),
+        );
+        await writeFile(
+          localPath,
+          JSON.stringify({ archive: { s3Uri: 's3://local-bucket/archive' } }),
+        );
+        s3Uri = 's3://local-bucket/archive';
+        s3SyncOnComplete = false;
+        awsProfile = 'shared-profile';
+      }
+
+      await runSync(harness, { options: { dryRun: true } });
+      expect(process.exitCode).toBe(0);
+      expect(harness.ensureS3ArchiveAccess).toHaveBeenCalledWith(
+        {
+          mode: 'sync',
+          s3Uri,
+          syncOnComplete: s3SyncOnComplete,
+          awsProfile,
+          awsRegion,
+        },
+        {
+          env: expect.objectContaining({
+            AWS_PROFILE: awsProfile,
+            AWS_REGION: awsRegion,
+          }),
+        },
+      );
+      expect(harness.execFile).toHaveBeenNthCalledWith(
+        2,
+        'aws',
+        expect.arrayContaining([
+          `${s3Uri}/open-agent-toolkit/projects/20260401-demo-project`,
+          '--dryrun',
+        ]),
+        expect.objectContaining({
+          env: expect.objectContaining({
+            AWS_PROFILE: awsProfile,
+            AWS_REGION: awsRegion,
+          }),
+        }),
+      );
+      expect(harness.removeDirectory).not.toHaveBeenCalled();
+    },
+  );
 
   it('passes through dry-run mode without removing local archive directories', async () => {
     const harness = createHarness();
@@ -255,6 +460,8 @@ describe('archive sync runner', () => {
         'reviews/*',
         '--exclude',
         'pr/*',
+        '--exclude',
+        '.git/*',
         '--dryrun',
       ],
       expect.any(Object),

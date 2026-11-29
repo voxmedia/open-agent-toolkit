@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "oatVersion": "0.3.13",
+  "oatVersion": "0.3.62",
   "entries": [
     {
       "canonicalPath": ".agents/agents/oat-codebase-mapper.md",
@@ -941,8 +941,48 @@
       "isFile": false,
       "lastSynced": "2026-10-02T21:51:32.876Z",
       "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/oat-project-brief",
+      "providerPath": ".claude/skills/oat-project-brief",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-10-11T06:19:07.771Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/oat-project-goal",
+      "providerPath": ".claude/skills/oat-project-goal",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-10-11T14:37:43.558Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/oat-project-freestyle",
+      "providerPath": ".claude/skills/oat-project-freestyle",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-11-22T00:34:01.328Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/oat-project-spec-driven",
+      "providerPath": ".claude/skills/oat-project-spec-driven",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-11-29T03:51:27.958Z",
+      "strategy": "symlink"
     }
   ],
   "collections": [],
-  "lastUpdated": "2026-10-02T21:51:32.876Z"
+  "lastUpdated": "2026-11-29T03:51:27.958Z"
 }

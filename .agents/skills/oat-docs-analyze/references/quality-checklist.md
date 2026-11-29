@@ -15,7 +15,9 @@ Use this checklist when evaluating a docs surface.
 - Parent `## Contents` maps include immediate child directories that contain
   docs.
 - Single-page directories still expose a useful `index.md` entrypoint or local
-  section map.
+  section map. An index-only leaf may list same-page heading anchors in
+  `## Contents`; treat it as a flattening suggestion (`leaf-size` warning), not
+  a broken map.
 - Asset-only directories are exempt when they contain no Markdown content and
   are not linked as navigable docs sections.
 - `overview.md` is not used as the directory entrypoint.
@@ -38,8 +40,8 @@ Use this checklist when evaluating a docs surface.
 
 - Opening code fences have language identifiers.
 - Shell command examples follow the repo's documented fence convention; default
-  to `sh` unless local guidance uses `bash` or the block requires Bash-only
-  syntax.
+  to `bash` unless the example is POSIX-only (`sh`) or local guidance requires
+  another fence.
 - Headings are non-empty.
 - Each authored page has at most one document-level H1 unless the file is an
   intentional imported README or generated/imported artifact.
@@ -54,6 +56,24 @@ Use this checklist when evaluating a docs surface.
 - Commands match the current repo scripts and CLI surface.
 - Referenced paths exist.
 - Tooling/setup instructions are current.
+
+## Conditional triad source assessments (P24)
+
+- Authored accepted IA and local section agree with the mirror's triad overlay;
+  other overlays are not applicable, missing/conflicting evidence unverified / ask_user.
+- Roles and feature subsets come from cited decisions/local guidance, including
+  renamed tracks, hybrid Engineering and flat applicability; no folder/order inference.
+- Slug parity compares only mapped feature keys, excluding support/domain pages.
+- Peer links resolve to the correct member and anchor; QA Scope links count.
+- Product/QA literals use `oat docs literals` with explicit pages, narrow source
+  roots and source exclusions. Scope, searched files and skipped reasons are reviewed.
+- Once-decoded, case-sensitive physical-line occurrences receive canonical-source
+  judgment; not-found remains unverified and explained concepts are distinguished.
+- Test IDs use exact membership in the actual registry; absent registry stays unverified.
+- Duplicate IDs and same scoped Given+When/different Then candidates are judged
+  with seed/platform/configuration evidence, never automatically contradicted.
+- Raw authored Contents links to templates are flagged despite reader/nav exclusions.
+- Existing severity, citations and recommendation approval classes are preserved.
 
 ## Discoverability
 

@@ -15,6 +15,10 @@ oat_blockers:
     since: { date }
 ```
 
+After writing these blockers to `state.md` frontmatter, run
+`oat project check-state "$PROJECT_PATH"`. On nonzero, stop; repair and recheck
+before committing, notifying, or continuing.
+
 **Update task status:**
 
 ```markdown
@@ -35,9 +39,144 @@ Options:
 3. Modify plan to address blocker
 ```
 
+In brief modes `task_id` is the open execution record's ID, or the phase ID
+when no record is open. Brief record statuses have no `blocked` value: keep the
+record `**Status:** in_progress` with the `**Blocker:**` line, or close it
+`failed` when the attempt is abandoned. Option 3 edits the brief's phases under
+the `plan-and-resume.md` Step 2.2 rules.
+
+### Goal Milestone Closeout
+
+This section applies only when `oat_workflow_mode` is `goal` and the run's
+scope is a milestone or recovery scope (`plan-and-resume.md`, Goal Projects).
+`oat-project-brief/references/brief-contract.md` sections 12.4, 12.5 and 12.8
+own the carrier, ladder and freshness rules; this section states the order.
+Steps 11–16 below are the **terminal** closeout and run for goal only after a
+valid declaration, once every phase in the terminal execution scope is
+accepted.
+
+When every phase-unit in the milestone or recovery scope is accepted (the
+router's `closeout mNN: …` context), and whenever the router routes a
+missing, blocked or stale exit carrier back here, this scoped closeout is the
+recovery owner for that carrier:
+
+1. **Exit gate before the integrated review.** Resolve and run the configured
+   implement exit gate exactly as Step 14 does (`oat gate resolve
+oat-project-implement --project "$PROJECT_PATH" --json`, canonical
+   `oat --json gate review`, receive eligibility, `onFailure`, `maxAttempts`).
+   Run the configured command verbatim, including its
+   `--review-scope final`; do not rewrite that argument to the milestone's
+   phase IDs. When that command's prompt explicitly delegates review scope to
+   project state and a committed goal recovery is at `exit_gate`,
+   `oat-project-review-provide` resolves the `final` hint through its
+   state-selected recovery-exit rule before anchor expansion; the launcher
+   still executes the same argv. With no recovery pending, the same prompt
+   resolves the hint through its state-selected milestone-exit rule to the
+   active milestone's ordered accepted phases, so an earlier squash-merged
+   milestone's anchors are not read. A literal whole-project review request
+   keeps its meaning. Before launching a phase-only recovery gate, check that the
+   configured review scope can resolve to the exact recovery set. A literal
+   whole-project request with a wider scope is incompatible: report the
+   configured scope and required recovery set, leave recovery blocked, and
+   stop for gate-configuration reconciliation. Do not rewrite argv, relabel
+   a wider review, or retry an unchanged command to resolve that mismatch.
+   The carrier subject records the exact ordered milestone or
+   recovery phase set actually reviewed. The goal ladder exception applies:
+   this gate precedes the integrated delivery review, and queued fixes require it to run again. The gate's
+   artifact commit is bookkeeping by path: any single file directly under
+   this project's `reviews/` or `reviews/archived/` is a permitted
+   bookkeeping path (brief contract section 12.8, Paths), whatever evidence
+   it belongs to. Separately, the carrier's evidence scope lists the gate's
+   Reviews row artifact as shared evidence only when the row has Type
+   `code`, Invocation `gate`, and a non-placeholder Reviewed Head equal to the
+   carrier's `reviewed_head`, and its non-placeholder artifact's
+   project-relative path is under `reviews/` (including `reviews/archived/`).
+   This row never serves as the milestone or delivery integrated review and
+   never joins a delivery's own evidence artifacts, so it cannot unlock
+   set-once delivery fields. Do not create a placeholder Reviews row before
+   the gate runs.
+2. **Write the milestone carrier.** Record `oat_milestone_gates[mNN].exit`
+   with the gate approval record core, `resolution` (`configured`, `no_gate`,
+   or `project_disabled`), `subject: { kind: code, scope: [ordered phase
+set] }`, and `freshness: fresh` with `freshness_reason: null` for every
+   carrier it records, `no_gate` and `project_disabled` included. A configured
+   gate keeps the head it actually reviewed as `reviewed_head`; `no_gate` and
+   `project_disabled` record `reviewed_head: null`. A blocked outcome records
+   `status: blocked`, `disposition: null`, and no transition. This carrier is
+   never `oat_implement_exit_gate`.
+   A blocking result that receive settled as bookkeeping-only (every finding
+   bookkeeping under `references/docs/bookkeeping-findings.md`) records
+   `status: allowed`, `disposition: passed` under the shared gate record's
+   bookkeeping-only write rule, uses no attempt and is not relaunched;
+   `reviewed_head` stays the head the gate reviewed. Its fix commit must be a
+   section 12.8 bookkeeping successor, so step 3 decides whether it stands:
+   when the `exit` result reads stale because of that commit, persist
+   `status: blocked`, `disposition: null` and handle the result under
+   `onFailure` and `maxAttempts` as before, the attempt included.
+   Receive records one class per finding of the gate result and routes a
+   finding no contract source requires to the operator, as Step 14 states;
+   the carrier rules above are unchanged.
+
+   After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+   On nonzero, stop; repair and recheck before committing or continuing.
+
+3. **Read freshness before any transition.** Run
+   `oat project delivery check --project "$PROJECT_PATH" --subject <mNN|dNN> --json`
+   and persist its `exit` result (`source: milestone-carrier`) as the
+   carrier's `freshness` and `freshness_reason`; the command exits 1 while the
+   integrated review is not yet passed, so read only `exit` here. For a
+   phase-only recovery (`delivery_id: null`), add `--recovery` to the
+   milestone check so it validates the committed recovery record and its exact
+   accepted phase set. If `exit.reason` reports `subject-changed`, preserve
+   the stale carrier and stop for scope reconciliation rather than rerunning
+   an unchanged gate command. The ordinary milestone check still judges full
+   membership; registered deliveries keep the ordinary `dNN` check. The bounded
+   bookkeeping-successor rule (section 12.8) decides freshness: bookkeeping
+   commits after the reviewed head never force a rerun, and a substantive
+   commit does.
+
+   After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+   On nonzero, stop; repair and recheck before committing or continuing.
+
+4. **Transition.** For the active milestone, when the carrier is `allowed` and
+   fresh, write `oat_milestone_status: reviewing` (`implementing → reviewing`);
+   never `delivering`, which belongs to `oat-project-review-receive`. For a
+   recovery scope, advance `oat_goal_recovery.stage` instead: accepted fixes →
+   `exit_gate`, then an allowed, fresh carrier → `reviewing`; the active
+   milestone's fields stay unchanged.
+
+   After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+   On nonzero, stop; repair and recheck before committing or continuing.
+
+5. **Hand off.** Commit the carrier and transition as bookkeeping, then
+   report the router's next skill: `oat-project-review-provide` with the
+   explicit `code mNN: <ordered phase ids>` (or `code mNN/dNN: …`) scope.
+
+**Terminal `pr` step.** When the terminal post-implement sequence (Step 15)
+reaches the `pr` step's position, run `oat project closeout-check
+"$PROJECT_PATH" --json`. When delivery coverage holds, record the step complete
+with `satisfied_by: { pr: delivery-coverage }` in the snapshot, then run
+`oat project check-state "$PROJECT_PATH"`. On nonzero, stop; repair and recheck
+before committing or continuing. Only after success run every
+other configured step unchanged; never record it before that position. When an
+accepted phase is uncovered (`phase-uncovered`), the step's target
+`oat-project-pr-final` registers the terminal delivery; other refusals route to
+their `nextOwner.skill`.
+
 ### Step 11: Prepare Final Closeout Baseline
 
 When all plan tasks are complete (i.e., there is no next incomplete `pNN-tNN` task):
+
+In goal mode this step is terminal closeout: it starts only after a valid
+declaration (`oat_goal_status: declared_met`) when every phase in the terminal
+execution scope is accepted; a milestone closes through Goal Milestone Closeout
+above instead. The Outcomes audit below is the declaration's
+`oat_goal_outcome_audit`, which implement reads and never writes.
+
+In brief modes this step starts only when every phase-unit in the active scope
+is accepted (`**Status:** completed` under its journal heading), no phase is
+provisional, and no execution record is open. Closed records alone never start
+it, and extracted units are outside the active scope.
 
 **Update "Final Summary" (required):**
 
@@ -47,6 +186,15 @@ When all plan tasks are complete (i.e., there is no next incomplete `pNN-tNN` ta
   - Verification performed (tests/lint/typecheck/build/manual)
   - Design deltas (if any)
 - This should reflect **what was actually implemented**, including any deviations from design and any review-fix work.
+- **Brief modes: completion is audited against the brief's Outcomes.** Add an
+  `**Outcomes audit:**` block to the Final Summary with one line per numbered
+  Outcome naming its observed evidence (accepted phase, commit, or
+  verification result from the journal) or the explicit scope decision that
+  defers it. An Outcome with neither blocks closeout until it is resolved or
+  the user records the deferral. Report `Brief deltas` (the journal template's
+  heading) instead of design deltas, and fill the brief's
+  `## Implementation Complete` section with one line per accepted phase and the
+  phase total.
 - Reconcile `"$PROJECT_PATH/state.md"`, `"$PROJECT_PATH/implementation.md"`,
   and `"$PROJECT_PATH/plan.md"` so task totals, phase statuses, current-task
   pointers, the final summary, and test results describe the same terminal
@@ -82,6 +230,9 @@ closeout remains in progress:
 - `oat_project_state_updated: "{ISO 8601 UTC timestamp}"`
 - Do not append `"implement"` to `oat_hill_completed` yet.
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 Update content:
 
 ```markdown
@@ -99,6 +250,10 @@ Implementation - Tasks complete; awaiting final review.
 - ⧗ Awaiting final review
 ```
 
+In brief modes the progress list names the brief and its phase-units instead of
+the discovery, specification, design, and plan lines: `✓ Brief approved`,
+`✓ All phase-units accepted`, `⧗ Awaiting final review`.
+
 **Baseline bookkeeping commit (required):**
 
 **DO NOT SKIP.** This commit prevents state drift across sessions.
@@ -114,9 +269,9 @@ PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat
 if [ "$PROJECT_SCOPE" = "synced" ]; then
   oat project push "$PROJECT_PATH" --message "chore(oat): prepare final implementation closeout" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
-  git add "$PROJECT_PATH/implementation.md" "$PROJECT_PATH/state.md" "$PROJECT_PATH/plan.md"
-  [ -f "$PROJECT_PATH/project-log.md" ] && git add "$PROJECT_PATH/project-log.md"
-  git diff --cached --quiet || git commit -m "chore(oat): prepare final implementation closeout"
+  OWNED_COMMIT_PATHS=("$PROJECT_PATH/implementation.md" "$PROJECT_PATH/state.md" "$PROJECT_PATH/plan.md")
+  [ -f "$PROJECT_PATH/project-log.md" ] && OWNED_COMMIT_PATHS+=("$PROJECT_PATH/project-log.md")
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-implement:completion-and-closeout:1" --message "chore(oat): prepare final implementation closeout" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```
 
@@ -149,6 +304,11 @@ All must pass before proceeding.
 An accepted reviewer `BLOCKED` terminal blocks final review. It does not invoke
 fallback and must not be interpreted as a pass due to absent findings. Stop and
 surface the review target and blocker reason.
+
+In brief modes the `final` scope is every accepted non-extracted phase,
+revision phases included, resolved from the recorded `**Base:**` and
+`**Head:**` anchors in document order (brief contract section 10). Invalid or
+contradictory anchors stop at `oat-project-reconcile` rather than narrowing.
 
 Before requesting final review, ensure the latest project-artifact bookkeeping is already committed. Review should evaluate the implementation state as it actually stands on the branch, not a half-tracked working tree.
 
@@ -198,13 +358,24 @@ remembered review or receive outcome does not satisfy this step.
 
 - If receive creates fix tasks, return through the normal bounded implement and
   re-review loop.
+- Receive records one class per finding (its Step 2.6). A finding it routes to
+  the operator gets no fix task. For a Critical or High one, the run stops at
+  receive's `REVIEWRECEIVE-10` boundary until the operator decides it; a
+  Medium or Low one is recorded `awaiting operator`, the run continues, and the
+  finding is listed at the run's next stop or in its boundary report.
+- A bookkeeping-only result (review-receive Step 2.6, under
+  `references/docs/bookkeeping-findings.md`) creates no fix tasks and records
+  the final Reviews row `passed` with the note
+  `bookkeeping-only fixes applied at receive`, so the run continues to Step 14
+  with no further reviewer dispatch and no review cycle counted.
 - Continue to Step 14 only when the final Reviews row is `passed`.
 - A failed blocking review, unresolved Critical finding, exhausted route, or
   missing credential with no adequate fallback is an autonomy boundary. Persist
   the review state and report the exact resume action instead of falling
   through to the prompt.
 - Record gate `IMPLEMENT-11`, the selected route, achieved independence, and
-  dispatch-record reference in `implementation.md`.
+  the reviewer's request ID (its run line) as one line under
+  `## Reviews and Gates` in `implementation.md`.
 
 After this autonomous branch succeeds, skip the workflow preference,
 fresh-session guidance, and standard prompt below. When `OAT_AUTONOMOUS` is not
@@ -292,14 +463,16 @@ To run in a separate session use: oat-project-review-provide code final
 - If inline (option 3): Agent first verifies equivalent current-host controls or an allowed exception, then executes the review per `oat-project-review-provide`; otherwise it uses the exact/pinned route or blocks
 - After review: User runs `oat-project-review-receive` to process findings
 - If Critical/High findings: Fix tasks added, re-run the `oat-project-implement` skill
+- Receive records one class per finding (`references/docs/bookkeeping-findings.md`, Finding classes at receive); a finding no contract source requires reaches the operator before any fix task exists for it
 - Loop until final review passes (max 3 cycles per oat-project-review-receive)
+- If every finding is bookkeeping (`references/docs/bookkeeping-findings.md`): receive fixes them in one tracking-file commit, adds no fix tasks and records the final review `passed` with the note `bookkeeping-only fixes applied at receive`; continue to Step 14 with no re-review and no cycle counted
 
 **Final review cap.** When the final review reaches the three-cycle cap,
 dispatch the complexity review that
 `references/docs/complexity-review-fallback.md` defines for the final loop,
 then show its decision message; under `OAT_AUTONOMOUS=1`, put the same content
 in the boundary report instead. Record the operator's choice with the report
-path in `implementation.md`. Agents never select the disposition. One exhausted
+path as one line under `## Reviews and Gates` in `implementation.md`. Agents never select the disposition. One exhausted
 loop gets one review: follow that doc's reuse rule, so a report the receive
 step's cycle cap already produced for this final loop serves here too.
 
@@ -483,10 +656,21 @@ artifact before deciding the next transition:
   Surface the persisted attempt ID, marker/receipt paths, and exact recovery
   action so a human can reconcile or explicitly retire that attempt.
 
+After **each** manual state-frontmatter transition in this Step 14 (resolution,
+launch intent/acceptance/result, receive intent/completion/failure, disposition,
+attempt, stale/freshness checkpoint, and operator waiver), run
+`oat project check-state "$PROJECT_PATH"`. On nonzero, stop; repair and recheck
+before committing or continuing. This applies to every branch, including
+no-gate, project-disabled, failure, and interruption exits.
+
 Persist and commit every state transition before crossing its launch, receive,
 stop, approval-aware sequence, completion, or output boundary. Append a concise
-audit event to `implementation.md`; that prose and review ledger rows are
-evidence, not routing state.
+terminal line for the gate run under `## Reviews and Gates` in
+`implementation.md` (`**Gate:** <gate> · **Scope:** <scope> · **Outcome:**
+<outcome> · <attempt, waiver or operator choice>`), updated in place for the
+same run: `state.md` owns the gate transitions, so the journal keeps one line
+per gate run, never one per transition. That line and the review ledger rows
+are evidence, not routing state.
 
 **Structured outcomes, receive, and policy:**
 
@@ -516,6 +700,12 @@ artifact, scope, type, and source filename; set `receive_state:
 intent_persisted` and commit it before calling `oat-project-review-receive`.
 Calling receive means loading the current `oat-project-review-receive/SKILL.md`
 and following it, or dispatching a child that carries it.
+Pass review-receive the gate result's event (`artifactPath`, `scope`,
+`reviewType`, `runId` and `reviewedHead`) as its Step 1 gate event, so receive
+consumes exactly that artifact through `oat review resolve` and stops on a
+mismatch instead of selecting the newest review. On resume, read the event from
+the persisted `launch_result_receipt`; the goal milestone exit gate, which
+delegates to this step, passes it the same way.
 
 On normal return or resume from `intent_persisted`, reconcile all three durable
 receipt components:
@@ -546,6 +736,30 @@ disposition.
 - After successful receive, `ok` persists `allowed/passed`. Apply the persisted
   `on_failure` policy only to a validated, receive-eligible `blocked` envelope
   after its eligible receive is durably completed.
+- After successful receive, a `blocked` envelope that review-receive settled in
+  its bookkeeping-only mode (every finding bookkeeping under
+  `references/docs/bookkeeping-findings.md`, fixed in one tracking-file
+  commit, receipt Outcome `passed — bookkeeping-only fixes applied at receive`)
+  persists `allowed/passed` under the shared gate record's bookkeeping-only
+  write rule. It skips `on_failure`, leaves `attempts_completed` unchanged,
+  starts no remediation or rerun, and keeps `reviewed_head` and
+  `implementation_fingerprint` at the gate-reviewed basis; `envelope_status`
+  stays `blocked`, and the gate's terminal line keeps the raw verdict and
+  counts. The fix commit lies between `receive_pre_head` and the receive
+  bookkeeping commit; reconciliation accepts it only when its diff stays inside
+  the project's tracking files. Under `effective-delta-v2` it changes only paths
+  inside the exclusion set (`.oat/projects`), so the allowed generation stays
+  fresh. That holds for a project under the default `.oat/projects/` root; a
+  project whose `projects.root` lies outside it, or a legacy v1 generation,
+  goes stale and follows the stale-generation rule.
+- Receive records one class per finding of an `ok` or `blocked` envelope
+  (review-receive Step 2.6). A finding it routes to the operator gets no
+  remediation work until the operator decides it (a Medium or Low one is
+  recorded `awaiting operator` under autonomy without a stop). That routing
+  changes no envelope status, `on_failure` policy or `attempts_completed`; an
+  attempt is consumed only as the `block` rule below states. Neither does the
+  operator's decision: a rejected or deferred blocking finding leaves the
+  outcome `block`, so `maxAttempts` and the exhaustion stop apply.
 - `block` outcomes consume remediation attempts only after a valid configured
   gate result and its eligible receive disposition are durably processed.
   Increment `attempts_completed` before remediation/rerun. Below
@@ -792,12 +1006,18 @@ completion, or success output, run the configured gate:
    - `block`: read gate feedback, remediate, and re-run the gate up to
      `maxAttempts` attempts (default `2`). Persist each consumed remediation
      attempt. If the gate ends in `block` after attempts are exhausted,
-     escalate to the human with accumulated feedback and append that feedback
-     to `implementation.md`.
+     escalate to the human with accumulated feedback and record that feedback
+     on the gate's line under `## Reviews and Gates` in `implementation.md`.
    - `prompt`: persist the blocked boundary, surface the gate failure, and ask
      the human how to proceed. Continue only after an explicit persisted
      approval.
    - `warn`: persist the warned allowance and failure details before continuing.
+
+   A `blocked` envelope that receive settled as bookkeeping-only never reaches
+   these policies: once Step 4's receive is durable it persists
+   `allowed/passed` (**Structured outcomes, receive, and policy**) with no
+   remediation attempt consumed and no gate rerun. A result with any
+   finding that is not bookkeeping follows the policies above unchanged.
 
    Any nonzero result without that validated and durably received `blocked`
    envelope remains blocked and skips all three policies. In particular,
@@ -813,7 +1033,7 @@ completion, or success output, run the configured gate:
    gate loop before escalating, then show its decision message with the
    accumulated feedback; under `OAT_AUTONOMOUS=1`, put the same content in the
    boundary report instead. Record the operator's choice with the report path
-   in `implementation.md`. Agents never select the disposition. A single
+   as one line under `## Reviews and Gates` in `implementation.md`. Agents never select the disposition. A single
    unresolved policy boundary that consumed no remediation attempt is not a
    budget exhaustion and does not trigger the review.
 
@@ -909,6 +1129,17 @@ plan. A final HiLL checkpoint exists when `oat_plan_hill_phases` is `[]` (every
 phase) or when it explicitly contains that final phase ID. Defer only a
 checkpoint on the final implementation phase; non-final checkpoint behavior
 remains unchanged.
+
+Brief modes take this non-lite path. Their `[]` means none
+(`plan-and-resume.md` Step 2.5), so a final HiLL checkpoint exists for a brief
+only when `oat_plan_hill_phases` explicitly lists the final phase, which is the
+last phase-unit in document order. The generic sequence normalization, the
+autonomous lifecycle-tail default, the project recap, and the non-lite algorithm
+below then apply unchanged; with no final checkpoint, item 5 of that algorithm
+governs. In v1 the `pr` step keeps its target, `oat-project-pr-final`.
+Goal follows this path at terminal closeout, with the `pr` step satisfied by
+delivery coverage at its position (Goal Milestone Closeout, Terminal `pr`
+step).
 
 Run final verification (Step 12). Final review must be `passed` and the
 configured implementation exit gate in Step 14 must be allowed before any
@@ -1029,6 +1260,12 @@ Re-read and verify the snapshot after every child returns before recording step
 success. If a child removed or altered it, restore the authoritative snapshot,
 record that step as failed, and stop with the boundary, failed step, and exact
 resume command: `oat-project-implement`.
+
+After **each** manual state-frontmatter write in this Step 15 (initial or
+repaired snapshot, child results, sequence fields, terminal status, and rolling
+freshness checkpoint), run `oat project check-state "$PROJECT_PATH"`. On
+nonzero, stop; repair and recheck before committing, dispatching, returning, or
+continuing. Apply this to the lite, non-lite, and autonomous algorithms below.
 
 Commit each completed step before dispatching the next step. On failure, persist
 `status: failed`, the boundary, the failed step, and concise recovery context.
@@ -1180,6 +1417,22 @@ result leaves implementation in progress: report its `invariant` and
 means no snapshot was owed: the closeout is not configured, not autonomous,
 and not lite. A command error fails closed the same way.
 
+Then run the journal check at the pre-Step-16 boundary, which validates the
+accepted task and phase evidence, slot placement, run lines and residue while
+the terminal headers and pointers below are still unwritten:
+
+```bash
+JOURNAL_CHECK_EXIT=0
+JOURNAL_CHECK_JSON=$(oat project journal check --project "$PROJECT_PATH" --at implement-preflight --json) || JOURNAL_CHECK_EXIT=$?
+```
+
+Continue only when `status` is `ok`. A `refused` result leaves implementation
+in progress: report each reason's `code`, `path:line` and `owner`, write
+nothing here, correct the journal through that owner (a missing task block or
+commit, a misplaced receipt, a pasted payload, an unresolved run line), commit
+the correction as bookkeeping, and run both checks again. A command error fails
+closed the same way.
+
 Update `"$PROJECT_PATH/implementation.md"` frontmatter:
 
 ```yaml
@@ -1203,6 +1456,9 @@ Update `"$PROJECT_PATH/state.md"`:
 - If `"implement"` is in `oat_hill_checkpoints`, append `"implement"` to
   `oat_hill_completed`; otherwise leave it unchanged.
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 Update the current phase and progress content to record that implementation,
 final review, the configured exit gate, and closeout sequencing are complete.
 Then refresh the dashboard and create the required completion bookkeeping
@@ -1215,9 +1471,9 @@ PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat
 if [ "$PROJECT_SCOPE" = "synced" ]; then
   oat project push "$PROJECT_PATH" --message "chore(oat): mark implementation complete" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
-  git add "$PROJECT_PATH/implementation.md" "$PROJECT_PATH/state.md" "$PROJECT_PATH/plan.md"
-  [ -f "$PROJECT_PATH/project-log.md" ] && git add "$PROJECT_PATH/project-log.md"
-  git diff --cached --quiet || git commit -m "chore(oat): mark implementation complete"
+  OWNED_COMMIT_PATHS=("$PROJECT_PATH/implementation.md" "$PROJECT_PATH/state.md" "$PROJECT_PATH/plan.md")
+  [ -f "$PROJECT_PATH/project-log.md" ] && OWNED_COMMIT_PATHS+=("$PROJECT_PATH/project-log.md")
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-implement:completion-and-closeout:2" --message "chore(oat): mark implementation complete" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```
 
@@ -1291,3 +1547,6 @@ Final review:
 
 Next: Create PR or run the oat-project-pr-final skill (when available)
 ```
+
+In brief modes report `Phases: {N} accepted` and `Execution records: {N}
+closed` instead of the task count, and include the Outcomes audit result.

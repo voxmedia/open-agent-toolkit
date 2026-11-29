@@ -8,7 +8,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { PNPM_FALLBACK, scaffoldDocsApp } from './scaffold';
 
 const MKDOCS_TEMPLATE_FILES: Record<string, string> = {
-  '.gitignore':
+  'AGENTS.md': '# AGENTS\n',
+  'docs/contributing/index.md': '# Contributor Guides\n',
+  'docs/contributing/docs-toolchain.md': '# Toolchain\n',
+  'gitignore.template':
     '# Dependencies\nnode_modules/\n\n# MkDocs build output\nsite/\n\n# Python virtual environment\n.venv/\n',
   'mkdocs.yml': 'site_name: {{SITE_NAME}}\n',
   'package.json.template': `{
@@ -22,7 +25,7 @@ const MKDOCS_TEMPLATE_FILES: Record<string, string> = {
     "docs:format:check": "{{DOCS_FORMAT_CHECK_SCRIPT}}"
   },
   "devDependencies": {
-{{DEV_DEPENDENCIES}}
+    "@open-agent-toolkit/cli": "{{OAT_CLI_DEP}}"{{DEV_DEPENDENCIES}}
   }
 }
 `,
@@ -36,7 +39,15 @@ const MKDOCS_TEMPLATE_FILES: Record<string, string> = {
 };
 
 const FUMA_TEMPLATE_FILES: Record<string, string> = {
-  '.gitignore':
+  'pnpm-workspace.yaml':
+    'packages: []\noverrides:\n  mdast-util-to-markdown: 2.1.2\n',
+  'AGENTS.md': '# AGENTS\n',
+  'docs/contributing/index.md': '# Contributor Guides\n',
+  'docs/contributing/docs-toolchain.md': '# Toolchain\n',
+  'app/llms.txt/route.ts': 'export const dynamic = "force-static";\n',
+  'app/llms-full.txt/route.ts': 'export const dynamic = "force-static";\n',
+  'app/llms/[...slug]/route.ts': 'export const dynamicParams = false;\n',
+  'gitignore.template':
     '# Dependencies\nnode_modules/\n\n# Next.js build output\n.next/\nout/\n\n# fumadocs-mdx generated source\n.source/\n\n# Next.js generated types\nnext-env.d.ts\n',
   'next.config.js':
     "import { createDocsConfig } from '@open-agent-toolkit/docs-config';\nconst basePath = process.env.NEXT_PUBLIC_BASE_PATH || undefined;\nexport default createDocsConfig(basePath ? { basePath } : {});\n",
@@ -174,6 +185,42 @@ describe('scaffoldDocsApp', () => {
     createdRoots.length = 0;
   });
 
+  it.each([
+    ['24.4.1', '>=22', '24.4.1'],
+    [null, '>=24.2.0', '>=24.2.0'],
+    [null, null, '>=22.17.0'],
+  ])(
+    'renders the Node requirement from %s / %s',
+    async (nvmrc, engine, expected) => {
+      const root = await mkdtemp(join(tmpdir(), 'oat-node-requirement-'));
+      createdRoots.push(root);
+      if (nvmrc) await writeFile(join(root, '.nvmrc'), nvmrc);
+      await writeFile(
+        join(root, 'package.json'),
+        JSON.stringify({ engines: { node: engine } }),
+      );
+      const assetsRoot = await seedAssets(root, 'docs-app-fuma', {
+        ...FUMA_TEMPLATE_FILES,
+        'docs/getting-started.md': '- Node.js {{NODE_REQUIREMENT}}',
+      });
+      const result = await scaffoldDocsApp({
+        assetsRoot,
+        repoRoot: root,
+        repoShape: 'nested-standalone',
+        framework: 'fumadocs',
+        appName: 'handbook',
+        siteName: 'Handbook',
+        targetDir: 'docs-site',
+        siteDescription: 'Documentation',
+        lint: 'none',
+        format: 'none',
+      });
+      expect(
+        await readFile(join(result.appRoot, 'docs/getting-started.md'), 'utf8'),
+      ).toBe(`- Node.js ${expected}`);
+    },
+  );
+
   it('scaffolds a docs app in a monorepo-style target', async () => {
     const root = await mkdtemp(join(tmpdir(), 'oat-docs-monorepo-'));
     createdRoots.push(root);
@@ -220,6 +267,7 @@ describe('scaffoldDocsApp', () => {
     expect(result.documentationConfig).toEqual({
       root: 'apps/oat-docs',
       tooling: 'mkdocs',
+      navOwner: 'nav-sync',
       config: join('apps/oat-docs', 'mkdocs.yml'),
       index: join('apps/oat-docs', 'mkdocs.yml'),
     });
@@ -546,6 +594,7 @@ describe('scaffoldDocsApp', () => {
     expect(result.documentationConfig).toEqual({
       root: 'apps/my-docs',
       tooling: 'fumadocs',
+      navOwner: 'nav-sync',
       index: join('apps/my-docs', 'index.md'),
     });
   });

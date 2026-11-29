@@ -11,16 +11,52 @@ would otherwise remain in agent transcripts, then roll that evidence into
 tracked project and repository references before archiving the project.
 
 The command group is the only supported writer for the artifact. Do not edit
-entries or the synthesis section by hand.
+entries or the synthesis section by hand. A new log starts with a two-line
+header that links to this page; the entry contract lives here and in
+`oat project log append --help` rather than in every log.
+
+## Where the log's learnings go
+
+The log feeds several closeout branches in parallel rather than one pipeline.
+The summary rolls judgments into `summary.md` and the ledger, and completion
+requires that roll-up when the log has entries but only warns about a pending
+synthesis. An optional retrospective reads the log first; applying its repo
+changes and filing its issues or backlog items (the separate
+`oat-project-retro-file` skill) each need consent, given interactively or in
+`workflow.retro` config (see [Project Retrospectives](../closeout/retro.md)).
+
+=== "Diagram"
+
+    ![project-log.md feeds optional synthesis, the summary with a roll-up completion requires, and an optional retro whose apply and file need consent](/diagrams/learning-loop-light.svg)
+    ![project-log.md feeds optional synthesis, the summary with a roll-up completion requires, and an optional retro whose apply and file need consent](/diagrams/learning-loop-dark.svg)
+
+=== "Mermaid source"
+
+    ```mermaid
+    flowchart TD
+      accTitle: Where project-log learnings go
+      accDescr: Lifecycle surfaces append entries to project-log.md. The log feeds synthesis when it is run, the summary, and an optional retro in parallel. The summary's roll-up writes a digest into summary.md and general judgments to the ledger, and completion requires it when the log has entries. Completion only warns when synthesis is pending. The retro's apply step and filing, which is the separate oat-project-retro-file skill, each need consent.
+      SURF["Lifecycle surfaces\nimplement, reviews, gates"] -->|"log append"| LOG["project-log.md\njudgment and structural entries"]
+      LOG -.->|"when run"| SYN["Synthesis\nlog synthesize\nend-of-run, in the log"]
+      LOG --> SUM["Summary\noat-project-summary\noffers promotion"]
+      LOG -.->|"optional"| RET["Retro\noat-project-retro\nreferences/project-retro.md"]
+      SUM -->|"after summary.md"| ROLL["Roll-up\nlog rollup\ndigest to summary.md, ledger"]
+      RET -.->|"with consent"| APPLY["Apply\nrepo changes"]
+      RET -.->|"with consent"| FILE["File\noat-project-retro-file\nissues, backlog"]
+      ROLL -->|"required"| DONE["oat-project-complete\nrequires the roll-up if the log has entries\nthen appends the seal"]
+      SYN -.->|"warn if pending"| DONE
+    ```
 
 ## Configure project logs
 
-Two workflow keys control the feature:
+Four workflow keys control the feature:
 
-| Key                             | Values                   | Default                                       |
-| ------------------------------- | ------------------------ | --------------------------------------------- |
-| `workflow.projectLog`           | `auto`, `true`, `false`  | `auto`                                        |
-| `workflow.projectLogLedgerPath` | repository-relative path | `.oat/repo/reference/project-observations.md` |
+| Key                                    | Values                   | Default                                       |
+| -------------------------------------- | ------------------------ | --------------------------------------------- |
+| `workflow.projectLog`                  | `auto`, `true`, `false`  | `auto`                                        |
+| `workflow.projectLogLedgerPath`        | repository-relative path | `.oat/repo/reference/project-observations.md` |
+| `workflow.projectLogDigest.maxEntries` | positive integer         | `12`                                          |
+| `workflow.projectLogDigest.maxLines`   | positive integer         | `60`                                          |
 
 ```bash
 oat config set workflow.projectLog auto --shared
@@ -34,6 +70,12 @@ current config value.
 
 For one scaffold operation, `oat project new --with-project-log` forces
 creation and `--no-project-log` suppresses it.
+
+The two `workflow.projectLogDigest` keys bound the Workflow Observations digest
+that roll-up writes into `summary.md` (see
+[Promote and roll up observations](#promote-and-roll-up-observations)). They
+are siblings of `workflow.projectLog`, resolve independently of it, and accept
+only positive integers.
 
 ## Append entries
 
@@ -57,6 +99,48 @@ Judgment flags:
 - `--version-note <text>` — adds an `observed on` clause
 - `--project <path>` — optional when an active project resolves
 
+### Learning entries
+
+A judgment entry can carry a learning category and a stable source identity.
+Autonomous, cloud and goal runs record their learnings this way, so the log is
+the one place learnings live; summary and retro read these entries first and a
+legacy `oat-execution-learnings.md` second.
+
+```bash
+oat project log append \
+  --project .oat/projects/shared/example \
+  --type friction --scope project --area "cloud cache misses" \
+  --category environment-limited \
+  --source obs-2026-10-11-cache \
+  --origin oat-project-autonomous \
+  --idempotency-key obs-2026-10-11-cache \
+  --body "Observation: the runner cache missed on every run. Impact: builds doubled. Recommendation: warm the cache in setup."
+```
+
+- `--category <category>` — one of `gotcha`, `efficiency`,
+  `documentation-gap`, `candidate-skill-content`, `decision`, or
+  `environment-limited`, carried verbatim. Any other value is refused, and
+  `--category` without `--source` is refused.
+- `--source <id>` — the stable per-observation source id, one word. Pass the
+  same id as `--idempotency-key` and a retried write appends nothing; the key
+  is found in the `**Source:**` line, so the body need not repeat it.
+- `--origin <producer>` — the producer that recorded the learning.
+
+These flags write a body head above the body:
+
+```text
+**Category:** environment-limited
+**Source:** obs-2026-10-11-cache
+**Origin:** oat-project-autonomous
+**Recorded:** 2026-10-11T14:03:22Z
+```
+
+The heading grammar and the four judgment types are unchanged, and an entry
+written without these flags is stored exactly as before. The flags are refused
+on structural entries.
+
+### Structural entries
+
 Structural entries record lifecycle events without duplicating larger
 artifacts:
 
@@ -71,6 +155,28 @@ oat project log append \
 Structural entries require `--structural`, `--producer`, `--ref`, and `--body`.
 Do not combine structural flags with judgment flags.
 
+### Preview an append
+
+Validate an entry against the current project state before appending it:
+
+```bash
+oat project log append --dry-run \
+  --project .oat/projects/shared/example \
+  --type friction --scope project --area "gate review handoff" \
+  --body "The gate passed but the handoff was missing, so review receipt stopped."
+```
+
+The preview reports whether it would append, create the log, recognize a replay,
+or skip a disabled missing log. It writes no files, acquires no locks, and makes
+no Git changes. `--dry-run --commit` also validates an existing recovery receipt
+without committing or removing it. A would-create preview checks compatible
+bundled assets and validates the template in memory; an existing log does not
+need assets. Sealed logs and invalid entries retain normal append diagnostics.
+
+This is advisory validation of current state. It reserves nothing and does not
+guarantee later permissions, disk space, hook success, or the absence of other
+writers. A normal append validates again under its required lock.
+
 ### Idempotent append and commit
 
 Two optional flags let an interrupted append be replayed safely:
@@ -82,7 +188,24 @@ Two optional flags let an interrupted append be replayed safely:
   glued to varying text such as a timestamp never matches its earlier self.
   Deduplication does not require `--commit`.
 - `--commit` — stage and commit the log after appending, retrying a bounded
-  three attempts when the failure is a transient `.git/index.lock`.
+  three attempts when the failure is a transient `.git/index.lock`. Only the
+  log is committed; when the code checkout does not track it (a synced
+  project's nested worktree, or a local project) the result is
+  `nothing-to-commit`. Nothing is pushed.
+
+In a freestyle project `--idempotency-key` is optional. Without one, the
+append derives a key, `log-` and 12 hex digits, from every entry field the
+caller passes (whether it is structural, type, scope, area or ref, producer, category, source, origin,
+whether `--time` was given, subject, source project, version note and body),
+never from the heading date, the time of day or `**Recorded:**`. Running the
+same command again therefore reports `already-appended`, while changing any
+field, such as the body, the ref or `--source-project`, writes a new entry.
+A key matches only as a whole word, bare or as `key:<key>`, so `release-12`
+never matches `release-123`. A derived or given key the body lacks is added as
+`key:<key>`, at the end of a one-line body or as its own paragraph after a
+multiline one, and `--json` reports the key as `idempotencyKey`. In every other
+mode the key stays optional with no derived default, and a key missing from
+the body is refused.
 
 Together they are the recovery entry point for a gate whose project-log
 finalization could not commit. See
@@ -95,6 +218,43 @@ The helper produces these heading grammars in UTC:
 ### YYYY-MM-DD · <project|general> · <bug|friction|worked-well|feedback> · <area>
 ### YYYY-MM-DD · structural · <producer> · <ref>
 ```
+
+A structural entry can also record an event, such as a merge, with up to three
+optional fields: `--time` (the UTC time of day of the append, from the same
+clock reading as the heading date), `--subject <id>` (the phase or other id the
+event is about) and `--source-project <name>` (the project it came
+from). Subject and source project are one word each, and the flags are refused
+on judgment entries. They are written as a head above the one-line body, in
+this order, so the heading keeps its grammar:
+
+```text
+### 2026-07-17 · structural · orchestrator · merged
+
+**Time:** 14:05:09Z
+**Subject:** p03
+**Source project:** child-project
+
+Merged PR #12 into the integration branch.
+```
+
+`oat project linked ack <child>` writes one such entry on a freestyle parent:
+producer `oat-project-linked`, the child as `ref` and source project, and the
+time. A freestyle orchestrator keys the entries it appends from a lane report
+by the dispatch ID (`--source l01-d02` for a judgment entry, `--ref l01-d02`
+for a structural one), and a structural entry for a lane event
+such as a merge by the `lane set` update ID (see
+[Running a Freestyle Project](freestyle-projects.md)).
+
+`--time` takes no value; put an event's own time on another system, such as a
+forge merge time, in the body. With `--idempotency-key`, the key must appear in
+the `--body` text of a structural entry, not only in the event fields.
+
+`append`, `check` and `synthesize` need only the project's `state.md`, so
+`--project <path>` works on a freestyle project with no plan or journal.
+`rollup` also needs a project summary: `summary.md`, or another document named
+with `--summary-path <path>`. When the project log is
+disabled (`workflow.projectLog: false`) and `project-log.md` does not exist,
+`append` returns `skipped` and writes nothing, in every mode.
 
 Prior entries are never edited or struck through. Append corrections as new
 judgments that reference the original heading. Never record secret values such
@@ -144,7 +304,14 @@ entries without asking agents to edit `project-log.md`:
 - `oat gate review` records exactly one entry for every terminal outcome,
   including successful and blocking verdicts, child failure, timeout,
   targeting-correlation failure, and artifact-validation failure. A log append
-  failure produces a warning but never changes the gate result.
+  failure produces a warning but never changes the gate result. For a run after
+  the first in its
+  [gate sequence](../../advanced/workflow-gates.md#convergence-across-a-gate-sequence),
+  the entry's one-line body adds
+  `convergence=new:N,carried:N,resolved:N sequence=<kind>:<value> sequence_run=N previous_run=<prefix>`
+  before `run=`. When the runs cannot be compared, `unavailable:<reason>`
+  replaces the counts. The previous run is named by the first eight characters
+  of its run ID, so the entry is never mistaken for that run's own entry.
 - `oat-project-summary` checks for entries, offers append-only promotion of
   reusable project judgments, and invokes `rollup` after authoring
   `summary.md`.
@@ -163,7 +330,10 @@ oat project log check --project .oat/projects/shared/example --json
 
 `check` reports whether the log is absent, ready, or still awaiting synthesis;
 entry counts by class, type, and scope; the last entry date; and invalid
-hand-written headings. It reads only `project-log.md`.
+hand-written headings. It reads `project-log.md` and checks only for the
+presence of the legacy learnings file: `learnings` is `legacy` when the project
+still has `oat-execution-learnings.md` (summary and retro read it after the
+log) and `none` otherwise, in every status including `absent`.
 
 It also reports whether the log carries a completion seal:
 
@@ -231,16 +401,50 @@ oat project log rollup \
   --json
 ```
 
-`rollup` writes or updates `## Workflow Observations` in `summary.md` and
-appends `general` judgments to `workflow.projectLogLedgerPath`. Ledger entries
+`rollup` writes a bounded observations digest into `summary.md` and appends
+`general` judgments to `workflow.projectLogLedgerPath`. Ledger entries
 deduplicate by date and area. The command is idempotent.
+
+The digest is a projection, not a copy:
+
+- Only judgment entries qualify. Structural entries are provenance and stay in
+  the log; they are counted, never rendered.
+- Entries are ordered newest first, then `decision` and `gotcha` categories
+  ahead of the rest, then by heading text, and taken while both bounds hold:
+  at most `workflow.projectLogDigest.maxEntries` items and at most
+  `workflow.projectLogDigest.maxLines` lines for the whole section. Entries
+  beyond the bound are counted in a one-line trailer, never copied.
+- Each item is concise: a line with date, type, area, scope, category and the
+  entry's source locator, then the first observation sentence and any
+  limitation or uncertainty line. A recommendation is rendered only for an
+  uncategorized entry; a categorized learning's recommendation belongs to the
+  summary's Autonomous Execution Learnings section, and the digest adds a
+  one-line cross-reference to it.
+- The locator is a plain token, never a link:
+  `oat-project:<slug>#<entry-id>`, where the entry id is
+  `<date>-<type>-<area slug>-<n>` and `n` counts entries sharing that date,
+  type and area slug in log order. Archive export finalizes the token to the
+  archive identity.
+- Live `.oat/projects/<scope>/<slug>/…` paths in rendered text are replaced by
+  a `(project file …)` label that keeps the project-relative remainder.
+- When no judgment entry qualifies, the section is omitted: an existing
+  Workflow Observations section is removed and none is created.
+
+The digest never feeds the ledger. Ledger graduation reads the complete
+judgment set, so a `general` lesson the digest bound left out still graduates.
 
 The structured result contains:
 
 - `status`: `ok`, `failed`, or `ambiguous`
-- `summarySection`: `written` or `updated`
+- `summarySection`: `written`, `updated`, or `omitted`
 - `ledgerOutcome`: `appended`, `deduplicated`, `skipped_permitted`, or `failed`
-- `entriesRolledUp`: number of log entries written to the summary section
+- `entriesRolledUp`: number of log entries read, structural and judgment
+- `digest`: the bounds used (`maxEntries`, `maxLines`), the `rendered` count,
+  `omitted` counts (`overBound`, `structural`, and `malformed` for a heading
+  that matches neither grammar and was skipped individually),
+  `omittedEntries` (the locator tokens of over-bound entries, no bodies), and
+  `byProducer` rendered/omitted counts keyed by a judgment's `**Origin:**` (or
+  `unattributed`) or a structural entry's producer
 
 An `ambiguous` result carries only `status` and an `ambiguity` reason, and exits
 1: the log's structure has two readings, so no count would mean anything and

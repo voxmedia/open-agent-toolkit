@@ -107,6 +107,26 @@ async function readMeta(docsRoot: string, folder: string): Promise<unknown> {
 }
 
 describe('parseIndexContents', () => {
+  it('exposes optional physical source locations and descriptions from the same strict grammar', () => {
+    expect(
+      parseIndexContents(
+        '## Contents\n\n### Readers\n- [Guide](guide.md) — A complete reader description.\n',
+        'index.md',
+        { locations: true },
+      ),
+    ).toEqual([
+      {
+        title: 'Guide',
+        href: 'guide.md',
+        group: { title: 'Readers', line: 3 },
+        line: 4,
+        description: 'A complete reader description.',
+        separator: '—',
+        source: '[Guide](guide.md) — A complete reader description.',
+      },
+    ]);
+  });
+
   it('parses machine-readable links from the reserved contents section only', () => {
     const markdown = `# Docs
 
@@ -115,6 +135,14 @@ Intro paragraph.
 ## Contents
 
 - [Getting Started](getting-started.md) - setup guide
+
+~~~markdown
+### Empty example group
+* [Example](example.md)
+## Example end heading
+- [Also example](also-example.md)
+~~~~
+
 - [Reference](reference/index.md)
 
 ## Notes
@@ -128,8 +156,45 @@ Intro paragraph.
     ]);
   });
 
-  it('throws when the reserved contents section is missing', () => {
-    expect(() => parseIndexContents('# Docs\n', 'docs/index.md')).toThrow(
+  it('preserves pre-group entries and group identity in authored order', () => {
+    expect(
+      parseIndexContents(
+        '```markdown\n## Contents\n* [Example](example.md)\n```\n## Contents\n- [Intro](intro.md)\n### Guides\n- [Start](start.md)\n### Guides\n- [More](more.md)',
+        'docs/index.md',
+      ),
+    ).toEqual([
+      { title: 'Intro', href: 'intro.md' },
+      { title: 'Start', href: 'start.md', group: { title: 'Guides', line: 7 } },
+      { title: 'More', href: 'more.md', group: { title: 'Guides', line: 9 } },
+    ]);
+  });
+
+  it.each(['*', '+'])(
+    'rejects %s link bullets with the source line',
+    (bullet) => {
+      expect(() =>
+        parseIndexContents(
+          `## Contents\n- [Valid](valid.md)\n${bullet} [Lost](lost.md)`,
+          'docs/index.md',
+        ),
+      ).toThrow('docs/index.md:3: Contents links must use a dash (-) bullet');
+    },
+  );
+
+  it.each(['### Empty\n### Next\n- [Start](start.md)', '### Empty\n## Notes'])(
+    'rejects an empty authored group',
+    (body) => {
+      expect(() =>
+        parseIndexContents(`## Contents\n${body}`, 'docs/index.md'),
+      ).toThrow('docs/index.md:2: Contents group "Empty" has no entries');
+    },
+  );
+
+  it.each([
+    '# Docs\n',
+    '# Docs\n```markdown\n## Contents\n* [Example](example.md)\n```\n',
+  ])('throws when the authored contents section is missing', (markdown) => {
+    expect(() => parseIndexContents(markdown, 'docs/index.md')).toThrow(
       'Missing required ## Contents section in docs/index.md',
     );
   });
@@ -155,6 +220,82 @@ describe('syncDocsNavigation', () => {
       }),
     );
     createdRoots.length = 0;
+  });
+
+  it('emits MkDocs groups as nested lists while retaining landing pages', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'oat-groups-'));
+    createdRoots.push(root);
+    await writeTree(root, {
+      'mkdocs.yml': 'site_name: Test\n',
+      'docs/index.md':
+        '# Home\n## Contents\n- [Intro](intro.md)\n### Learn\n- [Section](section/index.md)\n### Reference\n- [API](api.md)\n',
+      'docs/intro.md': '# Intro',
+      'docs/api.md': '# API',
+      'docs/section/index.md':
+        '# Section\n## Contents\n### Self only\n- [Self](index.md)\n### Tasks\n- [Task](task.md)',
+      'docs/section/task.md': '# Task',
+    });
+    await syncDocsNavigation({ appRoot: root });
+    expect(
+      YAML.parse(await readFile(join(root, 'mkdocs.yml'), 'utf8')).nav,
+    ).toEqual([
+      { Home: 'index.md' },
+      { Intro: 'intro.md' },
+      {
+        Learn: [
+          {
+            Section: [
+              'section/index.md',
+              { Tasks: [{ Task: 'section/task.md' }] },
+            ],
+          },
+        ],
+      },
+      { Reference: [{ API: 'api.md' }] },
+    ]);
+  });
+
+  it('skips explicit non-reader targets and never reads or rewrites excluded subtree metadata', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'oat-nonreader-'));
+    createdRoots.push(root);
+    const untouched = '{"pages":["hand-authored"],"unknown":true}\n';
+    await writeTree(root, {
+      'source.config.ts': 'export {};',
+      'docs/index.md':
+        '# Home\n## Contents\n### Templates\n- [Template](templates/index.md)\n### Read\n- [Read](read.md)',
+      'docs/read.md': '# Read',
+      'docs/templates/index.md':
+        '# Invalid excluded Contents\n## Contents\n* [Ignored](missing.md)',
+      'docs/templates/meta.json': untouched,
+      'docs/templates/sample.md': '# Sample',
+    });
+    const result = await syncDocsNavigation({
+      appRoot: root,
+      nonReaderPaths: ['templates/'],
+    });
+    if (result.framework !== 'fumadocs') throw new Error('unreachable');
+    expect(result.unlisted).toEqual([]);
+    expect(await readMeta(join(root, 'docs'), '.')).toEqual({
+      title: 'Home',
+      pages: ['index', '---Read---', 'read'],
+    });
+    expect(await readFile(join(root, 'docs/templates/meta.json'), 'utf8')).toBe(
+      untouched,
+    );
+    const check = await syncDocsNavigation({
+      appRoot: root,
+      nonReaderPaths: ['templates/'],
+      check: true,
+    });
+    expect(check.stale).toEqual([]);
+    await writeFile(join(root, 'docs/omitted.md'), '# Reader');
+    const readerCheck = await syncDocsNavigation({
+      appRoot: root,
+      nonReaderPaths: ['templates/'],
+      check: true,
+    });
+    if (readerCheck.framework !== 'fumadocs') throw new Error('unreachable');
+    expect(readerCheck.unlisted).toEqual(['omitted.md']);
   });
 
   it('builds nested navigation and preserves prose outside the contents section', async () => {
@@ -751,5 +892,162 @@ describe('docs nav sync command (Fumadocs)', () => {
         message: expect.stringContaining('Could not detect the docs framework'),
       }),
     ]);
+  });
+});
+
+describe('docs nav sync ownership, default target and Markdown', () => {
+  const createdRoots: string[] = [];
+  let originalExitCode: typeof process.exitCode;
+  beforeEach(() => {
+    originalExitCode = process.exitCode;
+    process.exitCode = undefined;
+  });
+  afterEach(async () => {
+    process.exitCode = originalExitCode;
+    const { rm } = await import('node:fs/promises');
+    await Promise.all(
+      createdRoots
+        .splice(0)
+        .map((root) => rm(root, { recursive: true, force: true })),
+    );
+  });
+  async function repo(
+    documentation: Record<string, unknown>,
+    files: Record<string, string> = {},
+  ): Promise<string> {
+    const root = await mkdtemp(join(tmpdir(), 'oat-nav-owner-'));
+    createdRoots.push(root);
+    await mkdir(join(root, '.git'));
+    await writeTree(root, {
+      '.oat/config.json': `${JSON.stringify({ version: 1, documentation })}\n`,
+      'app/source.config.ts': 'export default {};\n',
+      'app/docs/index.md': indexPage('Home', ['[Page](page.md)']),
+      'app/docs/page.md': '# Page\n',
+      ...files,
+    });
+    return root;
+  }
+  async function run(cwd: string, json: boolean, args: string[]) {
+    const capture = createLoggerCapture();
+    const command = createDocsNavSyncCommand({
+      buildCommandContext: () => ({
+        scope: 'project',
+        dryRun: false,
+        verbose: false,
+        json,
+        cwd,
+        home: cwd,
+        interactive: false,
+        logger: capture.logger,
+      }),
+    });
+    const program = new Command().name('oat').exitOverride();
+    program.addCommand(command);
+    await program.parseAsync(['sync', ...args], { from: 'user' });
+    return capture;
+  }
+  const handMeta = `${JSON.stringify({ pages: ['index', '---My Own Label---', 'page'] }, null, 2)}\n`;
+
+  it('refuses to overwrite hand-authored navigation and checks it by membership', async () => {
+    const root = await repo(
+      { root: 'app', tooling: 'fumadocs', navOwner: 'hand-authored' },
+      { 'app/docs/meta.json': handMeta },
+    );
+    const metaPath = join(root, 'app/docs/meta.json');
+
+    const { symlink } = await import('node:fs/promises');
+    await symlink(join(root, 'app'), join(root, 'alias'));
+    for (const target of ['app', 'alias']) {
+      process.exitCode = undefined;
+      await run(root, false, ['--target-dir', target]);
+      expect(process.exitCode).toBe(1);
+      await expect(readFile(metaPath, 'utf8')).resolves.toBe(handMeta);
+    }
+    process.exitCode = undefined;
+    const refused = await run(root, false, ['--target-dir', 'app']);
+    expect(process.exitCode).toBe(1);
+    expect(refused.error.join('\n')).toContain(
+      'documentation.navOwner is hand-authored, so oat docs nav sync will not overwrite the navigation in app.',
+    );
+    await expect(readFile(metaPath, 'utf8')).resolves.toBe(handMeta);
+
+    process.exitCode = undefined;
+    await run(root, false, ['--check']);
+    expect(process.exitCode).toBe(0);
+
+    await writeFile(metaPath, JSON.stringify({ pages: ['index'] }));
+    process.exitCode = undefined;
+    const drift = await run(root, false, ['--check']);
+    expect(process.exitCode).toBe(1);
+    expect(drift.error.join('\n')).toContain(
+      'Missing reader page: "page" is listed in index.md Contents',
+    );
+  });
+
+  it('writes undeclared navigation from the configured root with a warning to declare ownership', async () => {
+    const root = await repo({ root: 'app', tooling: 'fumadocs' });
+
+    const capture = await run(root, false, []);
+
+    expect(process.exitCode).toBe(0);
+    expect(capture.warn.join('\n')).toContain(
+      'No documentation.navOwner is declared for app, so nav sync regenerated the navigation as its owner.',
+    );
+    await expect(readMeta(join(root, 'app/docs'), '.')).resolves.toEqual({
+      title: 'Home',
+      pages: ['index', 'page'],
+    });
+  });
+
+  it('--check separates missing generated files from differing ones and omits the unlisted hint', async () => {
+    const root = await repo(
+      { root: 'app', tooling: 'fumadocs', navOwner: 'nav-sync' },
+      {
+        'app/docs/index.md': indexPage('Home', [
+          '[Page](page.md)',
+          '[Section](section/index.md)',
+        ]),
+        'app/docs/meta.json': '{"pages":["index","page"]}\n',
+        'app/docs/section/index.md': indexPage('Section', ['[Deep](deep.md)']),
+        'app/docs/section/deep.md': '# Deep\n',
+      },
+    );
+
+    const text = await run(root, false, ['--check']);
+    expect(process.exitCode).toBe(1);
+    const output = text.error.join('\n');
+    expect(output).toContain(
+      '1 generated file(s) are missing:\n    section/meta.json',
+    );
+    expect(output).toContain(
+      '1 generated file(s) differ from the index.md Contents maps:\n    meta.json',
+    );
+    expect(output).not.toContain('List every page');
+
+    const json = await run(root, true, ['--check']);
+    expect(json.jsonPayloads.at(-1)).toMatchObject({
+      status: 'drift',
+      stale: ['meta.json', 'section/meta.json'],
+      missing: ['section/meta.json'],
+      unlisted: [],
+    });
+  });
+
+  it('reports Markdown docs as not applicable instead of an undetected framework', async () => {
+    const root = await repo({ root: 'docs', tooling: 'markdown' });
+    await writeTree(root, {
+      'docs/index.md': indexPage('Home', ['[Page](page.md)']),
+      'docs/page.md': '# Page\n',
+    });
+    for (const args of [[], ['--check'], ['--target-dir', 'docs', '--check']]) {
+      process.exitCode = undefined;
+      const capture = await run(root, true, args);
+      expect(process.exitCode).toBe(1);
+      expect(capture.jsonPayloads.at(-1)).toEqual({
+        status: 'error',
+        message:
+          'oat docs nav sync is not applicable to Markdown docs (documentation.tooling: markdown): the index.md Contents maps are the navigation and nothing is generated. Use oat docs check to validate them.',
+      });
+    }
   });
 });

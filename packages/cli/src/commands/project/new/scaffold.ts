@@ -4,6 +4,10 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 import { ensureScopedRootGitignore } from '@commands/init/gitignore';
 import { instantiateProjectLogTemplate } from '@commands/project/log/append';
+import {
+  ORCHESTRATOR_BRANCH_FIELD,
+  readCurrentBranch,
+} from '@commands/project/orchestrator/branch';
 import { defaultGitRunner, type GitRunner } from '@commands/project/sync/git';
 import {
   buildSyncedRecord,
@@ -16,6 +20,15 @@ import {
   pushSynced,
   rollbackCreatedSyncedProject,
 } from '@commands/project/sync/ref-sync';
+import {
+  getFrontmatterBlock,
+  parseStateWorkflowMode,
+  readStateWorkflowModeFile,
+} from '@commands/shared/frontmatter';
+import {
+  replaceFrontmatter,
+  upsertFrontmatterField,
+} from '@commands/shared/frontmatter-write';
 import { resolveProjectsRoot } from '@commands/shared/oat-paths';
 import {
   canonicalizePath,
@@ -23,8 +36,10 @@ import {
   resolveDefaultScope,
   resolveScopeRoot,
   syncedRecordPath,
+  SYNCED_REMOTE,
   type ProjectScope,
 } from '@commands/shared/project-scope';
+import { stripTemplateFrontmatter } from '@commands/shared/strip-template-frontmatter';
 import {
   resolveTemplate,
   type ResolvedTemplate,
@@ -35,8 +50,14 @@ import { resolveEffectiveConfig } from '@config/resolve';
 import { CliError } from '@errors/cli-error';
 import { resolveAssetsRoot } from '@fs/assets';
 import { dirExists, fileExists } from '@fs/io';
-import type { WorkflowMode } from '@open-agent-toolkit/control-plane';
+import {
+  isBriefMode,
+  MILESTONES_TABLE_HEADER,
+  type WorkflowMode,
+} from '@open-agent-toolkit/control-plane';
 import { assertValidProjectStateContent } from '@validation/project-state';
+
+export const DEFAULT_NEW_PROJECT_MODE: WorkflowMode = 'quick';
 
 export interface ScaffoldProjectOptions {
   repoRoot: string;
@@ -54,6 +75,13 @@ export interface ScaffoldProjectOptions {
    * `oat project new` command enables it by default.
    */
   commit?: boolean;
+  /**
+   * Freestyle only: the parent project's name for a child created with
+   * `--link-to`. The child records it as `oat_linked_from` and starts with an
+   * empty (unclaimed) orchestrator branch, because the parent creates the
+   * child but does not run it.
+   */
+  linkedFrom?: string;
   env?: NodeJS.ProcessEnv;
   home?: string;
   today?: string;
@@ -69,6 +97,7 @@ export interface ScaffoldProjectOptions {
 export type CommitScaffoldStatus =
   | 'committed'
   | 'skipped_disabled'
+  | 'skipped_local_scope'
   | 'skipped_no_worktree'
   | 'skipped_nothing'
   | 'failed';
@@ -88,6 +117,11 @@ export interface ScaffoldProjectResult {
   commitError?: string;
   ref?: string;
   sha?: string;
+  /**
+   * Freestyle only: the orchestrator branch written to `state.md`, or `null`
+   * when the project starts unclaimed (a linked child, or no current branch).
+   */
+  orchestratorBranch?: string | null;
 }
 
 export interface ScaffoldProjectDependencies {
@@ -114,6 +148,37 @@ const DEFAULT_DEPENDENCIES: ScaffoldProjectDependencies = {
   setActiveProject,
 };
 
+export async function resolveCreationScope(
+  repoRoot: string,
+  requestedScope: ProjectScope | undefined,
+  env: NodeJS.ProcessEnv,
+  dependencies: Pick<
+    ScaffoldProjectDependencies,
+    'resolveDefaultScope' | 'gitRunner'
+  > = DEFAULT_DEPENDENCIES,
+): Promise<{ scope: ProjectScope; fellBackToLocal: boolean }> {
+  if (requestedScope) {
+    return { scope: requestedScope, fellBackToLocal: false };
+  }
+  const { scope, source } = await dependencies.resolveDefaultScope(
+    repoRoot,
+    env,
+  );
+  if (scope === 'synced' && source === 'default') {
+    const remotes = await dependencies.gitRunner.run(['remote'], {
+      cwd: repoRoot,
+      allowFailure: true,
+    });
+    if (
+      remotes.code === 0 &&
+      !remotes.stdout.split(/\r?\n/).includes(SYNCED_REMOTE)
+    ) {
+      return { scope: 'local', fellBackToLocal: true };
+    }
+  }
+  return { scope, fellBackToLocal: false };
+}
+
 type TemplateEntry = string | { source: string; target: string };
 
 const TEMPLATES_BY_MODE: Record<WorkflowMode, TemplateEntry[]> = {
@@ -132,7 +197,40 @@ const TEMPLATES_BY_MODE: Record<WorkflowMode, TemplateEntry[]> = {
     { source: 'plan-lite.md', target: 'plan.md' },
     'implementation.md',
   ],
+  brief: [
+    'state.md',
+    { source: 'plan-brief.md', target: 'plan.md' },
+    { source: 'implementation-brief.md', target: 'implementation.md' },
+  ],
+  // Goal shares the brief templates; scaffold renders its plan source and the
+  // canonical Milestones table header (see renderGoalBrief).
+  goal: [
+    'state.md',
+    { source: 'plan-brief.md', target: 'plan.md' },
+    { source: 'implementation-brief.md', target: 'implementation.md' },
+  ],
+  // Freestyle scaffolds its minimal, lifecycle-free state, the OAT-owned
+  // project AGENTS.md, the not-yet-shaped shape.md, and the empty
+  // decisions.md and memories.md the orchestrator writes by hand. Documents
+  // are chosen while the project is shaped, never scaffolded.
+  freestyle: [
+    { source: 'state-freestyle.md', target: 'state.md' },
+    { source: 'project-agents.md', target: 'AGENTS.md' },
+    { source: 'shape.md', target: 'shape.md' },
+    'decisions.md',
+    'memories.md',
+  ],
 };
+
+/**
+ * Scaffolded targets written as plain Markdown: their template frontmatter
+ * carries only template markers, so it is dropped whole rather than left as an
+ * empty block. Applies to freestyle's `AGENTS.md` and `shape.md`.
+ */
+const PLAIN_MARKDOWN_TARGETS: ReadonlySet<string> = new Set([
+  'AGENTS.md',
+  'shape.md',
+]);
 
 function normalizeTemplateEntry(entry: TemplateEntry): {
   source: string;
@@ -153,7 +251,15 @@ interface StateTemplateContent {
   nextMilestone: string;
 }
 
-const STATE_TEMPLATE_BY_MODE: Record<WorkflowMode, StateTemplateContent> = {
+/**
+ * Lifecycle placeholder values for each mode's `state.md`. Freestyle is `null`:
+ * its state template carries no lifecycle placeholders, so rendering the
+ * lifecycle template for it fails on the unresolved placeholders.
+ */
+const STATE_TEMPLATE_BY_MODE: Record<
+  WorkflowMode,
+  StateTemplateContent | null
+> = {
   'spec-driven': {
     hillCheckpoints: "['discovery', 'design']",
     phase: 'discovery',
@@ -232,6 +338,42 @@ const STATE_TEMPLATE_BY_MODE: Record<WorkflowMode, StateTemplateContent> = {
     ],
     nextMilestone: 'Run `oat-project-lite` to author and approve the plan',
   },
+  brief: {
+    hillCheckpoints: '[]',
+    phase: 'plan',
+    status: 'Plan',
+    currentPhase: 'Plan - Authoring the Project Brief',
+    artifacts: [
+      '- **Plan:** `plan.md` (scaffolded Project Brief template — not started)',
+      '- **Implementation:** `implementation.md` (scaffolded brief journal template — not started)',
+      '- **Research:** `references/research/` (empty)',
+    ],
+    progress: [
+      '- ✓ Brief project scaffolded',
+      '- ✓ Brief and implementation artifacts scaffolded',
+      '- ⧗ Awaiting brief interview and authoring',
+    ],
+    nextMilestone: 'Run `oat-project-brief` to author and approve the brief',
+  },
+  goal: {
+    hillCheckpoints: '[]',
+    phase: 'plan',
+    status: 'Plan',
+    currentPhase: 'Plan - Authoring the goal Project Brief and its milestones',
+    artifacts: [
+      '- **Plan:** `plan.md` (scaffolded goal Project Brief template — not started)',
+      '- **Implementation:** `implementation.md` (scaffolded brief journal template — not started)',
+      '- **Research:** `references/research/` (empty)',
+    ],
+    progress: [
+      '- ✓ Goal project scaffolded',
+      '- ✓ Brief and implementation artifacts scaffolded',
+      '- ⧗ Awaiting goal interview, milestones and brief authoring',
+    ],
+    nextMilestone:
+      'Run `oat-project-goal` to author the brief and its milestones and approve the first milestone',
+  },
+  freestyle: null,
 };
 
 function replaceOatPlaceholders(
@@ -289,17 +431,20 @@ export function applyTemplateReplacements(
   mode: WorkflowMode,
 ): string {
   const stateContent = STATE_TEMPLATE_BY_MODE[mode];
-  const oatReplacements = {
-    OAT_HILL_CHECKPOINTS: stateContent.hillCheckpoints,
-    OAT_WORKFLOW_MODE: mode,
-    OAT_PHASE: stateContent.phase,
-    OAT_STATUS: stateContent.status,
-    OAT_CURRENT_PHASE: stateContent.currentPhase,
-    OAT_ARTIFACTS: stateContent.artifacts.join('\n'),
-    OAT_PROGRESS: stateContent.progress.join('\n'),
-    OAT_NEXT_MILESTONE: stateContent.nextMilestone,
-  };
-  return replaceOatPlaceholders(template, oatReplacements)
+  const oatReplacements: Record<string, string> =
+    stateContent === null
+      ? { OAT_WORKFLOW_MODE: mode }
+      : {
+          OAT_HILL_CHECKPOINTS: stateContent.hillCheckpoints,
+          OAT_WORKFLOW_MODE: mode,
+          OAT_PHASE: stateContent.phase,
+          OAT_STATUS: stateContent.status,
+          OAT_CURRENT_PHASE: stateContent.currentPhase,
+          OAT_ARTIFACTS: stateContent.artifacts.join('\n'),
+          OAT_PROGRESS: stateContent.progress.join('\n'),
+          OAT_NEXT_MILESTONE: stateContent.nextMilestone,
+        };
+  const rendered = replaceOatPlaceholders(template, oatReplacements)
     .replaceAll('{Project Name}', projectName)
     .replaceAll('YYYY-MM-DD', today)
     .replaceAll(
@@ -312,6 +457,83 @@ export function applyTemplateReplacements(
     )
     .replaceAll(/\n?oat_template:\s*true\s*\n/gi, '\n')
     .replaceAll(/\n?oat_template_name:\s*[^\n]*\n/gi, '\n');
+  return omitUnusedArtifactReviewRows(rendered, mode);
+}
+
+/**
+ * Modes whose scaffold seeds no `spec` or `design` review placeholder. A
+ * review of those artifacts, such as a quick lightweight-design review,
+ * appends its own row under review-provide Step 9.
+ */
+const MODES_WITHOUT_SPEC_DESIGN_REVIEWS: ReadonlySet<WorkflowMode> = new Set([
+  'quick',
+  'import',
+  'lite',
+]);
+const UNUSED_ARTIFACT_REVIEW_SCOPES = new Set(['spec', 'design']);
+
+/**
+ * Drop the unclaimed `spec` and `design` artifact placeholder rows from a
+ * rendered `## Reviews` table in quick, import and lite, which seed no
+ * placeholder for those artifacts, so no scaffold carries a review row that
+ * may never resolve; a review of either artifact in those modes appends its
+ * own row. Spec-driven keeps them. Only a placeholder is dropped: Type
+ * `artifact`, Status `pending` and Artifact `-`; a bound row, any other scope
+ * and every other line survive. Content with no recognizable Reviews table is
+ * returned unchanged, so this applies to every rendered template.
+ */
+export function omitUnusedArtifactReviewRows(
+  content: string,
+  mode: WorkflowMode,
+): string {
+  if (!MODES_WITHOUT_SPEC_DESIGN_REVIEWS.has(mode)) {
+    return content;
+  }
+  const heading = /^## Reviews[ \t]*$/m.exec(content);
+  if (!heading) {
+    return content;
+  }
+  const sectionStart = heading.index + heading[0].length;
+  const rest = content.slice(sectionStart);
+  const nextHeading = rest.search(/^##(?!#)[ \t]+\S/m);
+  const sectionEnd =
+    nextHeading === -1 ? content.length : sectionStart + nextHeading;
+  const lines = content.slice(sectionStart, sectionEnd).split('\n');
+
+  const splitCells = (line: string): string[] =>
+    line
+      .trim()
+      .split('|')
+      .slice(1, -1)
+      .map((cell) => cell.trim().toLowerCase());
+  const headerLine = lines.find((line) => line.trim().startsWith('|'));
+  if (!headerLine) {
+    return content;
+  }
+  const header = splitCells(headerLine);
+  const scope = header.indexOf('scope');
+  const type = header.indexOf('type');
+  const status = header.indexOf('status');
+  const artifact = header.indexOf('artifact');
+  if ([scope, type, status, artifact].includes(-1)) {
+    return content;
+  }
+
+  const kept = lines.filter((line) => {
+    if (!line.trim().startsWith('|') || line === headerLine) {
+      return true;
+    }
+    const cells = splitCells(line);
+    const isUnusedPlaceholder =
+      UNUSED_ARTIFACT_REVIEW_SCOPES.has(cells[scope] ?? '') &&
+      cells[type] === 'artifact' &&
+      cells[status] === 'pending' &&
+      cells[artifact] === '-';
+    return !isUnusedPlaceholder;
+  });
+  return (
+    content.slice(0, sectionStart) + kept.join('\n') + content.slice(sectionEnd)
+  );
 }
 
 async function defaultRefreshDashboard(repoRoot: string): Promise<void> {
@@ -381,6 +603,71 @@ async function commitScaffold(
   }
 }
 
+/**
+ * With no flag, use the mode recorded by an existing project or default a
+ * new project to quick. A rerun skips the files that exist
+ * and writes the rest, so a different mode would leave freestyle and lifecycle
+ * files side by side. Refuse that before any write when either side is
+ * freestyle: there is no promotion to or from freestyle. A same-mode rerun and
+ * a change between two lifecycle modes behave as before.
+ */
+async function resolveScaffoldMode(
+  absoluteProjectPath: string,
+  projectName: string,
+  requestedMode: WorkflowMode | undefined,
+): Promise<WorkflowMode> {
+  const statePath = join(absoluteProjectPath, 'state.md');
+  if (!(await fileExists(statePath))) {
+    return requestedMode ?? DEFAULT_NEW_PROJECT_MODE;
+  }
+  const existing =
+    (await readStateWorkflowModeFile(statePath)) ?? 'spec-driven';
+  const mode = requestedMode ?? existing;
+  if (existing === mode || (existing !== 'freestyle' && mode !== 'freestyle')) {
+    return mode;
+  }
+  throw new CliError(
+    `Project ${projectName} already exists as a ${existing} project; scaffolding it as ${mode} would mix freestyle and lifecycle files, and there is no promotion to or from freestyle. Pick a new project name.`,
+    1,
+  );
+}
+
+/** The freestyle identity fields `oat project new` writes into `state.md`. */
+interface FreestyleStateFields {
+  orchestratorBranch: string | null;
+  linkedFrom?: string;
+}
+
+/**
+ * Record the orchestrator branch (empty while unclaimed) and, for a linked
+ * child, its parent in a rendered freestyle `state.md`. The values are
+ * double-quoted so every branch or project name stays a YAML string.
+ */
+function applyFreestyleStateFields(
+  rendered: string,
+  fields: FreestyleStateFields,
+): string {
+  const block = getFrontmatterBlock(rendered);
+  if (block === null) {
+    return rendered;
+  }
+  let nextBlock = upsertFrontmatterField(
+    block,
+    ORCHESTRATOR_BRANCH_FIELD,
+    JSON.stringify(fields.orchestratorBranch ?? ''),
+    true,
+  ).nextBlock;
+  if (fields.linkedFrom !== undefined) {
+    nextBlock = upsertFrontmatterField(
+      nextBlock,
+      'oat_linked_from',
+      JSON.stringify(fields.linkedFrom),
+      true,
+    ).nextBlock;
+  }
+  return replaceFrontmatter(rendered, nextBlock);
+}
+
 async function scaffoldModeTemplates(
   home: string,
   repoRoot: string,
@@ -389,6 +676,7 @@ async function scaffoldModeTemplates(
   mode: WorkflowMode,
   today: string,
   nowUtc: string,
+  freestyleState?: FreestyleStateFields,
 ): Promise<{ createdFiles: string[]; skippedFiles: string[] }> {
   const createdFiles: string[] = [];
   const skippedFiles: string[] = [];
@@ -402,11 +690,11 @@ async function scaffoldModeTemplates(
       continue;
     }
 
-    const { content: template } = await resolveProjectTemplate(
-      home,
-      repoRoot,
-      source,
-    );
+    const { content: resolvedTemplate, path: templatePath } =
+      await resolveProjectTemplate(home, repoRoot, source);
+    const template = PLAIN_MARKDOWN_TARGETS.has(target)
+      ? stripTemplateFrontmatter(resolvedTemplate)
+      : resolvedTemplate;
     let rendered = applyTemplateReplacements(
       template,
       projectName,
@@ -414,11 +702,24 @@ async function scaffoldModeTemplates(
       nowUtc,
       mode,
     );
-    if (mode === 'lite' && target === 'plan.md') {
+    if ((mode === 'lite' || isBriefMode(mode)) && target === 'plan.md') {
       rendered = rendered.replace(/^---\n/, '---\noat_template: true\n');
+    }
+    if (mode === 'goal' && target === 'plan.md') {
+      rendered = renderGoalBrief(rendered);
+    }
+    if (freestyleState && target === 'state.md') {
+      rendered = applyFreestyleStateFields(rendered, freestyleState);
     }
     assertNoUnresolvedOatPlaceholders(rendered, source);
     if (target === 'state.md') {
+      const recordedMode = parseStateWorkflowMode(rendered);
+      if (recordedMode !== mode) {
+        throw new CliError(
+          `State template ${templatePath} records ${recordedMode ?? 'no recognized mode'}; expected ${mode}.`,
+          1,
+        );
+      }
       assertValidProjectStateContent(rendered, { filePath: dest });
     }
     await writeFile(dest, rendered, 'utf8');
@@ -426,6 +727,38 @@ async function scaffoldModeTemplates(
   }
 
   return { createdFiles, skippedFiles };
+}
+
+const BRIEF_PLAN_SOURCE_PATTERN = /^oat_plan_source:[ \t]*brief\b[^\n]*$/m;
+const BRIEF_MILESTONES_PLACEHOLDER_PATTERN =
+  /^<!-- Reserved for goal mode\.[^\n]*-->[ \t]*$/m;
+const MILESTONES_HEADING_LINE_PATTERN = /^## Milestones[ \t]*$/m;
+const GOAL_MILESTONES_GUIDANCE =
+  '<!-- One row per milestone: its id (m01, m02, …) and its ordered, comma-separated phase ids. Every phase, including revision phases, belongs to exactly one milestone. -->';
+
+/**
+ * Goal shares the brief template: render `oat_plan_source: goal` (the
+ * template hardcodes `brief`) and replace the brief-only Milestones
+ * placeholder with the canonical table header the shared Milestones reader
+ * parses. A template without the placeholder still gets the header under its
+ * `## Milestones` heading.
+ */
+function renderGoalBrief(rendered: string): string {
+  const withSource = rendered.replace(
+    BRIEF_PLAN_SOURCE_PATTERN,
+    'oat_plan_source: goal',
+  );
+  const milestonesBlock = `${GOAL_MILESTONES_GUIDANCE}\n\n${MILESTONES_TABLE_HEADER}`;
+  if (BRIEF_MILESTONES_PLACEHOLDER_PATTERN.test(withSource)) {
+    return withSource.replace(
+      BRIEF_MILESTONES_PLACEHOLDER_PATTERN,
+      milestonesBlock,
+    );
+  }
+  return withSource.replace(
+    MILESTONES_HEADING_LINE_PATTERN,
+    `## Milestones\n\n${milestonesBlock}`,
+  );
 }
 
 async function scaffoldProjectLog(
@@ -480,12 +813,18 @@ async function ensureStructure(
   await mkdir(join(absoluteProjectPath, 'pr'), { recursive: true });
 
   if (mode === 'import') {
-    const referencesDir = join(absoluteProjectPath, 'references');
-    await mkdir(referencesDir, { recursive: true });
-    const gitkeepPath = join(referencesDir, '.gitkeep');
-    if (!(await fileExists(gitkeepPath))) {
-      await writeFile(gitkeepPath, '', 'utf8');
-    }
+    await ensureGitkeepDir(join(absoluteProjectPath, 'references'));
+  }
+  if (isBriefMode(mode)) {
+    await ensureGitkeepDir(join(absoluteProjectPath, 'references', 'research'));
+  }
+}
+
+async function ensureGitkeepDir(dir: string): Promise<void> {
+  await mkdir(dir, { recursive: true });
+  const gitkeepPath = join(dir, '.gitkeep');
+  if (!(await fileExists(gitkeepPath))) {
+    await writeFile(gitkeepPath, '', 'utf8');
   }
 }
 
@@ -581,7 +920,6 @@ export async function scaffoldProject(
   overrides: Partial<ScaffoldProjectDependencies> = {},
 ): Promise<ScaffoldProjectResult> {
   const dependencies = { ...DEFAULT_DEPENDENCIES, ...overrides };
-  const mode = options.mode ?? 'spec-driven';
   const setActive = options.setActive ?? true;
   const refreshDashboard = options.refreshDashboard ?? true;
   const env = options.env ?? process.env;
@@ -597,10 +935,13 @@ export async function scaffoldProject(
   const nowUtc = options.nowUtc ?? now.toISOString();
 
   validateProjectName(options.projectName);
+  const { scope } = await resolveCreationScope(
+    options.repoRoot,
+    options.scope,
+    env,
+    dependencies,
+  );
   const projectsRoot = await resolveProjectsRoot(options.repoRoot, env);
-  const scope =
-    options.scope ??
-    (await dependencies.resolveDefaultScope(options.repoRoot, env));
   const absoluteScopeRoot = canonicalizePath(
     scope === 'shared'
       ? resolve(options.repoRoot, projectsRoot)
@@ -645,6 +986,17 @@ export async function scaffoldProject(
       dependencies,
     );
   }
+  const mode = await resolveScaffoldMode(
+    absoluteProjectPath,
+    options.projectName,
+    options.mode,
+  );
+  if (options.linkedFrom !== undefined && mode !== 'freestyle') {
+    throw new CliError(
+      'Only a freestyle project can be linked to a parent; pass --mode freestyle.',
+      1,
+    );
+  }
 
   let gitignoreChanged = false;
   let gitignoreBefore: string | null | undefined;
@@ -658,10 +1010,12 @@ export async function scaffoldProject(
   let parentHeadBeforeRecordCommit: string | undefined;
   let committed = false;
   let commitSha: string | undefined;
-  let commitStatus: CommitScaffoldStatus = 'skipped_disabled';
+  let commitStatus: CommitScaffoldStatus =
+    scope === 'local' ? 'skipped_local_scope' : 'skipped_disabled';
   let commitError: string | undefined;
   let createdFiles: string[] = [];
   let skippedFiles: string[] = [];
+  let orchestratorBranch: string | null = null;
 
   try {
     if (scope === 'local') {
@@ -679,7 +1033,7 @@ export async function scaffoldProject(
     }
     if (scope === 'synced') {
       const remote = await dependencies.gitRunner.run(
-        ['remote', 'get-url', 'origin'],
+        ['remote', 'get-url', SYNCED_REMOTE],
         { cwd: options.repoRoot, allowFailure: true },
       );
       if (remote.code !== 0) {
@@ -714,6 +1068,15 @@ export async function scaffoldProject(
     }
 
     await ensureStructure(absoluteProjectPath, mode);
+    // Whoever creates a freestyle project runs it, so its orchestrator branch
+    // is this checkout's branch; a linked child's parent creates it but does
+    // not run it, so the child starts unclaimed.
+    if (mode === 'freestyle') {
+      orchestratorBranch =
+        options.linkedFrom === undefined
+          ? await readCurrentBranch(options.repoRoot, dependencies.gitRunner)
+          : null;
+    }
     ({ createdFiles, skippedFiles } = await scaffoldModeTemplates(
       home,
       options.repoRoot,
@@ -722,6 +1085,9 @@ export async function scaffoldProject(
       mode,
       today,
       nowUtc,
+      mode === 'freestyle'
+        ? { orchestratorBranch, linkedFrom: options.linkedFrom }
+        : undefined,
     ));
     const effectiveProjectLog =
       options.projectLog ??
@@ -876,14 +1242,13 @@ export async function scaffoldProject(
           2,
         );
       }
-      const relativeRecordPath = relative(
-        canonicalizePath(options.repoRoot),
-        recordPath,
+      const recoveryGuidance = detail.includes(
+        'oat internal commit-paths --identity ',
       )
-        .split('\\')
-        .join('/');
+        ? 'Use the exact identity and paths in the reported recovery command'
+        : 'Preserve the existing checkout, remote ref, discovery record, and any commit receipt. Inspect the parent commit and repair the reported condition before retrying record persistence';
       throw new CliError(
-        `Synced project ${options.projectName} and its discovery record were written, but the parent commit failed: ${detail}. Repair Git, then run git add -- '${relativeRecordPath}'${gitignoreChanged ? " '.gitignore'" : ''} && git commit -m 'chore(oat): scaffold ${options.projectName}' -- '${relativeRecordPath}'${gitignoreChanged ? " '.gitignore'" : ''}; do not rerun project creation.`,
+        `Synced project ${options.projectName} and its discovery record were written, but the parent commit failed: ${detail}. ${recoveryGuidance}; do not rerun project creation.`,
         2,
       );
     }
@@ -952,5 +1317,8 @@ export async function scaffoldProject(
     commitError,
     ref,
     sha,
+    ...(mode === 'freestyle' && createdFiles.includes('state.md')
+      ? { orchestratorBranch }
+      : {}),
   };
 }

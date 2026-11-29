@@ -10,6 +10,66 @@
 
 | ID                                       | Date       | Status     | Title                                                                                                  | Legacy  |
 | ---------------------------------------- | ---------- | ---------- | ------------------------------------------------------------------------------------------------------ | ------- |
+| DR-261129-proportionate-proof-in-every   | 2026-11-29 | accepted   | Proportionate proof in every workflow                                                                  | -       |
+| DR-261128-preserve-manifest-producer     | 2026-11-28 | accepted   | Preserve manifest producer version on no-op sync                                                       | -       |
+| DR-261122-contributing-guidance-covers   | 2026-11-22 | accepted   | Contributing guidance covers every docs capability                                                     | -       |
+| DR-261122-docs-prefixed-figure           | 2026-11-22 | accepted   | Docs-prefixed figure components via withDocsFigures                                                    | -       |
+| DR-261122-figures-as-docs-prefixed       | 2026-11-22 | accepted   | Figures as docs-prefixed fenced code blocks                                                            | -       |
+| DR-261122-github-alerts-stay-on-remark   | 2026-11-22 | accepted   | GitHub alerts stay on remark-github-blockquote-alert                                                   | -       |
+| DR-261122-invalid-docs-fences-fail       | 2026-11-22 | accepted   | Invalid docs fences fail the build                                                                     | -       |
+| DR-261122-static-docs-figures-without    | 2026-11-22 | accepted   | Static docs figures without motion                                                                     | -       |
+| DR-261111-check-manual-lifecycle-state   | 2026-11-11 | accepted   | Check manual lifecycle state parsing                                                                   | -       |
+| DR-261111-reuse-authority-for-merged     | 2026-11-11 | accepted   | Reuse authority for merged completion                                                                  | -       |
+| DR-261108-finding-classes-recorded-at    | 2026-11-08 | accepted   | Finding classes recorded at receive                                                                    | -       |
+| DR-261108-goal-exit-gate-resolves-final  | 2026-11-08 | accepted   | Goal exit gate resolves final to the milestone                                                         | -       |
+| DR-261106-read-side-supersession         | 2026-11-06 | accepted   | Read-side supersession of received review rows                                                         | -       |
+| DR-261102-bookkeeping-only-review        | 2026-11-02 | accepted   | Bookkeeping-only review findings settle at receive without a rerun                                     | -       |
+| DR-261101-explicit-install-scope-writes  | 2026-11-01 | accepted   | Explicit install scope writes only that scope                                                          | -       |
+| DR-261101-force-stage-only-head-tracked  | 2026-11-01 | accepted   | Force-stage only HEAD-tracked exact paths                                                              | -       |
+| DR-261101-guided-setup-never-calls-gh    | 2026-11-01 | accepted   | Guided setup never calls gh                                                                            | -       |
+| DR-261101-preserve-explicit-codex-multi  | 2026-11-01 | accepted   | Preserve explicit Codex multi-agent settings                                                           | -       |
+| DR-261101-self-cleaning-isolated-home    | 2026-11-01 | accepted   | Self-cleaning isolated HOME for evidence tests                                                         | -       |
+| DR-261101-skip-dangling-agent-links      | 2026-11-01 | accepted   | Skip dangling agent links in collision scans                                                           | -       |
+| DR-261101-stamp-canonical-codex-roles    | 2026-11-01 | accepted   | Stamp canonical Codex roles with the scope owner                                                       | -       |
+| DR-261031-bind-gate-artifact-admission   | 2026-10-31 | accepted   | Bind gate-artifact admission to tracked Reviews-row cells                                              | -       |
+| DR-261031-judge-stacked-delivery-exit    | 2026-10-31 | accepted   | Judge stacked delivery exit carriers at the stack tip                                                  | -       |
+| DR-261031-limit-journal-rewrite          | 2026-10-31 | accepted   | Limit journal rewrite detection to goal projects                                                       | -       |
+| DR-261031-route-knowledge-index-mappers  | 2026-10-31 | accepted   | Route knowledge-index mappers through the generic dispatcher                                           | -       |
+| DR-261025-approved-docs-tooling-updates  | 2026-10-25 | accepted   | Approved docs tooling updates include the app-local CLI                                                | -       |
+| DR-261025-framework-app-contributor      | 2026-10-25 | accepted   | Framework app contributor commands resolve against the app package first                               | -       |
+| DR-261025-hand-authored-navigation-is    | 2026-10-25 | accepted   | Hand-authored navigation is checked by membership and order, never regenerated                         | -       |
+| DR-261024-authored-ia-with-config-mirror | 2026-10-24 | accepted   | Authored IA with config mirror                                                                         | -       |
+| DR-261024-explicit-docs-apply-approvals  | 2026-10-24 | accepted   | Explicit docs apply approvals                                                                          | -       |
+| DR-261024-guidance-driven-ia-selection   | 2026-10-24 | accepted   | Guidance-driven IA selection                                                                           | -       |
+| DR-261024-judgment-led-source            | 2026-10-24 | accepted   | Judgment-led source verification                                                                       | -       |
+| DR-261024-portable-docs-check-boundaries | 2026-10-24 | accepted   | Portable docs check boundaries                                                                         | -       |
+| DR-261024-reader-first-starter-ownership | 2026-10-24 | accepted   | Reader-first starter ownership                                                                         | -       |
+| DR-261012-archive-retry-identity         | 2026-10-12 | accepted   | Archive retry identity and generations                                                                 | -       |
+| DR-261012-archived-pr-status-is          | 2026-10-12 | accepted   | Archived PR status is an observation                                                                   | -       |
+| DR-261012-canonical-journal-format       | 2026-10-12 | accepted   | Canonical journal format and validator                                                                 | -       |
+| DR-261012-closeout-refresh-and-prose     | 2026-10-12 | accepted   | Closeout refresh and prose rewrite                                                                     | -       |
+| DR-261012-journal-slots-and-state-owned  | 2026-10-12 | accepted   | Journal slots and state-owned gates                                                                    | -       |
+| DR-261012-learnings-in-the-project-log   | 2026-10-12 | accepted   | Learnings in the project log                                                                           | -       |
+| DR-261012-no-artifact-renames            | 2026-10-12 | accepted   | No artifact renames                                                                                    | -       |
+| DR-261012-no-protection-for-simultaneous | 2026-10-12 | accepted   | No protection for simultaneous archive runs                                                            | -       |
+| DR-261012-one-archive-retention-set      | 2026-10-12 | accepted   | One archive retention set                                                                              | -       |
+| DR-261012-reviews-are-not-archived       | 2026-10-12 | accepted   | Reviews are not archived                                                                               | -       |
+| DR-261012-summary-observations-digest    | 2026-10-12 | accepted   | Summary observations digest                                                                            | -       |
+| DR-261012-writers-only-fresh-output      | 2026-10-12 | accepted   | Writers-only fresh output measurement                                                                  | -       |
+| DR-261011-anchor-based-review-scope      | 2026-10-11 | accepted   | Anchor-based review scope for brief modes                                                              | -       |
+| DR-261011-bookkeeping-successors-keep    | 2026-10-11 | accepted   | Bookkeeping successors keep goal delivery evidence fresh                                               | -       |
+| DR-261011-brief-mode-family              | 2026-10-11 | accepted   | Brief mode family and isBriefMode predicate                                                            | -       |
+| DR-261011-brief-to-quick-promotion       | 2026-10-11 | accepted   | Brief to quick promotion migrates by phase state                                                       | -       |
+| DR-261011-goal-completion-requires       | 2026-10-11 | accepted   | Goal completion requires a declaration and an exhaustive outcome audit                                 | -       |
+| DR-261011-goal-deliveries-are-registered | 2026-10-11 | accepted   | Goal deliveries are registered and delivery coverage closes the goal                                   | -       |
+| DR-261011-goal-milestone-extraction-is   | 2026-10-11 | accepted   | Goal milestone extraction is manual in v1.5                                                            | -       |
+| DR-261011-goal-mode-delivers-one-project | 2026-10-11 | accepted   | Goal mode delivers one Project Brief in milestones                                                     | -       |
+| DR-261011-phase-unit-progress-contract   | 2026-10-11 | accepted   | Phase-unit progress contract for brief modes                                                           | -       |
+| DR-261011-tasks-are-execution-records    | 2026-10-11 | accepted   | Tasks are execution records in brief modes                                                             | -       |
+| DR-261011-terminal-goal-deliveries-from  | 2026-10-11 | accepted   | Terminal goal deliveries from one head branch share their member PR                                    | -       |
+| DR-261005-export-only-the-recap-page     | 2026-10-05 | accepted   | Export only the recap page                                                                             | -       |
+| DR-261005-preserve-hand-written          | 2026-10-05 | accepted   | Preserve hand-written knowledge                                                                        | -       |
+| DR-261005-share-one-hook-safe-exact-path | 2026-10-05 | accepted   | Share one hook-safe exact-path commit primitive                                                        | -       |
 | DR-261003-assets-override-destination    | 2026-10-03 | accepted   | Assets override destination rule                                                                       | -       |
 | DR-261003-autonomous-completion-uses     | 2026-10-03 | accepted   | Autonomous completion uses a standing opt-in and named requesting steps                                | -       |
 | DR-261003-complexity-review-at-budget    | 2026-10-03 | accepted   | Complexity review at budget exhaustion                                                                 | -       |
@@ -129,7 +189,7 @@
 | DR-260827-scope-neutral-complete-pack    | 2026-08-27 | accepted   | Scope-neutral complete pack contract                                                                   | -       |
 | DR-260827-structural-exemptions          | 2026-08-27 | accepted   | Structural exemptions and property assertions for prose contract tests                                 | -       |
 | DR-260827-user-default-with-project      | 2026-08-27 | accepted   | User default with project compatibility                                                                | -       |
-| DR-260826-derive-the-sync-apply-restamp  | 2026-08-26 | accepted   | Derive the sync apply restamp from the version-skew diagnostic                                         | -       |
+| DR-260826-derive-the-sync-apply-restamp  | 2026-08-26 | superseded | Derive the sync apply restamp from the version-skew diagnostic                                         | -       |
 | DR-260826-merge-phase-branches-without   | 2026-08-26 | accepted   | Merge phase branches without rebase to preserve reviewed SHAs                                          | -       |
 | DR-260826-non-narrowing-reconciliation   | 2026-08-26 | accepted   | Non-narrowing reconciliation of the release-guard plan                                                 | -       |
 | DR-260826-pre-plan-the-lockstep-bump     | 2026-08-26 | accepted   | Pre-plan the lockstep bump as part of a wave lane                                                      | -       |

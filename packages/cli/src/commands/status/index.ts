@@ -96,6 +96,7 @@ import type { Manifest } from '@manifest/index';
 import {
   detectManifestVersionRestamp,
   formatManifestVersionRestampWarning,
+  isManifestContentUnchanged,
   loadManifest,
   type ManifestVersionRestamp,
   saveManifest,
@@ -198,6 +199,10 @@ interface StatusPackReport {
   evidence: PackEvidenceBlockV1;
 }
 
+function assetRecoveryFix(rerun: string): string {
+  return `Reinstall the OAT CLI (\`npm install --global @open-agent-toolkit/cli\`) or point \`OAT_ASSETS_DIR\` at a complete asset bundle for this CLI version, then rerun \`${rerun}\`. In an OAT source checkout, run \`pnpm build\` instead.`;
+}
+
 function unavailablePackReport(
   error: unknown,
   roots: PackPathRoots,
@@ -227,7 +232,7 @@ function unavailablePackReport(
       diagnostic: {
         code: 'packs:inventory',
         message: `Unable to inventory managed packs: ${detail}`,
-        recovery: 'Run `pnpm build` and rerun `oat status`.',
+        recovery: assetRecoveryFix('oat status'),
       },
     },
     states: [],
@@ -272,6 +277,7 @@ interface StatusDependencies {
     context: CommandContext,
   ) => Promise<string>;
   loadManifest: (manifestPath: string) => Promise<Manifest>;
+  isManifestContentUnchanged: typeof isManifestContentUnchanged;
   loadSyncConfig: (configPath: string) => Promise<SyncConfig>;
   resolveUserSyncConfig: (userConfigDir: string) => Promise<SyncConfig>;
   saveManifest: (manifestPath: string, manifest: Manifest) => Promise<void>;
@@ -457,6 +463,7 @@ const DEFAULT_DEPENDENCIES: StatusDependencies = {
     return resolveScopeRoot(scope, context.cwd, context.home);
   },
   loadManifest,
+  isManifestContentUnchanged,
   async loadSyncConfig(configPath) {
     return loadSyncConfig(configPath, DEFAULT_SYNC_CONFIG);
   },
@@ -1540,16 +1547,15 @@ async function runStatusCommand(
           }
         }
 
-        if (manifestChanged) {
-          // Placed after the collection-migration block and immediately before
-          // the only status-owned save. A migration that adopted nothing never
-          // reaches here, so it never claims a restamp it did not perform.
-          // Aborting *after* an adoption succeeded does reach here, and should:
-          // the adopt already moved the directory, so a migration did complete
-          // and the manifest is persisted and restamped for it. For a native
-          // adopt that write adds no row -- it is the `oatVersion` restamp
-          // alone (`adopt-stray.ts:140-142`). `migrationAborted` suppresses the
-          // remaining prompts, not the persistence of work already done.
+        // Persist completed migrations even if later prompts were aborted.
+        // Native adoption can move a skill without changing manifest entries.
+        if (
+          manifestChanged &&
+          !(await dependencies.isManifestContentUnchanged(
+            scopeCollection.manifestPath,
+            scopeCollection.manifest,
+          ))
+        ) {
           if (scopeCollection.versionRestamp && !context.json) {
             context.logger.warn(
               formatManifestVersionRestampWarning(

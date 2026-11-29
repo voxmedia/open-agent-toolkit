@@ -3,14 +3,18 @@ name: oat-project-reconcile
 description: Use when human-implemented commits need to be mapped back to planned tasks. Reconciles implementation.md and state.md after manual work outside the OAT workflow.
 disable-model-invocation: true
 user-invocable: true
-allowed-tools: Read, Write, Bash(git:*), Glob, Grep, AskUserQuestion
+allowed-tools: Read, Write, Bash(git:*), Bash(oat project check-state:*), Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.0.3
+  version: 1.0.9
 ---
 
 # Reconcile Manual Implementation
 
 Bridge the gap between human implementation and OAT's artifact-driven workflow. Analyzes commits made outside the structured OAT flow, maps them to planned tasks, and updates tracking artifacts after human confirmation.
+
+## Hook-safe exact-path commits
+
+Before a parent-branch commit, verify `oat internal commit-paths --help` succeeds. If unavailable, stop and update the OAT CLI; never fall back to a staged-index or pathspec-only commit. Set `COMMIT_IDENTITY` to a unique operation/artifact identity before the first attempt and retain it for every retry; use a new identity for a new operation. Pass only the exact produced file list, including tracked removals and both names of a rename. A blocked/failed result stops the workflow; retain its receipt and follow its diagnostics. Hooks remain enabled. Synced project artifacts continue through `oat project push`.
 
 ## Prerequisites
 
@@ -85,13 +89,29 @@ PROJECTS_ROOT="${PROJECTS_ROOT%/}"
 
 - Ask the user for `{project-name}`
 - Set `PROJECT_PATH` to `${PROJECTS_ROOT}/{project-name}`
-- Write it for future phases:
-  ```bash
-  mkdir -p .oat
-  oat config set activeProject "$PROJECT_PATH"
-  ```
+- Write the active-project pointer only after the freestyle check below.
 
 **If `PROJECT_PATH` is valid:** derive `{project-name}` as the directory name (basename of the path).
+
+Then resolve the workflow mode, before the active-project pointer is written
+and before the Step 0.5 lifecycle checks:
+
+```bash
+WORKFLOW_MODE=$(oat project status --project-path "$PROJECT_PATH" --field project.workflowMode 2>/dev/null || echo null)
+```
+
+If `WORKFLOW_MODE` is `freestyle`, stop before any write: a freestyle
+project has no plan tasks or lifecycle journal to map commits onto. Tell the
+user: "This is a freestyle project; reconcile its records against the forge
+as its `AGENTS.md` and `shape.md` say."
+
+When the project name was asked for above, write the pointer now for future
+phases:
+
+```bash
+mkdir -p .oat
+oat config set activeProject "$PROJECT_PATH"
+```
 
 ### Step 0.5: Prerequisite Check
 
@@ -121,6 +141,98 @@ Verify the project is ready for reconciliation:
 3. **Check for untracked commits:**
    - Read `implementation.md` if it exists — find the last recorded commit SHA
    - If all recent commits are already tracked, inform user: "No untracked commits found. Nothing to reconcile."
+
+**Brief-mode branch (`WORKFLOW_MODE=brief`).** A brief has no planned tasks:
+the task source is the journal, and
+`oat-project-brief/references/brief-contract.md` (sections 3, 7, 8, and 10)
+wins where this skill differs. Steps 1 through 6 still run, with these
+replacements:
+
+- **Phases and ranges (Steps 1–2).** Read each phase's markers from its
+  `## Phase` section of `implementation.md` (exact `**Status:**`, `**Base:**`,
+  and `**Head:**` lines directly under the heading; ownership ends at the next
+  line starting with `#`). A phase's range is `Base..Head`, or `Base..HEAD`
+  for the active phase that has a `**Base:**` and no `**Head:**`. The
+  checkpoint is still Step 1's last tracked commit; the anchors decide which
+  phase owns each later commit.
+- **Anchor check.** Before mapping, verify every recorded anchor exists
+  (`git cat-file -e "$SHA^{commit}"`), each base is an ancestor of its head,
+  and consecutive sequential phases continue (the next base equals or
+  descends from the previous head; a declared parallel group shares its fork
+  base). This is the state `oat-project-review-provide` routes here when its
+  anchor resolution rejects a scope. Report each contradiction with the
+  candidate value read from the phase's `chore(oat): start {pNN}` or
+  `chore(oat): record {pNN} head` commit, and correct a `**Base:**` or
+  `**Head:**` line only when the user confirms it in Step 4. Record the old
+  and new values in the Step 5f log entry. A corrected anchor on an accepted
+  phase rewrites its `**Status:**` to `in_progress`, because the earlier
+  review covered a different range. Reconcile never invents an anchor for a
+  phase that has none.
+- **Task source (Step 2).** Extract the execution records
+  (`### Task pNN-tNN:` and `### Task prevN-tNN:`) under each journal phase
+  section, not `plan.md`, which never carries task headings. Pending and
+  in-progress records are the mapping targets.
+- **Mapping (Step 3).** Map a commit to a record by the `(pNN-tNN)` ID in its
+  message (Signal A), then to its phase by the anchors: the phase whose range
+  contains the commit. A commit inside a phase's range that matches no record
+  gets a synthesized record under that phase, with the next free ordinal for
+  the phase, `**Executor:** reconciled`, `**Status:** completed`, and
+  `**Commit:** <full SHA>`. A commit outside every phase range is reported in
+  Step 4 for the user to assign to a started phase or to leave unrecorded;
+  reconcile never starts a phase to hold it. Signals B and C (file overlap and
+  keywords) apply only to the brief's open records, which list their files and
+  intent in the journal.
+- **Live handles (Step 4).** Before closing any open record, check the live
+  handle it names (subagent, worktree, or process). A live or unverifiable
+  handle keeps the record open and is listed in the Step 6 report; a record is
+  closed only when its handle has ended.
+- **Writes (Step 5).** Close records with `**Status:** completed` and the full
+  commit SHA, or leave them open. A phase whose range gained commits and whose
+  status is `pending` may become `in_progress`. Reconcile never writes
+  `**Status:** completed` for a phase: only `oat-project-implement` accepts a
+  phase-unit. It does not write a missing `**Head:**`; the phase's executor
+  records it when the phase ends. Use the phase-unit Progress Overview
+  (`| Phase | Status | Units | Accepted |`, one unit per phase, accepted only by
+  `**Status:** completed`) instead of task counts. Set `oat_current_task_id`
+  and `oat_current_task` to the first incomplete unit in document order (a
+  phase ID, never an extracted or accepted unit), or `null` when every unit is
+  accepted.
+
+**Goal-mode branch (`WORKFLOW_MODE=goal`).** The brief-mode branch applies,
+with `oat-project-brief/references/brief-contract.md` section 12 winning where
+this skill differs:
+
+- **Pointer scope.** The pointer is the first incomplete unit within the
+  active milestone's ordered phase set (the shared Milestones reader), never a
+  phase of another milestone.
+- **Interrupted recovery.** When `oat_goal_recovery` is set, repair only that
+  record: check that its `milestone` has a `## Milestones` row, that its
+  `phase_ids` are that row's phases (plus any appended `p-revN` assigned to
+  it), that a non-null `delivery_id` names a registry entry of that milestone,
+  and that a non-null `review_artifact` exists in `reviews/` or
+  `reviews/archived/`. Then set `stage` from the evidence on disk by the
+  section 12.5 missing-evidence order (open fix records → `implementing`; a
+  missing, blocked or stale exit carrier → `exit_gate`; no integrated review
+  of the set → `reviewing`; a produced, unreceived artifact → `receiving`;
+  a received `passed` review with a fresh carrier → `delivering`). Reconcile
+  confirms the repaired record with the user in Step 4. Older-delivery
+  recovery leaves `oat_milestone`, `oat_milestone_status`,
+  `oat_current_task_id`, and `oat_current_task` untouched.
+
+  After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+  On nonzero, stop; repair and recheck before committing or continuing.
+
+- **Never for the active milestone.** Reconcile never creates an
+  `oat_goal_recovery` record for the active milestone and never creates one
+  at all: only `oat-project-review-receive`, `oat-project-revise`, and
+  `oat-project-pr-progress` open recovery records.
+- **Registration ambiguity.** A `registering` delivery whose lookup matched
+  more than one pull request is routed here by its registration owner: report
+  the matches and attach the one the user confirms in Step 4; reconcile never
+  creates a pull request.
+
+  After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+  On nonzero, stop; repair and recheck before committing or continuing.
 
 ### Step 1: Find Checkpoint
 
@@ -596,7 +708,7 @@ For each commit the user chose to log as unplanned work, append after the last t
 - Not part of original plan. Logged during reconciliation on {today's date}.
 ```
 
-**5d. Update progress table:**
+**5d. Update progress table** (brief modes: the phase-unit table from the brief-mode branch above):
 
 Recalculate the `## Progress Overview` table dynamically from the project's actual data:
 
@@ -628,7 +740,7 @@ oat_current_task_id: { next_pending_task_id } # or null if all complete
 oat_last_updated: { today }
 ```
 
-Find the next pending task by scanning plan order: first task with status not `completed`.
+Find the next pending task by scanning plan order: first task with status not `completed`. In brief modes the pointer is the first incomplete phase-unit, per the brief-mode branch above; in goal mode, within the active milestone's phase set, per the goal-mode branch.
 
 In `state.md`:
 
@@ -642,34 +754,31 @@ oat_project_state_updated: '{ISO 8601 UTC timestamp}'
 # may advance to complete after the final review passes.
 ```
 
-**5f. Append to Implementation Log:**
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
 
-Add a reconciliation session entry to the `## Implementation Log` section:
+**5f. Record the reconciliation session:**
+
+Write the reconciliation entry into the owning phase section of
+`implementation.md` (the phase whose task blocks 5d updated), after that
+phase's task blocks and before the next `##` heading. When no single phase
+owns it (unplanned work across phases, or no reconciled task), write it under
+`## Deviations from Plan / Design` instead. Never append it after
+`## References`.
 
 ```markdown
-### {today's date}
-
-**Session Start:** reconciliation
+### Reconciliation — {today's date}
 
 {For each reconciled task:}
 
-- [x] {task_id}: {task_name} - {sha} (reconciled, confidence: {level})
+- {task_id}: {task_name} - {sha} (reconciled, confidence: {level})
 
 {For each unplanned entry:}
 
-- [x] unplanned: {summary} - {sha}
+- unplanned: {summary} - {sha}
 
-**What changed (high level):**
-
-- Reconciled {N} manually-implemented tasks from {M} commits
-- Logged {K} unplanned work entries
-
-**Decisions:**
-
-- Mapping confidence breakdown: {high_count} high, {medium_count} medium, {low_count} low
-- Skipped commits: {skip_count}
-
-**Session End:** reconciliation complete
+- Reconciled {N} manually-implemented tasks from {M} commits; logged {K} unplanned work entries.
+- Mapping confidence: {high_count} high, {medium_count} medium, {low_count} low; skipped commits: {skip_count}.
 ```
 
 ### Step 6: Commit and Report
@@ -684,10 +793,10 @@ PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat
 if [ "$PROJECT_SCOPE" = "synced" ]; then
   oat project push "$PROJECT_PATH" --message "chore(oat): reconcile manual implementation ({first_task_id}..{last_task_id})" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
-  git add "$PROJECT_PATH/implementation.md" "$PROJECT_PATH/state.md"
+  OWNED_COMMIT_PATHS=("$PROJECT_PATH/implementation.md" "$PROJECT_PATH/state.md")
   # Only add plan.md if it was modified
-  git diff --name-only "$PROJECT_PATH/plan.md" 2>/dev/null | grep -q . && git add "$PROJECT_PATH/plan.md"
-  git diff --cached --quiet || git commit -m "chore(oat): reconcile manual implementation ({first_task_id}..{last_task_id})"
+  git diff --name-only "$PROJECT_PATH/plan.md" 2>/dev/null | grep -q . && OWNED_COMMIT_PATHS+=("$PROJECT_PATH/plan.md")
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-reconcile:1" --message "chore(oat): reconcile manual implementation ({first_task_id}..{last_task_id})" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```
 

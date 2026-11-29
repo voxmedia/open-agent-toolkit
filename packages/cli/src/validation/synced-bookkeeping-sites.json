@@ -114,6 +114,12 @@
     "guard": "materialized-arrival"
   },
   {
+    "file": ".agents/skills/oat-project-implement/references/plan-and-resume.md",
+    "anchor": "oat project push \"$PROJECT_PATH\" --message \"chore(oat): record plan approval\"",
+    "kind": "write",
+    "guard": "project-scope"
+  },
+  {
     "file": ".agents/skills/oat-project-implement/references/phase-execution.md",
     "anchor": "  oat project push \"{PROJECT_PATH}\" --message \"chore(oat): bookkeeping after {pNN} {pass|fail}\"",
     "kind": "write",
@@ -240,7 +246,7 @@
     "guard": "materialized-arrival"
   },
   {
-    "file": ".agents/skills/oat-project-new/SKILL.md",
+    "file": ".agents/skills/oat-project-spec-driven/SKILL.md",
     "anchor": "oat project new \"{project-name}\" --mode spec-driven [--scope shared|local|synced]",
     "kind": "resolve",
     "guard": "canonical-resolution"
@@ -301,7 +307,7 @@
   },
   {
     "file": ".agents/skills/oat-project-autonomous/SKILL.md",
-    "anchor": "  oat project push \"$PROJECT_PATH\" --message \"chore(oat): update autonomous execution learnings\"",
+    "anchor": "    oat project push \"$PROJECT_PATH\" --message \"chore(oat): record autonomous execution learning\"",
     "kind": "write",
     "guard": "project-scope"
   },
@@ -388,6 +394,12 @@
     "anchor": "oat project push \"$PROJECT_PATH\" --message \"docs: revise design after user review feedback\"",
     "kind": "write",
     "guard": "project-scope"
+  },
+  {
+    "file": ".agents/skills/oat-project-freestyle/SKILL.md",
+    "anchor": "oat config set activeProject \"$PROJECT_PATH\"",
+    "kind": "write",
+    "guard": "ACTIVE_PATH=$(oat config get activeProject 2>/dev/null || true)"
   },
   {
     "file": ".agents/skills/oat-project-implement/references/completion-and-closeout.md",
@@ -488,6 +500,12 @@
   {
     "file": ".agents/skills/oat-project-complete-auto/SKILL.md",
     "anchor": "--message \"chore(oat): record completion-before-merge exception\" --json",
+    "kind": "write",
+    "guard": "project-scope"
+  },
+  {
+    "file": ".agents/skills/oat-project-complete/references/freestyle-completion.md",
+    "anchor": "oat project push \"$PROJECT_PATH\" --message \"chore(oat): complete freestyle project $PROJECT_SLUG\"",
     "kind": "write",
     "guard": "project-scope"
   }

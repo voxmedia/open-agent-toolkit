@@ -203,7 +203,8 @@ describe('help output snapshots', () => {
                                or print a manual patch
         --no-project-guidance  Decline repository AGENTS.md tool guidance
         --hook                 Install optional pre-commit hook
-        --no-hook              Skip optional pre-commit hook install
+        --no-hook              Remove an installed optional pre-commit hook and skip
+                               installing one
         --setup                Run guided setup after initialization
         -h, --help             display help for command
 
@@ -378,8 +379,8 @@ describe('help output snapshots', () => {
         --context <text>          Initial context body text
         --decision <text>         Initial decision body text
         --consequences <text>     Initial consequences body text
-        --created-at <timestamp>  Creation timestamp seed for reproducible ID
-                                  generation
+        --created-at <timestamp>  Creation timestamp (the UTC calendar date
+                                  determines the ID and record date)
         -h, --help                display help for command
 
       Global Options:
@@ -706,6 +707,40 @@ describe('help output snapshots', () => {
       OAT review artifact commands
 
       Options:
+        -h, --help         display help for command
+
+      Global Options:
+        -V, --version      output the version number
+        --json             Output a single JSON document
+        --verbose          Enable verbose debug output
+        --cwd <path>       Override working directory
+
+      Commands:
+        latest [options]   Find the most recent OAT review artifact
+        check [options]    Report superseded and duplicate Reviews ledger rows
+                           (advisory)
+        resolve [options]  Bind a gate result event to its Reviews row and validate
+                           it (fails closed)
+        pending [options]  List required reviews still pending for a PR scope
+                           (read-only)
+        help [command]     display help for command
+      "
+    `);
+  });
+
+  it('review check --help matches snapshot', () => {
+    const program = createRegisteredProgram();
+    const help = getCommandByPath(program, [
+      'review',
+      'check',
+    ]).helpInformation();
+    expect(help).toMatchInlineSnapshot(`
+      "Usage: oat review check [options]
+
+      Report superseded and duplicate Reviews ledger rows (advisory)
+
+      Options:
+        --project <path>  Project path to check (defaults to the active project)
         -h, --help        display help for command
 
       Global Options:
@@ -713,10 +748,61 @@ describe('help output snapshots', () => {
         --json            Output a single JSON document
         --verbose         Enable verbose debug output
         --cwd <path>      Override working directory
+      "
+    `);
+  });
 
-      Commands:
-        latest [options]  Find the most recent OAT review artifact
-        help [command]    display help for command
+  it('review resolve --help matches snapshot', () => {
+    const program = createRegisteredProgram();
+    const help = getCommandByPath(program, [
+      'review',
+      'resolve',
+    ]).helpInformation();
+    expect(help).toMatchInlineSnapshot(`
+      "Usage: oat review resolve [options]
+
+      Bind a gate result event to its Reviews row and validate it (fails closed)
+
+      Options:
+        --project <path>       Project path (defaults to the active project)
+        --artifact <path>      The gate result's artifactPath
+        --scope <scope>        The gate result's scope
+        --type <type>          The gate result's reviewType (code or artifact)
+        --run-id <id>          The gate result's runId
+        --reviewed-head <sha>  The gate result's reviewedHead (full SHA)
+        -h, --help             display help for command
+
+      Global Options:
+        -V, --version          output the version number
+        --json                 Output a single JSON document
+        --verbose              Enable verbose debug output
+        --cwd <path>           Override working directory
+      "
+    `);
+  });
+
+  it('review pending --help matches snapshot', () => {
+    const program = createRegisteredProgram();
+    const help = getCommandByPath(program, [
+      'review',
+      'pending',
+    ]).helpInformation();
+    expect(help).toMatchInlineSnapshot(`
+      "Usage: oat review pending [options]
+
+      List required reviews still pending for a PR scope (read-only)
+
+      Options:
+        --project <path>  Project path (defaults to the active project)
+        --scope <scope>   project, one milestone (mNN), or a comma list of phase ids
+                          (pNN)
+        -h, --help        display help for command
+
+      Global Options:
+        -V, --version     output the version number
+        --json            Output a single JSON document
+        --verbose         Enable verbose debug output
+        --cwd <path>      Override working directory
       "
     `);
   });
@@ -956,8 +1042,12 @@ describe('help output snapshots', () => {
         --cwd <path>              Override working directory
 
       Commands:
-        analyze                   Run the docs analysis workflow
-        apply                     Run the docs apply workflow
+        check [options]           Read-only portable reader, navigation, command and
+                                  diagram validation
+        literals [options]        Read-only triad inline-code occurrence candidates;
+                                  found does not prove runtime behavior
+        analyze                   Show guidance for the oat-docs-analyze skill
+        apply                     Show guidance for the oat-docs-apply skill
         generate-index [options]  Generate a docs index from markdown files
         init [options]            Bootstrap an OAT docs app or authored Markdown
                                   documentation
@@ -978,7 +1068,7 @@ describe('help output snapshots', () => {
     expect(help).toMatchInlineSnapshot(`
       "Usage: oat docs analyze [options]
 
-      Run the docs analysis workflow
+      Show guidance for the oat-docs-analyze skill
 
       Options:
         -h, --help     display help for command
@@ -998,7 +1088,7 @@ describe('help output snapshots', () => {
     expect(help).toMatchInlineSnapshot(`
       "Usage: oat docs apply [options]
 
-      Run the docs apply workflow
+      Show guidance for the oat-docs-apply skill
 
       Options:
         -h, --help     display help for command
@@ -1008,6 +1098,41 @@ describe('help output snapshots', () => {
         --json         Output a single JSON document
         --verbose      Enable verbose debug output
         --cwd <path>   Override working directory
+      "
+    `);
+  });
+
+  it('docs generate-index --help matches snapshot', () => {
+    const program = createRegisteredProgram();
+    const help = getCommandByPath(program, [
+      'docs',
+      'generate-index',
+    ]).helpInformation();
+    expect(help).toMatchInlineSnapshot(`
+      "Usage: oat docs generate-index [options]
+
+      Generate a docs index from markdown files
+
+      Options:
+        --check            Write nothing; exit 1 if the index is stale or missing
+        --docs-dir <path>  Documentation source directory, resolved from the CWD
+                           (default: literal \`<documentation.root>\` for Markdown;
+                           otherwise \`<documentation.root>/docs\` when that directory
+                           exists, or \`<documentation.root>\`)
+        --output <path>    Output file path, resolved from the CWD (required outside
+                           the content root for Markdown; otherwise default:
+                           \`<documentation.root>/index.md\`)
+        --exclude <glob>   Exclude matching paths, relative to the docs directory
+                           (\`*\` within a segment, \`**\` across segments, trailing \`/\`
+                           for directories only). Repeatable, and additive to
+                           \`documentation.excludes\`
+        -h, --help         display help for command
+
+      Global Options:
+        -V, --version      output the version number
+        --json             Output a single JSON document
+        --verbose          Enable verbose debug output
+        --cwd <path>       Override working directory
       "
     `);
   });
@@ -1027,6 +1152,10 @@ describe('help output snapshots', () => {
         --site-name <name>       Site display title or Markdown documentation title
         --target-dir <path>      Docs directory (Markdown defaults to docs; requires
                                  a dedicated directory)
+        --ia-preset <preset>     Approved IA preset (requires --planned-pages; fresh
+                                 empty target only)
+        --planned-pages <count>  Anticipated reader pages: integer >=1; collapse
+                                 below 15 (requires --ia-preset)
         --description <text>     Documentation description
         --lint <mode>            Markdown lint mode (choices: "none",
                                  "markdownlint-cli2")
@@ -1064,9 +1193,11 @@ describe('help output snapshots', () => {
 
       Options:
         --target-dir <path>  Docs app directory containing mkdocs.yml or
-                             source.config.ts
-        --check              Write nothing; exit 1 if any navigation file is stale or
-                             any page is unlisted
+                             source.config.ts (default: documentation.root, else the
+                             current directory)
+        --check              Write nothing; exit 1 if any navigation file is missing
+                             or stale or any page is unlisted (hand-authored
+                             navigation: membership and order only)
         -h, --help           display help for command
 
       Global Options:
@@ -1173,19 +1304,25 @@ describe('help output snapshots', () => {
 
       Commands:
         archive [options] [project-path]             Manage archived project data
+        check-state <project-path>                   Read-only strict YAML frontmatter mapping check for state.md (no lifecycle validation)
         closeout-check [options] <project-path>      Report whether a project closeout snapshot permits terminal completion (read-only)
         complete-discovery [options] <project-path>  Validate and mark a project discovery.md complete
         complete-state [options] <project-path>      Update a project state.md to the completed lifecycle shape
+        delivery                                     Observe goal delivery registry members, check delivery evidence freshness, and record operator freshness waivers
         dispatch                                     Validate project dispatch provenance
         dispatch-ceiling                             Resolve OAT project dispatch ceiling metadata
+        journal                                      Validate the implementation journal (read-only)
+        lane                                         Manage a freestyle project's lane ledger (lanes.md)
         list [options]                               List tracked OAT projects
+        linked                                       Manage a freestyle project's linked projects (not reviewer links; see \`oat project links\`)
         links [options] [project-path|slug]          Render pinned reviewer links for a synced OAT project
         log                                          Manage the append-only project observation log
         migrate [options] <project-path>             Migrate a shared OAT project to synced scope
         new [options] <name>                         Create or update an OAT project scaffold
         open [options] <name>                        Open or switch to an OAT project
+        orchestrator                                 Manage a freestyle project's orchestrator branch
         pause [options] [name]                       Pause an OAT project
-        promote [options] <project-path>             Promote an authored lite project to the quick workflow
+        promote [options] <project-path>             Promote an authored lite, brief or settled goal project to the quick workflow
         prune [options] [project-path|slug]          Permanently remove a synced project and its ref
         push [options] [project-path|slug]           Commit and publish a synced OAT project
         pull [options] [project-path|slug]           Materialize or update a synced OAT project
@@ -1211,7 +1348,25 @@ describe('help output snapshots', () => {
     expect(help).toContain('writes nothing');
     expect(help).toContain('--event-file <json-file-or-dash>');
     expect(help).toMatch(/or -\s+for standard input/);
+    expect(help).toContain('--format <format>');
+    expect(help).toMatch(/line \(one\s+journal run line, run\/v1\)/);
+    expect(help).toContain('--dispatch-stamp <line>');
     expect(help).not.toMatch(/launch/i);
+  });
+
+  it('project journal check --help documents the boundaries and read-only scope', () => {
+    const program = createRegisteredProgram();
+    const help = getCommandByPath(program, [
+      'project',
+      'journal',
+      'check',
+    ]).helpInformation();
+
+    expect(help).toContain('writes nothing');
+    expect(help).toContain('--project <path>');
+    expect(help).toContain('--at <boundary>');
+    expect(help).toMatch(/implement-preflight, review, or\s+completion/);
+    expect(help).toContain('--scope <phases>');
   });
 
   it('dispatch-ceiling resolve help documents the ephemeral named ceiling tier', () => {
@@ -1306,6 +1461,130 @@ describe('help output snapshots', () => {
     `);
   });
 
+  it('project delivery --help matches snapshot', () => {
+    const program = createRegisteredProgram();
+    const help = getCommandByPath(program, [
+      'project',
+      'delivery',
+    ]).helpInformation();
+    expect(help).toMatchInlineSnapshot(`
+      "Usage: oat project delivery [options] [command]
+
+      Observe goal delivery registry members, check delivery evidence freshness, and
+      record operator freshness waivers
+
+      Options:
+        -h, --help         display help for command
+
+      Global Options:
+        -V, --version      output the version number
+        --json             Output a single JSON document
+        --verbose          Enable verbose debug output
+        --cwd <path>       Override working directory
+
+      Commands:
+        refresh [options]  Observe registered goal delivery members with gh and
+                           persist observations, endpoint attainment and derived
+                           staleness in state.md
+        check [options]    Report integrated-review and milestone exit-carrier
+                           freshness for a goal milestone or delivery under the
+                           bookkeeping-successor contract (read-only; status
+                           undeliverable and exit 1 when not deliverable)
+        waive [options]    Operator only: record a head-bound freshness waiver for a
+                           registered goal delivery that is stale only through head
+                           movement, restoring its passed review in state.md (refuses
+                           under OAT_AUTONOMOUS=1)
+        help [command]     display help for command
+      "
+    `);
+  });
+
+  it('project delivery refresh --help matches snapshot', () => {
+    const program = createRegisteredProgram();
+    const help = getCommandByPath(program, [
+      'project',
+      'delivery',
+      'refresh',
+    ]).helpInformation();
+    expect(help).toMatchInlineSnapshot(`
+      "Usage: oat project delivery refresh [options]
+
+      Observe registered goal delivery members with gh and persist observations,
+      endpoint attainment and derived staleness in state.md
+
+      Options:
+        --project <path>  Goal project path
+        -h, --help        display help for command
+
+      Global Options:
+        -V, --version     output the version number
+        --json            Output a single JSON document
+        --verbose         Enable verbose debug output
+        --cwd <path>      Override working directory
+      "
+    `);
+  });
+
+  it('project delivery check --help matches snapshot', () => {
+    const program = createRegisteredProgram();
+    const help = getCommandByPath(program, [
+      'project',
+      'delivery',
+      'check',
+    ]).helpInformation();
+    expect(help).toMatchInlineSnapshot(`
+      "Usage: oat project delivery check [options]
+
+      Report integrated-review and milestone exit-carrier freshness for a goal
+      milestone or delivery under the bookkeeping-successor contract (read-only;
+      status undeliverable and exit 1 when not deliverable)
+
+      Options:
+        --recovery        Evaluate the committed phase-only recovery for the named
+                          milestone
+        --project <path>  Goal project path
+        --subject <id>    Milestone (mNN) or registered delivery (dNN) to evaluate
+        -h, --help        display help for command
+
+      Global Options:
+        -V, --version     output the version number
+        --json            Output a single JSON document
+        --verbose         Enable verbose debug output
+        --cwd <path>      Override working directory
+      "
+    `);
+  });
+
+  it('project delivery waive --help matches snapshot', () => {
+    const program = createRegisteredProgram();
+    const help = getCommandByPath(program, [
+      'project',
+      'delivery',
+      'waive',
+    ]).helpInformation();
+    expect(help).toMatchInlineSnapshot(`
+      "Usage: oat project delivery waive [options]
+
+      Operator only: record a head-bound freshness waiver for a registered goal
+      delivery that is stale only through head movement, restoring its passed review
+      in state.md (refuses under OAT_AUTONOMOUS=1)
+
+      Options:
+        --project <path>  Goal project path
+        --delivery <id>   Registered delivery (dNN) to waive
+        --reason <text>   Why the stale delivery is accepted
+        --by <name>       Who waives it (default: git user.name)
+        -h, --help        display help for command
+
+      Global Options:
+        -V, --version     output the version number
+        --json            Output a single JSON document
+        --verbose         Enable verbose debug output
+        --cwd <path>      Override working directory
+      "
+    `);
+  });
+
   it('project complete-state --help matches snapshot', () => {
     const program = createRegisteredProgram();
     const help = getCommandByPath(program, [
@@ -1350,17 +1629,25 @@ describe('help output snapshots', () => {
         name                Project name (letters, numbers, dash, underscore)
 
       Options:
-        --mode <mode>       Scaffold mode (choices: "spec-driven", "quick", "import",
-                            "lite", default: "spec-driven")
+        --mode <mode>       Scaffold mode for new projects (default: quick); updates
+                            reuse the existing mode when omitted (choices:
+                            "spec-driven", "quick", "import", "lite", "brief",
+                            "goal", "freestyle")
         --scope <scope>     Project scope (choices: "shared", "local", "synced")
         --force             Allow a duplicate slug in another scope; scaffold remains
                             non-destructive
         --no-set-active     Do not update active project in local config
         --no-dashboard      Do not refresh .oat/state.md after scaffold
-        --no-commit         Do not git-commit the scaffolded project directory
+        --no-commit         Do not commit the shared scaffold or synced pointer; does
+                            not stop the synced publish
         --with-project-log  Create project-log.md regardless of workflow.projectLog
                             config
         --no-project-log    Do not create project-log.md during scaffolding
+        --link-to <parent>  Freestyle only: create a linked child of this parent
+                            (name or path); the child starts unclaimed and the parent
+                            gets an open row in its linked-projects.md
+        --purpose <text>    With --link-to: the one-line purpose recorded in the
+                            parent row
         -h, --help          display help for command
 
       Global Options:
@@ -1519,8 +1806,12 @@ describe('help output snapshots', () => {
         --project-guidance            Create or append repository AGENTS.md tool
                                       guidance, or print a manual patch
         --no-project-guidance         Decline repository AGENTS.md tool guidance
-        --scope <scope>               Limit execution scope (choices: "project",
-                                      "user", "all", default: "all")
+        --scope <scope>               Limit execution scope. With the default (all),
+                                      each installed pack keeps its existing
+                                      placement and a pack not yet installed lands at
+                                      user scope; project or user writes only that
+                                      scope. core is user-scope only (choices:
+                                      "project", "user", "all", default: "all")
         --no-sync                     Skip auto-sync after install
         -h, --help                    display help for command
 
@@ -1566,7 +1857,7 @@ describe('help output snapshots', () => {
                          default: "all")
         --pack <pack>    Remove all tools in a pack
                          (core|ideas|docs|workflows|utility|project-management|research|brainstorm)
-        --all            Remove all installed tools
+        --all            Remove all managed pack assets
         --dry-run        Preview removals without applying
         --no-sync        Skip auto-sync after removal
         -h, --help       display help for command

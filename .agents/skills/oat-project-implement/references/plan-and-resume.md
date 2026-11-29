@@ -5,6 +5,56 @@ This reference preserves the route-specific implementation contract. Load it onl
 Step 0 of the entry skill has already pulled and materialized any discoverable
 synced project before this route validates or reads its artifacts.
 
+### Freestyle Projects
+
+This route never runs for a freestyle project: Step 0 of the entry skill
+stops for one before any reference loads.
+
+### Brief-Family Projects
+
+When `state.md` records `oat_workflow_mode: brief`, `plan.md` is a Project
+Brief. Its `## Phase pNN:` blocks carry `**Intent:**`, `**Exit evidence:**`,
+and `**Provisional:**` lines instead of tasks, and each phase is one
+**phase-unit**, accepted only by the exact `**Status:** completed` line under
+its heading in `implementation.md`. Read
+`oat-project-brief/references/brief-contract.md` from the same installed skills
+root as this skill once, before Step 1. It owns the phase grammar, journal
+markers, execution records, pointer interpretation, and anchor rules, and it
+wins where this route restates them. The brief branches in this route, in
+`phase-execution.md`, and in `completion-and-closeout.md` are inert for every
+other workflow mode.
+
+The entry skill's rule against changing plan structure does not cover the
+logged brief edits Step 2.2 allows (adding, splitting, reordering, or making
+phases concrete within the approved outcomes); those are part of brief
+execution, not scope expansion.
+
+### Goal Projects
+
+When `state.md` records `oat_workflow_mode: goal`, every brief-family rule
+above applies, and `oat-project-brief/references/brief-contract.md` section 12
+wins where this route restates it. Goal adds a scope to each run:
+
+- **Active scope.** Read the router's context (`oat project status --json`,
+  `recommendation.context`): `scope mNN: <ordered phase ids>` is the active
+  milestone's ordered phase set from the shared Milestones reader;
+  `scope mNN/dNN: …` or a pending `oat_goal_recovery` record is a recovery
+  scope (its `phase_ids`); `scope terminal: …` is the terminal execution scope
+  after a declaration, which excludes audited `deferred` and `retired`
+  phases; `closeout mNN: …` or `closeout mNN/dNN: …` runs the scoped milestone
+  closeout in `completion-and-closeout.md` (Goal Milestone Closeout) without
+  dispatching a phase. Never widen a scope to phases of another milestone.
+- **Ownership.** Implement never writes `oat_milestone`, never activates a
+  milestone, never registers a delivery, and never writes `declared_met`: it
+  consumes the declaration. It writes only the milestone status and recovery
+  stage transitions that Goal Milestone Closeout names.
+- **Recovery isolation.** Executing a recovery scope for an older delivery
+  leaves `oat_milestone`, `oat_milestone_status`, `oat_current_task_id`, and
+  `oat_current_task` unchanged; progress is recorded in the journal and the
+  recovery record.
+- **Invalid membership.** A `Active milestone membership invalid` reason stops
+  before dispatch and routes to `oat-project-goal`.
+
 ### Step 1: Check Plan Complete
 
 ```bash
@@ -18,18 +68,152 @@ cat "$PROJECT_PATH/plan.md" | head -10 | grep "oat_status:"
 
 **If not complete:** Block and ask user to finish plan first.
 
+#### Recorded plan approval
+
+Run this block after the readiness check and before continuing to Step 1.5.
+A quick or spec-driven project already mid-implementation with no approval
+line is asked once on resume.
+Use `WORKFLOW_MODE` resolved by Step 0 against the materialized project.
+For `--dry-run`, pass `DRY_RUN=1`. Start without `PLAN_DECISION`; set it to
+`approve` only when rerunning the block after the user explicitly approves.
+
+```bash
+(
+  case "${WORKFLOW_MODE:-}" in
+    quick|spec-driven) ;;
+    import|lite|brief|goal) exit 0 ;;
+    *)
+      echo "Could not resolve the workflow mode." >&2
+      exit 1
+      ;;
+  esac
+
+  APPROVAL_PATTERN='^- \*\*Plan approved:\*\* [0-9]{4}-[0-9]{2}-[0-9]{2} by (user|autonomous run \(IMPLEMENT-22\))'
+  TRACKED=0
+  if git -C "$PROJECT_PATH" ls-files --error-unmatch -- plan.md >/dev/null 2>&1; then
+    TRACKED=1
+    APPROVAL_PATTERN="$APPROVAL_PATTERN"' at [0-9a-f]{40}'
+  fi
+  APPROVAL_PATTERN="$APPROVAL_PATTERN"'[[:space:]]*$'
+  if grep -Eq "$APPROVAL_PATTERN" "$PROJECT_PATH/plan.md"; then
+    if [ "$TRACKED" = 0 ] || (
+      set -o pipefail
+      git -C "$PROJECT_PATH" show HEAD:./plan.md |
+        grep -E "$APPROVAL_PATTERN" |
+        grep -Fx -f - "$PROJECT_PATH/plan.md" >/dev/null
+    ); then
+      exit 0
+    fi
+    echo "Plan approval awaits a commit. Save the existing record before implementing." >&2
+    exit 1
+  fi
+
+  if [ "${DRY_RUN:-0}" = 1 ]; then
+    echo "Plan awaits approval."
+    exit 3
+  fi
+  if [ "${OAT_AUTONOMOUS:-0}" = 1 ]; then
+    ACTOR='autonomous run (IMPLEMENT-22)'
+  elif [ "${OAT_NON_INTERACTIVE:-0}" != 1 ] && [ "${PLAN_DECISION:-}" = approve ]; then
+    ACTOR=user
+  else
+    echo "Plan awaits approval." >&2
+    exit 3
+  fi
+
+  REVIEWED_COMMIT=
+  if [ "$TRACKED" = 1 ]; then
+    : "${PROJECT_SCOPE:?resolve the project scope first}"
+    # Name the commit that contains the plan the actor just approved.
+    git -C "$PROJECT_PATH" diff --quiet HEAD -- plan.md || {
+      echo "Commit the current plan before recording approval." >&2
+      exit 1
+    }
+    REVIEWED_COMMIT=$(git -C "$PROJECT_PATH" log -1 --format=%H -- plan.md) || exit 1
+    [ -n "$REVIEWED_COMMIT" ] || exit 1
+  fi
+  DECIDED_ON=$(date -u +%F) || exit 1
+  printf '\n- **Plan approved:** %s by %s%s\n' \
+    "$DECIDED_ON" "$ACTOR" "${REVIEWED_COMMIT:+ at $REVIEWED_COMMIT}" >> "$PROJECT_PATH/plan.md" || exit 1
+
+  if [ "$TRACKED" = 1 ]; then
+    if [ "$PROJECT_SCOPE" = synced ]; then
+      oat project push "$PROJECT_PATH" --message "chore(oat): record plan approval" || exit 1
+    else
+      PLAN_PREFIX=$(git -C "$PROJECT_PATH" rev-parse --show-prefix) || exit 1
+      oat internal commit-paths --identity "oat-project-implement:plan-approval:${PLAN_PREFIX}plan.md:$REVIEWED_COMMIT" \
+        --message "chore(oat): record plan approval" -- "${PLAN_PREFIX}plan.md" || exit 1
+    fi
+  fi
+)
+```
+
+- Exit 0 admits the plan. Exit 1 stops at the reported error.
+- Exit 3 means the plan awaits approval. In a dry run, include that status in
+  the report and continue the read-only preview. Never write the record.
+- On exit 3 in a normal run, stop if `OAT_NON_INTERACTIVE=1` or nobody can
+  answer. Otherwise show the plan summary and link to `plan.md`. Report the
+  recorded artifact review disposition, including an explicit skip. Use
+  `AskUserQuestion` to offer **Approve** or **Revise**, or ask in chat if
+  the tool is unavailable.
+  Wait for their choice. Approve reruns the block as described above and
+  continues only on exit 0.
+- Revise sets `oat_status: in_progress`, `oat_ready_for: null` and
+  `oat_phase_status: in_progress` in `plan.md`. Set `oat_phase: plan` and
+  `oat_phase_status: in_progress` in `state.md` and run
+  `oat project check-state "$PROJECT_PATH"`. Save these changes using the
+  project's usual scope-aware bookkeeping. Stop implementation and send the
+  user to `oat-project-quick-start` for quick or `oat-project-plan` for
+  spec-driven. Preserve the draft and its review history.
+
 ### Step 1.5: Resumption Detection
 
-If `{PROJECT_PATH}/implementation.md` already contains orchestration run entries, we may be resuming an interrupted run.
+If `{PROJECT_PATH}/implementation.md` already contains run lines under `## Orchestration Runs`, we may be resuming an interrupted run.
 
-1. Read `implementation.md` and find the most recent `### Run N` entry.
-2. Compare its phases-passed / phases-failed / phases-stopped counts against the plan's phase list.
-3. If there are phases in the plan that are not yet covered by any run entry, those are the resume targets.
+1. Read `implementation.md`: the run lines under `## Orchestration Runs` (one `run/v1` line per request ID) and each phase section's `**Status:**`. A journal written before run lines existed carries `### Run N` entries instead; read the most recent one.
+2. A run line with `terminal=no` is a live or interrupted launch: reconcile its handle (below) before any new launch.
+3. Phases in the plan whose phase section is not complete are the resume targets.
 4. Read `state.md` for `oat_current_task` to cross-check the expected resume point.
 5. Read `git log` to verify the most recent bookkeeping commit matches the last reported state.
 
-**Detected state reconciliation:**
+**Detected state reconciliation:** apply the first case below that matches.
 
+- If the parallel group's merges landed but its bookkeeping commit is missing,
+  resume at step 8 of Parallel Group Execution. Run integration verification,
+  then rerun the declared verification for each merged member task with a
+  commit and no completed block and fill its one existing block before making
+  the step 9 commit. Do not dispatch another implementer or reviewer for a
+  merged member.
+- If a planned-task phase has a nonterminal implementer run line and at least
+  one task without a completed block in `implementation.md`, inspect the phase
+  worktree before launching anything:
+  - Search for the phase’s task IDs using the plan’s task commit convention,
+    from `phase_base_head` to HEAD when the original Phase Scope is available,
+    otherwise across the commits on the project branch that are not on its
+    base branch. Tracking commits in between do not end the search.
+  - Continue the latest continuation linked to the original request if its
+    handle can be resumed. Otherwise resume the original implementer handle
+    if possible. If neither handle can be resumed, dispatch a fresh implementer
+    on the exact original target as a `mode: implement` continuation, linked
+    to the original request through `continuation_events`. Before that fresh
+    launch, when the phase worktree is dirty, run the existing lost-child
+    capture sequence in `references/phase-execution.md` (Recovering a lost
+    child's uncommitted work) and pass its `recovered_patch`. Pass
+    `phase_base_head` from the original Phase Scope when available, otherwise
+    the parent of the earliest matching task commit, and `current_head` from
+    the current phase worktree. When the original scope is unavailable and no
+    task commit has landed, the clean current head is also the phase base. List
+    only tasks with a commit and no completed block in `committed_tasks`, with
+    their task IDs and existing commit SHAs.
+  - The implementer reruns those tasks’ declared verification at the current
+    head and returns their existing commits in Task Outcomes. A failed rerun
+    follows the post-commit defect recovery path. Validate the returned report
+    and its full commit range from the original phase base, then proceed with
+    the normal phase bookkeeping and review.
+  - Fill each task’s one existing block in `implementation.md`. Leave a block
+    that already holds that commit as it is. When a fresh continuation takes
+    over, settle the original request's run line with its terminal outcome
+    during normal post-review bookkeeping.
 - If there is an in-flight phase (implementer committed but no root-owned
   review verdict in `implementation.md`), reconcile its phase and review
   handles before any action:
@@ -54,12 +238,26 @@ If `{PROJECT_PATH}/implementation.md` already contains orchestration run entries
     - ../worktrees/{name}/p02 — verdict was: excluded
     - ../worktrees/{name}/p03 — verdict was: pass, not merged
 
-  Resume (merge pending verdicts into orchestration branch) or clean up?
+  Resume (merge pending verdicts into orchestration branch) or clean up
+  worktrees whose outcomes are committed in the root ledger?
   ```
+
+  Clean up only after their outcomes are committed in the root ledger.
 
 6. Once resume target is identified, continue from that phase with the normal per-phase flow.
 
-**On first-ever invocation** (no prior run entries), skip resumption detection and proceed to Step 2.
+**Brief modes:** before any redispatch, reconcile every open execution record
+(a `### Task pNN-tNN:` record in the journal without a terminal status) against
+`git log` commits carrying `(pNN-tNN)` and against live handles, as brief
+contract section 7 requires. If the implementation commit has landed, rerun the
+open record’s proof command before closing it with that SHA. Close only on a
+passing rerun and use the existing post-commit defect recovery path on failure.
+A record whose handle is still live is continued through that handle and never
+redispatched. A record with neither stays open for its phase's next executor.
+Records never change phase totals, so this reconciliation never writes a phase's
+`**Status:** completed`.
+
+**On first-ever invocation** (no prior run entries and no open execution record), skip resumption detection and proceed to Step 2.
 
 ### Step 2: Read Plan Document
 
@@ -69,6 +267,15 @@ Read `"$PROJECT_PATH/plan.md"` completely to understand:
 - File changes per task
 - Verification commands
 - Commit messages
+
+**Brief modes:** read the whole brief: Goal, Outcomes, Approach, Constraints and
+Out of Scope, Decisions, Known Unknowns, Delivery endpoint and authority, the
+phase blocks, Parallelism, and Reviews. There are no planned tasks, file lists,
+or commit messages to extract. Each phase's Intent and Exit evidence are its
+requirement and proof source, and execution records are opened only when work
+starts (`phase-execution.md`, Brief-Mode Phase Execution). `oat project
+validate-plan` in Step 2.1 applies the brief profile from the recorded workflow
+mode.
 
 ### Step 2.1: Validate Parallelism Metadata
 
@@ -108,14 +315,31 @@ Example:
 - `oat_plan_parallel_groups: [["p02", "p03"], ["p04", "p05"]]`
 - Schedule: `[p01]` → `[p02, p03]` (group) → `[p04, p05]` (group)
 
+**Brief modes** build the schedule from the brief's phase-units in document
+order, which governs execution even when numeric order differs. Extracted units
+are excluded. A provisional phase stays in the schedule but is never
+dispatched: before its schedule entry starts, the root makes it concrete in
+`plan.md` (writes its Intent and Exit evidence and sets `**Provisional:** no`)
+within the approved outcomes, constraints, authority, and evidence, logs the
+change (in `project-log.md` when the project log is enabled, otherwise in the
+journal), re-runs Step 2.1, and commits the brief before dispatch. A change that
+alters an Outcome, a Constraint, the authority, the endpoint, a Decision, or the
+agreed Approach stops for the focused realignment in brief contract section 4.
+Within those bounds the root may also add, split, or reorder phases and declare
+parallel groups whenever their phases become concrete, with the same logging and
+re-validation, and adds one `code` row per new phase to the brief's
+`## Reviews` table.
+
 ### Step 2.5: Confirm Plan HiLL Checkpoints
 
 #### Lite checkpoint bypass
 
 Resolve `oat_workflow_mode` from project state before any generic checkpoint
 field read. When `oat_workflow_mode` is `lite`, resolve checkpoint state as
-`none` without reading or interpreting `oat_plan_hill_phases`; for other modes,
-an empty list means every phase and therefore cannot represent lite's policy.
+`none` without reading or interpreting `oat_plan_hill_phases`; for the task modes
+(spec-driven, quick, import) an empty list means every phase and therefore
+cannot represent lite's policy; brief modes read it as none (Brief checkpoint
+resolution below).
 Write this plan frontmatter value:
 
 ```yaml
@@ -127,7 +351,8 @@ auto-review preference prompt in both interactive and autonomous runs. Continue
 directly to Step 2.6. The standard root-owned per-phase review and final review
 remain required; only HiLL approval pauses are absent.
 
-For every other workflow mode, read `oat_plan_hill_phases` from
+For every workflow mode other than lite and the brief modes (see Brief
+checkpoint resolution below), read `oat_plan_hill_phases` from
 `"$PROJECT_PATH/plan.md"` frontmatter when present and validate it.
 
 - **Valid format:** JSON-like array of phase IDs (e.g., `["p01","p03"]`)
@@ -138,6 +363,22 @@ Determine whether this is a first implementation run:
 
 - If `"$PROJECT_PATH/implementation.md"` does not exist, treat as first run.
 - If it exists but still has template placeholders and no completed task evidence, treat as first run.
+
+#### Brief checkpoint resolution
+
+Brief modes read `oat_plan_hill_phases` with the brief meaning, not the generic
+one: `[]` and an absent field both mean **none**, and an explicit phase array
+means exactly those phases, an opt-in the user recorded. Never reinterpret a
+brief's `[]` as every phase. With none, write
+`oat_auto_review_at_hill_checkpoints: false # brief: no checkpoints` when that
+key is absent, skip the workflow preference check, the first-run checkpoint
+question, Touchpoint A, and the autonomous checkpoint resolution below in both
+interactive and autonomous runs, and continue directly to Step 2.6. With an
+explicit array, validate it with the normal format rules and keep it as the
+recorded value without re-asking; resolve Touchpoint A below (under
+`OAT_AUTONOMOUS=1`, the autonomous checkpoint resolution, which preserves the
+array) and continue to Step 2.6. The per-phase reviews and the final review run
+either way.
 
 #### Autonomous checkpoint resolution
 
@@ -313,6 +554,19 @@ cat "$PROJECT_PATH/implementation.md" 2>/dev/null | head -20
   - If `oat_current_task_id` points at a task already marked `completed` in the body, advance to the **next incomplete** task (first `pending` / `in_progress` / `blocked` entry).
   - If all tasks are completed, skip ahead to finalization (Step 11+).
 - **Always resume** from the resolved task. Print `Resuming from {task_id}.` Do not prompt.
+- **Brief modes:** `oat_current_task_id` may hold a phase ID or an execution
+  record ID (brief contract section 8). Resolve a record ID to its phase and a
+  phase ID to itself; `null`, an unknown ID, or an accepted or extracted unit
+  resolves to the first incomplete phase-unit in document order within the
+  active scope, which is every phase in brief and the Goal Projects scope in
+  goal. Phase-units come from the brief's
+  `## Phase` headings, never from task headings, and a provisional phase is
+  incomplete. Print `Resuming from {phase_id}.` and apply the Step 2.2
+  provisional rule before dispatching it. When every phase-unit in the active
+  scope is accepted, skip ahead to finalization (Step 11+). Finalization starts
+  only then, never because every execution record is closed. The stale-state
+  reconciliation below resolves the next phase-unit the same way instead of a
+  next task.
 - **Fresh start is an explicit override only.** If the user invoked the skill with `fresh=true` (argument), warn `Starting fresh — this will overwrite implementation.md. Any draft logs will be lost.` and proceed with fresh initialization. Do not offer fresh start interactively; it is a rare edge case reserved for corrupt state or deliberate plan rewrites.
 
 **Stale-state reconciliation (approval required):**
@@ -324,13 +578,20 @@ cat "$PROJECT_PATH/implementation.md" 2>/dev/null | head -20
 - Only if the user approves:
   - Update `implementation.md` frontmatter `oat_current_task_id: {next_task_id}`
   - Update `state.md` frontmatter `oat_current_task: {next_task_id}` and refresh stale "awaiting re-review" wording
+
+  After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+  On nonzero, stop; repair and recheck before committing or continuing.
   - Update implementation review notes "Next" guidance to continue implementation (not re-review)
+
 - If the user declines:
   - Do not auto-edit bookkeeping; pause and ask whether to proceed manually or stop.
 
 **If doesn't exist:**
 
 - Initialize from template (Step 4)
+
+In brief modes `oat-project-brief` already initialized the journal; Step 4 runs
+only when it is missing.
 
 **Important:** Never overwrite an existing `implementation.md` without explicit user confirmation (and warn that draft logs will be lost).
 
@@ -357,3 +618,17 @@ Initialize project state so other skills (e.g., `oat-project-progress`) reflect 
   - `oat_phase_status: in_progress`
   - `oat_current_task: p01-t01`
   - `oat_project_state_updated: "{ISO 8601 UTC timestamp}"`
+
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
+**Brief modes:** resolve the journal with
+`oat template resolve implementation-brief --output "$PROJECT_PATH/implementation.md"`
+instead, write one Progress Overview row and one `## Phase pNN: <name>` section
+holding only `**Status:** pending` per brief phase, and set both resume pointers
+(`oat_current_task_id` here and `oat_current_task` in `state.md`) to the first
+incomplete phase ID, such as `p01`, rather than a task ID. Anchors and execution
+records are written only when work starts.
+
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.

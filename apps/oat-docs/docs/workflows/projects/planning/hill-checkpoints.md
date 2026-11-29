@@ -10,6 +10,9 @@ OAT supports two checkpoint classes:
 - Workflow phase checkpoints
 - Plan phase checkpoints
 
+A freestyle project has neither: its `state.md` carries no checkpoint keys,
+and anything you approve is agreed in its `shape.md`.
+
 The [Phase gate review](../reviews/index.md#phase-review-gate) (`oat_phase_review_gate`) is a separate, non-pausing mechanism — it does not pause on a passing gate and never modifies the HiLL keys below (`oat_hill_completed`, `oat_plan_hill_phases`).
 
 ## Workflow checkpoints (`state.md`)
@@ -59,6 +62,22 @@ The workflow preference prompt, the standard checkpoint prompt, and the
 auto-review preference prompt are all skipped in both interactive and autonomous
 runs. Only HiLL approval pauses are absent — the root-owned per-phase review and
 the final review remain required.
+
+### Brief and goal checkpoint resolution
+
+Brief and goal projects read `oat_plan_hill_phases` with a brief meaning: `[]`
+and an absent field both mean **no checkpoints**, never "every phase". The
+brief scaffold, which goal projects share, writes `oat_plan_hill_phases: [] # [] = none for brief modes`, and
+`oat-project-implement` then writes:
+
+```yaml
+oat_auto_review_at_hill_checkpoints: false # brief: no checkpoints
+```
+
+and skips the workflow preference check and the first-run checkpoint question.
+To opt in, record an explicit phase array such as `['p03']`; implementation
+keeps it without re-asking and pauses after exactly those phases. The
+per-phase reviews and the final review run either way.
 
 The rest of this section applies to `spec-driven`, `quick`, and `import`
 projects.
@@ -125,7 +144,8 @@ See [Workflow preferences in the Configuration guide](../../../reference/configu
 A HiLL (human-in-the-loop lifecycle) checkpoint is a point where the
 implementing agent stops and waits for a person to approve before it continues.
 This choice decides how often that happens during implementation. Lite projects
-have no checkpoints, so it does not apply to them.
+have no checkpoints, and brief and goal projects have none unless they list
+phases explicitly, so it does not apply to them.
 
 | Choice             | Choose it when                                    | What you give up                             |
 | ------------------ | ------------------------------------------------- | -------------------------------------------- |

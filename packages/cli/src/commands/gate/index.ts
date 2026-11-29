@@ -34,6 +34,7 @@ import {
   type GateProjectLogReceipt,
   type ProjectLogCommitResult,
 } from '@commands/project/log/append';
+import { defaultGitRunner, type GitRunner } from '@commands/project/sync/git';
 import type { LatestReview } from '@commands/review/latest';
 import {
   getFrontmatterBlock,
@@ -120,6 +121,11 @@ import {
 } from './child-process';
 import { validateConfiguredGateCommand } from './configured-command';
 import {
+  computeGateConvergence,
+  convergenceLogTokens,
+  type GateConvergence,
+} from './convergence';
+import {
   parseReviewGateVerdict,
   severityDisplayName,
   type ReviewArtifactGateInvocation,
@@ -155,6 +161,8 @@ interface GateCommandDependencies {
     options: ProcessRunOptions,
   ) => Promise<ProcessRunResult>;
   parseReviewGateVerdict: typeof parseReviewGateVerdict;
+  /** Links the validated run to its gate sequence; read-only, best effort. */
+  computeGateConvergence: typeof computeGateConvergence;
   appendProjectLog: typeof appendProjectLog;
   processEnv: NodeJS.ProcessEnv;
   writeGateRunMarker: (
@@ -174,6 +182,8 @@ interface GateCommandDependencies {
   ) => Promise<boolean>;
   sleep: (ms: number) => Promise<void>;
   writeDiagnostic: (message: string) => void;
+  /** Reads the dispatch HEAD and answers artifact-head ancestry; read-only. */
+  git: GitRunner;
 }
 
 interface GateSetOptions {
@@ -330,6 +340,8 @@ interface ReviewGateProjectLogFinalization {
   counts?: ReviewGateVerdict['counts'];
   artifactPath?: string;
   artifactSignature?: string;
+  /** Present for every run after the first in its sequence. */
+  convergence?: GateConvergence;
   runId: string;
 }
 type ReviewProjectResolutionSource =
@@ -399,6 +411,27 @@ interface ResolvedReviewProject {
 type CorroborationStatus = 'matched' | 'missing' | 'mismatched';
 type ProjectCorroborationStatus = CorroborationStatus | 'ambient';
 
+/**
+ * How the artifact's `oat_review_head_sha` relates to the HEAD the gate
+ * dispatched the reviewer against. `ancestor` is the normal anchored case: the
+ * reviewed range ends at a commit the dispatch HEAD contains (bookkeeping
+ * commits follow it). `unavailable` means either head is absent, never a
+ * mismatch. Reporting only: it never changes receive eligibility.
+ */
+type ReviewedHeadCorroborationStatus =
+  | 'match'
+  | 'ancestor'
+  | 'mismatch'
+  | 'unavailable';
+
+interface ReviewedHeadCorroboration {
+  status: ReviewedHeadCorroborationStatus;
+  /** The HEAD the gate dispatched the reviewer against, or `null`. */
+  expected: string | null;
+  /** The artifact's full-SHA `oat_review_head_sha`, or `null`. */
+  actual: string | null;
+}
+
 interface GateTargetCorroboration {
   run: CorroborationStatus;
   project: ProjectCorroborationStatus;
@@ -426,6 +459,8 @@ interface GateInvocationCorroboration {
     matchingArtifactPaths: string[];
     invocation: ReviewArtifactGateInvocation | null;
   };
+  /** Present on ok and blocked results only. */
+  reviewedHead?: ReviewedHeadCorroboration;
 }
 
 interface ReviewGateArtifactCandidate extends Omit<
@@ -459,6 +494,7 @@ const DEFAULT_DEPENDENCIES: GateCommandDependencies = {
   readGateRouteReceipt,
   runProcess: runChildProcess,
   parseReviewGateVerdict,
+  computeGateConvergence,
   appendProjectLog,
   processEnv: process.env,
   writeGateRunMarker,
@@ -469,6 +505,7 @@ const DEFAULT_DEPENDENCIES: GateCommandDependencies = {
     await new Promise((settle) => setTimeout(settle, ms));
   },
   writeDiagnostic: (message) => process.stderr.write(message),
+  git: defaultGitRunner,
 };
 
 const VALID_ON_FAILURE: readonly GateOnFailure[] = ['block', 'prompt', 'warn'];
@@ -2775,6 +2812,81 @@ function corroborateReviewTarget(options: {
   };
 }
 
+const FULL_SHA_PATTERN = /^[0-9a-f]{40}$/i;
+
+/**
+ * The commit the gate dispatches its reviewer against, as a full SHA, or
+ * `null` when git cannot answer. Never throws.
+ */
+async function captureDispatchHead(
+  git: GitRunner,
+  repoRoot: string,
+): Promise<string | null> {
+  try {
+    const result = await git.run(['rev-parse', '--verify', 'HEAD^{commit}'], {
+      cwd: repoRoot,
+      allowFailure: true,
+    });
+    const head = result.stdout.trim().toLowerCase();
+    return result.code === 0 && FULL_SHA_PATTERN.test(head) ? head : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Compare the artifact's full-SHA `oat_review_head_sha` with the dispatch
+ * HEAD. Never throws: a git failure reads as `mismatch` only when both heads
+ * exist and differ, because the artifact then names a commit the dispatch
+ * HEAD does not provably contain.
+ */
+async function corroborateReviewedHead(
+  git: GitRunner,
+  repoRoot: string,
+  dispatchHead: string | null,
+  artifactContent: string,
+): Promise<ReviewedHeadCorroboration> {
+  const frontmatter = getFrontmatterBlock(artifactContent);
+  const raw = frontmatter
+    ? parseFrontmatterScalarFields(frontmatter, ['oat_review_head_sha']).values
+        .oat_review_head_sha
+    : undefined;
+  const actual = raw && FULL_SHA_PATTERN.test(raw) ? raw.toLowerCase() : null;
+  if (!dispatchHead || !actual) {
+    return { status: 'unavailable', expected: dispatchHead, actual };
+  }
+  if (actual === dispatchHead) {
+    return { status: 'match', expected: dispatchHead, actual };
+  }
+  let isAncestor = false;
+  try {
+    const result = await git.run(
+      ['merge-base', '--is-ancestor', actual, dispatchHead],
+      { cwd: repoRoot, allowFailure: true },
+    );
+    isAncestor = result.code === 0;
+  } catch {
+    isAncestor = false;
+  }
+  return {
+    status: isAncestor ? 'ancestor' : 'mismatch',
+    expected: dispatchHead,
+    actual,
+  };
+}
+
+/**
+ * The event's reviewed head: the artifact's validated full-SHA
+ * `oat_review_head_sha` (the head the reviewer reviewed, which the gate child
+ * writes into the Reviews row's Reviewed Head) when present, otherwise the
+ * HEAD the gate dispatched the reviewer against.
+ */
+function eventReviewedHead(
+  corroboration: ReviewedHeadCorroboration,
+): string | null {
+  return corroboration.actual ?? corroboration.expected;
+}
+
 function reviewBlocksAtThreshold(
   verdict: ReviewGateVerdict,
   threshold: ReviewGateThreshold,
@@ -2845,6 +2957,77 @@ function reviewGateOutcome(payload: {
   return 'review_completed_gate_passed';
 }
 
+function describeGateConvergence(convergence: GateConvergence): string {
+  const { sequence } = convergence;
+  const subject = `${sequence.subject.kind} ${sequence.subject.value}`;
+  const previous = sequence.previousRun
+    ? `previous run ${sequence.previousRun.runId}`
+    : 'no previous run';
+  const result =
+    convergence.status === 'compared' && convergence.counts
+      ? `new=${convergence.counts.new}, carried over=${convergence.counts.carriedOver}, resolved=${convergence.counts.resolved}`
+      : `unavailable (${convergence.reason ?? 'unknown'})`;
+  return `Convergence: run ${sequence.run} of ${sequence.reviewType} sequence ${subject} (${previous}): ${result}`;
+}
+
+/**
+ * Marks this run's findings against the previous run of its sequence. Reading
+ * the earlier runs is best effort: a failure is reported as a diagnostic and
+ * the result is emitted without convergence fields, never altered otherwise.
+ */
+async function resolveGateConvergence(options: {
+  context: CommandContext;
+  dependencies: GateCommandDependencies;
+  repoRoot: string;
+  project: string;
+  runId: string;
+  snapshot: ReviewGateArtifactSnapshot;
+  verdict: ReviewGateVerdict;
+}): Promise<GateConvergence | undefined> {
+  try {
+    const convergence = await options.dependencies.computeGateConvergence({
+      repoRoot: options.repoRoot,
+      projectPath: options.project,
+      current: {
+        artifactPath: options.snapshot.path,
+        content: options.snapshot.content,
+        runId: options.runId,
+        generatedTime: options.snapshot.generatedTime,
+        verdict: options.verdict,
+      },
+      parsePrevious: async (run) =>
+        options.dependencies.parseReviewGateVerdict(
+          join(options.repoRoot, run.path),
+          {
+            normalizeMissingEmptySeveritySections: true,
+            artifactSnapshot: {
+              content: run.content,
+              signature: createHash('sha256').update(run.content).digest('hex'),
+            },
+          },
+        ),
+    });
+    return convergence ?? undefined;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (options.context.json) {
+      options.dependencies.writeDiagnostic(
+        `${JSON.stringify({
+          type: 'gate-convergence-unavailable',
+          runId: options.runId,
+          project: options.project,
+          message,
+        })}\n`,
+      );
+    } else {
+      options.context.logger.warn(
+        `Warning: gate convergence could not be computed: ${message}. Gate result is unchanged.`,
+      );
+    }
+    return undefined;
+  }
+}
+
 function writeReviewGateResult(
   context: CommandContext,
   payload: {
@@ -2863,6 +3046,11 @@ function writeReviewGateResult(
     invocation: string | null;
     normalization?: ReviewGateVerdict['normalization'];
     handoff: string;
+    /**
+     * The artifact's full-SHA `oat_review_head_sha`, else the dispatch HEAD,
+     * else `null`.
+     */
+    reviewedHead: string | null;
     diversity?: GateDiversityMetadata;
     gateInvocation: GateInvocationMetadata;
     dispatchReport: DispatchReportV1;
@@ -2870,11 +3058,22 @@ function writeReviewGateResult(
     lateCompletion?: true;
     postSelectionRecovery?: true;
     recursion?: GateRecursionDecision;
+    /**
+     * Present only for a run after the first in its sequence; a first run's
+     * envelope carries no convergence field.
+     */
+    convergence?: GateConvergence;
   },
 ): void {
   const outcome = reviewGateOutcome(payload);
   if (context.json) {
-    context.logger.json({ outcome, ...payload, receiveEligible: true });
+    const { convergence, ...rest } = payload;
+    context.logger.json({
+      outcome,
+      ...rest,
+      ...(convergence ? { convergence } : {}),
+      receiveEligible: true,
+    });
     return;
   }
 
@@ -2893,6 +3092,9 @@ function writeReviewGateResult(
     `Run: ${payload.runId} (generated ${payload.generatedAt})`,
   );
   context.logger.info(`Review artifact: ${payload.artifactPath}`);
+  context.logger.info(
+    `Reviewed head: ${payload.reviewedHead ?? 'unavailable'} (artifact head vs dispatch HEAD: ${payload.corroboration.reviewedHead?.status ?? 'unavailable'})`,
+  );
   if (payload.normalization) {
     context.logger.info(
       `${payload.normalization.persisted ? 'Artifact normalized' : 'Artifact snapshot normalized in memory; source file unchanged'}: inserted ${payload.normalization.insertedSeverities.map((severity) => severityDisplayName(severity)).join(', ')} empty Findings section(s).`,
@@ -2901,6 +3103,9 @@ function writeReviewGateResult(
   context.logger.info(
     `Verdict: ${payload.status} (critical=${payload.counts.critical}, high=${payload.counts.high}, medium=${payload.counts.medium}, low=${payload.counts.low})`,
   );
+  if (payload.convergence) {
+    context.logger.info(describeGateConvergence(payload.convergence));
+  }
   if (payload.diversity) {
     if (payload.diversity.warning) {
       context.logger.warn(payload.diversity.warning);
@@ -3509,7 +3714,13 @@ async function finalizeReviewGateProjectLog(
   // recognizable to a retry or to a later recovery, so neither ever appends a
   // second entry for the same run. It is an additive token on the one-line
   // structural body, which no consumer parses.
-  const body = `target=${finalization.target} threshold=${finalization.threshold}${findings} exit=${finalization.exitCode} status=${finalization.status}${artifact} run=${finalization.runId}`;
+  // Convergence tokens appear only for a run after the first in its sequence.
+  // They name the previous run by its 8-character prefix, never the full id,
+  // so no word of this entry carries another run's idempotency identity.
+  const convergence = finalization.convergence
+    ? convergenceLogTokens(finalization.convergence)
+    : '';
+  const body = `target=${finalization.target} threshold=${finalization.threshold}${findings} exit=${finalization.exitCode} status=${finalization.status}${artifact}${convergence} run=${finalization.runId}`;
 
   // Finalization runs after the JSON envelope is emitted, and `logger.warn` is
   // suppressed in JSON mode. Automation would otherwise get no signal that the
@@ -4338,6 +4549,7 @@ async function runReviewGate(
         dispositionIdentity?: ReviewArtifactDispositionIdentity;
         diversity?: GateDiversityMetadata;
         lateCompletion?: true;
+        dispatchHead?: string | null;
       }
     | undefined;
   try {
@@ -4542,6 +4754,12 @@ async function runReviewGate(
       runId,
       launch: dependencies.currentGateCliLaunch(),
     });
+    // The commit the reviewer is dispatched against, read immediately before
+    // launch: the corroboration baseline and the reviewed-head fallback.
+    const dispatchHead = await captureDispatchHead(dependencies.git, repoRoot);
+    if (postSelectionContext) {
+      postSelectionContext.dispatchHead = dispatchHead;
+    }
     const childResult = await executeTarget(
       selected,
       [reviewPrompt],
@@ -4794,12 +5012,31 @@ async function runReviewGate(
       process.exitCode = 1;
       return;
     }
-    const { verdict, blocking, corroboration, generatedAt } = disposition;
+    const { verdict, blocking, generatedAt } = disposition;
+    const headCorroboration = await corroborateReviewedHead(
+      dependencies.git,
+      repoRoot,
+      dispatchHead,
+      producedArtifact.content,
+    );
+    const corroboration: GateInvocationCorroboration = {
+      ...disposition.corroboration,
+      reviewedHead: headCorroboration,
+    };
     const handoff = buildReviewGateHandoff({
       artifactPath: producedArtifact.path,
       verdict,
       threshold,
       blocking,
+    });
+    const convergence = await resolveGateConvergence({
+      context,
+      dependencies,
+      repoRoot,
+      project: projectPath,
+      runId,
+      snapshot: artifactSnapshot,
+      verdict,
     });
     writeReviewGateResult(context, {
       status: blocking ? 'blocked' : 'ok',
@@ -4817,12 +5054,14 @@ async function runReviewGate(
       invocation: verdict.invocation,
       normalization: verdict.normalization,
       handoff,
+      reviewedHead: eventReviewedHead(headCorroboration),
       diversity: selected.diversity,
       gateInvocation,
       dispatchReport,
       corroboration,
       ...(childResult.timedOut ? { lateCompletion: true } : {}),
       recursion,
+      ...(convergence ? { convergence } : {}),
     });
     // Record the disposition only once the envelope is written, so a failed
     // emission cannot leave the log claiming a result no caller received.
@@ -4832,6 +5071,9 @@ async function runReviewGate(
       projectLogFinalization.counts = verdict.counts;
       projectLogFinalization.artifactPath = producedArtifact.path;
       projectLogFinalization.artifactSignature = producedArtifact.signature;
+      if (convergence) {
+        projectLogFinalization.convergence = convergence;
+      }
     }
     process.exitCode = blocking ? 1 : 0;
   } catch (error) {
@@ -4884,12 +5126,28 @@ async function runReviewGate(
           // it, and keep the project-log status at its pre-recovery
           // `review_failed` value until the envelope is actually written.
           let recoveryEmitted = false;
+          let recoveredConvergence: GateConvergence | undefined;
           try {
             const recoveredHandoff = buildReviewGateHandoff({
               artifactPath: snapshot.path,
               verdict: disposition.verdict,
               threshold: identity.threshold,
               blocking: disposition.blocking,
+            });
+            const recoveredHeadCorroboration = await corroborateReviewedHead(
+              dependencies.git,
+              identity.repoRoot,
+              postSelectionContext.dispatchHead ?? null,
+              snapshot.content,
+            );
+            recoveredConvergence = await resolveGateConvergence({
+              context,
+              dependencies,
+              repoRoot: identity.repoRoot,
+              project: identity.project,
+              runId: identity.runId,
+              snapshot,
+              verdict: disposition.verdict,
             });
             const buffered = createBufferedResultContext(context);
             writeReviewGateResult(buffered.context, {
@@ -4908,15 +5166,22 @@ async function runReviewGate(
               invocation: disposition.verdict.invocation,
               normalization: disposition.verdict.normalization,
               handoff: recoveredHandoff,
+              reviewedHead: eventReviewedHead(recoveredHeadCorroboration),
               diversity: postSelectionContext.diversity,
               gateInvocation: identity.gateInvocation,
               dispatchReport: identity.dispatchReport,
-              corroboration: disposition.corroboration,
+              corroboration: {
+                ...disposition.corroboration,
+                reviewedHead: recoveredHeadCorroboration,
+              },
               ...(postSelectionContext.lateCompletion
                 ? { lateCompletion: true }
                 : {}),
               postSelectionRecovery: true,
               recursion,
+              ...(recoveredConvergence
+                ? { convergence: recoveredConvergence }
+                : {}),
             });
             buffered.flush();
             recoveryEmitted = true;
@@ -4932,6 +5197,9 @@ async function runReviewGate(
               projectLogFinalization.counts = disposition.verdict.counts;
               projectLogFinalization.artifactPath = snapshot.path;
               projectLogFinalization.artifactSignature = snapshot.signature;
+              if (recoveredConvergence) {
+                projectLogFinalization.convergence = recoveredConvergence;
+              }
             }
             process.exitCode = disposition.blocking ? 1 : 0;
             return;

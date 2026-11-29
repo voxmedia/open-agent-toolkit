@@ -10,6 +10,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { parseProjectLogEntries } from '@commands/project/log/check';
+import { assignProjectLogEntryIds } from '@commands/project/log/rollup';
 import { expectDispatchStampFieldContract } from '@test-support/skills/dispatch-stamp-contract';
 import { readDeclaredVersion } from '@test-support/skills/skill-version';
 import { describe, expect, it } from 'vitest';
@@ -102,7 +104,7 @@ function expectValidReportContext(command: string): void {
 }
 
 const QUICK_SCAFFOLD_ANCHOR =
-  '- Create project via the same scaffolding path used by `oat-project-new`';
+  '- Create project via the same scaffolding path used by `oat-project-spec-driven`';
 
 /**
  * The scaffold branch is prose plus one executable block, so the consolidation
@@ -123,6 +125,63 @@ function extractQuickScaffoldBlock(content: string): string {
 }
 
 const LEDGER_GUARD_ANCHOR = '**Ledger-path guard (both PR paths).**';
+
+describe('project review bookkeeping commits', () => {
+  it('provides a review with a commit list limited to the updated plan and state', () => {
+    const provide = readRepoFile(
+      '.agents/skills/oat-project-review-provide/SKILL.md',
+    );
+    const step = provide.split('### Step 9.5:')[1]?.split('### Step 10:')[0];
+    expect(step?.match(/^.*OWNED_COMMIT_PATHS(?:=|\+=).*$/gm)).toEqual([
+      '  OWNED_COMMIT_PATHS=()',
+      '  [ -f "$PROJECT_PATH/plan.md" ] && OWNED_COMMIT_PATHS+=("$PROJECT_PATH/plan.md")',
+      '  [ "${GOAL_RECOVERY_ADVANCED:-false}" = true ] && OWNED_COMMIT_PATHS+=("$PROJECT_PATH/state.md")',
+    ]);
+  });
+
+  it('always pushes synced reviews and skips empty branch bookkeeping commits', () => {
+    const provide = readRepoFile(
+      '.agents/skills/oat-project-review-provide/SKILL.md',
+    );
+    const step = provide.split('### Step 9.5:')[1]?.split('### Step 10:')[0];
+    expect(step).toMatch(
+      /if \[ "\$PROJECT_SCOPE" = "synced" \]; then\n  oat project push[^\n]*record \{scope\} review artifact[^\n]*\nelse\n[\s\S]*?if \[ "\$\{#OWNED_COMMIT_PATHS\[@\]\}" -gt 0 \]; then\n    oat internal commit-paths/,
+    );
+  });
+
+  it('receives a review with a commit list limited to tracking files and tracked removals', () => {
+    const receive = readRepoFile(
+      '.agents/skills/oat-project-review-receive/SKILL.md',
+    );
+    const step = receive.split('### Step 7.6:')[1]?.split('### Step 8:')[0];
+    expect(step?.match(/^.*OWNED_COMMIT_PATHS(?:=|\+=).*$/gm)).toEqual([
+      '  OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md" "$PROJECT_PATH/implementation.md" "$PROJECT_PATH/state.md")',
+      '    OWNED_COMMIT_PATHS+=("${REVIEW_ARCHIVE_PATHS[@]}")',
+    ]);
+  });
+
+  it('starts shared clean remote bookkeeping with the plan only', () => {
+    const receive = readRepoFile(
+      '.agents/skills/oat-project-review-receive-remote/SKILL.md',
+    );
+    const clean = receive
+      .split('If no unresolved comments:')[1]
+      ?.split('### Step 3:')[0];
+    expect(clean).toContain(
+      'use `OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md")`.',
+    );
+  });
+
+  it('records remote findings with tracking files only', () => {
+    const receive = readRepoFile(
+      '.agents/skills/oat-project-review-receive-remote/SKILL.md',
+    );
+    const findings = receive.split('### Step 6.5:')[1]?.split('### Step 7:')[0];
+    expect(findings?.match(/^.*OWNED_COMMIT_PATHS(?:=|\+=).*$/gm)).toEqual([
+      '  OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md" "$PROJECT_PATH/implementation.md" "$PROJECT_PATH/state.md")',
+    ]);
+  });
+});
 
 /**
  * The pr-final ledger-path guard, so the controls below run the skill's own
@@ -356,7 +415,7 @@ describe('review skill contracts', () => {
 
     // The `oat-reviewer` AGENT role is out of scope for the skill version
     // migration and keeps its top-level declaration, so this read stays direct.
-    expect(content.match(/^version:\s*(.+)$/m)?.[1]?.trim()).toBe('1.2.10');
+    expect(content.match(/^version:\s*(.+)$/m)?.[1]?.trim()).toBe('1.2.17');
     expect(content).toContain(
       'must represent the same instant from the same `date -u` capture',
     );
@@ -367,23 +426,85 @@ describe('review skill contracts', () => {
     expect(nextStep).toBeLessThan(templateEnd);
   });
 
-  it('states the list-item finding contract in the template and the gate parsing contract', () => {
+  it('states the finding grammar in the template and the gate parsing contract', () => {
     const content = readRepoFile('.agents/agents/oat-reviewer.md');
     const templateStart = content.indexOf('````markdown\n---');
     const templateEnd = content.indexOf('````', templateStart + 4);
     const findingsHeading = content.indexOf('\n## Findings\n', templateStart);
-    const listItemNote = content.indexOf(
-      'Every finding MUST be written as a markdown list item',
+    const findingGrammarNote = content.indexOf(
+      'Write every finding as a markdown list item',
     );
 
-    // The gate counts only list items, so this requirement is load-bearing:
-    // a reviewer that writes findings as prose has its whole artifact refused.
-    // The requirement has to sit where findings are written, not only in the
-    // parsing contract paragraph far below the template.
-    expect(listItemNote).toBeGreaterThan(findingsHeading);
-    expect(listItemNote).toBeLessThan(templateEnd);
+    // The narrow finding grammar is load-bearing: unsupported prose has its
+    // whole artifact refused. The requirement has to sit where findings are
+    // written, not only in the parsing contract paragraph far below.
+    expect(findingGrammarNote).toBeGreaterThan(findingsHeading);
+    expect(findingGrammarNote).toBeLessThan(templateEnd);
     expect(content).toContain(
-      'the gate counts only markdown list items (`- `, `* `, `+ `, or `1. `) as findings',
+      'The standard shape is one markdown list item (`- `, `* `, `+ `, or `1. `) per finding',
+    );
+    expect(content).toContain(
+      'The one accepted alternate shape is an explicit bold finding-title marker with a matching severity ID',
+    );
+    expect(content).toContain('the separator is exactly one em dash (`—`)');
+    expect(content).toContain(
+      'A top-level list item beginning with an exact closed label is treated as a detail',
+    );
+    expect(content).toContain('the first blank after a detail ends ownership');
+    expect(content).toContain(
+      '`Issue:`, `Fix:`, `Fix (optional):`, `Requirement:`, `Cause:`, `Impact:`, `Reproduction:`, or `Coverage gap:`',
+    );
+  });
+
+  it('documents the advisory (bookkeeping) mark inside the bold finding title', () => {
+    const content = readRepoFile('.agents/agents/oat-reviewer.md');
+    const flat = content.replace(/\s+/g, ' ');
+    const categorize = content.indexOf('### Step 7: Categorize Findings');
+    const mark = content.indexOf('**Optional bookkeeping mark (advisory).**');
+
+    expect(mark).toBeGreaterThan(categorize);
+    expect(mark).toBeLessThan(
+      content.indexOf('### Step 8: Write Review Artifact'),
+    );
+    expect(flat).toContain(
+      '``- **Stale Reviews date cell (bookkeeping)** (`plan.md:12`)`` or `**M1 — Stale Reviews date cell (bookkeeping)**`',
+    );
+    expect(flat).toContain(
+      'The mark is advisory: severity is still chosen by impact, the mark never changes counts or the verdict, and the receiving agent classifies every finding itself against the shared bookkeeping definition.',
+    );
+    expect(flat).toContain(
+      'Never put the mark after the closing `**` or on a detail line; outside the bold it breaks location parsing, and no detail label exists for it.',
+    );
+    // The restated inclusion and exclusion lists cannot drift from the
+    // shared definition: every bullet phrase must appear in the paragraph.
+    const markParagraph = content
+      .slice(mark, content.indexOf('\n\n', mark))
+      .replace(/\s+/g, ' ');
+    const sharedDoc = readRepoFile('.agents/docs/bookkeeping-findings.md');
+    for (const heading of ['Definition', 'Exclusions']) {
+      const start = sharedDoc.indexOf(`\n## ${heading}\n`);
+      expect(start, heading).toBeGreaterThan(-1);
+      const end = sharedDoc.indexOf('\n## ', start + 1);
+      const phrases = sharedDoc
+        .slice(start, end)
+        .split(/\n(?=- )/)
+        .slice(1)
+        .map((bullet) =>
+          bullet
+            .split('\n\n')[0]
+            .replace(/^- /, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .replace(/(?:; or|;|\.)$/, ''),
+        );
+      expect(phrases.length, heading).toBeGreaterThanOrEqual(6);
+      for (const phrase of phrases) {
+        expect(markParagraph, `${heading}: ${phrase}`).toContain(phrase);
+      }
+    }
+    // The gate parsing contract names the mark as title text.
+    expect(flat).toContain(
+      'An optional advisory `(bookkeeping)` mark sits inside the bold finding title as part of the title text, in either shape, and never changes how the finding is counted.',
     );
   });
 
@@ -418,7 +539,7 @@ describe('review skill contracts', () => {
         bodyContracts: [
           '## Model Invocation Gate',
           'active spec-driven OAT project',
-          '`oat-project-new` for a new spec-driven project',
+          '`oat-project-spec-driven` for a new spec-driven project',
           '`oat-project-quick-start` for a quick project',
         ],
       },
@@ -432,20 +553,94 @@ describe('review skill contracts', () => {
           'offer the recommended next skill before routing',
         ],
       },
+      {
+        path: '.agents/skills/oat-project-pr-progress/SKILL.md',
+        descriptionTriggers: ['"open the progress PR"', '"deliver m02"'],
+        bodyContracts: [
+          '## Model Invocation Gate',
+          'Do NOT auto-invoke merely because a phase review passed, a milestone reached `delivering`',
+          'Invocability changes who may start this skill, not who decides.',
+        ],
+      },
+      {
+        path: '.agents/skills/oat-project-goal/SKILL.md',
+        descriptionTriggers: ['"re-align"', '"declare the goal met"'],
+        bodyContracts: [
+          '## Model Invocation Gate',
+          'Do NOT auto-invoke merely because a milestone reached `delivered` or `aligning`',
+          "choosing goal mode for new work stays the user's decision.",
+          'Invocability changes who may start this skill, not who decides.',
+          'the terminal declaration (Step 9, `GOAL-13`)',
+          'Step 9 still asks its declaration question before anything is written.',
+          'Ask once whether the user declares the goal met',
+          'it never sets or assumes `OAT_AUTONOMOUS`.',
+        ],
+      },
     ];
 
     for (const skill of skills) {
       const content = readRepoFile(skill.path);
+      const description = content.match(/^description:\s*(.+)$/m)?.[1] ?? '';
+      const prose = content.replace(/\s+/g, ' ');
       expect(content).toContain('disable-model-invocation: false');
-      expect(content).toContain('Do NOT auto-invoke');
+      expect(description).toContain('Do NOT auto-invoke');
       for (const trigger of skill.descriptionTriggers) {
-        expect(content).toContain(trigger);
+        expect(description).toContain(trigger);
       }
       for (const contract of skill.bodyContracts) {
-        expect(content).toContain(contract);
+        expect(prose).toContain(contract);
       }
     }
   });
+
+  it.each([
+    ['oat-project-quick-start', true],
+    ['oat-project-lite', true],
+    ['oat-project-brief', true],
+    ['oat-project-freestyle', false],
+    ['oat-project-import-plan', true],
+    ['oat-project-spec-driven', false],
+  ])(
+    'gates model invocation of %s at entry',
+    (skill, routedFromActiveProject) => {
+      const content = readRepoFile(`.agents/skills/${skill}/SKILL.md`);
+      const description = content.match(/^description:\s*(.+)$/m)?.[1] ?? '';
+      expect(description).toContain('the user explicitly asks');
+      expect(description).toContain('accepts a previously offered handoff');
+      expect(description).toContain("including the workflow router's");
+      expect(description).toContain('Do NOT auto-invoke just because');
+      expect(content).toContain('disable-model-invocation: false');
+      const gate = content
+        .split('## Model Invocation Gate\n')[1]
+        ?.split('\n## ')[0];
+      expect(gate).toBeDefined();
+      const prose = gate?.replace(/\s+/g, ' ');
+      for (const clause of [
+        'the user explicitly asks',
+        'accepts an offered handoff',
+        'including a selection in `oat-project-new`',
+        "The router's announced handoff to this skill also permits entry when no user-response channel is available.",
+        'still requires their explicit answer',
+        'never sets or assumes `OAT_AUTONOMOUS`',
+        'A handoff from `oat-project-autonomous` keeps its existing behavior.',
+      ]) {
+        expect(prose).toContain(clause);
+      }
+      if (routedFromActiveProject) {
+        expect(prose).toContain(
+          'Handoffs from `oat-project-next` or `oat-project-progress` also qualify after an explicit user request for that source skill.',
+        );
+      } else {
+        expect(prose).not.toContain('`oat-project-next`');
+        expect(prose).not.toContain('`oat-project-progress`');
+      }
+      if (skill === 'oat-project-quick-start') {
+        expect(prose).toContain(
+          'The documented non-interactive fallbacks apply during that handoff. Implementation still stops for plan approval if no approval is recorded.',
+        );
+      }
+    },
+  );
 
   it('gates interactive plan explainers with ask-once persisted intent', () => {
     const content = readRepoFile('.agents/skills/oat-project-plan/SKILL.md');
@@ -735,12 +930,10 @@ printf 'artifact-read\\n'`,
     expect(appendPoints).toContain('the helper no-ops when the feature is off');
     expect(content).toMatch(/^allowed-tools:.*Bash\(oat project log:\*\).*$/m);
     expect(appendPoints).toMatch(
-      /accepted subagent dispatch[\s\S]*?generic\s+dispatch record/i,
+      /accepted subagent dispatch[\s\S]*?run line[\s\S]*?## Orchestration Runs/i,
     );
-    expect(appendPoints).toContain(
-      '$PROJECT_PATH/implementation.md#<run-anchor>',
-    );
-    expect(appendPoints).toContain('never mirror that record');
+    expect(appendPoints).toContain('`$PROJECT_PATH/implementation.md`');
+    expect(appendPoints).toContain('never paste the record');
     expect(appendPoints).toContain(
       'Do not write the project log at acceptance',
     );
@@ -1039,7 +1232,7 @@ printf 'artifact-read\\n'`,
       .slice(contractStart, cleanStart)
       .replace(/\s+/g, ' ');
 
-    expect(readDeclaredVersion(content)).toBe('1.5.3');
+    expect(readDeclaredVersion(content)).toBe('1.5.9');
     expect(contractStart).toBeGreaterThanOrEqual(0);
     expect(contractStart).toBeLessThan(cleanStart);
     expect(contractStart).toBeLessThan(findingsStart);
@@ -1368,7 +1561,7 @@ printf 'artifact-read\\n'`,
 
     expect(content).toContain('oat_pr_status');
     expect(content).toContain(
-      'If `oat_pr_status` is `open`, do not ask the Open PR question',
+      'If `OBSERVED_PR_STATUS` is `open`, do not ask the Open PR question',
     );
     expect(content).toContain(
       'If `oat_pr_url` is present, show it in the completion summary',
@@ -1389,7 +1582,7 @@ printf 'artifact-read\\n'`,
       'SYNCED_ARCHIVE_ENTRY=$(node "$SYNCED_ARCHIVE_EXECUTE_SCRIPT"',
     );
     const stateReadIndex = content.indexOf(
-      'Before asking the batched questions, read `oat_pr_status`',
+      'PROJECT_PR_FIELDS=$(oat project status --project-path "$PROJECT_PATH" --shell',
     );
 
     expect(scopeIndex).toBeGreaterThanOrEqual(0);
@@ -1411,7 +1604,7 @@ printf 'artifact-read\\n'`,
     );
     const normalizedContent = content.replace(/\s+/g, ' ');
 
-    expect(readDeclaredVersion(content)).toBe('1.7.14');
+    expect(readDeclaredVersion(content)).toBe('1.7.23');
     expect(content).toContain(
       'if [[ "$PROJECT_SCOPE" == "shared" || "$PROJECT_SCOPE" == "synced" ]]; then',
     );
@@ -1422,7 +1615,7 @@ printf 'artifact-read\\n'`,
       'When resolution returns `needsPrompt: true`, add exactly one project-recap question to that same batched prompt',
     );
     expect(content).toContain(
-      'Persist either `generate` or `skip` as the returned `interactive` record before continuing.',
+      'persist either `generate` or `skip` as the returned `interactive` record before continuing.',
     );
     expect(content).toContain(
       'A valid persisted `oat_project_recap` decision prevents another prompt.',
@@ -2141,7 +2334,7 @@ printf 'artifact-read\\n'`,
     );
 
     expect(step10).toMatch(
-      /git commit --only "\$SYNCED_RECORD_PATH"[\s\S]*?&&\s+LIFECYCLE_COMMIT=\$\(git rev-parse HEAD\) &&\s+node "\$NONARCHIVE_LIFECYCLE_RECEIPT_SCRIPT"[\s\S]*?\|\| exit 1/,
+      /oat internal commit-paths --identity [^\n]+-- "\$SYNCED_RECORD_PATH" \|\| exit 1\n\s+LIFECYCLE_COMMIT=\$\(git log -1 --format=%H -- "\$SYNCED_RECORD_PATH"\) \|\| exit 1\n\s+node "\$NONARCHIVE_LIFECYCLE_RECEIPT_SCRIPT"[\s\S]*?\|\| exit 1/,
     );
     expect(step10).toMatch(
       /ancestor[\s\S]*?changes exactly `SYNCED_RECORD_PATH`[\s\S]*?byte-identical complete record/,
@@ -2230,6 +2423,19 @@ printf 'artifact-read\\n'`,
     },
   );
 
+  it('continues pr-final drafting after a successful unattended journal check', () => {
+    const prFinal = readRepoFile(
+      '.agents/skills/oat-project-pr-final/SKILL.md',
+    );
+    const stepThree = prFinal.slice(
+      prFinal.indexOf('### Step 3: Collect Project Summary'),
+      prFinal.indexOf('**Step 3.0: Check for summary.md**'),
+    );
+    expect(normalizeProse(stepThree)).toContain(
+      'In an autonomous or non-interactive run, if `JOURNAL_CHECK_EXIT` is `0`, show any warnings and proceed to drafting.',
+    );
+  });
+
   it('defines runtime-safe summary handling during pr-final and completion', () => {
     const prFinalPath = repoFilePath(
       '.agents/skills/oat-project-pr-final/SKILL.md',
@@ -2261,7 +2467,28 @@ printf 'artifact-read\\n'`,
     );
     expect(completeContent).toContain('SHOULD_GENERATE_SUMMARY');
     expect(completeContent).toContain(
-      'If `summary.md` is missing or stale and `SHOULD_GENERATE_SUMMARY="true"`, generate or refresh it before completing.',
+      'If `summary.md` is missing or stale and `SHOULD_GENERATE_SUMMARY="true"`, generate or refresh it before completing, as a **staged** invocation: state `staged: true`',
+    );
+    // Closeout validates the journal before the suspended summary resumes its
+    // roll-up, and the inline fallback stops at the same suspension point.
+    expect(completeContent).toContain(
+      'oat project journal check --project "$PROJECT_PATH" --at completion --json',
+    );
+    expect(completeContent).toContain(
+      'send the suspended summary run `resume: roll-up`',
+    );
+    expect(completeContent).toContain(
+      'The inline fallback honors the same suspension point',
+    );
+    expect(
+      completeContent.indexOf(
+        '### Step 3.55: Terminal Prose and Final Journal Validation',
+      ),
+    ).toBeLessThan(
+      completeContent.indexOf('### Step 3.7: Project Log Completion Gate'),
+    );
+    expect(completeContent).toContain(
+      '`oat_summary_learnings_fingerprint` field, makes `summary.md` `stale`',
     );
     expect(completeContent).toContain(
       'Do not assume `oat-project-summary` is a shell command on `PATH`.',
@@ -2617,7 +2844,7 @@ printf 'artifact-read\\n'`,
       // A row the parser cannot read is a stop, never a silent skip: skipping
       // it would let exactly the dangling path this guard exists for through.
       const unsupportedRow = runGuard([
-        'final | code | passed | 2026-07-15 | reviews/gone.md |',
+        'final | code | passed | 2026-07-15 | references/gone.md |',
       ]);
       expect(unsupportedRow.status).toBe(1);
       expect(unsupportedRow.stderr).toContain(
@@ -2672,11 +2899,11 @@ printf 'artifact-read\\n'`,
         '',
         '| Scope | Type | Status | Date | Artifact |',
         '| --- | --- | --- | --- | --- |',
-        '| final | code | passed | 2026-07-15 | reviews/gone.md |',
+        '| final | code | passed | 2026-07-15 | references/gone.md |',
       ]);
       expect(subsectionDangling.status).toBe(1);
       expect(subsectionDangling.stderr).toContain(
-        'scope=final type=code artifact=reviews/gone.md',
+        'scope=final type=code artifact=references/gone.md',
       );
 
       // A table inside `## Reviews` that is not the ledger — the
@@ -2716,11 +2943,11 @@ printf 'artifact-read\\n'`,
         '',
         '| Scope | Type | Artifact | Status | Date |',
         '| --- | --- | --- | --- | --- |',
-        '| p02 | code | reviews/gone.md | passed | 2026-07-15 |',
+        '| p02 | code | references/gone.md | passed | 2026-07-15 |',
       ]);
       expect(reorderedColumns.status).toBe(1);
       expect(reorderedColumns.stderr).toContain(
-        'scope=p02 type=code artifact=reviews/gone.md',
+        'scope=p02 type=code artifact=references/gone.md',
       );
 
       // A fence is closed only by a matching marker at least as long as its
@@ -2737,11 +2964,11 @@ printf 'artifact-read\\n'`,
         '',
         '| Scope | Type | Status | Date | Artifact |',
         '| --- | --- | --- | --- | --- |',
-        '| final | code | passed | 2026-07-15 | reviews/gone.md |',
+        '| final | code | passed | 2026-07-15 | references/gone.md |',
       ]);
       expect(nestedFence.status).toBe(1);
       expect(nestedFence.stderr).toContain(
-        'scope=final type=code artifact=reviews/gone.md',
+        'scope=final type=code artifact=references/gone.md',
       );
       expect(nestedFence.stderr).not.toContain('never-validated.md');
 
@@ -2749,7 +2976,7 @@ printf 'artifact-read\\n'`,
         '| p01 | code | passed | 2026-07-16 | reviews/p01-code.md |',
         '',
         '~~~text',
-        '| final | code | passed | 2026-07-15 | reviews/gone.md |',
+        '| final | code | passed | 2026-07-15 | references/gone.md |',
         '~~~',
       ]);
       expect(tildeFence.stderr).toBe('');
@@ -2759,12 +2986,67 @@ printf 'artifact-read\\n'`,
       // header detection on any `artifact` cell skipped it and mis-set the
       // artifact column for every row after it.
       const artifactTypeRow = runGuard([
-        '| plan | artifact | passed | 2026-07-16 | reviews/gone.md |',
+        '| plan | artifact | passed | 2026-07-16 | references/gone.md |',
       ]);
       expect(artifactTypeRow.status).toBe(1);
       expect(artifactTypeRow.stderr).toContain(
-        'scope=plan type=artifact artifact=reviews/gone.md',
+        'scope=plan type=artifact artifact=references/gone.md',
       );
+
+      // Historical Stoa plan ledger annotations, captured from the real
+      // memory-self-maintenance plan (2026-10-26 through 2026-10-28), describe
+      // structured reviews that intentionally produced no file.
+      const structuredAnnotations = [
+        'structured (no artifact); 3 attempts, residual Lows applied',
+        'structured (no artifact); m02 amendment, 3 attempts, residual findings applied',
+        'structured (no artifact); m03 amendment, 3 attempts (1H/7M/4L → 0H/1M/1L → 0H/1M/2L), residual findings applied',
+        'structured (no artifact); m04 amendment, 3 attempts (1H/8M/6L → 0H/3M/6L → 0H/1M/5L), residual findings applied',
+      ];
+      const structured = runGuard(
+        structuredAnnotations.map(
+          (annotation, index) =>
+            `| plan | artifact | passed | 2026-10-26 | ${index === 0 ? `**${annotation}**` : annotation} |`,
+        ),
+      );
+      expect(structured.stderr).toBe('');
+      expect(structured.status).toBe(0);
+      expect(
+        structured.stdout.match(
+          /structured planning review; no artifact file/g,
+        ),
+      ).toHaveLength(4);
+
+      // Recognizing an annotation must not skip a later real missing path.
+      const structuredAndMissing = runGuard([
+        `| plan | artifact | passed | 2026-10-26 | ${structuredAnnotations[0]} |`,
+        '| plan | artifact | passed | 2026-10-26 | references/gone.md |',
+      ]);
+      expect(structuredAndMissing.status).toBe(1);
+      expect(structuredAndMissing.stderr).toContain(
+        'PRFINAL-05: unresolved review-ledger artifact | scope=plan type=artifact artifact=references/gone.md',
+      );
+      expect(structuredAndMissing.stdout).toContain(
+        'structured planning review; no artifact file',
+      );
+
+      // Only the observed planning-review annotation is non-file evidence.
+      // Code evidence, a different scope/type, and filename lookalikes still
+      // require actual files, even when their text resembles the annotation.
+      for (const [scope, type, artifact] of [
+        ['plan', 'code', structuredAnnotations[0]],
+        ['p01', 'artifact', structuredAnnotations[0]],
+        ['plan', 'artifact', 'structured (no artifact).md'],
+        ['plan', 'artifact', 'structured (no artifact);.md'],
+      ]) {
+        const lookalike = runGuard([
+          `| ${scope} | ${type} | passed | 2026-10-26 | ${artifact} |`,
+        ]);
+        expect(lookalike.status).toBe(1);
+        expect(lookalike.stderr).toContain(
+          `PRFINAL-05: unresolved review-ledger artifact | scope=${scope} type=${type} artifact=${artifact}`,
+        );
+        expect(lookalike.stdout).toBe('');
+      }
 
       // `reviews/archived/` exists in this fixture, so a file missing from it
       // is an interrupted archive, not a fresh checkout: it stops. The
@@ -2904,12 +3186,13 @@ printf 'artifact-read\\n'`,
       expect(unmaterialized.stdout).toContain(
         'reviews/archived/ was never materialized in this checkout',
       );
-      const unmaterializedTracked = runGuard([
+      const unmaterializedActive = runGuard([
         '| final | code | passed | 2026-07-15 | reviews/final-code.md |',
       ]);
-      expect(unmaterializedTracked.status).toBe(1);
-      expect(unmaterializedTracked.stderr).toContain(
-        'artifact file does not exist',
+      expect(unmaterializedActive.status).toBe(0);
+      expect(unmaterializedActive.stderr).toBe('');
+      expect(unmaterializedActive.stdout).toContain(
+        'local-only active review artifact is absent',
       );
 
       // Fail closed rather than reporting a clean ledger when it cannot be
@@ -3019,6 +3302,20 @@ printf 'artifact-read\\n'`,
       };
 
       for (const projectPath of projectPaths) {
+        const absentActive = runGuard(
+          projectPath,
+          'reviews/final-review-2026-11-29T120000Z.md',
+        );
+        if (projectPath.includes('/shared/')) {
+          expect(absentActive.status, absentActive.stderr).toBe(0);
+          expect(absentActive.stdout).toContain(
+            'local-only active review artifact is absent',
+          );
+        } else {
+          expect(absentActive.status, projectPath).toBe(1);
+          expect(absentActive.stderr).toContain('artifact file does not exist');
+        }
+
         // `reviews/archived/` does not exist here at all — a fresh clone, a
         // remote workspace, or a lane worktree — so an absent path inside it
         // is local-only and accepted.
@@ -3069,7 +3366,7 @@ printf 'artifact-read\\n'`,
 
         // The regression this plan exists to stop: Step 0.5 archived the file
         // and left the row on the old top-level path.
-        const dangling = runGuard(projectPath, 'reviews/final-code.md');
+        const dangling = runGuard(projectPath, 'reviews/never-materialized.md');
         expect(dangling.status, projectPath).toBe(1);
         expect(dangling.stderr, projectPath).toContain(
           'artifact file does not exist',
@@ -3085,7 +3382,7 @@ printf 'artifact-read\\n'`,
     } finally {
       rmSync(workspace, { recursive: true, force: true });
     }
-  });
+  }, 120_000);
 
   it('identifies the review-ledger table or stops rather than validating nothing', () => {
     const prFinal = readRepoFile(
@@ -3140,7 +3437,7 @@ printf 'artifact-read\\n'`,
       };
       const separator = '| --- | --- | --- | --- | --- |';
       const dangling =
-        '| final | code | passed | 2026-07-15 | reviews/gone.md |';
+        '| final | code | passed | 2026-07-15 | references/gone.md |';
 
       // Emphasis in a header cell is ordinary Markdown authoring, so the
       // ledger is still recognized and its rows are still validated.
@@ -3156,7 +3453,9 @@ printf 'artifact-read\\n'`,
           dangling,
         ]);
         expect(emphasised.status, header).toBe(1);
-        expect(emphasised.stderr, header).toContain('artifact=reviews/gone.md');
+        expect(emphasised.stderr, header).toContain(
+          'artifact=references/gone.md',
+        );
       }
 
       // Column order comes from the header, not from a fixed position.
@@ -3165,11 +3464,11 @@ printf 'artifact-read\\n'`,
         '',
         '| Artifact | Scope | Type | Status | Date |',
         separator,
-        '| reviews/gone.md | final | code | passed | 2026-07-15 |',
+        '| references/gone.md | final | code | passed | 2026-07-15 |',
       ]);
       expect(reordered.status).toBe(1);
       expect(reordered.stderr).toContain(
-        'scope=final type=code artifact=reviews/gone.md',
+        'scope=final type=code artifact=references/gone.md',
       );
 
       // A section with table rows but no recognizable ledger header must stop:
@@ -3222,14 +3521,14 @@ printf 'artifact-read\\n'`,
         '',
         '| Scope | Type | Status | Date | Artifact | Reviewed Head |',
         '| --- | --- | --- | --- | --- | --- |',
-        '| final | code | passed \\| superseded | - | reviews/gone.md | - |',
+        '| final | code | passed \\| superseded | - | references/gone.md | - |',
       ]);
       expect(escapedPipeInRow.status).toBe(1);
       expect(escapedPipeInRow.stderr).toContain(
         'PRFINAL-05: unsupported review-ledger row (an escaped | cannot be assigned to a column)',
       );
       expect(escapedPipeInRow.stderr).toContain(
-        '| final | code | passed \\| superseded | - | reviews/gone.md | - |',
+        '| final | code | passed \\| superseded | - | references/gone.md | - |',
       );
 
       // The row stops on the escape alone, before its artifact is read, so a
@@ -3241,7 +3540,7 @@ printf 'artifact-read\\n'`,
         '',
         '| Scope | Type | Artifact |',
         '| --- | --- | --- |',
-        '| final | code \\| reviews/gone.md | - |',
+        '| final | code \\| references/gone.md | - |',
       ]);
       expect(escapedPipeMergesOntoPlaceholder.status).toBe(1);
       expect(escapedPipeMergesOntoPlaceholder.stderr).toContain(
@@ -3261,7 +3560,7 @@ printf 'artifact-read\\n'`,
         '',
         '| Note \\| Scope | Type | Artifact |',
         '| --- | --- | --- | --- |',
-        '| note | final | code | reviews/gone.md |',
+        '| note | final | code | references/gone.md |',
       ]);
       expect(escapedPipeInHeader.status).toBe(1);
       expect(escapedPipeInHeader.stderr).toContain(
@@ -3295,14 +3594,14 @@ printf 'artifact-read\\n'`,
         separator,
         '| p01 | code | passed | 2026-07-16 | reviews/p01-code.md |',
         '',
-        'final \\| code \\| passed \\| reviews/gone.md',
+        'final \\| code \\| passed \\| references/gone.md',
       ]);
       expect(escapedPipeProse.status).toBe(1);
       expect(escapedPipeProse.stderr).toContain(
         'PRFINAL-05: unsupported review-ledger row (a row must start with |)',
       );
       expect(escapedPipeProse.stderr).toContain(
-        'final \\| code \\| passed \\| reviews/gone.md',
+        'final \\| code \\| passed \\| references/gone.md',
       );
 
       // A fence that never closes must not swallow the ledger.
@@ -3413,6 +3712,15 @@ printf 'artifact-read\\n'`,
     }
   });
 
+  it('keeps the create-PR preference insufficient for goal bookkeeping authority', () => {
+    const content = readRepoFile(
+      '.agents/skills/oat-project-complete/SKILL.md',
+    );
+    expect(content).toContain(
+      '`PR_ON_COMPLETE` alone never authorizes a goal bookkeeping PR',
+    );
+  });
+
   it('syncs the open PR description after archive so blob links keep resolving', () => {
     const skillPath = repoFilePath(
       '.agents/skills/oat-project-complete/SKILL.md',
@@ -3471,11 +3779,91 @@ printf 'artifact-read\\n'`,
       'If `gh` is missing or `gh pr edit` fails, always print the manual-update path.',
     );
     expect(content).toContain(
-      'For a synced archive completion this tracked-PR update is required: stop',
+      'For a synced archive completion, stop before Step 12 and retain the active',
     );
     expect(content).toContain(
-      'before Step 12, retain the active pointer, and let the next invocation resume',
+      'pointer; the failed run keeps `PR_BODY_FILE` and prints its path. The next',
     );
+    expect(content).toContain(
+      'skipped sync (Step 12) rather than retrying the update: apply the retained',
+    );
+    expect(content).not.toContain('this tracked-PR update is required');
+  });
+
+  it('carries the archive-completion PR body across the archive instead of reading pr/ from it', () => {
+    const content = readFileSync(
+      repoFilePath('.agents/skills/oat-project-complete/SKILL.md'),
+      'utf8',
+    );
+    const stepEight = content.indexOf('### Step 8: Archive Project');
+    const afterArchive = content.slice(stepEight);
+    // The archive retains no pr/ (one retention set), so nothing after Step 8
+    // may locate the PR body under the archive or the archived PROJECT_PATH.
+    expect(afterArchive).not.toContain('`{ARCHIVE_PATH}/pr/project-pr-*.md`');
+    expect(afterArchive).not.toContain('`{PROJECT_PATH}/pr/project-pr-*.md`');
+    expect(afterArchive).not.toContain(
+      'Locate the PR-description artifact under the current `PROJECT_PATH`',
+    );
+    expect(afterArchive).not.toContain(
+      'Update the archived PR-description artifact',
+    );
+    expect(afterArchive.match(/TMP_BODY="\$PR_BODY_FILE"/g)).toHaveLength(2);
+    expect(afterArchive).toContain(
+      '`PR description not synced: this resumed archive run carries no archive-aware body; update the tracked PR description manually.`',
+    );
+
+    // The carry block runs in Step 7, before Step 8 archives.
+    const block = [...content.matchAll(/^```bash\n([\s\S]*?)\n```$/gm)]
+      .map((match) => match[1]!)
+      .find((candidate) => candidate.includes('PR_BODY_FILE=$(mktemp'));
+    expect(block).toBeDefined();
+    expect(content.indexOf(block!)).toBeGreaterThan(
+      content.indexOf('### Step 7: Generate PR Description'),
+    );
+    expect(content.indexOf(block!)).toBeLessThan(stepEight);
+
+    const scratch = mkdtempSync(join(tmpdir(), 'oat-pr-body-carry-'));
+    try {
+      const artifact = join(scratch, 'project-pr-2026-10-12.md');
+      const run = (shouldArchive: string, text: string) => {
+        writeFileSync(artifact, text, 'utf8');
+        return spawnSync(
+          '/bin/bash',
+          ['-c', `${block}\nprintf '%s' "$PR_BODY_FILE"`],
+          {
+            encoding: 'utf8',
+            env: {
+              ...process.env,
+              TMPDIR: scratch,
+              SHOULD_ARCHIVE: shouldArchive,
+              IS_DURABLE_PROJECT: 'true',
+              PR_DESCRIPTION_PATH: artifact,
+            },
+          },
+        );
+      };
+      const carried = run(
+        'true',
+        '---\noat_generated: true\n---\n\n# feat: ship it\n\nBody.\n',
+      );
+      expect(carried.status, carried.stderr).toBe(0);
+      expect(readFileSync(carried.stdout, 'utf8')).toBe(
+        '# feat: ship it\n\nBody.\n',
+      );
+      const refused = run(
+        'true',
+        '---\noat_generated: true\n---\nno heading\n',
+      );
+      expect(refused.status).toBe(1);
+      expect(refused.stderr).toContain(
+        'does not start with a markdown heading',
+      );
+      const declined = run('false', '# feat: kept\n');
+      expect(declined.status, declined.stderr).toBe(0);
+      expect(declined.stdout).toBe('');
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
   });
 
   it('always publishes final synced links for new and existing completion PRs', () => {
@@ -3558,7 +3946,9 @@ printf 'artifact-read\\n'`,
     expect(dirtySection).toContain(
       'FOLD_BACK_COMMIT_SHA=$(parse_synced_push_receipt "$MIXED_FOLD_BACK_PUSH")',
     );
-    expect(dirtySection.match(/git commit --only/g)).toHaveLength(3);
+    expect(
+      dirtySection.match(/oat internal commit-paths --identity/g),
+    ).toHaveLength(3);
     expect(dirtySection).toContain(
       'A synced dirty branch never runs parent\n  `git add` for the project artifact.',
     );
@@ -3649,7 +4039,10 @@ printf '%s\\n' "$EVENTS"`;
       'PARENT_COMMIT_MESSAGE="docs: promote summary decisions for {project-name}"',
     );
     expect(commitStep).toContain(
-      'git commit --only -m "$PARENT_COMMIT_MESSAGE" -- "${PARENT_OUTPUT_PATHS[@]}"',
+      'OWNED_COMMIT_PATHS=("${PARENT_OUTPUT_PATHS[@]}")',
+    );
+    expect(commitStep).toMatch(
+      /oat internal commit-paths --identity [^\n]+--message "\$PARENT_COMMIT_MESSAGE" -- "\$\{OWNED_COMMIT_PATHS\[@\]\}" \|\| exit 1/,
     );
     expect(commitStep).toContain(
       'PARENT_COMMIT_PATHS=$(git diff-tree --no-commit-id --name-only -r "$PARENT_DURABILITY_COMMIT")',
@@ -3684,7 +4077,10 @@ printf '%s\\n' "$EVENTS"`;
       'UNRELATED_STAGED_PATCH_BEFORE=$(git diff --cached --binary)',
     );
     expect(transaction).toContain(
-      'git commit --only -m "chore(oat): apply retro target $RP_ID" -- "${RETRO_TARGET_PATHS[@]}"',
+      'OWNED_COMMIT_PATHS=("${RETRO_TARGET_PATHS[@]}")',
+    );
+    expect(transaction).toMatch(
+      /oat internal commit-paths --identity [^\n]+--message "chore\(oat\): apply retro target \$RP_ID" -- "\$\{OWNED_COMMIT_PATHS\[@\]\}" \|\| exit 1/,
     );
     expect(transaction).toContain(
       'RETRO_TARGET_COMMIT_PATHS=$(git diff-tree --no-commit-id --name-only -r "$RETRO_TARGET_COMMIT")',
@@ -4709,7 +5105,7 @@ printf '%s\\n' "$EVENTS"`;
     );
     // The guard carries no workflow-mode branch.
     expect(normalizeProse(stepFiveTwo)).toContain(
-      'applies identically to `spec-driven`, `quick`, `import`, and `lite` projects',
+      'applies identically to `spec-driven`, `quick`, `import`, `lite`, `brief`, and `goal` projects',
     );
 
     // Active branch: the pre-existing route text survives byte for byte.
@@ -5165,5 +5561,235 @@ describe('gate dispatch audit policy-view label', () => {
     expect(paragraph).toContain('`oat_gate_target`');
     expect(paragraph).toContain('`gate_dispatch_audit_mismatched`');
     expect(paragraph).toMatch(/selected:<[^>]+>/);
+  });
+});
+
+describe('oat-project-summary unified learnings readers', () => {
+  const SUMMARY_SKILL = '.agents/skills/oat-project-summary/SKILL.md';
+
+  function bashBlock(name: string): string {
+    const block = [
+      // A fence closes only on a run of the same length, so the four-backtick
+      // block whose awk mentions triple backticks is read whole.
+      ...readRepoFile(SUMMARY_SKILL).matchAll(
+        /^(`{3,})bash\n([\s\S]*?)\n\1$/gm,
+      ),
+    ]
+      .map((match) => match[2]!)
+      .find((candidate) => candidate.includes(`${name}() {`));
+    expect(block, `${name} is defined in the skill`).toBeDefined();
+    return block!;
+  }
+
+  function runSkillFunction(
+    name: string,
+    projectPath: string,
+    extraBlocks: string[] = [],
+  ): string {
+    const result = spawnSync(
+      'bash',
+      ['-c', `${[...extraBlocks, bashBlock(name)].join('\n')}\n${name}`],
+      {
+        encoding: 'utf8',
+        env: { ...process.env, PROJECT_PATH: projectPath },
+      },
+    );
+    expect(result.status, result.stderr).toBe(0);
+    return result.stdout.trim().split('\n').at(-1) ?? '';
+  }
+
+  function scratchProject(files: Record<string, string>): string {
+    const root = mkdtempSync(join(tmpdir(), 'oat-summary-learnings-'));
+    for (const [name, content] of Object.entries(files)) {
+      writeFileSync(join(root, name), content, 'utf8');
+    }
+    return root;
+  }
+
+  const logWith = (entries: string): string =>
+    `# Project Log: demo\n\n## Entries\n${entries}\n## End-of-run synthesis\n\nDone.\n`;
+  const CATEGORIZED_A = `
+### 2026-10-11 · project · friction · cache misses
+
+**Category:** gotcha
+**Source:** obs-1
+**Recorded:** 2026-10-11T10:00:00Z
+
+Observation: The cache missed.
+Recommendation: Warm the cache.
+`;
+  const CATEGORIZED_B = `
+### 2026-10-12 · project · feedback · docs gap
+
+**Category:** documentation-gap
+**Source:** obs-2
+**Recorded:** 2026-10-12T10:00:00Z
+
+Observation: The page omits the flag.
+Recommendation: Document the flag.
+`;
+  const UNCATEGORIZED = `
+### 2026-10-12 · project · bug · exit code
+
+The gate exited zero.
+`;
+  const LEGACY = `# Learnings
+
+## 2026-10-01T09:00:00Z - gotcha - legacy cache lesson
+
+**Observation:** The legacy cache missed.
+**Recommendation:** Pin the cache key.
+`;
+
+  it('pins the staged invocation contract verbatim and its deferred promotion', () => {
+    const content = readRepoFile(SUMMARY_SKILL);
+    expect(content).toContain(
+      'Staged invocation: the caller states `staged: true`; the summary skill completes Steps 0–5, writes frontmatter, and stops; the caller later states `resume: roll-up` to run Step 6 onward; standalone invocations run straight through',
+    );
+    const staged =
+      content.match(/### Staged Invocation[\s\S]*?(?=### Step 0:)/)?.[0] ?? '';
+    expect(staged).toMatch(/read-only `oat project log check`/);
+    expect(staged).toMatch(/append nothing yet/);
+    expect(staged).toMatch(
+      /write only `summary.md` sections and their freshness\s+frontmatter: no project-log append, roll-up, ledger write, decision\s+promotion or commit/,
+    );
+    expect(staged).toMatch(
+      /`resume: roll-up` only after its final journal validation\s+succeeds/,
+    );
+    expect(staged).toMatch(
+      /first perform the deferred `project` → `general`\s+appends[\s\S]*?then run Step 6 onward/,
+    );
+    expect(staged).toMatch(
+      /Standalone behavior, the seal and ambiguity routing in Step 2.5 and the\s+promotion consent rule are unchanged/,
+    );
+  });
+
+  it('reads unified learnings first and the legacy file second with export-safe identities', () => {
+    const content = readRepoFile(SUMMARY_SKILL);
+    const ael =
+      content.match(
+        /\*\*Autonomous Execution Learnings \(conditional\):\*\*[\s\S]*?\*\*Workflow Observations coexistence contract:\*\*/,
+      )?.[0] ?? '';
+    expect(ael).toMatch(
+      /1\. \*\*Unified log entries\*\*[\s\S]*?2\. \*\*Legacy entries\*\*/,
+    );
+    expect(ael).toContain('`oat-project:<slug>#<entry-id>`');
+    expect(ael).toMatch(/never a Markdown link/);
+    expect(ael).toMatch(
+      /proven twin of a unified entry only when the unified\s+entry's `\*\*Recorded:\*\*` value equals the timestamp/,
+    );
+    expect(ael).toMatch(
+      /Keep every other entry, including a\s+distinct lesson that only shares a title/,
+    );
+    expect(ael).not.toMatch(/relative link to `oat-execution-learnings.md`/);
+    expect(content).toMatch(
+      /The roll-up writes a bounded digest[\s\S]*?one-line cross-reference/,
+    );
+    const template = readRepoFile('.oat/templates/summary.md');
+    expect(template).toContain('oat-project:<slug>#<entry-id>');
+    expect(template).not.toContain('relative pointer');
+  });
+
+  it('derives the entry ids project log rollup assigns', () => {
+    const log = logWith(
+      `${CATEGORIZED_A}
+### 2026-10-11 · general · friction · Cache Misses
+
+Promoted.
+
+### 2026-10-11 · project · worked-well · Ünïcode / paths!
+
+Third.
+`,
+    );
+    const project = scratchProject({ 'project-log.md': log });
+    try {
+      const result = spawnSync(
+        'bash',
+        ['-c', `${bashBlock('project_log_entry_ids')}\nproject_log_entry_ids`],
+        { encoding: 'utf8', env: { ...process.env, PROJECT_PATH: project } },
+      );
+      expect(result.status, result.stderr).toBe(0);
+      const skillIds = result.stdout
+        .trim()
+        .split('\n')
+        .map((line) => line.split('\t')[0]);
+      const cliIds = [
+        ...assignProjectLogEntryIds(
+          parseProjectLogEntries(log).entries,
+        ).values(),
+      ];
+      expect(skillIds).toEqual(cliIds);
+      expect(skillIds).toEqual([
+        '2026-10-11-friction-cache-misses-1',
+        '2026-10-11-friction-cache-misses-2',
+        '2026-10-11-worked-well-n-code-paths-1',
+      ]);
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it('marks the summary stale on a learning-only change and is none without sources', () => {
+    const project = scratchProject({});
+    try {
+      const fingerprint = (): string =>
+        runSkillFunction('summary_learnings_fingerprint', project);
+
+      expect(fingerprint()).toBe('none');
+
+      writeFileSync(join(project, 'project-log.md'), logWith(UNCATEGORIZED));
+      expect(fingerprint(), 'uncategorized entries are not learnings').toBe(
+        'none',
+      );
+
+      writeFileSync(
+        join(project, 'project-log.md'),
+        logWith(`${CATEGORIZED_A}${UNCATEGORIZED}`),
+      );
+      const withA = fingerprint();
+      expect(withA).toMatch(/^[0-9a-f]{64}$/);
+      expect(fingerprint(), 'deterministic').toBe(withA);
+
+      // A new learning source (new source id), task and phase state untouched.
+      writeFileSync(
+        join(project, 'project-log.md'),
+        logWith(`${CATEGORIZED_A}${UNCATEGORIZED}${CATEGORIZED_B}`),
+      );
+      expect(fingerprint()).not.toBe(withA);
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it('consumes a legacy-only file and re-renders a changed recommendation under an unchanged phase fingerprint', () => {
+    const project = scratchProject({
+      'oat-execution-learnings.md': LEGACY,
+      'plan.md':
+        '# Plan\n\n## Goal\n\nShip.\n\n## Outcomes\n\n1. Shipped.\n\n## Decisions\n\n- None.\n',
+      'implementation.md': '# Implementation\n',
+    });
+    try {
+      const learnings = (): string =>
+        runSkillFunction('summary_learnings_fingerprint', project);
+      const phase = (): string =>
+        runSkillFunction('brief_summary_fingerprint', project);
+
+      const legacyOnly = learnings();
+      expect(legacyOnly, 'a legacy-only file is a learning source').not.toBe(
+        'none',
+      );
+      const phaseBefore = phase();
+
+      writeFileSync(
+        join(project, 'oat-execution-learnings.md'),
+        LEGACY.replace('Pin the cache key.', 'Pin the cache key per branch.'),
+      );
+
+      expect(phase(), 'phase fingerprint unchanged').toBe(phaseBefore);
+      expect(learnings(), 'learning fingerprint changed').not.toBe(legacyOnly);
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
   });
 });

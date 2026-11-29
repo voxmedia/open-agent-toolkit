@@ -12,7 +12,7 @@ This page covers CLI commands that manage bundled OAT tool packs and installed O
 > - A tool pack is a bundle of OAT skills (instructions your coding agent follows), agents, templates and scripts that installs as one unit.
 > - There are eight packs: `core` (setup diagnostics and a local copy of these docs), `workflows` (tracked projects), `docs` (documentation upkeep), `utility` (reviews and maintenance helpers), `research` (evidence gathering and comparison), `ideas` and `brainstorm` (exploring ideas), and `project-management` (backlog and decisions kept in the repository).
 > - Install one pack with an explicit scope: `oat tools install research --scope project` puts it in this repository, and `oat tools install research --scope user` puts it in your home directory. Leave out the pack name, as in `oat tools install --scope project`, to install every pack; in an interactive terminal it first asks which packs to include.
-> - The `core` pack only ever installs under your home directory, whatever `--scope` you pass. [Where packs install](#where-packs-install) shows what that means for each command.
+> - The `core` pack only ever installs under your home directory; `--scope project` refuses or skips it. [Where packs install](#where-packs-install) shows what that means for each command.
 > - Installing the `project-management` pack is not the same as adopting project management: the repository's planning files are created only when someone runs `oat pjm init`.
 > - Read next: [Choosing packs and their ownership](#choosing-packs-and-their-ownership), [Install vs. initialize](#install-vs-initialize), [Upgrading from an earlier CLI](#upgrading-from-an-earlier-cli), and [What OAT Writes](../reference/what-oat-writes.md) for every file each command creates.
 
@@ -54,24 +54,51 @@ mean both scopes:
   packs asks where each one should go and suggests the same answer.
 - With `--scope project`, the pack is installed in this repository
   (`.agents/` and `.oat/`). With `--scope user`, it is installed under your
-  home directory.
+  home directory. An explicit `--scope project` or `--scope user` writes only
+  that scope, with or without a pack name: a copy the pack already has at the
+  other scope is left as it is, and the summary names only the scope written.
 - With `--scope all` given explicitly for one pack, as in
   `oat tools install docs --scope all`, that pack is installed at both scopes.
 
 The `core` pack can only live under your home directory:
 
 - `oat tools install --scope project`, with no pack name, installs the other
-  seven packs in this repository and still installs `core` under your home
-  directory.
-- `oat tools install core --scope project` exits successfully and prints
-  `Installed core tool pack.`, but it writes nothing, neither in the
-  repository nor in your home directory. Run `oat tools install core` (or add
+  seven packs in this repository, skips `core`, and reports that core is
+  user-scope only; nothing is written under your home directory.
+- `oat tools install core --scope project` exits 1 with a message that core is
+  user-scope only and writes nothing. Run `oat tools install core` (or add
   `--scope user`) to install it.
-- `oat tools remove --all --scope project` fails with
-  `Pack core does not allow project scope`, and so does
-  `oat tools remove --all` with no `--scope`. Remove the project copies one
-  pack at a time with `oat tools remove --pack <pack> --scope project`, and
-  remove the home-directory copies with `oat tools remove --all --scope user`.
+- `oat tools remove --all --scope project` skips `core`. To include
+  `core`, run `oat tools remove --all --scope user` or omit `--scope` to
+  remove packs from both scopes.
+
+The requested scope decides where a pack's assets land. `core` never lands in
+the repository, and an install with no `--scope` keeps an installed pack where
+it is; an interactive install of several packs asks per pack instead. For a
+non-core pack, an explicit `--scope all` writes both scopes, which the diagram
+leaves out.
+
+=== "Diagram"
+
+    ![Project scope installs every pack but core in the repo; user scope, or no scope for a new pack, installs at home; an installed pack keeps its placement](/diagrams/pack-scope-light.svg)
+    ![Project scope installs every pack but core in the repo; user scope, or no scope for a new pack, installs at home; an installed pack keeps its placement](/diagrams/pack-scope-dark.svg)
+
+=== "Mermaid source"
+
+    ```mermaid
+    flowchart TD
+      accTitle: Requested install scope and where pack assets land
+      accDescr: oat tools install with an optional pack name. With --scope project, every pack but core lands in the repository under .agents/skills/, .agents/agents/, .oat/templates/ and .oat/scripts/. With --scope project, core is not installed: it is skipped when no pack is named and the command exits 1 when core is named. With --scope user, or no --scope for a pack not yet installed, assets land in the home directory under ~/.agents/ and ~/.oat/, including ~/.oat/docs/ for core. With no --scope, an installed pack keeps its current placement.
+      ROOT["oat tools install [pack]\nRequested --scope"]
+      PROJ["Repository\n.agents/skills/\n.agents/agents/\n.oat/templates/\n.oat/scripts/"]
+      CORE["core not installed\nNo pack name: core is skipped\ncore named: exit 1"]
+      USER["Home directory\n~/.agents/skills/\n~/.agents/agents/\n~/.oat/templates/\n~/.oat/scripts/\n~/.oat/docs/ (core)"]
+      KEEP["Current placement\nProject, user or both,\nas already installed"]
+      ROOT -->|"--scope project, any pack but core"| PROJ
+      ROOT -->|"--scope project, core"| CORE
+      ROOT -->|"--scope user, or no --scope, new pack"| USER
+      ROOT -->|"no --scope, pack installed"| KEEP
+    ```
 
 On a **re-install**, existing placement wins. A pack already installed at
 project scope stays at project scope; the fresh-install default never migrates
@@ -643,7 +670,7 @@ An unknown name keeps the existing `Tool '<name>' not found.` wording and prints
 no provider-view section, so a skill that exists but was never distributed is
 never confused with a name the repository does not have.
 
-```text
+```docs-terminal title="oat tools info"
 $ oat tools info probe-skill --scope project
 probe-skill
   Type:        skill
@@ -767,13 +794,16 @@ Purpose:
 
 Key behavior:
 
-- Same pack selection and install flow as `oat init tools`
+- A non-interactive `oat tools install` with no pack name and no `--scope`
+  installs only `core`. Pass `--scope all` to select all packs and let OAT use
+  its per-pack placement defaults
 - Pack-oriented install subcommands: `core`, `docs`, `ideas`, `workflows`, `utility`, `project-management`, `research`, `brainstorm`
 - Interactive installs show each pack's current install location in the picker so already-installed packs are visible before you submit
 - Installing is **additive**: choosing a scope for a pack never removes it from another scope. A pack installed at user scope plus a project install ends up at `project + user`, not moved
 - For every pack that allows both scopes (`ideas`, `docs`, `workflows`, `utility`, `project-management`, `research`, `brainstorm`), the interactive flow offers a per-pack end-state selector (`project`, `user`, or `both`) defaulting to the pack's current placement; leaving the default makes no changes for that pack
 - Fresh installs default to **user scope** for every pack; existing installs keep their current placement. The `--scope` default shown in `--help` is `all`, but with no `--scope` a pack that is not installed yet goes under your home directory; see [Where packs install](#where-packs-install)
-- `oat init --setup` uses this same additive scope resolver. In guided setup, choosing to customize scope reaches the per-pack selector; choosing the recommended defaults, or running non-interactively, applies additive per-pack defaults without removals
+- `oat init --setup` uses this same additive scope resolver. In guided setup, choosing to customize scope reaches the per-pack selector; choosing the recommended defaults, or running non-interactively, applies additive per-pack defaults without removals. An explicit `oat init --scope project --setup` or `--scope user --setup` installs the selected packs at that scope only (core is skipped under `--scope project`), and guided setup never runs `gh`: it detects the default branch from `origin/HEAD`, then `main`
+- An explicit `--scope project` or `--scope user` writes only that scope, for one pack or all of them; existing placements at the other scope are neither reconciled nor removed. With no `--scope` or with `--scope all`, the rules above apply
 - Every pack's fresh-install default is user scope (`defaultScope` in the release manifest); existing installs keep their current placement on re-install, so a re-install never moves a pack between scopes or creates a second copy at the other one. This applies to the per-pack subcommands too: a bare `oat tools install docs` in a repository where `docs` is already at project scope stays at project scope, and only an explicit `--scope` overrides that
 - Removing a pack from a scope happens only when you explicitly choose a narrower end-state in the interactive flow (e.g. a pack at `both` set to `project` only). All staged removals are shown in a single change summary and applied only after one batch confirmation — declining makes no changes
 - Non-interactive installs (including `--scope project`, `--scope user`, and the default pack set) are strictly additive and never remove a pack from a scope. Removal is interactive-only
@@ -807,6 +837,8 @@ Key behavior:
 - Compares installed versions and canonical content against bundled assets and
   copies updates; equal version metadata does not hide content drift
 - For `--pack <pack>` and `--all`, an already-installed pack is reconciled to the **current** release membership in the scopes where it is installed, adding newly bundled skills, agents, templates, and scripts
+- Pack update output identifies changes to installed skills and agents as
+  updates and additions of missing skills and agents as installs.
 - Pack dependencies are reconciled at the same scope without converting a
   transitive-only dependency into direct pack intent
 - A pack whose managed assets are all missing but whose intent is still declared is repaired from intent rather than skipped
@@ -831,7 +863,7 @@ Purpose:
 Key behavior:
 
 - Accepts a tool name, `--pack <pack>`, or `--all` (mutually exclusive)
-- `--all` covers every pack, including `core`, so it works only with `--scope user`. `oat tools remove --all --scope project`, and `oat tools remove --all` with no `--scope`, fail with `Pack core does not allow project scope`; remove project-scope packs one at a time with `--pack <pack> --scope project`
+- `--all` removes each pack from the requested scopes it supports and preserves hand-authored skills and agents outside those packs. Project scope skips the user-only `core` pack. Omitting `--scope` includes both scopes
 - Removal is planned from the release manifest, so it deletes **only** assets OAT manages for that pack and scope
 - Retained by design: project-scope repository template overrides, mutable seed files (`.oat/ideas/…`, `.oat/projects-root`, project `.gitkeep` files), and shared scripts still owned by another installed pack. Retained owner data is reported rather than silently skipped
 - Already-missing files are not an error
@@ -842,10 +874,10 @@ Key behavior:
   `removed: true` as the evidence that removal acted on that pack and its scoped
   intent was eligible to be cleared; `removed: false` is a no-op and preserves
   intent.
+- `result.removedAssets` in JSON lists managed paths found on disk and selected for removal. Text output lists these assets alongside the skills and agents
 - Removal-triggered sync prunes exactly the canonical provider views for the removed paths in that scope, leaving other scopes and packs untouched
-- Removing a root pack releases its `requiredBy` leases. A dependency asset is
-  retained while its owning pack has direct intent or another pack still
-  requires that asset
+- Removing a pack releases the dependency leases it holds at that scope.
+  Status still reports missing dependencies that an installed pack requires
 - Dry-run mode with `--dry-run`; auto-sync after mutations by default
 - Use `--no-sync` to skip auto-sync
 
@@ -963,7 +995,7 @@ The `core` pack contains foundational diagnostic and documentation skills:
 
 Key behavior:
 
-- Core pack always installs at **user scope** (`~/.agents/skills/`). It is the only pack whose sole allowed scope is `user`. A conflicting explicit `--scope project` is not rejected: `oat tools install core --scope project` (and the legacy `oat init tools core --scope project`) exits successfully and prints `Installed core tool pack.` but writes nothing, while `oat tools install --scope project` with no pack name still installs core under your home directory. To install core, omit `--scope` or pass `--scope user`. Keeping core in your home directory makes its skills available in any directory. See [Where packs install](#where-packs-install).
+- Core pack always installs at **user scope** (`~/.agents/skills/`). It is the only pack whose sole allowed scope is `user`. A conflicting explicit `--scope project` is refused: `oat tools install core --scope project` (and the legacy `oat init tools core --scope project`) exits 1 with a message that core is user-scope only and writes nothing, and `oat tools install --scope project` with no pack name skips core and says so. To install core, omit `--scope` or pass `--scope user`. Keeping core in your home directory makes its skills available in any directory. See [Where packs install](#where-packs-install).
 - `~/.oat/docs/` is a managed directory asset: its completeness and drift are compared as a whole tree, so a partially deleted docs tree is reported as a partial `core` install rather than passing silently.
 - Core is checked by default in the `oat init tools` guided setup.
 - Installation also bundles OAT documentation to `~/.oat/docs/` for the oat-docs skill.
@@ -976,9 +1008,11 @@ The `docs` pack contains active documentation and instruction-governance
 workflows:
 
 - **oat-docs-bootstrap** — Guide users through Markdown setup/adoption or a docs app
-  end-to-end: preflight detection, input gathering, scaffold (via `oat docs
-init`) with capability-gated post-patches, build verification, config
-  inspection, and an educational walkthrough.
+  end-to-end: preflight detection, input gathering, scaffold via `oat docs init`,
+  capability probing, CLI-owned scaffold inspection, build verification,
+  config inspection, and an educational walkthrough. Current CLI templates own
+  framework app-root `AGENTS.md`; missing capabilities or older scaffold gaps
+  lead to CLI update advice or analyze/manual CLI/template upgrade recommendations.
 - **oat-docs-analyze** — Analyze a docs surface for contract coverage, nav
   drift, stale claims, and coverage gaps.
 - **oat-docs-apply** — Apply only approved, evidence-backed docs-analysis
@@ -1246,9 +1280,10 @@ repository so every clone gets it.
 | Exploratory capture                                        | `ideas` and/or `brainstorm`                     |
 | File-backed backlog, roadmap, decisions, tracker bindings  | `project-management`, then explicitly adopt PJM |
 
-The interactive picker selects every pack except `project-management`; a
-non-interactive install includes all eight. To install only one pack, name it:
-for example, `oat tools install research --scope user` installs just the
+The interactive picker selects every pack except `project-management`.
+Without a terminal, a bare `oat tools install` selects only `core`, and
+`oat tools install --scope all` selects all eight packs. To install a specific
+pack, name it. For example, `oat tools install research --scope user` installs the
 `research` pack (plus the two `utility` dispatch skills it depends on). The
 `brainstorm` pack is labeled "always-on" because, at its default user scope,
 its skill is available in every repository you open. It does not start on its
@@ -1275,11 +1310,10 @@ created until someone runs `oat pjm init` (see [Install vs. initialize](#install
 A fresh install goes to user scope, which lets you reuse packs across
 repositories without update churn in each one; a pack that is already installed
 keeps its scope. **`core` is user-only**: `oat tools install --scope project`
-with no pack name still installs it in your home directory, and
-`oat tools install core --scope project` reports success but installs nothing
-(see [Where packs install](#where-packs-install)). `oat init --scope project --setup` does not choose
-project scope for packs; customize each pack's scope at the prompt, or install
-packs explicitly. Installing a pack at a second scope adds a second copy rather
+with no pack name skips it, and `oat tools install core --scope project` exits
+1 without installing anything (see [Where packs install](#where-packs-install)).
+`oat init --scope project --setup` installs the packs you select at project
+scope. Installing a pack at a second scope adds a second copy rather
 than moving it, so use `oat tools migrate` to move a pack between scopes.
 Templates that a project-scope install writes belong to the repository after
 that: later pack updates and `oat tools remove` leave them alone.
@@ -1294,10 +1328,3 @@ that: later pack updates and `oat tools remove` leave them alone.
   loads; OAT does not resolve that for you.
 
 Installing any pack never gives OAT permission to publish to an issue tracker.
-
-> [!WARNING]
-> Rerunning `oat pjm init` or `oat pjm migrate --apply` deletes the `pjm.remote`
-> settings from `.oat/config.json`, so every remote setting silently returns to
-> its default. Afterwards, check `git diff .oat/config.json` and restore the
-> settings you need with `oat config set` (shared remote storage is restored
-> with `oat pjm remote storage shared`) before doing more remote work.

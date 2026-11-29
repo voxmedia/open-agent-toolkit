@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import {
   mkdir,
   mkdtemp,
@@ -5,19 +6,24 @@ import {
   readlink,
   realpath,
   rm,
+  stat,
   symlink,
+  utimes,
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 
 import type { CommandContext, GlobalOptions } from '@app/command-context';
 import { createLoggerCapture } from '@commands/__tests__/helpers';
 import { buildDocumentationConfig } from '@commands/docs/init/scaffold';
+import { createDocsNavSyncCommand } from '@commands/docs/nav/sync';
 import type { OatConfig } from '@config/oat-config';
 import { dirExists } from '@fs/io';
 import type { Scope } from '@shared/types';
 import { Command } from 'commander';
+import remarkParse from 'remark-parse';
+import { unified } from 'unified';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { GenerateIndexOptions, IndexEntry } from './generator';
@@ -955,6 +961,168 @@ describe('createDocsGenerateIndexCommand', () => {
       return { appRoot, authored, capture, command, readConfig, repoRoot };
     }
 
+    it('reports a stale manifest in check mode without rewriting it', async () => {
+      const { appRoot, capture, command } = await createRealRepo({
+        root: 'apps/docs',
+        tooling: 'fumadocs',
+      });
+      const outputPath = join(appRoot, 'index.md');
+      const stale = 'Stale manifest\n';
+      await writeFile(outputPath, stale, 'utf8');
+
+      await runCommand(command, ['--check']);
+
+      expect(process.exitCode).toBe(1);
+      const message = capture.error.join('\n');
+      expect(message).toContain(`stale: ${outputPath}`);
+      expect(message).toContain(
+        'The file at the default path is not a generated index.',
+      );
+      expect(message).not.toContain('Rerun without --check');
+      await expect(readFile(outputPath, 'utf8')).resolves.toBe(stale);
+    });
+
+    it('reports drift for a missing manifest in check mode without creating it', async () => {
+      const { appRoot, capture, command, readConfig } = await createRealRepo({
+        root: 'apps/docs',
+        tooling: 'fumadocs',
+      });
+      const outputPath = join(appRoot, 'index.md');
+
+      await runCommand(command, ['--check'], ['--json']);
+
+      expect(process.exitCode).toBe(1);
+      expect(capture.jsonPayloads).toEqual([
+        expect.objectContaining({ status: 'drift', check: true, outputPath }),
+      ]);
+      await expect(stat(outputPath)).rejects.toMatchObject({ code: 'ENOENT' });
+      expect((await readConfig()).documentation?.index).toBeUndefined();
+    });
+
+    it('checks a current manifest without touching it or recording it in config', async () => {
+      const { appRoot, capture, command, repoRoot } = await createRealRepo({
+        root: 'apps/docs',
+        tooling: 'fumadocs',
+      });
+      const configPath = join(repoRoot, '.oat', 'config.json');
+      const config = await readFile(configPath, 'utf8');
+      const outputPath = join(appRoot, 'manifest.md');
+      const outputArgs = ['--output', 'apps/docs/manifest.md'];
+      await runCommand(command, outputArgs);
+      expect(process.exitCode).toBe(0);
+      expect(await readFile(configPath, 'utf8')).not.toBe(config);
+      await writeFile(configPath, config, 'utf8');
+
+      const bytes = await readFile(outputPath);
+      expect(bytes.toString('utf8')).toContain('[Guide](docs/guide.md)');
+      const oldTime = new Date('2020-01-01T00:00:00Z');
+      await utimes(outputPath, oldTime, oldTime);
+
+      await runCommand(command, ['--check', ...outputArgs], ['--json']);
+
+      expect(process.exitCode).toBe(0);
+      expect(capture.jsonPayloads).toEqual([
+        expect.objectContaining({ status: 'ok', check: true, outputPath }),
+      ]);
+      await expect(readFile(outputPath)).resolves.toEqual(bytes);
+      expect((await stat(outputPath)).mtimeMs).toBe(oldTime.getTime());
+      await expect(readFile(configPath, 'utf8')).resolves.toBe(config);
+    });
+
+    it.each([
+      ['escaping', '- [Outside](../README.md)'],
+      ['external', '- [Website](https://example.com)'],
+      ['missing', '- [Missing](gone.md)'],
+      ['unsupported extension', '- [Image](image.svg)'],
+      ['excluded inventory', '- [Draft](draft.md)'],
+      ['empty', ''],
+      ['prose-only', 'Read the guides below.'],
+    ])(
+      'uses conserved inventory fallback for %s Contents hints',
+      async (_name, body) => {
+        const repo = await createRealRepo({
+          root: 'apps/docs/docs',
+          tooling: 'markdown',
+          nonReaderPaths: ['draft.md'],
+        });
+        const contentRoot = join(repo.appRoot, 'docs');
+        await writeFile(
+          join(contentRoot, 'index.md'),
+          `# Docs\n## Contents\n${body}\n`,
+        );
+        await writeFile(join(contentRoot, 'z.md'), '# Zulu');
+        await writeFile(join(contentRoot, 'a.md'), '# Alpha');
+        await writeFile(join(contentRoot, 'draft.md'), '# Draft');
+        await writeFile(join(contentRoot, 'image.svg'), '<svg/>');
+        await writeFile(join(repo.appRoot, 'README.md'), '# Outside inventory');
+
+        await runCommand(repo.command, ['--output', 'manifest.md']);
+
+        expect(process.exitCode, repo.capture.error.join('\n')).toBe(0);
+        const manifest = await readFile(
+          join(repo.repoRoot, 'manifest.md'),
+          'utf8',
+        );
+        expect(
+          manifest.split('\n').filter((line) => line.startsWith('- ')),
+        ).toEqual([
+          '- [Docs](apps/docs/docs/index.md)',
+          '- [Alpha](apps/docs/docs/a.md) [unlisted in Contents]',
+          '- [Guide](apps/docs/docs/guide.md) — How to [unlisted in Contents]',
+          '- [Zulu](apps/docs/docs/z.md) [unlisted in Contents]',
+        ]);
+      },
+    );
+
+    it('composes Fumadocs MDX nav sync with the Markdown manifest inventory', async () => {
+      const repo = await createRealRepo({
+        root: 'apps/docs',
+        tooling: 'fumadocs',
+      });
+      await writeFile(
+        join(repo.appRoot, 'source.config.ts'),
+        'export default {};',
+      );
+      await writeFile(
+        join(repo.appRoot, 'docs/index.md'),
+        '# Docs\n## Contents\n- [Fancy](fancy.mdx)\n- [Guide](guide.md)\n',
+      );
+      await writeFile(join(repo.appRoot, 'docs/fancy.mdx'), '# Fancy');
+      const nav = createDocsNavSyncCommand({
+        buildCommandContext: () => ({
+          scope: 'all' as Scope,
+          dryRun: false,
+          verbose: false,
+          json: false,
+          cwd: repo.repoRoot,
+          home: join(repo.repoRoot, 'home'),
+          interactive: false,
+          logger: repo.capture.logger,
+        }),
+      });
+      await nav.parseAsync(['--target-dir', repo.appRoot], { from: 'user' });
+      expect(process.exitCode, repo.capture.error.join('\n')).toBe(0);
+      expect(
+        JSON.parse(await readFile(join(repo.appRoot, 'docs/meta.json'), 'utf8'))
+          .pages,
+      ).toEqual(['index', 'fancy', 'guide']);
+      await nav.parseAsync(['--target-dir', repo.appRoot, '--check'], {
+        from: 'user',
+      });
+      expect(process.exitCode, repo.capture.error.join('\n')).toBe(0);
+
+      await runCommand(repo.command);
+
+      expect(process.exitCode, repo.capture.error.join('\n')).toBe(0);
+      const manifest = await readFile(join(repo.appRoot, 'index.md'), 'utf8');
+      expect(
+        manifest.split('\n').filter((line) => line.startsWith('- ')),
+      ).toEqual([
+        '- [Docs](docs/index.md)',
+        '- [Guide](docs/guide.md) — How to',
+      ]);
+    });
+
     it('writes the real manifest, preserves authored bytes, and records a repo-relative index', async () => {
       const repo = await createRealRepo({
         root: 'apps/docs',
@@ -962,12 +1130,25 @@ describe('createDocsGenerateIndexCommand', () => {
         index: 'apps/docs/docs/index.md',
       });
 
+      // Captured from origin/main's released index.ts (0.3.25), not the new constant.
+      const legacyHeader =
+        '<!-- AUTOGENERATED by `oat docs generate-index`. Do not hand-edit; changes are clobbered on every `predev` / `prebuild`. -->';
+      const outputPath = join(repo.appRoot, 'index.md');
+      await writeFile(
+        outputPath,
+        `${legacyHeader}\n\nstale released manifest\n`,
+      );
       await runCommand(repo.command);
 
-      expect(process.exitCode).toBe(0);
-      const manifest = await readFile(join(repo.appRoot, 'index.md'), 'utf8');
+      expect(process.exitCode, repo.capture.error.join('\n')).toBe(0);
+      const manifest = await readFile(outputPath, 'utf8');
+      expect(manifest).not.toContain(legacyHeader);
+      expect(manifest).not.toContain('stale released manifest');
       expect(manifest.startsWith(GENERATED_INDEX_WARNING)).toBe(true);
       expect(manifest.split(GENERATED_INDEX_WARNING)).toHaveLength(2);
+      expect(manifest).toContain(
+        'Fresh Fumadocs apps regenerate this manifest in predev/prebuild',
+      );
       expect(manifest).toContain('Guide');
 
       // Real bytes on disk, not a harness Map entry.
@@ -979,6 +1160,148 @@ describe('createDocsGenerateIndexCommand', () => {
       // this also proves the recorded value survives canonicalization.
       const config = await repo.readConfig();
       expect(config.documentation?.index).toBe('apps/docs/index.md');
+
+      await runCommand(repo.command);
+      expect(process.exitCode, repo.capture.error.join('\n')).toBe(0);
+      expect(await readFile(outputPath, 'utf8')).toBe(manifest);
+
+      const handAuthored =
+        '# Hand authored\n<!-- AUTOGENERATED by another tool -->\n';
+      await writeFile(outputPath, handAuthored);
+      await runCommand(repo.command);
+      expect(process.exitCode).toBe(1);
+      expect(repo.capture.error.join('\n')).toContain('not a generated index');
+      expect(await readFile(outputPath, 'utf8')).toBe(handAuthored);
+    });
+
+    // The manifest is read where it is written (an app root, or anywhere
+    // outside a Markdown content root), so each link must resolve from there.
+    it.each([
+      ['the Fumadocs app root', [], 'apps/docs/index.md'],
+      [
+        'a separate directory',
+        ['--output', 'out/manifest.md'],
+        'out/manifest.md',
+      ],
+    ])(
+      'writes manifest links that resolve from %s',
+      async (_name, args, output) => {
+        const repo = await createRealRepo({
+          root: 'apps/docs',
+          tooling: 'fumadocs',
+        });
+        await mkdir(join(repo.appRoot, 'docs', 'nested'), { recursive: true });
+        await writeFile(
+          join(repo.appRoot, 'docs', 'nested', 'index.md'),
+          '---\ntitle: Nested\n---\n\n# Nested\n',
+        );
+        await mkdir(join(repo.repoRoot, 'out'), { recursive: true });
+
+        await runCommand(repo.command, args);
+
+        expect(process.exitCode, repo.capture.error.join('\n')).toBe(0);
+        const manifestPath = join(repo.repoRoot, output);
+        const manifest = await readFile(manifestPath, 'utf8');
+        const targets = [...manifest.matchAll(/\]\(([^)]+)\)/g)].map(
+          (match) => match[1]!,
+        );
+        expect(targets).toHaveLength(3);
+        for (const target of targets) {
+          const absolute = resolve(dirname(manifestPath), target);
+          expect(existsSync(absolute), target).toBe(true);
+          expect(absolute, target).not.toBe(manifestPath);
+        }
+      },
+    );
+
+    // A Markdown parser is the oracle: a space ends a link destination and `#`
+    // starts a fragment, so a raw prefix such as `My Docs#1/` breaks links.
+    it('encodes manifest link destinations that a Markdown parser must resolve', async () => {
+      const repo = await createRealRepo({
+        root: 'apps/docs',
+        tooling: 'fumadocs',
+      });
+      const docs = join(repo.repoRoot, 'My Docs#1&copy;');
+      await mkdir(docs, { recursive: true });
+      await writeFile(join(docs, 'index.md'), '# Docs\n');
+      await writeFile(join(docs, 'a guide.md'), '# Guide\n');
+
+      await runCommand(repo.command, [
+        '--docs-dir',
+        'My Docs#1&copy;',
+        '--output',
+        'manifest.md',
+      ]);
+
+      expect(process.exitCode, repo.capture.error.join('\n')).toBe(0);
+      const manifest = await readFile(
+        join(repo.repoRoot, 'manifest.md'),
+        'utf8',
+      );
+      const urls: string[] = [];
+      const visit = (node: {
+        type: string;
+        url?: string;
+        children?: unknown[];
+      }) => {
+        if (node.type === 'link' && node.url) urls.push(node.url);
+        for (const child of node.children ?? []) visit(child as typeof node);
+      };
+      visit(unified().use(remarkParse).parse(manifest));
+      expect(urls).toHaveLength(2);
+      for (const url of urls)
+        expect(
+          existsSync(join(repo.repoRoot, decodeURIComponent(url))),
+          url,
+        ).toBe(true);
+    });
+
+    // Non-ASCII whitespace must be escaped as UTF-8 bytes; a UTF-16 code unit
+    // escape (`%A0`, `%3000`) does not decode back to the filename.
+    it('encodes non-ASCII whitespace in manifest links as UTF-8', async () => {
+      const repo = await createRealRepo({
+        root: 'apps/docs',
+        tooling: 'fumadocs',
+      });
+      const docs = join(repo.appRoot, 'docs');
+      await writeFile(join(docs, 'non\u00a0breaking.md'), '# NBSP\n');
+      await writeFile(join(docs, 'wide\u3000space.md'), '# Wide\n');
+
+      await runCommand(repo.command, []);
+
+      expect(process.exitCode, repo.capture.error.join('\n')).toBe(0);
+      const manifestPath = join(repo.appRoot, 'index.md');
+      const manifest = await readFile(manifestPath, 'utf8');
+      const targets = [...manifest.matchAll(/\]\(([^)]+)\)/g)].map(
+        (match) => match[1]!,
+      );
+      expect(targets).toContain('docs/non%C2%A0breaking.md');
+      expect(targets).toContain('docs/wide%E3%80%80space.md');
+      for (const target of targets)
+        expect(
+          existsSync(
+            resolve(dirname(manifestPath), decodeURIComponent(target)),
+          ),
+          target,
+        ).toBe(true);
+    });
+
+    // The prefix comes from where the manifest is actually written, not from a
+    // symlinked directory alias in --output.
+    it('writes the same manifest links through a symlinked output directory', async () => {
+      const repo = await createRealRepo({
+        root: 'apps/docs',
+        tooling: 'fumadocs',
+      });
+      await symlink(repo.appRoot, join(repo.repoRoot, 'alias'), 'dir');
+
+      await runCommand(repo.command, ['--output', 'alias/index.md']);
+
+      expect(process.exitCode, repo.capture.error.join('\n')).toBe(0);
+      const manifest = await readFile(join(repo.appRoot, 'index.md'), 'utf8');
+      expect(
+        [...manifest.matchAll(/\]\(([^)]+)\)/g)].map((match) => match[1]),
+      ).toEqual(['docs/index.md', 'docs/guide.md']);
     });
 
     it('requires explicit Markdown output and indexes the full literal root', async () => {
@@ -1010,8 +1333,10 @@ describe('createDocsGenerateIndexCommand', () => {
         join(repo.repoRoot, 'manifest.md'),
         'utf8',
       );
-      expect(manifest).toContain('[Handbook](index.md)');
-      expect(manifest).toContain('[Guide](docs/guide.md)');
+      expect(manifest).toContain('Markdown has no automatic manifest hooks');
+      expect(manifest).not.toContain('predev/prebuild');
+      expect(manifest).toContain('[Handbook](apps/docs/index.md)');
+      expect(manifest).toContain('[Guide](apps/docs/docs/guide.md)');
       await expect(
         readFile(join(repo.repoRoot, '.oat', 'config.json'), 'utf8'),
       ).resolves.toBe(beforeConfig);
@@ -1217,6 +1542,37 @@ describe('createDocsGenerateIndexCommand', () => {
       // manifest transition is ineligible and config is untouched.
       const config = await repo.readConfig();
       expect(config.documentation?.index).toBe('apps/docs/index.md');
+      // Links resolve from the configured path the manifest is read through.
+      for (const [, target] of written.matchAll(/\]\(([^)]+)\)/g))
+        expect(existsSync(join(repo.appRoot, target!)), target).toBe(true);
+    });
+    // When the run records a file-symlink target in `documentation.index`,
+    // links resolve from that recorded path, which is where readers open it.
+    it('writes links that resolve from a recorded file-symlink target', async () => {
+      const repo = await createRealRepo({
+        root: 'apps/docs',
+        tooling: 'fumadocs',
+        index: 'apps/docs/index.md',
+      });
+      const linkTarget = join(repo.appRoot, 'generated', 'manifest.md');
+      await mkdir(join(repo.appRoot, 'generated'), { recursive: true });
+      await symlink(linkTarget, join(repo.appRoot, 'index.md'));
+
+      await runCommand(repo.command);
+
+      expect(process.exitCode, repo.capture.error.join('\n')).toBe(0);
+      const config = await repo.readConfig();
+      expect(config.documentation?.index).toBe(
+        'apps/docs/generated/manifest.md',
+      );
+      const written = await readFile(linkTarget, 'utf8');
+      const targets = [...written.matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1]!);
+      expect(targets.length).toBeGreaterThan(0);
+      for (const target of targets)
+        expect(
+          existsSync(resolve(repo.repoRoot, 'apps/docs/generated', target)),
+          target,
+        ).toBe(true);
     });
   });
 

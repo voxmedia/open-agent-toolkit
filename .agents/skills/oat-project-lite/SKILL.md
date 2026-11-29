@@ -1,19 +1,37 @@
 ---
 name: oat-project-lite
-description: Use when a single-sitting change needs a critical interview, an approved single-phase plan, and resumable OAT implementation with minimal ceremony.
+description: Use when the user explicitly asks to start a lite OAT project or accepts a previously offered handoff, including the workflow router's. Do NOT auto-invoke just because a single-sitting change needs a critical interview, an approved single-phase plan, and resumable OAT implementation with minimal ceremony.
 argument-hint: '<project-name> ["project description"]'
 oat_gateable: true
-disable-model-invocation: true
+disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.1.7
+  version: 1.1.20
 ---
 
 # Lite Project
 
 Create or resume a project in **lite mode** and produce one approved,
 single-phase `plan.md` for `oat-project-implement`.
+
+## Model Invocation Gate
+
+This skill is model-invokable only when the user explicitly asks for a
+lite project or accepts an offered handoff, including a selection in
+`oat-project-new`.
+Handoffs from `oat-project-next` or `oat-project-progress` also qualify
+after an explicit user request for that source skill.
+The router's announced handoff to this skill also permits entry when no
+user-response channel is available.
+
+Every decision this skill puts to the user still requires their explicit
+answer. A model-invoked run never sets or assumes `OAT_AUTONOMOUS`.
+A handoff from `oat-project-autonomous` keeps its existing behavior.
+
+## Hook-safe exact-path commits
+
+Before a parent-branch commit, verify `oat internal commit-paths --help` succeeds. If unavailable, stop and update the OAT CLI; never fall back to a staged-index or pathspec-only commit. Set `COMMIT_IDENTITY` to a unique operation/artifact identity before the first attempt and retain it for every retry; use a new identity for a new operation. Pass only the exact produced file list, including tracked removals and both names of a rename. A blocked/failed result stops the workflow; retain its receipt and follow its diagnostics. Hooks remain enabled. Synced project artifacts continue through `oat project push`.
 
 ## Prerequisites
 
@@ -63,6 +81,9 @@ the row. Never persist either autonomy environment signal.
 
 - If the work cannot fit one sitting, promote the authored plan to quick mode.
 - If a design decision is not safely resolvable, promote rather than invent it.
+- Lite never converts to brief. Work that needs several phases with a design
+  agreed in conversation belongs in `oat-project-brief`; lite promotion still
+  targets quick.
 - If implementation code is about to change, stop and hand off to
   `oat-project-implement`.
 
@@ -100,9 +121,7 @@ Use these compact progress lines:
   the gate passes or resolves.
 - Before each scoped commit, resolve the project scope. Scope resolution fails
   closed. A synced project uses `oat project push` with the same message;
-  another scope uses only `git add -- "$PROJECT_PATH/plan.md"
-"$PROJECT_PATH/state.md" "$PROJECT_PATH/implementation.md"` followed by a
-  commit when the index is non-empty. Never stage unrelated paths.
+  another scope uses `oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-lite:1" --message "$BOOKKEEPING_MESSAGE" -- "$PROJECT_PATH/plan.md" "$PROJECT_PATH/state.md" "$PROJECT_PATH/implementation.md"` and stops on a nonzero exit. Set the same bookkeeping message and a distinct operation identity for each lifecycle write; retain both for retries. Never include unrelated paths.
 
 ## Artifact Hygiene
 
@@ -122,7 +141,7 @@ get carried into the project workflow's bookkeeping commits.
 2. If `.oat/sync/manifest.json` is the only entry **and** its two-character
    status code is either `??` or made up solely of the letter `M` and blanks —
    a plain modification, staged, unstaged, or both — commit it without asking:
-   `git add -- .oat/sync/manifest.json` then `git commit -m "chore: run sync"`.
+   `oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-lite:2" --message "chore: run sync" -- .oat/sync/manifest.json`.
    Report the commit and continue. Every other code falls through, including
    `MD`, `MT`, `AM`, `RM`, `CM`, and every unmerged state.
 3. Otherwise, present the dirty list to the user and offer commit now, proceed
@@ -181,6 +200,9 @@ retirement sweep reads at completion, where retiring a scaffold is treated as a
 semantic claim about the planning surfaces rather than the physical removal of
 a directory. The write travels with this project's next `state.md` commit.
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 ### Step 1: Read Repository Knowledge
 
 Read repository instructions and the minimum durable context needed for the
@@ -211,6 +233,10 @@ interpretation of every open question and record those careful assumptions in
 product ambiguity that the evidence cannot resolve.
 
 ### Step 3: Author the Single-Phase Plan
+
+Load `oat-project-plan-writing/SKILL.md` before writing the plan and apply its
+proportionate proof rule using Lite's existing Implementation and Proof Strategy
+block and verification.
 
 Write the interview result into `"$PROJECT_PATH/plan.md"` before any escalation
 or approval decision. Preserve the lite scaffold frontmatter, including
@@ -245,33 +271,6 @@ command or test name, or a `manual:` visual-proof instruction. A criterion
 without one of those checks is a defect. The task graph has exactly one phase,
 no parallel groups, stable task IDs, declared files, a task-level implementation
 and proof strategy, verification commands, and one commit message per task.
-
-For each task, name the strategy, the observable risk it covers, why the
-evidence is proportionate, and the exact command or `manual:` proof. Supported
-strategies include test-first development, characterization-first work,
-implementation followed by a focused regression, static or build checks, and
-manual or computer-use visual proof. Apply these tiebreakers:
-
-- Static or build checks alone are sufficient only when the change cannot alter
-  runtime behavior.
-- Every behavioral change has at least one proof that fails without the change.
-  For reusable skill, template, or agent wording, a lightweight assertion in
-  the existing `skills.test.ts` suite is proportionate when removing the
-  contract makes it fail; do not create a prose-only fixture or harness.
-- A bug fix preserves a pre-fix reproduction. Waive this only after a bounded
-  attempt proves the original environment or state unavailable; record that
-  evidence, use the strongest alternate regression control, and require
-  reviewer acceptance.
-- A user-interface change requires visual proof. Under autonomy, use available
-  computer-use capability or stop at the `IMPLEMENT-20` proof boundary.
-- Security, provenance, approval, receipt, publication, and other
-  assurance-sensitive contracts require reproduction-grade negative and valid
-  controls.
-- Refactors default to characterization-first unless existing tests already
-  cover the preserved behavior. Documentation-only work may use link, spelling,
-  formatting, or build proof. Behavior-changing configuration requires
-  behavioral proof. Deletions require a negative search plus the relevant build
-  or composition check.
 
 `oat project validate-plan` enforces proof syntax for Validation Criteria, not
 semantic adequacy. Artifact review challenges the selected shape and strategy;
@@ -337,6 +336,9 @@ explicit or configured policy; unresolved non-interactive state blocks. The
 project policy remains a named ceiling, uncapped managed selection, or host
 inheritance, never a pinned provider target.
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 Run the reviewer readiness check:
 
 ```bash
@@ -365,6 +367,9 @@ Persist only disabled choices to `"$PROJECT_PATH/state.md"`. Never modify the
 shared, local, or user configuration layers. In non-interactive planning,
 preserve configured gates and do not invent or write an override.
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 ### Step 6: Run Plan Artifact Review Loop
 
 Invoke the `Auto Artifact-Review Loop` from `oat-project-plan-writing`. Load
@@ -385,7 +390,9 @@ proves the exception route is required. Accepted handles are never replaced.
 Apply `LITE-08`, using the same shape as `IMPORT-08`: apply only unambiguous
 artifact-local canonicalization fixes, never rewrite source intent, and stop
 on unresolved Critical findings or material ambiguity. Record the actual plan
-review row or explicit skip in `plan.md`.
+review row or explicit skip in `plan.md`. The row is the review's own event row
+under the plan-writing one-writer rule: the template's `plan | artifact`
+placeholder, never a second row.
 
 Format and validate the artifacts again. Resolve scope and create the required
 post-review scoped commit before Gate Execution. Do not mark the plan complete
@@ -434,10 +441,33 @@ review ...` without the global `--json` placement. Reusable declarations
    `targeting_correlation_failed` is never receivable. Correct and revalidate
    `artifact_validation_failed` before receipt. Unknown, contradictory, or
    malformed results stop.
+
+   Pass review-receive the gate result's event (`artifactPath`, `scope`,
+   `reviewType`, `runId` and `reviewedHead`) as its Step 1 gate event, so
+   receive consumes exactly that artifact through `oat review resolve` and stops
+   on a mismatch instead of selecting the newest review.
+
 6. For a validated, receive-eligible `blocked` result, apply `LITE-09`:
    - `block`: remediate and retry up to the configured limit;
    - `prompt`: report an unresolved human boundary;
    - `warn`: record the validated gate failure and continue.
+
+   A receive-eligible `blocked` result that review-receive settled in its
+   bookkeeping-only mode (every finding bookkeeping under
+   `references/docs/bookkeeping-findings.md`, fixed in one tracking-file commit,
+   receipt Outcome `passed — bookkeeping-only fixes applied at receive`) has
+   satisfied the gate: skip `onFailure`, count no attempt toward the configured
+   limit, and do not re-run the gate. A result with any finding that is not
+   bookkeeping follows the policies above unchanged.
+
+   Review-receive records one class per finding of the gate result, in its
+   Step 2.6 under `references/docs/bookkeeping-findings.md`. A finding it
+   routes to the operator (`new-hardening`, or an `accepted-requirement` that
+   cites no source) gets no remediation edit until the operator decides it;
+   under `OAT_AUTONOMOUS=1` receive stops at `REVIEWRECEIVE-10` for a Critical
+   or High one and records a Medium or Low one `awaiting operator` without
+   stopping. The `onFailure` policy and the attempt count apply to the result
+   unchanged, whatever the operator decides.
 
 Operational, validation, targeting, launch, and receive failures never inherit
 `onFailure` continuation semantics.
@@ -467,6 +497,9 @@ Update `state.md`:
 - `oat_phase_status: complete`
 - `oat_current_task: null`
 - `oat_project_state_updated: "{ISO 8601 UTC timestamp}"`
+
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
 
 Ensure `implementation.md` is present and points to the plan's first task with
 status `in_progress`. Run `oat state refresh`, format the scoped artifacts,

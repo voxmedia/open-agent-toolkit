@@ -6,9 +6,11 @@ import { buildProjectManagementAgentsSectionBody } from '@commands/init/tools/pr
 import { describe, expect, it } from 'vitest';
 
 const PROJECT_START_SKILLS = [
-  'oat-project-new',
+  'oat-project-spec-driven',
   'oat-project-quick-start',
   'oat-project-lite',
+  'oat-project-brief',
+  'oat-project-goal',
   'oat-project-import-plan',
 ] as const;
 
@@ -16,6 +18,8 @@ const PROJECT_START_SKILLS = [
 const GATE_POSTURE_CALLER_SKILLS = [
   'oat-project-quick-start',
   'oat-project-lite',
+  'oat-project-brief',
+  'oat-project-goal',
   'oat-project-plan',
   'oat-project-import-plan',
 ] as const;
@@ -126,7 +130,9 @@ describe('project-start preflight contracts', () => {
     (name) => {
       const step = readPreflightStep(name);
 
-      expect(step).toContain('git add -- .oat/sync/manifest.json');
+      expect(step).toMatch(
+        /oat internal commit-paths --identity [^`]+--message "chore: run sync" -- \.oat\/sync\/manifest\.json/,
+      );
       expect(step).not.toContain('git add -A');
       expect(step).not.toContain('git add .');
     },
@@ -148,7 +154,10 @@ describe('project-start preflight contracts', () => {
 
   it('records the QS-01 autonomy gate only in quick-start', () => {
     expect(readSkill('oat-project-quick-start')).toContain('QS-01');
-    expect(readSkill('oat-project-new')).not.toContain('QS-01');
+    expect(readSkill('oat-project-spec-driven')).toContain(
+      'oat project new "{project-name}" --mode spec-driven',
+    );
+    expect(readSkill('oat-project-spec-driven')).not.toContain('QS-01');
     expect(readSkill('oat-project-import-plan')).not.toContain('QS-01');
   });
 
@@ -376,7 +385,13 @@ describe('project-start preflight contracts', () => {
             : ': Configure Optional Phase Gate Review',
         );
         const posture = content.indexOf(': Configure Lifecycle Gate Posture');
-        const artifactReview = content.indexOf('Plan Artifact Review Loop');
+        const artifactReview = content.indexOf(
+          name === 'oat-project-brief'
+            ? 'Brief Artifact Review Loop'
+            : name === 'oat-project-goal'
+              ? 'Step 3.6: Run the Artifact Review Loop'
+              : 'Plan Artifact Review Loop',
+        );
 
         // Ordering, not mere presence: the posture choice must be persisted
         // after the plan has stable phase IDs and before artifact review.

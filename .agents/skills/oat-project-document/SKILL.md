@@ -4,20 +4,25 @@ description: Use when the user requests or confirms documenting an active OAT pr
 argument-hint: '[project-path] [--auto]'
 disable-model-invocation: false
 user-invocable: true
-allowed-tools: Read, Write, Edit, Bash(git:*), Bash(jq:*), Bash(oat pjm:*), Bash(oat project push:*), Bash(oat project scope:*), Bash(oat tools:*), Glob, Grep, AskUserQuestion, Skill
+allowed-tools: Read, Write, Edit, Bash(git:*), Bash(oat project check-state:*), Bash(jq:*), Bash(oat pjm:*), Bash(oat project pull:*), Bash(oat project push:*), Bash(oat project scope:*), Bash(oat tools:*), Glob, Grep, AskUserQuestion, Skill
 metadata:
-  version: 1.8.7
+  version: 1.8.21
 ---
 
 # Project Documentation Sync
 
 Read project artifacts and implementation code to identify documentation surfaces that need updating, present a delta plan for approval, and apply changes — all in a single invocation.
 
+## Hook-safe exact-path commits
+
+Before a parent-branch commit, verify `oat internal commit-paths --help` succeeds. If unavailable, stop and update the OAT CLI; never fall back to a staged-index or pathspec-only commit. Set `COMMIT_IDENTITY` to a unique operation/artifact identity before the first attempt and retain it for every retry; use a new identity for a new operation. Pass only the exact produced file list, including tracked removals and both names of a rename. A blocked/failed result stops the workflow; retain its receipt and follow its diagnostics. Hooks remain enabled. Synced project artifacts continue through `oat project push`.
+
 ## Prerequisites
 
 **Required:**
 
-- Active OAT project (or explicit project path) with at least `plan.md` or `implementation.md`
+- Active OAT project (or explicit project path) with at least `plan.md` or `implementation.md`,
+  or a freestyle project with `state.md` and `shape.md`
 - Project should have completed some implementation work (artifacts describe what was built)
 
 ## Mode Assertion
@@ -126,7 +131,25 @@ PROJECTS_ROOT="${PROJECTS_ROOT%/}"
 **Validation:**
 
 - Verify `$PROJECT_PATH/state.md` exists
-- Verify at least one of `plan.md` or `implementation.md` exists (need to know what was built)
+- Read the mode before any other check or write:
+  ```bash
+  WORKFLOW_MODE=$(oat project status --project-path "$PROJECT_PATH" --field project.workflowMode 2>/dev/null || echo null)
+  ```
+  For `oat_workflow_mode: freestyle`, resolve scope with
+  `oat project scope "$PROJECT_PATH" --format value` and stop on failure. For
+  synced scope, run `oat project pull "$PROJECT_PATH" --no-children --no-commit --json`.
+  If the result is `status: "dirty"`, compare its reported `sha` with the
+  fetched `ref` using `git rev-parse --verify "<ref>^{commit}"` from the
+  repository root. Continue only when they match and keep the local edits in
+  place. On a mismatch, conflict or any other pull failure, stop and report
+  the diagnostic. When called by freestyle completion in the same invocation,
+  reuse its successful freshness check for this exact checkout. Recheck mode,
+  then read the project's `AGENTS.md` and `shape.md`.
+  Confirm this is the claimed orchestrator checkout before any record write.
+  Use the freestyle sources in Step 2 without requiring a lifecycle plan or
+  journal.
+- For other modes, verify at least one of `plan.md` or `implementation.md`
+  exists (need to know what was built).
 - If validation fails, report the error and STOP
 
 Derive `{project-name}` as the directory name: `basename "$PROJECT_PATH"`.
@@ -166,6 +189,31 @@ Glob: **/docusaurus.config.{js,ts}
 
 Store resolved values for use in later steps. Do not write auto-detected values to config.
 
+### Freestyle output and consent rules
+
+For freestyle, `--auto` authorizes content application only; it never overrides
+`shape.md`'s `## Commits, PRs and merges`. No commit or push is allowed while
+that agreement is unshaped, deferred or withheld. Apply these rules to every
+exit, including no recommendations, user skip, partial failure and success:
+do not add `oat_docs_updated` or lifecycle timestamps to freestyle `state.md`.
+Report the result instead. Steps 6 and 8's lifecycle state writes and mandatory
+commits are for other modes only.
+
+Before any save, resolve `oat project scope "$PROJECT_PATH" --format value`
+and stop on failure. Shared project records use an agreed exact-path commit;
+synced project records use an agreed `oat project push`; local records stay
+uncommitted. Keep ordinary repository documentation separate from project
+records: commit its exact producer-owned paths only when `shape.md` agrees,
+even for a local or synced project, and push the code branch only when agreed.
+If saving is withheld, retain edits and report their paths; never fall through
+to Step 8's unconditional commit. No recommendations or a skip returns without
+a record mutation. A successful or partial apply reports its actual outputs
+and returns after the permitted saves. Do not require a summary or PR.
+
+For freestyle, skip Step 1's automatic PJM writer: include relevant repository
+reference updates in the delta plan instead, so their edits and saves follow
+the same approval and shape agreement as other documentation.
+
 ### Step 1: Check for PJM Infrastructure
 
 Check capability availability, then separately inspect repository adoption:
@@ -203,6 +251,15 @@ adoption could not be determined — the usual causes are `jq` missing from
 
 ### Step 2: Read Project Artifacts
 
+**Freestyle sources.** Read `shape.md`'s documents, `decisions.md` `## Live`,
+the lane reports, the project log when present, and the merged changes. Use
+those sources instead of requiring `plan.md` and `implementation.md`; read
+any documents the shape actually names, regardless of their filenames. Verify
+claims against the merged code in Step 3. Missing optional evidence is named,
+never invented. Continue through the same capability inventory, delta plan,
+content approval and documentation tooling in Steps 3–7. The lifecycle-only
+artifact reading list below applies to other modes.
+
 Read all available project artifacts to build an understanding of what was built.
 
 For `oat_workflow_mode: lite`, use the reduced artifact contract instead of
@@ -212,6 +269,22 @@ the numbered artifact list below. Read the five `plan.md` sections `Summary`,
 shipped results. A lite project accepts `discovery.md`, `spec.md`, and
 `design.md` as absent; do not read or require them. Build the documentation
 delta from what actually shipped and continue with code verification.
+
+For `oat_workflow_mode: brief` or `goal`, use the brief artifact set instead
+of the numbered list below. Read `plan.md` (the Project Brief: Goal, Outcomes,
+Approach and any `### Design` subsection, Constraints and Out of Scope,
+Decisions, and the phases' Intent and Exit evidence), then `implementation.md`
+phase sections, execution records, `Brief deltas`, and `Final Summary (for
+PR/docs)` as the shipped results, plus `summary.md` and `references/research/`
+when present. A goal project adds two shipped-result sources from `state.md`:
+the outcome audit (`oat_goal_outcome_audit`, the per-outcome disposition once
+the goal is declared met) and the delivery registry (`oat_deliveries`, each
+delivery's scope, pull requests and endpoint observation); document only what
+those deliveries shipped, and name audited deferrals rather than documenting
+them as delivered. A brief or goal project accepts `discovery.md`, `spec.md`,
+and `design.md` as absent; do not read or require them. Build the
+documentation delta from what actually shipped and continue with code
+verification.
 
 For every other workflow mode, read the numbered artifact list below.
 
@@ -464,7 +537,7 @@ Format and present the recommendations for user approval.
 **6b. Handle edge cases:**
 
 - If `$AUTO_MODE` is true: skip to Step 7 (apply all recommendations)
-- If no recommendations found: report "No documentation updates identified for this project.", set `oat_docs_updated: complete` in state.md, and exit
+- If no recommendations found: report "No documentation updates identified for this project.", set `oat_docs_updated: complete` in state.md, run `oat project check-state "$PROJECT_PATH"`, and exit only on success. On nonzero, stop; repair and recheck before continuing
 - If only instruction recommendations (no docs): still present, but note the documentation-first priority
 
 Under `OAT_AUTONOMOUS=1`, the auto path applies all non-destructive
@@ -484,11 +557,16 @@ Approve recommendations?
 
 - **Yes:** mark all recommendations as approved
 - **Individual:** present each recommendation one at a time with approve/reject
-- **Skip:** set `oat_docs_updated: skipped` and `oat_project_state_updated: "{ISO 8601 UTC timestamp}"` in `$PROJECT_PATH/state.md` frontmatter, commit the state change, and exit without applying documentation changes
+- **Skip:** set `oat_docs_updated: skipped` and `oat_project_state_updated: "{ISO 8601 UTC timestamp}"` in `$PROJECT_PATH/state.md` frontmatter, run `oat project check-state "$PROJECT_PATH"`, then commit the state change and exit without applying documentation changes only on success. On nonzero, stop; repair and recheck before committing or continuing
 
 Track which recommendations were approved for Step 7.
 
 ### Step 7: Apply Approved Changes
+
+Initialize `OWNED_OUTPUT_FILES=()` before documentation writes. Append each
+exact successfully written or removed documentation path, including both
+rename sides and generated index/navigation files actually changed. Retain this
+producer list for the Step 8a helper commit and retries.
 
 Execute the approved documentation updates.
 
@@ -537,11 +615,14 @@ If `$DOCS_CONFIG` exists and new files were created in the docs directory:
 
 ### Step 8: Commit and Update State
 
+For freestyle, use **Freestyle output and consent rules** above and return;
+the remaining state/commit procedure applies only to lifecycle modes.
+
 **8a. Stage and commit documentation changes:**
 
 ```bash
-git add {list of changed/created documentation files}
-git diff --cached --quiet || git commit -m "docs({project-name}): update documentation from project artifacts"
+OWNED_COMMIT_PATHS=("${OWNED_OUTPUT_FILES[@]}")
+oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-document:1" --message "docs({project-name}): update documentation from project artifacts" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 ```
 
 Only stage files that were actually changed or created in Step 7. Do not use `git add -A`.
@@ -553,14 +634,17 @@ Update `$PROJECT_PATH/state.md` frontmatter based on apply outcome:
 - If `$ALL_SUCCEEDED` is true: set `oat_docs_updated: complete` and `oat_project_state_updated: "{ISO 8601 UTC timestamp}"`
 - If `$ALL_SUCCEEDED` is false: do **not** set `oat_docs_updated: complete` — leave the field as `null` so the skill can be re-run. Still set `oat_project_state_updated: "{ISO 8601 UTC timestamp}"`. Surface the failures clearly in the summary report (Step 8d) so the user knows which updates failed and why.
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 ```bash
 PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat: cannot resolve project scope for $PROJECT_PATH; refusing to commit artifacts" >&2; exit 1; }
 # fail closed: never fall back to branch bookkeeping when scope resolution fails
 if [ "$PROJECT_SCOPE" = "synced" ]; then
   oat project push "$PROJECT_PATH" --message "chore({project-name}): mark docs updated" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
-  git add "$PROJECT_PATH/state.md"
-  git diff --cached --quiet || git commit -m "chore({project-name}): mark docs updated"
+  OWNED_COMMIT_PATHS=("$PROJECT_PATH/state.md")
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-document:2" --message "chore({project-name}): mark docs updated" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```
 
@@ -624,6 +708,7 @@ Next steps:
 - `--auto` mode applies all changes without user interaction
 - New files and splits are handled correctly
 - Docs tooling nav is updated when applicable
-- `oat_docs_updated` state is set correctly in all paths
+- `oat_docs_updated` state is set correctly for lifecycle modes; freestyle reports
+  the outcome without adding lifecycle fields
 - Skill works on both active and completed/archived projects
 - Skill does not modify source code or project phase state (except `oat_docs_updated`)

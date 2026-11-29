@@ -16,6 +16,16 @@ and updates project state.
   in dependency order.
 - **Task boundary:** each task still produces exactly one bounded, verified
   commit.
+- **Brief phase-units:** in a brief or goal project each phase carries Intent and Exit
+  evidence instead of tasks; execution records are opened in the journal as
+  work happens, and the phase's `**Base:**`/`**Head:**` anchors scope its
+  review.
+- **Freestyle:** a freestyle project has no plan phases, so
+  `oat-project-implement` stops for it as soon as the project resolves, before
+  a synced project's pull, dispatch preflight or any `state.md` write, and
+  dispatches no phase implementer. For a synced project with no checkout it
+  reads the mode from origin's project ref; when that lookup fails or the mode
+  cannot be read, it stops before the pull with a message.
 - **Prevention boundary:** formatting, declared task verification, and
   applicable cheap checks run before the task commit.
 - **Recovery boundary:** an eligible post-commit defect may produce a separate
@@ -85,9 +95,12 @@ The root does not implement phase tasks while an accepted phase launch owns
 that scope.
 
 Before a native launch, the root constructs and redacts the complete generic
-dispatch record and OAT role event. When the host returns, it writes the
-request ID, the `Dispatch:` stamp, and the accepted or `blocked-before-start`
-result into the run record in `implementation.md`, the only launch record.
+dispatch record and OAT role event. When the host returns `accepted` or
+`blocked-before-start`, it renders the run line with
+`oat project dispatch record --format line --dispatch-stamp "<Dispatch: …>"`
+and writes it under `## Orchestration Runs` in `implementation.md`; after the
+terminal outcome it re-renders that line and replaces it in place. One line per
+request ID is the run record and the only launch record.
 Before an effort-pinned managed Claude launch, the root must run
 `oat project dispatch record`, which writes nothing, as a validation-only
 boundary. It supplies the real
@@ -255,15 +268,31 @@ already part of the next phase's base.
 
 The root sends the reviewer a fresh scope containing the authoritative phase
 commit range, task IDs and boundaries, project artifacts, and verification
-evidence. The root commits the phase's task ledger — task rows, the resume
-pointer, and any settled recovery marker — before it dispatches the reviewer,
-so the reviewed head is never stale by construction. Review-outcome
-bookkeeping — the Reviews row and its disposition, the Orchestration Run, and
+evidence. For a sequential phase, the root commits the task ledger — task
+rows, the resume pointer, and any settled recovery marker — before it
+dispatches the reviewer, so the reviewed head is never stale by construction. Review-outcome
+bookkeeping — the Reviews row and its disposition, the run-line update, and
 the deferred project-log entries — is out of scope at the reviewed head: the
 root writes it after the review returns. In a parallel group the phase worktree
 does not carry the root ledger, so the reviewer brief names the task ledger out
 of scope as well. The review passes with zero Critical and zero High findings.
 Medium and Low findings are recorded without blocking the phase.
+
+Once no dispatched child owns the head, the root commits dirty tracking files
+before a checkpoint, pause, stop, handoff, or closeout. If execution stops during
+review after the sequential task ledger was committed, resume reconciles the
+existing review without dispatching another implementer.
+
+## Journal slots and the pre-Step-16 check
+
+The root writes each phase's task blocks, receipts and verification line in
+that phase's section, run lines under `## Orchestration Runs`, gate lines and
+multi-phase receipts under `## Reviews and Gates`, and excluded parallel phases
+and unmerged worktrees under `## Deferred Findings`. Before Step 16 writes the
+terminal journal headers, implement runs the closeout invariant and then
+`oat project journal check --at implement-preflight`; a refusal names the
+reason, line and owner, and implementation stays in progress until the journal
+is corrected. See [Project Artifacts](../../../reference/project-artifacts.md#the-implementation-journal).
 
 ## Final Exit-Gate Boundary
 
@@ -488,10 +517,25 @@ the final review at its three-cycle cap, and the configured exit gate at
 [complexity review](../reviews/index.md#complexity-review-at-budget-exhaustion) before
 escalating, saves its report under `reviews/archived/`, and shows a decision
 message with the stop reasons, the verdict, and the recommended disposition.
+The stop reasons carry the classes the loop's receipts recorded and, for a
+gate loop, each run's convergence counts.
 The operator chooses: extra cycles, proceed with override, corrective revision,
 or **simplify**. The choice and the report path are recorded in
 `implementation.md`. Agents never select the disposition; under
 `OAT_AUTONOMOUS=1` the run stops with the same content in its boundary report.
+
+A review round or gate result whose every finding is bookkeeping never spends
+these budgets. The root fixes it in one tracking-file commit, records the
+review `passed` with a note, and continues without a fix child, a new review
+round or a gate rerun
+([Bookkeeping-only findings](../reviews/index.md#bookkeeping-only-findings)).
+
+The root records one class per finding of every review round before it
+dispatches a fix child. A Critical or High finding that no contract source
+requires holds the round for the operator; a Medium or Low one gets no fix
+work and, under `OAT_AUTONOMOUS=1`, is recorded `awaiting operator` and listed
+at the run's next stop or in its boundary report
+([Finding classes at receive](../reviews/index.md#finding-classes-at-receive)).
 
 ## Parallel Phase Groups
 
@@ -503,8 +547,17 @@ For a plan-declared parallel group, the root:
 4. dispatches one phase implementer per worktree concurrently;
 5. owns each phase review and fix loop;
 6. merges passing phases in plan order;
-7. runs integration verification after each merge; and
-8. cleans merged worktrees.
+7. runs integration verification after each merge;
+8. commits the group's bookkeeping once, using task outcomes from the phase
+   reports or brief and goal execution records brought in by the merges;
+9. cleans merged worktrees after the bookkeeping commit succeeds; and
+10. runs the selected external phase gates in plan order.
+
+If the merges landed before an interruption and the bookkeeping commit is
+missing, resume starts at integration verification. The root reruns the declared
+verification for each committed task in a merged member with an incomplete
+journal block, fills that block, and commits the group bookkeeping. A merged
+member keeps its existing implementer and review outcomes.
 
 Containment, ownership, base, or fixture-readiness failure in smoke mode aborts
 the run. It never authorizes replacement or sequential degradation.
@@ -513,6 +566,17 @@ Lite plans never take this path. A lite `plan.md` must contain exactly one phase
 and declare no parallel groups, so lite implementation is always sequential;
 `oat project validate-plan` enforces both rules. Work that needs more than one
 phase should promote to quick rather than declare a parallel group.
+
+Brief plans may declare parallel groups of taskless phases once those phases
+are concrete and pass the independence test (no shared files, state,
+generated output, fixtures, or services, and no sequential dependency). A
+group member's per-phase review runs before fan-in on
+`EXPECTED_HEAD..<worktree head>`. At fan-in the root writes every member's
+`**Base:**` as the group's fork commit and its `**Head:**` as the member's
+integration head, which is normally a merge commit but may be the last
+cherry-picked commit; review scope checks only the shared fork base and that
+member heads advance in document order. The fan-in anchors govern the
+`pNN-pMM` and `final` review scopes.
 
 ## Synced projects in worktrees
 
@@ -540,8 +604,9 @@ worktree registrations before materializing or updating the current checkout.
 
 Default execution needs the root-to-phase-agent depth. `agents.max_depth >= 2`
 is useful capability for optional phase-agent nesting, but it is not a default
-topology preflight requirement. OAT may still materialize a higher depth floor
-so recon or specialist fanout is available when justified.
+topology preflight requirement. When `agents.max_depth` is absent, sync adds
+`2` so recon or specialist fanout is available when justified; an explicit
+value is kept.
 
 ## Accepted Launches
 

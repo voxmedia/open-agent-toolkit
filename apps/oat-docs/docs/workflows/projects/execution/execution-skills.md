@@ -52,7 +52,8 @@ rather than the number of available agents, decides the order and which
 phases, if any, may run in parallel in separate worktrees.
 
 **Needs an active OAT project:** yes. If none is set, the skill asks for the
-project name and saves it as the active project.
+project name and saves it as the active project. A freestyle project has no
+plan to run: the skill stops before reading it and dispatches nothing.
 
 **Invocation:**
 
@@ -63,19 +64,26 @@ project name and saves it as the active project.
 
 The first invocation resolves the project, checks which subagents are
 available, reads the plan and prints the proposed schedule and the worktrees it
-would create. It does not dispatch phases, merge, commit or write project
-artifacts, although it may still set the active project pointer or pull a
+would create. For a quick or spec-driven plan without recorded approval, the
+preview reports that the plan awaits approval and leaves the plan as it is.
+It does not dispatch phases, merge, commit or write project artifacts,
+although project arrival may still set the active project pointer or pull a
 synced project. It is not proof that implementation or its tests have passed.
 The second begins execution. These are agent skill invocations, not `oat`
 terminal subcommands; use the invocation syntax your host supports.
 
+The skill is model-invokable when you ask to implement a plan, or
+when you accept an offered implementation step. A ready `plan.md` is not that
+ask. The agent does not start implementation on its own just because the plan
+is ready.
+
 The number of fix attempts after a failed review comes from
 `oat_orchestration_retry_limit` in the project's `state.md` (default 2, range
-0–5). The skill's argument hint also lists `--retry-limit`, but no step reads
-that flag, so passing it changes nothing.
+0–5).
 
-**Prerequisites:** Select an existing project with an approved, complete
-`plan.md` whose readiness points to `oat-project-implement`. The lifecycle
+**Prerequisites:** Select an existing project with a complete `plan.md` whose
+readiness points to `oat-project-implement`. Quick and spec-driven projects
+record approval at implementation start when it is missing. The lifecycle
 artifacts needed by its workflow mode must be available. Finish a quick plan
 that is not implementation-ready through quick-start planning; having task
 headings alone does not make it ready. The dispatch skills it relies on
@@ -92,14 +100,39 @@ choosing `Leave Unresolved` stops the run. A non-interactive run stops with
 needs your authorization, the skill asks once before any work; if you decline,
 it runs the phases inline in the current session instead.
 
-**Questions on the first run:** Except in a lite project, the first run lists
+**Questions on the first run:** Except in a lite, brief, or goal project, the first run lists
 the plan's phases and asks which checkpoint behavior you want: stop after
 every phase (the default), after specific phases, or only after the final
 phase. Setting `workflow.hillCheckpointDefault` to `every` or `final` answers
 this in advance. It then asks whether to run an extra lifecycle review
 automatically at each checkpoint, unless `workflow.autoReviewAtHillCheckpoints`
 is set. Both answers are written to `plan.md` and are not asked again when you
-resume. A lite project has no checkpoints and skips both questions.
+resume. A lite project has no checkpoints and skips both questions. A brief
+or goal project skips them too unless its `oat_plan_hill_phases` lists phases
+explicitly; for those modes, `[]` means no checkpoints.
+
+**Brief projects:** Each `## Phase pNN:` block in the brief is one
+phase-unit with Intent and Exit evidence instead of planned tasks. The root
+records the phase's `**Base:**` in a phase-start commit before dispatch, the
+committing owner opens `### Task pNN-tNN` execution records in
+`implementation.md` as work happens and writes `**Head:**` when the phase's
+work ends, a fresh reviewer reviews the anchored `Base..Head` range, and only
+the root writes `**Status:** completed` once review dispositions and selected
+gates settle. Progress and the next-phase decision count phase-units, never
+records.
+
+**Goal projects:** every brief rule above applies, and each run gets a scope
+from the router: the active milestone's ordered phase set, a recovery scope
+for an older delivery, or the terminal scope after the goal is declared met.
+Implement never widens a scope to another milestone's phases. When every phase
+in the milestone's scope is accepted, it runs the scoped milestone closeout:
+the implement exit gate, written to `oat_milestone_gates[mNN].exit`, then
+`oat_milestone_status: reviewing` and a hand-off to
+`oat-project-review-provide` with `code mNN: <ordered phase ids>`. It never
+activates a milestone, registers a delivery, or writes `declared_met`.
+Terminal closeout starts only after the declaration, and when delivery
+coverage already holds at the `pr` step's position it records that step as
+`satisfied_by: { pr: delivery-coverage }`.
 
 **What it does without asking:** After those questions, the run continues
 until a checkpoint, a blocker or the end of the plan without asking again,
@@ -113,6 +146,8 @@ except for how to run the final code review (described after this list). It:
   after task commits and at every phase and review boundary;
 - sends a phase with blocking review findings back to its implementer for
   fixes and reviews it again, up to the retry limit;
+- settles a review or gate result whose findings are all bookkeeping in one
+  tracking-file commit, with no new review round and no gate attempt;
 - for phases the plan marks as a parallel group, creates one worktree per
   phase, runs them at the same time and merges the passing phases into your
   branch with `git merge --no-ff`;

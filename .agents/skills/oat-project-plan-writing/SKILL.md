@@ -3,9 +3,9 @@ name: oat-project-plan-writing
 description: Use when authoring or mutating plan.md in any OAT workflow. Defines canonical format invariants — stable task IDs, required sections, review table rules, and resume guardrails.
 disable-model-invocation: true
 user-invocable: false
-allowed-tools: Read, Write, Glob, Grep
+allowed-tools: Read, Write, Bash(oat project check-state:*), Glob, Grep
 metadata:
-  version: 1.2.35
+  version: 1.2.46
 ---
 
 # Plan Writing Contract
@@ -87,8 +87,8 @@ then continue without formatting.
 ## Managed Dispatch Readiness and Review Contract
 
 All plan-producing workflows and their artifact reviews use this contract:
-spec-driven planning, quick-start, lite planning, imported plans, and
-provider-plan-via-import.
+spec-driven planning, quick-start, lite planning, brief and goal authoring,
+imported plans, and provider-plan-via-import.
 The contract runs before a plan becomes implementation-ready and immediately
 before each artifact review dispatch.
 
@@ -119,11 +119,11 @@ Route from the resolver fields, not from hand-inspected config keys:
 When adoption is required, show the complete bundled recommendation before
 asking to write anything:
 
-| Provider        | Economy                                                   | Balanced                                                              | High                                                                                                              | Frontier                                                                                                                  |
-| --------------- | --------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Codex           | gpt-6-luna/low, gpt-6-luna/medium, gpt-6-luna/high        | gpt-6-luna/xhigh, gpt-6-luna/max                                      | gpt-6.1-sol/low, gpt-6.1-sol/medium, gpt-6.1-sol/high                                                             | gpt-6.1-sol/xhigh, gpt-6-astra/high, gpt-6-astra/xhigh                                                                    |
-| Claude          | haiku, claude-sonnet-5-5/medium                           | claude-opus-5-5/low                                                   | claude-opus-5-5/low, claude-opus-5-5/medium, claude-opus-5-5/high                                                 | claude-opus-5-5/xhigh, claude-opus-5-5/max, claude-fable-5-1/high                                                         |
-| Cursor (opaque) | `composer-2.5`, `gpt-5.6-luna-high`, `gpt-5.6-luna-xhigh` | `cursor-grok-4.6-medium`, `gpt-5.6-terra-high`, `claude-opus-5-5-low` | `gpt-5.6-sol-medium`, `claude-opus-5-5-low`, `gpt-5.6-sol-high`, `claude-opus-5-5-medium`, `claude-opus-5-5-high` | `gpt-5.6-sol-xhigh`, `gpt-5.6-sol-max`, `claude-opus-5-5-high`, `claude-opus-5-5-xhigh`, `claude-fable-5-1-thinking-high` |
+| Provider        | Economy                                                                               | Balanced                                                                                      | High                                                                                          | Frontier                                                                 |
+| --------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Codex           | gpt-6.1-terra/low, gpt-6-luna/low, gpt-6-luna/medium, gpt-6-luna/high                 | gpt-6.1-terra/medium, gpt-6-luna/xhigh, gpt-6-luna/max                                        | gpt-6.2-sol/low, gpt-6.2-sol/medium, gpt-6.2-sol/high                                         | gpt-6.2-sol/xhigh, gpt-6.2-astra/high, gpt-6.2-astra/xhigh               |
+| Claude          | haiku, claude-sonnet-5-5/medium                                                       | claude-opus-5-5/low                                                                           | claude-opus-5-5/low, claude-opus-5-5/medium, claude-opus-5-5/high                             | claude-opus-5-5/xhigh, claude-opus-5-5/max, claude-fable-5-2/high        |
+| Cursor (opaque) | `composer-2.5`, `gpt-5.6-luna-high`, `gemini-4-hydrogen-medium`, `gpt-5.6-luna-xhigh` | `cursor-grok-4.6-medium`, `gpt-5.6-terra-high`, `gemini-4-neon-medium`, `claude-opus-5-5-low` | `claude-opus-5-5-low`, `claude-opus-5-5-medium`, `gemini-4-neon-high`, `claude-opus-5-5-high` | `claude-opus-5-5-high`, `claude-opus-5-5-xhigh`, `claude-fable-5-2-high` |
 
 In an interactive run, ask the user to select the owning scope explicitly
 before any adoption write:
@@ -499,6 +499,9 @@ Never write an `enabled` value, a boolean, or a list. Write the map only to
 never modified. Disabling here records project posture, not gate outcome: it
 never marks a gate passed, failed, or missing.
 
+After writing the map, run `oat project check-state "$PROJECT_PATH"`. On
+nonzero, stop; repair and recheck before committing or continuing.
+
 ### 4. Handle non-interactive planning
 
 Non-interactive mode includes `OAT_NON_INTERACTIVE=1` and any environment with
@@ -542,6 +545,29 @@ Use this loop after an artifact has been written and before the calling skill ha
 
 4. **Apply or offer fixes by severity**
    - If the structured review is clean, proceed to outcome recording.
+   - Bookkeeping-only result (`plan` target, checked before the bullets below):
+     classify every finding against `references/docs/bookkeeping-findings.md`,
+     its exclusions and its three limits; a doubtful finding is not
+     bookkeeping. When the result has at least one finding and every finding is
+     bookkeeping, apply them all in one commit confined to the project's
+     tracking files (in an interactive run, offer the Medium and Low edits first
+     as this step requires) and proceed to outcome recording. A declined edit
+     leaves its finding unfixed: the result is then not bookkeeping-only, so
+     record that finding as residual and never record `passed`. This starts no
+     new review attempt and consumes no retry. A result with any finding that is
+     not bookkeeping follows the bullets below unchanged.
+   - Finding classes (`plan` target, every result): before applying or
+     offering any fix, record one class per finding under the "Finding classes
+     at receive" section of `references/docs/bookkeeping-findings.md`. The
+     bullets below apply only to findings that section routes to fix work. A
+     finding it routes to the operator (`new-hardening`, or an
+     `accepted-requirement` that cites no source) is never applied as a
+     Critical or High default fix or offered as a routine Medium or Low edit:
+     it goes to the operator before any edit for it. Under
+     `OAT_AUTONOMOUS=1` a Critical or High one stops the loop at a
+     `product-judgment` boundary, and a Medium or Low one is recorded
+     `awaiting operator` with no edit and the loop continues. A reviewed plan
+     is never its own contract source. The retry bound is unchanged.
    - Apply Critical and High fixes by default when they are local to the reviewed artifact and the fix is unambiguous.
    - Offer Medium and Low fixes to the user instead of applying them silently.
    - If a finding cannot be fixed within the artifact boundary, preserve it as residual and surface it before handoff.
@@ -554,6 +580,9 @@ Use this loop after an artifact has been written and before the calling skill ha
 6. **Record the outcome**
    - Record a clean pass or residual findings in the calling skill's lifecycle output before handoff.
    - For `plan`, update the `plan` artifact row in the Reviews table without deleting any existing rows. Use `passed` when clean; if residual findings remain, preserve enough detail in the handoff for the next skill/user to act.
+   - That row is this structured review's own event row under the one-writer rule in Review Table Preservation Rules: the unbound `plan` placeholder it claims, or one appended row when none remains. A row a gate child wrote belongs to the gate's event and is updated by that event's receive; never record this outcome on it or add a second row for it.
+   - For a bookkeeping-only `plan` result (step 4), use `passed` with the note `bookkeeping-only fixes applied at receive` and one line per finding in the lifecycle output; never report it as a clean review.
+   - For `plan`, record the step 4 classes with the outcome as one `**Finding classes:**` line in the shared definition's format, together with the operator's decision on each operator-routed finding.
    - For `analysis`, mark the analysis artifact as reviewed/verified using the calling skill's analysis-tracking convention, and surface any residual findings before the corresponding apply skill consumes it.
 
 ## Canonical Plan Format
@@ -564,7 +593,7 @@ Every `plan.md` produced or edited by any OAT skill **must** satisfy these invar
 
 ```yaml
 ---
-oat_plan_source: spec-driven | quick | imported | lite # origin workflow mode
+oat_plan_source: spec-driven | quick | imported | lite | brief | goal # origin workflow mode
 oat_status: in_progress | complete # plan lifecycle status
 oat_ready_for: null | oat-project-implement # downstream consumer
 # Optional after implementation confirmation:
@@ -587,6 +616,9 @@ Runtime routing note:
 - Project dispatch policy is a named maximum constraint. Persist interactive
   project answers to `state.md` as `oat_dispatch_policy`; never copy
   compiled provider/model targets into that project policy.
+
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
 
 Additional frontmatter keys (`oat_phase`, `oat_phase_status`, `oat_blockers`, `oat_last_updated`, `oat_generated`, `oat_template`, `oat_import_reference`, `oat_import_source_path`, `oat_import_provider`) are set by calling skills as needed.
 
@@ -629,6 +661,41 @@ Validation rules for explicit rows:
 - Review-generated fix tasks continue the sequence (e.g., after `p03-t08`, fixes start at `p03-t09`).
 - Heading format: `### Task pNN-tNN: {Task Name}`.
 
+### Proportionate Proof
+
+Choose proof proportionate to the observable risk of each task or phase.
+For each task, name the strategy, the observable risk it covers, and why the
+evidence is proportionate on one line in Verify, followed by the exact command
+or `manual:` proof. Brief and goal do this in the phase's Exit evidence. Lite
+uses its existing Implementation and Proof Strategy block and verification.
+Freestyle leaves proof to the owner.
+
+Supported strategies include test-first development, characterization-first work,
+implementation followed by a focused regression, static or build checks, and
+manual or computer-use visual proof. Apply these tiebreakers:
+
+- Static or build checks alone are sufficient only when the change cannot alter
+  runtime behavior.
+- Every behavioral change has at least one proof that fails without the change.
+  For reusable skill, template, or agent wording, a lightweight assertion in
+  the existing `skills.test.ts` suite is proportionate when removing the
+  contract makes it fail. That assertion suffices for ordinary wording changes,
+  subject to the stricter tiebreakers below.
+- A bug fix preserves a pre-fix reproduction. Waive this only after a bounded
+  attempt proves the original environment or state unavailable. Record that
+  evidence, use the strongest alternate regression control, and require
+  reviewer acceptance.
+- A user-interface change requires visual proof. Under autonomy, use available
+  computer-use capability or stop at the `IMPLEMENT-20` proof boundary.
+- Security, provenance, approval, receipt, publication, and other
+  assurance-sensitive contracts require reproduction-grade negative and valid
+  controls.
+- Refactors default to characterization-first unless existing tests already
+  cover the preserved behavior. Documentation-only work may use link, spelling,
+  formatting, or build proof. Behavior-changing configuration requires
+  behavioral proof. Deletions require a negative search plus the relevant build
+  or composition check.
+
 ### Required Sections
 
 Every `plan.md` must contain these sections (order may vary):
@@ -647,6 +714,9 @@ If any required section is missing when a skill edits `plan.md`, it must be rest
   - The first event for a scope/type may claim an unbound `pending` placeholder whose Artifact is `-`.
   - When a new review has a distinct artifact filename and no unbound placeholder remains, append a new row. Never overwrite a bound row merely because its scope/type matches.
   - Later mutations, including archive-path rewrites, must select the event by scope/type and artifact filename. A path move from `reviews/` to `reviews/archived/` keeps the same event identity.
+  - The key is read from ledger cells alone. `Reviewed Head` and the artifact's `oat_gate_run_id` only corroborate it. A row whose Artifact is `-` (an unclaimed placeholder, or a structured review that writes no artifact) never shares a key with another row.
+- **One writer per event.** Each review event has exactly one row. When a gate child or `oat-project-review-provide` Step 9 has already written the row for an event, a lifecycle skill that records the outcome of that review updates that row, matched by Scope + Type + Artifact filename, and never appends a second row for it. A structured review that writes no artifact claims the unbound `pending` placeholder for its scope and type, and appends a row only when no unbound placeholder remains.
+- **Superseded rows (read-side).** A `received` row is superseded by a later row of the same Scope, Type and Invocation class that records a review (any status but `pending`) at the same or a descendant Reviewed Head. The classes are gate (any Gate Target) and lifecycle (`manual` or `auto`); rows of different classes never supersede each other, and a row whose Invocation or Reviewed Head is `-` is never superseded. Readers that select a review event ignore a superseded row. Nothing edits, promotes or deletes it, and its Status stays `received`. `oat review check --project "$PROJECT_PATH" --json` reports superseded rows and duplicate keys; it is read-only and advisory.
 - Skills must **never delete** existing review rows.
 - New rows may be appended (e.g., `p03` for a newly added phase).
 - Status semantics: `pending` → `received` → `fixes_added` → `fixes_completed` → `passed`.
@@ -669,11 +739,15 @@ Required inputs vary by workflow mode. The calling skill reads `oat_workflow_mod
 | `quick`       | `discovery.md` + repo knowledge context          | No          |
 | `import`      | Preserved external source + normalized `plan.md` | No          |
 | `lite`        | `plan.md` only                                   | No          |
+| `brief`       | `plan.md` (Project Brief) from the interview     | No          |
+| `goal`        | `plan.md` (Project Brief with Milestones)        | No          |
 
 - **`spec-driven`**: Plan is derived from a complete design document. All design components must be covered by tasks.
 - **`quick`**: Plan is generated directly from discovery decisions and repo knowledge. No design artifact is required.
 - **`import`**: External plan is preserved in `references/imported-plan.md` and normalized into canonical format. Subsequent edits follow this contract.
 - **`lite`**: `plan.md` is the sole requirements and implementation contract. It carries Summary, Decisions, Assumptions, Out of Scope, and Validation Criteria before one sequential phase; no discovery, spec, or design artifact is required.
+- **`brief`**: `plan.md` is the Project Brief authored by `oat-project-brief`: Goal, Outcomes with intended evidence, Approach, Decisions, Known Unknowns, and `## Phase pNN:` blocks with Intent and Exit evidence instead of tasks. `oat project validate-plan` applies the brief profile. Stable Task IDs, task totals, and the task grammar in this contract do not apply to the brief; execution records live in `implementation.md`, and the Reviews preservation rules apply unchanged.
+- **`goal`**: `plan.md` is a Project Brief authored and amended by `oat-project-goal`, with the brief rules above plus a canonical `## Milestones` table (`oat-project-brief/references/brief-contract.md` section 12.1). `oat project validate-plan` applies the goal profile on top of the brief profile. Each milestone's approval is evidenced by its `oat_milestone_gates[mNN].plan` carrier after the first approval (section 12.4).
 
 ## Resume and Edit Guardrails
 

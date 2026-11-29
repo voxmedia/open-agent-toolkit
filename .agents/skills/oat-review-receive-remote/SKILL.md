@@ -5,12 +5,16 @@ disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.3.2
+  version: 1.3.4
 ---
 
 # Remote Review Receive (Ad-hoc GitHub PR)
 
 Process unresolved GitHub PR review feedback into normalized findings and standalone tasks without requiring an active OAT project.
+
+## Hook-safe exact-path commits
+
+Before a parent-branch commit, verify `oat internal commit-paths --help` succeeds. If unavailable, stop and update the OAT CLI; never fall back to a staged-index or pathspec-only commit. Set `COMMIT_IDENTITY` to a unique operation/artifact identity before the first attempt and retain it for every retry; use a new identity for a new operation. Pass only the exact produced file list, including tracked removals and both names of a rename. A blocked/failed result stops the workflow; retain its receipt and follow its diagnostics. Hooks remain enabled. Synced project artifacts continue through `oat project push`.
 
 ## Prerequisites
 
@@ -129,6 +133,7 @@ For each item in JSON:
 - Use comment body + context to assign severity (`critical`, `high`, `medium`, `low`).
 - Treat `CHANGES_REQUESTED` review state as a strong hint toward `high+`, not an automatic override.
 - Normalize into the shared findings model.
+- A pre-existing defect the change did not cause or worsen is a finding only when it stops the change from delivering what it promised, or its consequence is a security hole, data loss or a broken assurance contract. Otherwise it is a note, whether it stands alone or sits beside findings in a review body: relay it with the overview and a fix-now-or-leave recommendation, and give it no ID, severity, count or disposition. When only notes remain, follow the clean path in Step 2 and include them in its report.
 
 ID assignment per severity bucket:
 
@@ -152,8 +157,9 @@ Disposition options per finding:
 
 Rules:
 
-- Require concrete rationale for `defer`/`dismiss` at any severity, including low. Small findings are usually cheaper to fix inline than to track as backlog items, so a low `defer` must be justified just like any other deferral.
-- For any deferral (low included), require a concrete reason (duplicate, dependency, explicit out-of-scope follow-up, risky churn).
+- Require concrete rationale for `defer`/`dismiss` at any severity, including low.
+- `dismiss` covers a false positive, a duplicate, and a finding that is true but not worth its cost (an unlikely edge case, or a test for one).
+- Propose `defer` only for work worth its own backlog item: a credible consequence, too large to do here, and a concrete reason to wait. Anything smaller is fixed now or dismissed.
 
 ### Step 5: Generate Standalone Task List
 
@@ -172,6 +178,12 @@ Also output deferred and dismissed lists with reasons.
 
 ### Step 6: Optional Fix Implementation
 
+Before the first approved write, initialize `OWNED_OUTPUT_FILES=()`. Append
+each exact successfully created, modified or removed path at that write,
+including both names of a rename and any generated navigation/index file this
+step actually changes. Retain the complete list through verification and commit
+retries; do not substitute a directory or staged-index diff.
+
 After the task list is confirmed, ask:
 
 `Would you like me to address these fixes, commit, and push the changes? [yes/no]`
@@ -183,10 +195,10 @@ If yes:
 3. Stage and commit with a descriptive message referencing the PR:
 
    ```bash
-   git add {changed-files}
-   git commit -m "fix: address PR #<N> review feedback
+   OWNED_COMMIT_PATHS=("${OWNED_OUTPUT_FILES[@]}")
+   oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-review-receive-remote:1" --message "fix: address PR #<N> review feedback
 
-   Resolved findings: {list of finding IDs and titles}"
+   Resolved findings: {list of finding IDs and titles}" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
    ```
 
 4. Push to the current branch:

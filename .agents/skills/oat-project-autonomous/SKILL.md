@@ -6,7 +6,7 @@ disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion, Task
 metadata:
-  version: 1.0.18
+  version: 1.0.32
 ---
 
 # Autonomous OAT Project
@@ -14,6 +14,10 @@ metadata:
 Run an OAT project from its persisted entry state to final PR by chaining the
 existing lifecycle skills. This skill supplies policy and sequencing; each
 lifecycle skill continues to own its artifacts, gates, reviews, and state.
+
+## Hook-safe exact-path commits
+
+Before a parent-branch commit, verify `oat internal commit-paths --help` succeeds. If unavailable, stop and update the OAT CLI; never fall back to a staged-index or pathspec-only commit. Set `COMMIT_IDENTITY` to a unique operation/artifact identity before the first attempt and retain it for every retry; use a new identity for a new operation. Pass only the exact produced file list, including tracked removals and both names of a rename. A blocked/failed result stops the workflow; retain its receipt and follow its diagnostics. Hooks remain enabled. Synced project artifacts continue through `oat project push`.
 
 ## When to Use
 
@@ -70,7 +74,7 @@ waits.
 
 - Setting the two autonomy environment variables for the current process tree.
 - Resolving project home and persisted entry state.
-- Selecting lite, quick, or spec-driven mode from the review-density rule.
+- Selecting lite, brief, quick, or spec-driven mode from the review-density rule.
 - Invoking existing OAT lifecycle and dispatch skills in their required order.
 - Auto-resolving only the gates authorized by the autonomy contract.
 - Selecting the first existing compatible dispatch-ladder config scope through
@@ -95,7 +99,7 @@ If you catch yourself:
 **Recovery:**
 
 1. Persist only safe, owned bookkeeping.
-2. Record the deviation or inventory gap in the learnings log.
+2. Record the deviation or inventory gap as a learning (Step 4).
 3. Return to the earliest incomplete canonical lifecycle step, or stop with the
    structured blocker report.
 
@@ -113,7 +117,7 @@ Print each indicator only when its step begins:
 - `[2/9] Detecting persisted lifecycle state…`
 - `[3/9] Selecting workflow review density…`
 - `[4/9] Gathering external-integration evidence…`
-- `[5/9] Initializing execution learnings…`
+- `[5/9] Preparing the project-log learning write…`
 - `[6/9] Running lifecycle phases and independent reviews…`
 - `[7/9] Completing implementation closeout…`
 - `[8/9] Committing and pushing the phase boundary…`
@@ -153,6 +157,53 @@ Resolution order:
 2. A valid `activeProject` in `.oat/config.local.json`.
 3. A new project derived from a substantive goal or ticket reference.
 
+**Freestyle projects.** Before the synced pull below, read the resolved
+project's mode from the repository root: from the checkout when it is here,
+otherwise read-only from the synced ref (an objects-only fetch; no local ref,
+record, checkout or commit). A failed ref lookup, or a ref whose mode cannot be
+read, stops before the arrival. When `WORKFLOW_MODE` is `freestyle`, stop there,
+before the pull and any write, at the product-judgment boundary the Step 1
+freestyle row names. With no checkout here yet, add: "Run
+`oat project pull <slug>` to bring it here."
+
+```bash
+WORKFLOW_MODE=null
+if [ -n "$PROJECT_PATH" ]; then
+  # activeProject is repo-relative: check paths from the repository root.
+  cd "$(git rev-parse --show-toplevel)" || { echo "oat: cannot resolve the repository root; refusing project arrival" >&2; exit 1; }
+  PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat: cannot resolve project scope for $PROJECT_PATH; refusing project arrival" >&2; exit 1; }
+  PROJECT_SLUG=$(basename "$PROJECT_PATH")
+  if [ -f "$PROJECT_PATH/state.md" ]; then
+    WORKFLOW_MODE=$(oat project status --project-path "$PROJECT_PATH" --field project.workflowMode 2>/dev/null || echo null)
+  elif [ "$PROJECT_SCOPE" = "synced" ]; then
+    # Exit 2 means origin has no such ref: arrival continues as before. Any
+    # other failure, or a ref whose mode cannot be read, stops before the pull.
+    REF_LINE=$(git ls-remote --exit-code origin "refs/oat/projects/$PROJECT_SLUG" 2>/dev/null)
+    LS_STATUS=$?
+    if [ "$LS_STATUS" -eq 0 ]; then
+      REF_STATE=$(mktemp -d)
+      # --refmap= keeps a configured refs/oat/projects/* fetch refspec from
+      # rewriting the local ref: this fetch writes objects only.
+      git fetch --quiet --no-tags --refmap= --no-write-fetch-head origin "refs/oat/projects/$PROJECT_SLUG" 2>/dev/null &&
+        git show "${REF_LINE%%[[:space:]]*}:state.md" > "$REF_STATE/state.md" 2>/dev/null &&
+        WORKFLOW_MODE=$(oat project status --project-path "$REF_STATE" --field project.workflowMode 2>/dev/null)
+      rm -rf "$REF_STATE"
+      if [ -z "$WORKFLOW_MODE" ] || [ "$WORKFLOW_MODE" = "null" ]; then
+        echo "oat: cannot read the mode of $PROJECT_SLUG from origin; stopping before arrival" >&2
+        exit 1
+      fi
+    elif [ "$LS_STATUS" -ne 2 ]; then
+      echo "oat: cannot look up refs/oat/projects/$PROJECT_SLUG on origin (git ls-remote exit $LS_STATUS); stopping before arrival" >&2
+      exit 1
+    fi
+  fi
+  if [ "$WORKFLOW_MODE" = "freestyle" ]; then
+    echo "oat: $PROJECT_SLUG is a freestyle project; stopping before arrival" >&2
+    exit 0
+  fi
+fi
+```
+
 Before reading artifacts for an existing project, resolve its scope and pull a
 synced checkout. Scope resolution fails closed:
 
@@ -166,11 +217,12 @@ fi
 ```
 
 For a new goal, derive a safe project slug but do not hand-create the project.
-Mode selection in Step 2 chooses `oat-project-lite`, `oat-project-new`, or
-`oat-project-quick-start`, which owns scaffolding and pointer persistence. If
-the input is empty, ambiguous, collides with another project, or resolves
-outside the target repository, stop at the applicable product-judgment or
-repository-policy boundary.
+Mode selection in Step 2 chooses the entry skill that owns scaffolding and
+pointer persistence: `oat-project-brief`, `oat-project-lite`,
+`oat-project-spec-driven`, or
+`oat-project-quick-start`. If the input is empty, ambiguous, collides with another
+project, or resolves outside the target repository, stop at the applicable
+product-judgment or repository-policy boundary.
 
 ### Step 0.5: Capability Detection and Tier Selection
 
@@ -217,21 +269,75 @@ skill's documented resume behavior.
 
 Select the earliest incomplete lifecycle owner:
 
-| Persisted state                                           | Route                                                       |
-| --------------------------------------------------------- | ----------------------------------------------------------- |
-| No project yet                                            | Continue to Step 2, then invoke the selected creation skill |
-| Lite plan incomplete                                      | `oat-project-lite`                                          |
-| Quick-mode discovery, optional design, or plan incomplete | `oat-project-quick-start`                                   |
-| Spec-driven discovery incomplete                          | `oat-project-discover`                                      |
-| Spec-driven design/spec incomplete                        | `oat-project-design`                                        |
-| Design complete, plan incomplete                          | `oat-project-plan`                                          |
-| Imported plan requested                                   | `oat-project-import-plan`                                   |
-| Plan ready for implementation                             | `oat-project-implement`                                     |
-| Implementation closeout snapshot incomplete               | `oat-project-implement`                                     |
-| PR already open                                           | Report the tracked PR; do not create a duplicate            |
+| Persisted state                                             | Route                                                                                                               |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| No project yet                                              | Continue to Step 2, then invoke the selected creation skill                                                         |
+| Lite plan incomplete                                        | `oat-project-lite`                                                                                                  |
+| Brief not yet reviewed and approved                         | `oat-project-brief`                                                                                                 |
+| Existing goal project (`oat_workflow_mode: goal`)           | Stop at a product-judgment boundary: goal is not autonomous                                                         |
+| Existing freestyle project (`oat_workflow_mode: freestyle`) | Stop at a product-judgment boundary: freestyle has no lifecycle workflow to run; its `shape.md` decides how it runs |
+| Quick-mode discovery, optional design, or plan incomplete   | `oat-project-quick-start`                                                                                           |
+| Spec-driven discovery incomplete                            | `oat-project-discover`                                                                                              |
+| Spec-driven design/spec incomplete                          | `oat-project-design`                                                                                                |
+| Design complete, plan incomplete                            | `oat-project-plan`                                                                                                  |
+| Imported plan requested                                     | `oat-project-import-plan`                                                                                           |
+| Plan ready for implementation                               | `oat-project-implement`                                                                                             |
+| Implementation closeout snapshot incomplete                 | `oat-project-implement`                                                                                             |
+| PR already open                                             | Report the tracked PR; do not create a duplicate                                                                    |
 
 An approved plan enters at implementation. Never replay completed phases solely
 because this is a new session.
+
+### Step 1.5: Disclose Effective Limits and Hard Stops
+
+Before lifecycle execution, read the owning contracts: the vendored autonomy
+contract/gate inventory, `oat-project-implement/references/phase-execution.md`
+and `oat-phase-implementer` recovery contract, the current project dispatch
+adapter and generic dispatch contract, and each applicable lifecycle gate's
+configuration and failure policy. Do not infer permission from an allowance.
+
+For an existing project, resolve `oat_phase_recovery_policy` from `state.md`:
+use `phase_attempt_limits.<pNN>` when present, otherwise
+`default_attempt_limit` (default `10`); require integer limits from `0` through
+`20`. Read prior durable `used_attempts` and `pending_attempt` from
+`phase_attempt_usage.<pNN>` and reconcile pending identities before work. Report
+remaining capacity as `max(0, effective limit - used_attempts)`, the source and
+any phase override. A fully reconciled pending attempt completes the same
+reserved attempt, even at the limit; it receives no new reservation.
+
+Print the effective project default and every known phase's values at kickoff:
+
+```text
+Recovery: project default={limit}; source={state.md | owning default 10}
+Phase {pNN}: effective={limit}; source={phase override | project default | owning default}
+  prior durable usage={used}; remaining capacity={remaining}; pending={none | reconciled attempt/status}
+Dispatch/review: {resolved route retry limit, review-cycle cap, gate maxAttempts and their sources}
+Stops: {applicable owning stop conditions and evidence/next action}
+```
+
+For a new project, disclose the owning defaults and mark phase-specific values
+unresolved until scaffolding/planning supplies them; refresh the report before
+implementation and on resume or a configured limit change. Never invent phase
+usage. An unavailable or malformed policy/ledger stops before dispatch.
+
+Capacity is not permission. A `failed-attempt` disposition is terminal even
+with remaining capacity. Applicable hard stops include recovery eligibility or
+proof failure; budget exhaustion for a new attempt; malformed ledger or
+unresolved pending attempt; immediate direction-required stop for a lost or
+unbindable exact target, with no fallback; accepted-launch failure when neither
+same-handle continuation nor a lifecycle-authorized fresh recover launch at the
+same exact target can continue; blocking review policy;
+missing credentials; repository authority or ownership limits; unresolved
+product judgment; unauthorized destructive risk; and inventory gaps. Apply the
+owning gate's validated `block`/`prompt`/`warn` semantics without weakening its
+operational or provenance stops. Name the exact inventory boundary and its
+owner when reporting a stop.
+
+Route retries, implementation recovery events, reserved recovery attempts,
+review-fix rounds and gate attempts are separate counters. The elevated warning
+at three recovery events does not grant recovery permission or change a limit.
+Remaining allowance covers separate eligible events. Continue-after-failure is
+a separate future policy choice, not authority supplied by this kickoff.
 
 ### Step 2: Select Workflow Mode by Review Density
 
@@ -244,6 +350,15 @@ For a new goal, choose mode as a rigor selector:
 - **Lite:** use when the goal is a clear, single-sitting change whose interview,
   decisions, assumptions, and validation criteria fit one combined plan and one
   sequential implementation phase.
+- **Brief:** use when the goal is one delivery whose outcome and design can be
+  settled from evidence and recorded in one reviewed Project Brief, with
+  phases of intent and exit evidence instead of a pre-approved task plan.
+- **Goal is excluded.** Never select `goal` for a new project, even when the
+  outcome needs several deliveries: each milestone's approval, re-alignment
+  and the terminal declaration need the user (`GOAL-11` through `GOAL-13` in
+  the autonomy contract), so an autonomous run cannot carry a goal end to end.
+  Choose brief for the first delivery, or stop at a product-judgment boundary
+  when one delivery cannot honestly represent the outcome.
 
 Base the choice on uncertainty, integration risk, architecture decisions,
 reversibility, and review needs—not task count. Record the chosen mode and
@@ -251,8 +366,8 @@ evidence-based review-density rationale in the first owned project artifact.
 If evidence cannot support the choice without changing product intent, stop at
 a product-judgment boundary.
 
-Invoke `oat-project-new` for spec-driven mode, `oat-project-quick-start` for quick, or `oat-project-lite` for lite;
-these three entry routes own new-project setup. Load the selected creation
+Invoke `oat-project-spec-driven` for spec-driven mode, `oat-project-quick-start` for quick, `oat-project-lite` for lite, or `oat-project-brief` for brief;
+these four entry routes own new-project setup. Load the selected creation
 skill's current `SKILL.md` and follow it, or dispatch a child that carries it,
 never a remembered outcome. Existing projects retain their persisted workflow
 mode.
@@ -299,8 +414,8 @@ PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || {
 if [ "$PROJECT_SCOPE" = "synced" ]; then
   oat project push "$PROJECT_PATH" --message "chore(oat): persist autonomous explainer intent" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
-  git add "$PROJECT_PATH/state.md"
-  git diff --cached --quiet || git commit -m "chore(oat): persist autonomous explainer intent"
+  OWNED_COMMIT_PATHS=("$PROJECT_PATH/state.md")
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-autonomous:1" --message "chore(oat): persist autonomous explainer intent" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```
 
@@ -321,18 +436,12 @@ continue with checked-out sources when that preserves integrity. Missing
 evidence that would force material product or safety assumptions is a boundary,
 not permission to guess.
 
-### Step 4: Create and Maintain the Learnings Log
+### Step 4: Record Learnings in the Project Log
 
-At run start, create `"$PROJECT_PATH/oat-execution-learnings.md"` when absent
-with `oat_generated: false` and append-only intent. Append UTC-dated entries:
-
-```markdown
-## {timestamp} - {category} - {title}
-
-**Observation:** ...
-**Impact:** ...
-**Recommendation:** ...
-```
+Learnings are category-bearing judgment entries in `project-log.md`, written
+only through `oat project log append`. Never create or append to
+`oat-execution-learnings.md`; summary and retro still read an existing legacy
+file second.
 
 Use only these categories: `gotcha`, `efficiency`, `documentation-gap`,
 `candidate-skill-content`, `decision`, and `environment-limited`. Record
@@ -340,21 +449,88 @@ degraded routes, inventory gaps, unavailable verification, and reusable
 improvements. Never record secrets, token values, signed URLs, or active
 autonomy signals.
 
-After creating the log and after every later append, persist that write before
-continuing:
+Give every observation a stable source id: one whitespace-free word that is
+unique to this run and observation, for example
+`autonomous-<run id>-<NN>`. Retain it for retries: the id is both `--source`
+and `--idempotency-key`, so a replayed write reports `already-appended` and
+appends nothing. Write the learning title as `--area`, and the body as
+`Observation:`, `Impact:`, `Recommendation:` and, when it applies,
+`Uncertainty:` lines. Define the write once and call it for every learning:
 
 ```bash
-PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || {
-  echo "oat: cannot resolve project scope for $PROJECT_PATH; refusing to commit artifacts" >&2
-  exit 1
+# Learning write (shared by oat-project-autonomous, oat-cursor-cloud-projects
+# and oat-project-goal): oat_record_learning <category> <source-id> <title> <body>
+oat_record_learning() {
+  local category="$1" source="$2" title="$3" body="$4" type result
+  case "$category" in
+    gotcha | environment-limited) type=friction ;;
+    efficiency | candidate-skill-content) type=worked-well ;;
+    documentation-gap | decision) type=feedback ;;
+    *)
+      echo "oat: unknown learning category '$category'" >&2
+      return 1
+      ;;
+  esac
+  result=$(oat project log append --json --project "$PROJECT_PATH" \
+    --type "$type" --scope project --area "$title" \
+    --category "$category" \
+    --source "$source" \
+    --origin "${LEARNING_ORIGIN:?set to the producer skill name}" \
+    --idempotency-key "$source" \
+    --body "$body") || {
+    printf '%s\n' "$result" >&2
+    return 1
+  }
+  if printf '%s' "$result" | grep -Eq '"status": *"skipped"'; then
+    echo "oat: warning: project log disabled (workflow.projectLog=false); learning $source not recorded" >&2
+  fi
 }
-if [ "$PROJECT_SCOPE" = "synced" ]; then
-  oat project push "$PROJECT_PATH" --message "chore(oat): update autonomous execution learnings" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
-else
-  git add "$PROJECT_PATH/oat-execution-learnings.md"
-  git diff --cached --quiet || git commit -m "chore(oat): update autonomous execution learnings"
+```
+
+Set `LEARNING_ORIGIN=oat-project-autonomous`. The category is preserved
+verbatim in the entry's `**Category:**` head and maps to the judgment type:
+`gotcha` and `environment-limited` → `friction`; `efficiency` and
+`candidate-skill-content` → `worked-well`; `documentation-gap` and `decision`
+→ `feedback`.
+
+Call the write unconditionally; do not read `workflow.projectLog` yourself.
+The append consults that flag only while `project-log.md` does not exist: with
+the log disabled (`workflow.projectLog: false`) and absent, it creates nothing
+and reports `status: skipped` (`reason: projectLog=false`), the write prints
+its one warning line, records nothing, and the run continues. An existing
+`project-log.md` keeps accepting categorized learnings whatever the flag says
+(`DR-260718-automatic-create-on-first`). Disabling the log stops its creation;
+do not persist the learning anywhere else.
+
+Assign the source id before each write and pass that variable, so the commit
+below carries the id just written (`$RUN_ID` is this run's id; `NN` numbers the
+observation and is retained for retries):
+
+```bash
+LEARNING_SOURCE="autonomous-$RUN_ID-NN"
+oat_record_learning <category> "$LEARNING_SOURCE" "<title>" "<body>"
+```
+
+After every write, persist the log before continuing:
+
+```bash
+if [ -f "$PROJECT_PATH/project-log.md" ]; then
+  PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || {
+    echo "oat: cannot resolve project scope for $PROJECT_PATH; refusing to commit artifacts" >&2
+    exit 1
+  }
+  if [ "$PROJECT_SCOPE" = "synced" ]; then
+    oat project push "$PROJECT_PATH" --message "chore(oat): record autonomous execution learning" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
+  else
+    OWNED_COMMIT_PATHS=("$PROJECT_PATH/project-log.md")
+    oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-autonomous:learning:${LEARNING_SOURCE:?set to the source id just written}" --message "chore(oat): record autonomous execution learning" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
+  fi
 fi
 ```
+
+`LEARNING_SOURCE` is the source id just written, so each learning commits
+under its own operation identity; an unset id stops the commit rather than
+sharing one identity across learnings.
 
 ### Step 5: Invoke Lifecycle Skills and Reviews
 
@@ -452,7 +628,7 @@ On success, report:
 ```text
 Autonomous run: complete
 Project: {path}
-Workflow mode: {lite | quick | spec-driven}
+Workflow mode: {lite | brief | quick | spec-driven}
 Entry state: {phase}
 Phases executed: {list}
 Reviews: {scope → route, target, independence, record}
@@ -515,7 +691,7 @@ Take this goal from discovery to PR with OAT autonomy: add resumable exports.
 Do not create or normalize project artifacts by hand.
 
 **A lifecycle skill asks an unmapped question:** Treat it as an
-`inventory-gap` boundary, record the exact site in the learnings log, and stop
+`inventory-gap` boundary, record the exact site as a learning (Step 4), and stop
 resumably.
 
 **A review launch fails after acceptance:** Continue or retry only through the
@@ -530,7 +706,7 @@ reconciliation path. Do not guess or overwrite the tracker.
 - ✅ Both autonomy signals were active only for the current process tree.
 - ✅ The entry phase came from persisted OAT state and completed work was not
   replayed.
-- ✅ Lite/quick/spec-driven selection, when needed, recorded a review-density
+- ✅ Lite/brief/quick/spec-driven selection, when needed, recorded a review-density
   rationale.
 - ✅ External-integration research and evidence gaps were recorded.
 - ✅ Every required review has dispatch provenance and no accepted launch fell
@@ -540,4 +716,5 @@ reconciliation path. Do not guess or overwrite the tracker.
   resumable boundary.
 - ✅ Phase-boundary commits and non-force pushes are recorded.
 - ✅ The run ended with a final PR report or a structured blocker report.
-- ✅ The learnings log contains reusable, secret-free entries.
+- ✅ Learnings are reusable, secret-free, category-bearing project-log entries,
+  or the run reported that the disabled, absent log recorded none.

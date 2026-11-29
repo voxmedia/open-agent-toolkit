@@ -1,6 +1,13 @@
+import { readFile } from 'node:fs/promises';
+
 import { describe, expect, it } from 'vitest';
 
-import { evaluateQuickPlanReadiness } from './quick-plan-readiness';
+import {
+  evaluateQuickPlanReadiness,
+  hasPlanReviewSkipLine,
+  readRecordLines,
+  recordLineMask,
+} from './quick-plan-readiness';
 
 const READY_FRONTMATTER = `---
 oat_status: complete
@@ -45,6 +52,24 @@ describe('evaluateQuickPlanReadiness', () => {
     expect(evaluateQuickPlanReadiness(READY_PLAN)).toEqual({
       ready: true,
       failure: null,
+    });
+  });
+
+  it('does not count the shared plan template examples as authored tasks', async () => {
+    const template = await readFile(
+      new URL('../../../../.oat/templates/plan.md', import.meta.url),
+      'utf8',
+    );
+    const content = template
+      .replace(/^---\n[\s\S]*?\n---\n/, READY_FRONTMATTER)
+      .replace(
+        '## Reviews\n',
+        '## Reviews\n\nPlan artifact review: skipped (workflow.autoArtifactReview.plan=false)\n',
+      );
+
+    expect(evaluateQuickPlanReadiness(content)).toEqual({
+      ready: false,
+      failure: 'substantive-task-missing',
     });
   });
 
@@ -473,5 +498,166 @@ Plan artifact review: skipped (workflow.autoArtifactReview.plan=false)
 
       expect(evaluateQuickPlanReadiness(content).ready).toBe(true);
     });
+  });
+
+  describe('promotion-pending phases clause', () => {
+    function withPending(line: string): string {
+      return plan(
+        READY_FRONTMATTER.replace(
+          'oat_template: false\n',
+          `oat_template: false\n${line}\n`,
+        ),
+        PHASE_WITH_TASK,
+        PASSED_REVIEW_ROW,
+      );
+    }
+
+    it('rejects an otherwise-ready plan with a flow list of pending phases', () => {
+      expect(
+        evaluateQuickPlanReadiness(
+          withPending("oat_promotion_pending_phases: ['p03']"),
+        ),
+      ).toEqual({ ready: false, failure: 'promotion-pending-phases' });
+    });
+
+    it('rejects a block list of pending phases', () => {
+      expect(
+        evaluateQuickPlanReadiness(
+          withPending('oat_promotion_pending_phases:\n  - p03\n  - p04'),
+        ).failure,
+      ).toBe('promotion-pending-phases');
+    });
+
+    it('rejects a block list separated from its bare key by a blank line', () => {
+      expect(
+        evaluateQuickPlanReadiness(
+          withPending('oat_promotion_pending_phases:\n\n  - p03'),
+        ),
+      ).toEqual({ ready: false, failure: 'promotion-pending-phases' });
+    });
+
+    it('rejects a block list separated from its bare key by a comment line', () => {
+      expect(
+        evaluateQuickPlanReadiness(
+          withPending(
+            'oat_promotion_pending_phases:\n# phases still needing tasks\n  - p03',
+          ),
+        ),
+      ).toEqual({ ready: false, failure: 'promotion-pending-phases' });
+    });
+
+    it('rejects a duplicated declaration', () => {
+      expect(
+        evaluateQuickPlanReadiness(
+          withPending(
+            'oat_promotion_pending_phases: []\noat_promotion_pending_phases: []',
+          ),
+        ).failure,
+      ).toBe('promotion-pending-phases');
+    });
+
+    it('accepts an empty list, a null value, or an absent key', () => {
+      expect(
+        evaluateQuickPlanReadiness(
+          withPending('oat_promotion_pending_phases: []'),
+        ),
+      ).toEqual({ ready: true, failure: null });
+      expect(
+        evaluateQuickPlanReadiness(
+          withPending('oat_promotion_pending_phases: [ ] # all authored'),
+        ).ready,
+      ).toBe(true);
+      expect(
+        evaluateQuickPlanReadiness(withPending('oat_promotion_pending_phases:'))
+          .ready,
+      ).toBe(true);
+      expect(
+        evaluateQuickPlanReadiness(
+          withPending('oat_promotion_pending_phases: ~'),
+        ).ready,
+      ).toBe(true);
+      expect(evaluateQuickPlanReadiness(READY_PLAN).ready).toBe(true);
+    });
+  });
+});
+
+describe('recordLineMask', () => {
+  it('excludes fence lines, fenced content and nested fences by index', () => {
+    const lines = [
+      '## Phase p01: Real', // 0 record
+      '````markdown', // 1 fence open (four backticks)
+      '## Phase p09: Example', // 2 fenced
+      '~~~', // 3 nested other marker stays fenced
+      '```', // 4 shorter run does not close
+      '```` ', // 5 longer run with blank info closes
+      '**Intent:** real', // 6 record
+      '~~~~text', // 7 opens
+      '~~~~~ trailing', // 8 info string does not close
+      '~~~~~', // 9 closes
+      'after', // 10 record
+    ];
+    expect(recordLineMask(lines)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+    ]);
+  });
+
+  it('excludes four-column indentation measured with tab stops', () => {
+    const lines = [
+      '   ## Phase p01: three spaces', // record
+      '    ## Phase p02: four spaces', // indented code
+      '\t## Phase p03: tab', // indented code (tab = 4 columns)
+      '  \t## Phase p04: two spaces then tab', // indented code
+      '    ```', // indented fence is not a fence
+      '## Phase p05: after indented fence', // record
+    ];
+    expect(recordLineMask(lines)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+    ]);
+  });
+
+  it('is the index-preserving form of readRecordLines', () => {
+    const lines = ['a', '```', 'b', '```', '    c', 'd'];
+    const mask = recordLineMask(lines);
+    expect(readRecordLines(lines)).toEqual(
+      lines.filter((_, index) => mask[index]),
+    );
+    expect(readRecordLines(lines)).toEqual(['a', 'd']);
+  });
+});
+
+describe('hasPlanReviewSkipLine', () => {
+  const SKIP =
+    'Plan artifact review: skipped (workflow.autoArtifactReview.plan=false)';
+
+  it('reads the skip line recorded on its own line inside ## Reviews', () => {
+    expect(hasPlanReviewSkipLine(`## Reviews\n\n${SKIP}\n`)).toBe(true);
+    expect(hasPlanReviewSkipLine(`## Reviews\n\n- ${SKIP}\n`)).toBe(true);
+  });
+
+  it('ignores a quotation, a fenced example and a line outside the section', () => {
+    expect(
+      hasPlanReviewSkipLine(`## Reviews\n\nThe guard reads "${SKIP}".\n`),
+    ).toBe(false);
+    expect(
+      hasPlanReviewSkipLine(`## Reviews\n\n\`\`\`text\n${SKIP}\n\`\`\`\n`),
+    ).toBe(false);
+    expect(hasPlanReviewSkipLine(`## Notes\n\n${SKIP}\n\n## Reviews\n\n`)).toBe(
+      false,
+    );
   });
 });

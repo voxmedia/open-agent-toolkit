@@ -3,14 +3,18 @@ name: oat-project-revise
 description: Use when a project has an open PR and human feedback needs to be incorporated. Creates revision tasks and re-enters implementation.
 disable-model-invocation: true
 user-invocable: true
-allowed-tools: Read, Write, Bash(git:*), Glob, Grep, AskUserQuestion
+allowed-tools: Read, Write, Bash(git:*), Bash(oat project check-state:*), Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.0.4
+  version: 1.0.10
 ---
 
 # Project Revise
 
 Accept post-PR human feedback and create revision tasks without starting a new project.
+
+## Hook-safe exact-path commits
+
+Before a parent-branch commit, verify `oat internal commit-paths --help` succeeds. If unavailable, stop and update the OAT CLI; never fall back to a staged-index or pathspec-only commit. Set `COMMIT_IDENTITY` to a unique operation/artifact identity before the first attempt and retain it for every retry; use a new identity for a new operation. Pass only the exact produced file list, including tracked removals and both names of a rename. A blocked/failed result stops the workflow; retain its receipt and follow its diagnostics. Hooks remain enabled. Synced project artifacts continue through `oat project push`.
 
 ## Purpose
 
@@ -85,13 +89,28 @@ PROJECTS_ROOT="${PROJECTS_ROOT%/}"
 
 - Ask the user for `{project-name}`
 - Set `PROJECT_PATH` to `${PROJECTS_ROOT}/{project-name}`
-- Write it for future use:
-  ```bash
-  mkdir -p .oat
-  oat config set activeProject "$PROJECT_PATH"
-  ```
+- Write the active-project pointer only after the freestyle check below.
 
 **If `PROJECT_PATH` is valid:** derive `{project-name}` as the directory name (basename of the path).
+
+Then resolve the workflow mode, before the active-project pointer is written:
+
+```bash
+WORKFLOW_MODE=$(oat project status --project-path "$PROJECT_PATH" --field project.workflowMode 2>/dev/null || echo null)
+```
+
+If `WORKFLOW_MODE` is `freestyle`, stop before any write: a freestyle
+project has no plan phases to add revision work to. Tell the user: "This is a
+freestyle project; OAT adds no revision phase. Handle the feedback as
+`shape.md` says."
+
+When the project name was asked for above, write the pointer now for future
+use:
+
+```bash
+mkdir -p .oat
+oat config set activeProject "$PROJECT_PATH"
+```
 
 ### Step 1: Validate Project State
 
@@ -174,6 +193,10 @@ Source: inline feedback ({today})
 
 - Modify: `{file}`
 
+Before the first edit, initialize `TASK_OWNED_FILES=()` and append each exact
+created, modified or removed file at its producer, including both rename sides.
+Retain the task list and its unique task identity for commit/retry.
+
 **Step 1:** {What to change}
 
 **Step 2: Verify**
@@ -183,21 +206,64 @@ Expected: {expected outcome}
 **Step 3: Commit**
 
 ```bash
-git add {files}
-git commit -m "fix(prev{N}-t01): {description}"
+OWNED_COMMIT_PATHS=("${TASK_OWNED_FILES[@]}")
+oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-revise:prev{N}-t01" --message "fix(prev{N}-t01): {description}" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 ```
 
 Fix tasks that edit synced artifacts use `oat project push` under the scope
 guard instead of the branch commit template above.
 ````
 
+**Brief modes (`oat_workflow_mode: brief`):** the brief never carries tasks.
+Insert the revision phase after the last phase block of `plan.md` (before
+`## Parallelism` when present), with Intent and Exit evidence and no
+`### Task` headings:
+
+```markdown
+## Phase p-rev{N}: Revision {N}
+
+**Intent:** {the feedback items, one clause each} (source: inline feedback, {today})
+**Exit evidence:** {verification that shows each item is addressed, and a passing review of p-rev{N}}
+**Provisional:** no
+```
+
+Add a pending `p-rev{N}` `code` row to the brief's `## Reviews` table. The
+executor opens `prev{N}-tNN` execution records in `implementation.md` when the
+work starts and commits them as `fix(prev{N}-tNN): …`; revise writes none.
+
+**Goal mode (`oat_workflow_mode: goal`):** the brief-mode rules apply, with
+`oat-project-brief/references/brief-contract.md` section 12.6 winning. Inline
+feedback requires an explicit target before any write: a milestone or
+delivery identity (`mNN` or `mNN/dNN`), named by the user or by the open
+delivery the feedback is about. Ask for it when it is not stated; never infer
+it from the open PR's commit labels or a first–last phase range.
+
+- **Phase-only `p-rev{N}`.** The revision phase is a phase-unit with no
+  execution records, as in brief mode, and it joins the **target** milestone:
+  append `p-rev{N}` to that milestone's `## Milestones` row, so its membership
+  is exact. A registered delivery's frozen scope is never edited.
+- **Invalidate the target's evidence.** Write
+  `oat_milestone_gates[mNN].exit.freshness: stale` with
+  `freshness_reason: "revision p-rev{N} (inline feedback)"`, and for a
+  registered target delivery its `integrated_review.disposition: stale`.
+- **Active target** (the milestone is `oat_milestone`): write the ordinary
+  pointer (4e, 4f) and `oat_milestone_status: implementing`.
+- **Older target** (an earlier milestone or its delivery): create or advance
+  `oat_goal_recovery: { milestone, delivery_id, phase_ids: [the target's
+ordered set plus p-rev{N}], stage: implementing, review_artifact: null }`
+  instead, and skip the 4e/4f pointer and status writes: `oat_milestone`,
+  `oat_milestone_status`, `oat_current_task_id`, and `oat_current_task` stay
+  unchanged.
+
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
 **Task naming:** Prefix with `(revision)` — following the `(review)` convention in review-receive.
 
 **Task IDs:** `prev{N}-t{NN}` format (e.g., `prev1-t01`, `prev1-t02`).
 
 #### 4d: Update plan.md Totals
 
-Update `## Implementation Complete` section to include the new revision phase and tasks in the totals.
+Update `## Implementation Complete` section to include the new revision phase and tasks in the totals. In brief modes the total counts phases only.
 
 #### 4e: Update implementation.md
 
@@ -208,7 +274,20 @@ Update frontmatter to point at the first revision task so `oat-project-implement
 
 Update the Progress Overview table to include the new revision phase (e.g., add a `Phase p-rev{N}` row with task count and `in_progress` status).
 
-Add a "Revision Received" entry:
+In task modes add a `## Phase p-rev{N}: Revision {N}` section after the last
+phase section (before `## Orchestration Runs`) with `**Status:** in_progress`
+and one `### Task prev{N}-tNN:` block per revision task (`**Status:** pending`,
+`**Commit:** -`), so every revision task has its block in its own phase.
+
+In brief modes point the journal at the phase instead of a task: set
+`oat_current_task_id: p-rev{N}`, add a `## Phase p-rev{N}: Revision {N}`
+section after the last phase section with `**Status:** pending` directly under
+the heading (the root writes `**Base:**` when the phase starts), and add a
+`p-rev{N}` Progress Overview row with one unit, `0/1` accepted.
+
+Add a "Revision Received" entry inside the new revision phase's section, after
+its status line (brief: after its markers) and before its first task block;
+never after `## References`:
 
 ```markdown
 ### Revision Received: Inline Feedback
@@ -229,8 +308,11 @@ Add a "Revision Received" entry:
 #### 4f: Update state.md
 
 - `oat_phase_status: in_progress`
-- `oat_current_task: prev{N}-t01`
+- `oat_current_task: prev{N}-t01` (brief modes: `p-rev{N}`)
 - `oat_project_state_updated: "{ISO 8601 UTC timestamp}"`
+
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
 
 #### 4g: Route to Implement
 
@@ -249,6 +331,9 @@ Update state.md:
 - `oat_phase_status: in_progress`
 - `oat_project_state_updated: "{ISO 8601 UTC timestamp}"`
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 This is the key value revise adds: state transition management so agents know the project is in revision mode.
 
 #### 5b: Delegate
@@ -257,7 +342,7 @@ This is the key value revise adds: state transition management so agents know th
 - **Review artifact feedback:** Delegate to `oat-project-review-receive`
 - Delegating means loading the selected skill's current `SKILL.md` and following it, or dispatching a child that carries it, if environment supports skill chaining; otherwise tell the user which skill to run and stop. Never act from a remembered delegation outcome.
 
-These skills use their existing conventions: `(review)` task prefix, severity classification, standard task IDs appended to the last plan phase. This is correct — structured review feedback should go through the structured triage model.
+These skills use their existing conventions: `(review)` task prefix, severity classification, standard task IDs appended to the last plan phase. This is correct — structured review feedback should go through the structured triage model. In brief modes `oat-project-review-receive` records the fixes as `(review)` execution records in the journal under its brief-mode late-fix rule, never as plan tasks.
 
 #### 5c: Post-Delegation State
 
@@ -277,8 +362,8 @@ PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat
 if [ "$PROJECT_SCOPE" = "synced" ]; then
   oat project push "$PROJECT_PATH" --message "chore(oat): create revision tasks for {project-name}" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
-  git add "$PROJECT_PATH/plan.md" "$PROJECT_PATH/implementation.md" "$PROJECT_PATH/state.md"
-  git diff --cached --quiet || git commit -m "chore(oat): create revision tasks for {project-name}"
+  OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md" "$PROJECT_PATH/implementation.md" "$PROJECT_PATH/state.md")
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-revise:2" --message "chore(oat): create revision tasks for {project-name}" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```
 

@@ -6,7 +6,7 @@ disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Edit, Bash, Grep, Glob, Task
 metadata:
-  version: 1.9.6
+  version: 1.9.11
 ---
 
 # Execute a Wave of External Plans
@@ -24,6 +24,10 @@ waves inherit evidence, not anecdotes.
 Historical `DR-*` and `BL-*` slugs in this skill (including the provenance
 record above) are evidence citations in the source program's repository; they
 are not required artifacts in the consuming repo.
+
+## Hook-safe exact-path commits
+
+Before a parent-branch commit, verify `oat internal commit-paths --help` succeeds. If unavailable, stop and update the OAT CLI; never fall back to a staged-index or pathspec-only commit. Set `COMMIT_IDENTITY` to a unique operation/artifact identity before the first attempt and retain it for every retry; use a new identity for a new operation. Pass only the exact produced file list, including tracked removals and both names of a rename. A blocked/failed result stops the workflow; retain its receipt and follow its diagnostics. Hooks remain enabled. Synced project artifacts continue through `oat project push`.
 
 ## Progress Indicators (User-Facing)
 
@@ -62,15 +66,15 @@ cross-lane synthesis, the end-of-run synthesis, and all user checkpoints.
 3. **Clean orchestrator tree before group merges** — a dirty unrelated file leaves
    `git merge --no-ff` uncommitted and drags the full hook chain into recovery.
    When a gate reviewer runs in the primary checkout, it MUST COMMIT its own
-   artifact.
+   bookkeeping. Keep a shared project's review file local.
    From a linked worktree, `.git` points to metadata outside the review sandbox and
-   that commit can fail silently; the ORCHESTRATOR commits the gate artifact on
+   that commit can fail silently. The orchestrator commits the bookkeeping on
    the reviewer's behalf. Keep the tree clean around either path (both consumers:
-   stoa waves 2–3; Orc W1–W4).
+   stoa waves 2–3 and Orc W1–W4).
    Before persisting a gate artifact, resolve the wrapper project's scope with
    `oat project scope "$PROJECT_PATH" --format value` and fail closed. A synced
-   wrapper uses `oat project push`; other scopes retain the existing gate-artifact
-   branch commit.
+   wrapper uses `oat project push` to publish the gate artifact. A shared
+   wrapper commits only the tracking updates and any tracked source deletion.
 4. **Pre-declare CUMULATIVE churn in every brief:** declarations cover everything
    landed since each source plan's AUTHORED COMMIT (drift checks compare against
    that commit, not the group base), naming files + rough regions. Zero false
@@ -123,9 +127,9 @@ cross-lane synthesis, the end-of-run synthesis, and all user checkpoints.
     verification chain under `set -o pipefail`, or capture the raw command's exit
     code before filtering. In Orc W4, `pnpm test | grep` returned the filter's zero
     while the test run contained one failure.
-13. **Review artifacts are single-writer until committed:** an uncommitted review
+13. **Review artifacts are single-writer:** an uncommitted or local review
     artifact is exclusively owned by whichever agent is live on it. Orchestrator
-    dispositions land as immediate commits or wait until every agent touching the
+    dispositions land as immediate bookkeeping commits or wait until every agent touching the
     artifact terminates. Do not use lock or timestamp-suffix conventions; they
     fragment the review chain that final gates audit (Orc W4 final-gate evidence).
 
@@ -196,7 +200,8 @@ writes and stay on the orchestrator's own model class, the same rule
    `oat project new wave-N-execution --mode quick --no-commit`. If the flag is
    absent because of version skew, run the command without it, expect the scaffold
    to auto-commit, record that generated commit, and land the wrapper artifacts in
-   a follow-up commit (Orc W1 scaffold evidence).
+   a follow-up commit (Orc W1 scaffold evidence). The wrapper stays in quick
+   mode: its lanes need task-level plans, so lite, brief, and goal do not apply.
 2. **Verify scaffold substitution AND advance the lifecycle** in `state.md`.
    On oat ≥0.1.65, verify that the basic scaffold placeholders
    (`{ OAT_HILL_CHECKPOINTS }`, `{ OAT_PHASE }`, `{ OAT_WORKFLOW_MODE }`) were
@@ -208,6 +213,11 @@ writes and stay on the orchestrator's own model class, the same rule
    **`oat_phase: plan` + `oat_phase_status: complete`**. Also refresh the
    state.md BODY prose (Status/Current Phase/Artifacts/Progress/Next Milestone)
    — frontmatter alone is not enough; two waves hit body-drift findings.
+
+   After each state-frontmatter write here, including the delayed plan-ready
+   write after plan authoring, run `oat project check-state "$PROJECT_PATH"`.
+   On nonzero, stop; repair and recheck before committing or continuing.
+
 3. Write `plan.md` from `assets/wrapper-plan-template.md` — pointer-only tasks,
    the wrapper execution contract verbatim, drift-refresh record marked
    **non-authoritative recon evidence**, HiLL at the final phase (confirm against
@@ -256,6 +266,14 @@ terminal state for gate rows (Orc operator-audit S8).
 Persist the gate artifact and its dispositions through the wrapper project's
 scope-aware bookkeeping route:
 
+Before running the gate, initialize `WAVE_GATE_OUTPUT_PATHS=()` and append the
+exact plan, state, implementation, and receive-receipt files each gate
+producer actually writes. For shared projects omit new review files and
+include only tracked review removals. Keep the existing review-file list for
+other branch scopes. Include both sides of other tracked renames, omit ignored
+outputs, and retain the list through retries. Do not discover ownership
+from a project-directory or staged-index diff.
+
 ```bash
 PROJECT_PATH=$(oat config get activeProject 2>/dev/null || true)
 if [ -z "$PROJECT_PATH" ]; then
@@ -267,14 +285,9 @@ PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat
 if [ "$PROJECT_SCOPE" = "synced" ]; then
   oat project push "$PROJECT_PATH" --message "chore(oat): record wave plan gate" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
-  PROJECT_OUTPUT_PATHS=()
-  while IFS= read -r output_path; do
-    PROJECT_OUTPUT_PATHS+=("$output_path")
-  done < <(git diff --name-only -- "$PROJECT_PATH")
-  [ "${#PROJECT_OUTPUT_PATHS[@]}" -gt 0 ] || exit 1
-  git add -- "${PROJECT_OUTPUT_PATHS[@]}"
-  git diff --cached --quiet -- "${PROJECT_OUTPUT_PATHS[@]}" ||
-    git commit --only -m "chore(oat): record wave plan gate" -- "${PROJECT_OUTPUT_PATHS[@]}"
+  : "${WAVE_GATE_OUTPUT_PATHS:?retain the exact gate producer file list}"
+  OWNED_COMMIT_PATHS=("${WAVE_GATE_OUTPUT_PATHS[@]}")
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-wave-execute:1" --message "chore(oat): record wave plan gate" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```
 
@@ -388,12 +401,20 @@ archive anything first.
    `merge gate = local DoD only`. The CI-introducing wave's first green run
    certifies the cumulative merged tree and MUST be recorded as closure of that
    waiver; do not re-run earlier gates retroactively (Orc W1–W2 evidence).
-2. **End-of-run synthesis in `orchestration-log.md`, then roll it up into
-   `summary.md`** (this is the "before any archive step" gate): convention
-   verdicts with evidence, adjustments-as-rules for later waves, graduated-entries
-   ledger, rolled into `summary.md` `## Workflow Observations`.
-3. **Serialized backlog archival** — `oat backlog archive` with real summaries,
-   one commit.
+2. **End-of-run synthesis before any archive step.** Record convention
+   verdicts with evidence, adjustments for later waves, and the graduated-entries
+   ledger in `orchestration-log.md`. Write the synthesis under the sibling
+   heading `## Wave Synthesis` in `summary.md`.
+3. **Serialized backlog archival** — run `oat backlog archive --json` for
+   each item with its real outcome summary. Union and deduplicate all returned
+   `affectedPaths`, including tracked old item deletions, new destinations,
+   ledger/index and rewritten references; append owned handoff filesystem
+   deletions. Format existing supported text with the repository command,
+   then use `oat internal commit-paths` for one exact-operation commit with
+   enabled hooks and the unique retained `COMMIT_IDENTITY`. Stop if the helper
+   is unavailable or blocked/failed; unrelated staged/unstaged work survives.
+   A settled noop returns only actual repairs; do not infer paths from every
+   archived link or commit only the old missing path.
 4. **Closeout gate run** — after the archival commit, and after ANY later commit
    that touches a gated surface (`.oat/repo/**`, `.agents/**`, `packages/**`,
    `apps/**`), re-run the integration DoD gates with cache bypass. The last
@@ -444,7 +465,8 @@ archive anything first.
    answer). Any other refusal — an objective preflight failure, namely
    `preflight:1` (post-implement sequence incomplete), `preflight:2`
    (incomplete tasks), `preflight:3` (final review not passed), `preflight:5`
-   (unresolved blockers), or `preflight:6` (project-log gate unsatisfied), or
+   (unresolved blockers), `preflight:6` (project-log gate unsatisfied), or
+   `preflight:8` (missing explicit merged follow-up authority), or
    an `activation` refusal — stops wave closeout at a boundary: report the
    failing check and run neither `oat project complete-state` nor the merge
    handoff. `oat project complete-state` checks only the closeout snapshot, so

@@ -12,10 +12,14 @@ labels:
   - skills
 assignee: null
 created: 2026-08-18T00:01:02.918Z
-updated: 2026-10-02T22:53:49Z
+updated: 2026-11-28T00:00:00.000Z
 associated_issues:
   - type: github
     ref: https://github.com/voxmedia/open-agent-toolkit/issues/207
+  - type: github
+    ref: https://github.com/voxmedia/open-agent-toolkit/issues/200
+  - type: github
+    ref: https://github.com/voxmedia/open-agent-toolkit/issues/327
 external_plans: []
 ---
 
@@ -49,10 +53,10 @@ new-hardening, and one operator disposition from three kinds:
 All three share one append-only authorization record: grant identity, who, when,
 rationale, covered findings, allowance, consumption count, terminal state.
 
-Prerequisites carved out as wave-ready items:
-`BL-260927-persist-quick-start-prompt` (structured approval record in
-quick-start) and `BL-260927-mark-gate-findings-as-new-or` (new vs carried-over
-marking the consolidated question needs). Related, different mechanism:
+The consolidated question uses the structured quick-start approval record
+(`BL-260927-persist-quick-start-prompt`) and new vs carried-over finding marks
+(`BL-260927-mark-gate-findings-as-new-or`, shipped in m03 by PR #407).
+Related, different mechanism:
 `BL-260711-skip-re-review-for-bookkeeping`. This is a Lane A, project-shaped
 item: plan it as its own OAT project, not a wave lane.
 
@@ -98,18 +102,31 @@ are a separate follow-up. The criteria below no longer ask for any of that;
 what stays open is the consolidated question across all dispositions and the
 shared authorization record.
 
+**Delivery status (2026-10-31):** Landed: the complexity review and the
+**simplify** disposition at exhaustion (#351, `4a85d2eda`;
+`BL-261001-run-a-complexity-review-when` archived), and the prerequisite
+`BL-260927-persist-quick-start-prompt` (archived). Remaining: the shared
+append-only authorization record and the extra-cycles, proceed-with-override
+and corrective-revision dispositions.
+
+**Owner note (2026-11-29):** exhaustion is not hurting at present, though few
+OAT projects have run in recent weeks. The item stays open and unscheduled.
+
 ## Acceptance Criteria
 
 - At review-cap or gate-budget exhaustion, the workflow presents one
   consolidated decision with findings classified as accepted-requirement,
   regression, or new-hardening, instead of another round or a silent stop
   (reuse the classification the wave 4 complexity report already produces).
+  Show the operator the cost of each option (#207).
 - The operator disposition is one of extra cycles, proceed with override, or
   corrective revision, and is persisted in the shared append-only authorization
   record with the fields above. Agents never self-issue a disposition.
 - Extra cycles: bounded and finding-scoped; failed automatic fix loops and
   unrelated findings still hit the ordinary cap; receive/fix bookkeeping
-  consumes allowance deterministically and reports what remains.
+  consumes allowance deterministically and reports what remains. Record the
+  severity of covered findings and the artifact that closes the grant, and
+  make unused grants visible (#200).
 - Proceed with override: the exhausted gate yields a machine-readable
   disposition (who, when, which attempt's fixes were not re-gated) that later
   gates and final reviews read.

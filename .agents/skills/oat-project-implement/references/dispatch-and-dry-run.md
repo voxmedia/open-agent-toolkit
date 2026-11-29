@@ -138,8 +138,8 @@ a phase in the root during a Tier 1 run is different: subagents were available
 and approved, and the root took the work anyway. That is a deviation and must be
 recorded, but no child was accepted, so the generic dispatch record cannot carry
 it — that record is keyed on launch state the deviation does not have. Record it
-instead under a `Root-inline phase` heading placed beside the generic record at
-the same `$PROJECT_PATH/implementation.md#<run-anchor>`, giving the phase ID,
+instead as one `Root-inline phase:` line under `## Orchestration Runs` in
+`$PROJECT_PATH/implementation.md`, beside the run lines, giving the phase ID,
 the reason the root did not dispatch, and the model the root was running.
 
 **Tier lock:** tier is locked for the remainder of the run only after the
@@ -295,6 +295,9 @@ leaving policy state absent. For `Inherit Host Defaults`, persist
 or effort in this mode. `Leave Unresolved` records no runtime policy: stop
 before phase work and report the unresolved state.
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 If no policy resolves and `OAT_NON_INTERACTIVE=1` or no user-response channel
 exists, rerun the resolver with `--non-interactive` and stop before work
 starts if it blocks:
@@ -401,9 +404,14 @@ facts; producer stamps or self-report never overwrite configured invocation.
 All project-aware launch paths record the launch in the project's run record.
 Construct and redact the complete generic record plus OAT role event before the
 native host call; when the call returns `accepted` or `blocked-before-start`,
-write the request ID, the `Dispatch:` stamp, the launch status, and later the
-terminal outcome into the run record in `implementation.md`; that run record
-is the only launch record. The managed Claude validation-only
+render the run line with
+`oat project dispatch record --event-file <input> --format line --dispatch-stamp "<resolver dispatchStamp>"`
+and write it as one list item under `## Orchestration Runs` in
+`implementation.md`. After the terminal child outcome, re-render the line from
+the record that carries that outcome and replace the line with the same request
+ID in place. That one line per request ID (request ID, `Dispatch:` stamp,
+launch status, terminal outcome) is the run record and the only launch
+record; never paste the record or event JSON into the journal. The managed Claude validation-only
 `oat project dispatch record` call below is mandatory and writes nothing. A rejected
 launch must attest `provesNoChildStarted: true`; only it permits one
 exact-target approximation with a fresh request ID. Preserve exact model,
@@ -759,7 +767,10 @@ defaults.
 
 When the skill is invoked with `--dry-run`:
 
-1. Perform Steps 0–2 fully (resolve project, capability detection, read plan, validate metadata, build schedule).
+1. Use any read-only results already available from Step 1, including whether
+   the plan awaits approval. Resolve capability and dispatch policy without
+   asking or writing anything, check readiness if Step 1 has yet to run,
+   and build the schedule from the validated plan (Steps 2–2.2).
 2. Skip all phase dispatches, merges, and artifact writes.
 3. Output the execution plan:
 
@@ -767,6 +778,7 @@ When the skill is invoked with `--dry-run`:
    OAT ▸ IMPLEMENT (dry-run)
 
    Project:   {PROJECT_PATH}
+   Plan:      {awaits approval | ready}
    Tier:      {1 | 2}
    Retry:     {N}
    Phase recovery: default={0-20}; overrides={pNN: 0-20 | none}

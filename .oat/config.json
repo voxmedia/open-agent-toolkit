@@ -10,7 +10,8 @@
   "archive": {
     "s3Uri": "s3://vox-media-open-agent-toolkit/repositories",
     "s3SyncOnComplete": true,
-    "summaryExportPath": ".oat/repo/reference/project-summaries"
+    "summaryExportPath": ".oat/repo/reference/project-summaries",
+    "awsProfile": "voxmedia"
   },
   "tools": {
     "core": true,
@@ -31,12 +32,13 @@
     "tooling": "fumadocs",
     "config": "apps/oat-docs/next.config.js",
     "index": "apps/oat-docs/index.md",
-    "requireForProjectCompletion": true
+    "requireForProjectCompletion": true,
+    "navOwner": "nav-sync"
   },
   "localPaths": [
     ".oat/**/analysis",
     ".oat/**/pr",
-    ".oat/**/reviews/archived",
+    ".oat/projects/shared/*/reviews",
     ".oat/brainstorm",
     ".oat/ideas",
     ".oat/repo/reviews"

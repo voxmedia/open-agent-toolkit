@@ -1,4 +1,4 @@
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { lstat, readFile } from 'node:fs/promises';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
@@ -10,6 +10,14 @@ import {
   normalizeDispatchMatrix,
   type WorkflowDispatchProviderValue,
 } from './dispatch-matrix';
+import {
+  normalizeDocumentationCheck,
+  type DocumentationCheckConfig,
+} from './documentation-check';
+import {
+  DocumentationIaPresetError,
+  isDocumentationIaPreset,
+} from './documentation-ia';
 import { parseJsonConfig } from './json';
 import { resolveUserSyncConfig } from './user-sync-config';
 
@@ -74,7 +82,23 @@ export function isInstructionSyncStrategy(
   );
 }
 
+export interface OatDocumentationIa {
+  preset: string;
+  decision: string;
+  tracks?: Array<{ path: string; principle: string }>;
+  verification?: 'triad' | 'agent-only' | 'none';
+}
+
 export interface OatDocumentationConfig {
+  check?: DocumentationCheckConfig;
+  /** Repository-only mirror; the authored decision and local guidance own IA. */
+  ia?: OatDocumentationIa;
+  /** Content-root-relative globs excluded from reader navigation and manifests. */
+  nonReaderPaths?: string[];
+  /** Absent is undeclared. Markdown ignores sidebar ownership. */
+  navOwner?: 'nav-sync' | 'hand-authored';
+  /** Ordered advisory IA source paths/URLs; selected as a layer, never merged. */
+  guidance?: string | string[];
   root?: string;
   tooling?: string;
   config?: string;
@@ -134,6 +158,8 @@ export interface OatArchiveConfig {
   awsProfile?: string;
   awsRegion?: string;
 }
+
+export type OatArchiveSettings = Omit<OatArchiveConfig, 'wrapUpExportPath'>;
 
 export type OatExplainerStyle =
   | 'clean-neutral'
@@ -271,6 +297,24 @@ export interface WorkflowGatesConfig {
   skills?: Record<string, GateConfig | null>;
 }
 
+/**
+ * Bounds for the Workflow Observations digest `oat project log rollup` writes
+ * into `summary.md`. A sibling of `projectLog`, which stays `true | false |
+ * "auto"`; each bound is a positive integer and an invalid value is dropped so
+ * the resolver's default applies.
+ */
+export interface WorkflowProjectLogDigest {
+  maxEntries?: number;
+  maxLines?: number;
+}
+
+export const DEFAULT_PROJECT_LOG_DIGEST_MAX_ENTRIES = 12;
+export const DEFAULT_PROJECT_LOG_DIGEST_MAX_LINES = 60;
+
+export function isValidProjectLogDigestBound(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
+}
+
 export interface WorkflowGateTimeouts {
   code?: number;
   artifact?: number;
@@ -285,9 +329,11 @@ export interface OatWorkflowConfig {
   reviewExecutionModel?: WorkflowReviewExecutionModel;
   autoReviewAtHillCheckpoints?: boolean;
   autoNarrowReReviewScope?: boolean;
+  requireKnowledgeIndex?: boolean;
   autoArtifactReview?: WorkflowAutoArtifactReview;
   projectLog?: WorkflowProjectLog;
   projectLogLedgerPath?: string;
+  projectLogDigest?: WorkflowProjectLogDigest;
   designMode?: WorkflowDesignMode;
   dispatchPolicy?: WorkflowDispatchPolicy;
   dispatchCeiling?: WorkflowDispatchCeiling;
@@ -711,6 +757,7 @@ function normalizeWorkflowRetroConfig(
 
 function normalizeWorkflowConfig(
   parsed: unknown,
+  scope: 'shared' | 'local' | 'user',
 ): OatWorkflowConfig | undefined {
   if (!isRecord(parsed)) {
     return undefined;
@@ -768,6 +815,10 @@ function normalizeWorkflowConfig(
     next.autoNarrowReReviewScope = parsed.autoNarrowReReviewScope;
   }
 
+  if (scope === 'shared' && typeof parsed.requireKnowledgeIndex === 'boolean') {
+    next.requireKnowledgeIndex = parsed.requireKnowledgeIndex;
+  }
+
   if (isRecord(parsed.autoArtifactReview)) {
     const autoArtifactReview: WorkflowAutoArtifactReview = {};
     if (typeof parsed.autoArtifactReview.plan === 'boolean') {
@@ -788,6 +839,19 @@ function normalizeWorkflowConfig(
   const projectLogLedgerPath = trimNonEmptyString(parsed.projectLogLedgerPath);
   if (projectLogLedgerPath !== undefined) {
     next.projectLogLedgerPath = projectLogLedgerPath;
+  }
+
+  if (isRecord(parsed.projectLogDigest)) {
+    const projectLogDigest: WorkflowProjectLogDigest = {};
+    if (isValidProjectLogDigestBound(parsed.projectLogDigest.maxEntries)) {
+      projectLogDigest.maxEntries = parsed.projectLogDigest.maxEntries;
+    }
+    if (isValidProjectLogDigestBound(parsed.projectLogDigest.maxLines)) {
+      projectLogDigest.maxLines = parsed.projectLogDigest.maxLines;
+    }
+    if (Object.keys(projectLogDigest).length > 0) {
+      next.projectLogDigest = projectLogDigest;
+    }
   }
 
   if (
@@ -1424,6 +1488,7 @@ export interface OatConfig {
 
 export interface OatLocalConfig {
   version: number;
+  archive?: OatArchiveSettings;
   activeProject?: string | null;
   lastPausedProject?: string | null;
   activeIdea?: string | null;
@@ -1433,6 +1498,8 @@ export interface OatLocalConfig {
 
 export interface UserConfig {
   version: number;
+  archive?: OatArchiveSettings;
+  documentation?: Pick<OatDocumentationConfig, 'guidance'>;
   activeIdea?: string | null;
   updateNotifications?: boolean;
   tools?: OatToolsConfig;
@@ -1552,6 +1619,7 @@ async function normalizeReadableProjectPath(
 function normalizeDocumentationExcludes(
   value: unknown,
   configPath: string,
+  key = 'excludes',
 ): string[] {
   if (value === undefined) {
     return [];
@@ -1559,8 +1627,8 @@ function normalizeDocumentationExcludes(
 
   const invalid = (): never => {
     throw new CliError(
-      `Invalid documentation.excludes in ${configPath}: expected an array of non-empty strings. ` +
-        'Repair it with oat config set documentation.excludes "<glob>,<glob>" (an empty value clears it).',
+      `Invalid documentation.${key} in ${configPath}: expected an array of non-empty strings. ` +
+        `Repair it with oat config set documentation.${key} "<glob>,<glob>" (an empty value clears it).`,
       2,
     );
   };
@@ -1694,6 +1762,46 @@ function warnWrongType(
   );
 }
 
+function normalizeArchiveConfig(
+  value: unknown,
+  scope: 'shared' | 'local' | 'user',
+): OatArchiveConfig | undefined {
+  if (!isRecord(value)) return undefined;
+  const archive: OatArchiveConfig = {};
+  if (typeof value.s3Uri === 'string' && value.s3Uri.trim()) {
+    archive.s3Uri = value.s3Uri.trim().replace(/\/+$/, '');
+  }
+  if (typeof value.s3SyncOnComplete === 'boolean') {
+    archive.s3SyncOnComplete = value.s3SyncOnComplete;
+  }
+  if (
+    typeof value.summaryExportPath === 'string' &&
+    value.summaryExportPath.trim()
+  ) {
+    archive.summaryExportPath = normalizeToPosixPath(
+      value.summaryExportPath.trim().replace(/\/+$/, ''),
+    );
+  }
+  if (
+    scope === 'shared' &&
+    typeof value.wrapUpExportPath === 'string' &&
+    value.wrapUpExportPath.trim()
+  ) {
+    archive.wrapUpExportPath = normalizeToPosixPath(
+      value.wrapUpExportPath.trim().replace(/\/+$/, ''),
+    );
+  }
+  const awsProfile = trimNonEmptyString(value.awsProfile);
+  if (awsProfile !== undefined) {
+    archive.awsProfile = awsProfile;
+  }
+  const awsRegion = trimNonEmptyString(value.awsRegion);
+  if (awsRegion !== undefined) {
+    archive.awsRegion = awsRegion;
+  }
+  return Object.keys(archive).length > 0 ? archive : undefined;
+}
+
 function normalizeOatConfig(
   parsed: unknown,
   configPath = '.oat/config.json',
@@ -1767,44 +1875,9 @@ function normalizeOatConfig(
     }
   }
 
-  if (isRecord(parsed.archive)) {
-    const archive: OatArchiveConfig = {};
-    if (
-      typeof parsed.archive.s3Uri === 'string' &&
-      parsed.archive.s3Uri.trim()
-    ) {
-      archive.s3Uri = parsed.archive.s3Uri.trim().replace(/\/+$/, '');
-    }
-    if (typeof parsed.archive.s3SyncOnComplete === 'boolean') {
-      archive.s3SyncOnComplete = parsed.archive.s3SyncOnComplete;
-    }
-    if (
-      typeof parsed.archive.summaryExportPath === 'string' &&
-      parsed.archive.summaryExportPath.trim()
-    ) {
-      archive.summaryExportPath = normalizeToPosixPath(
-        parsed.archive.summaryExportPath.trim().replace(/\/+$/, ''),
-      );
-    }
-    if (
-      typeof parsed.archive.wrapUpExportPath === 'string' &&
-      parsed.archive.wrapUpExportPath.trim()
-    ) {
-      archive.wrapUpExportPath = normalizeToPosixPath(
-        parsed.archive.wrapUpExportPath.trim().replace(/\/+$/, ''),
-      );
-    }
-    const awsProfile = trimNonEmptyString(parsed.archive.awsProfile);
-    if (awsProfile !== undefined) {
-      archive.awsProfile = awsProfile;
-    }
-    const awsRegion = trimNonEmptyString(parsed.archive.awsRegion);
-    if (awsRegion !== undefined) {
-      archive.awsRegion = awsRegion;
-    }
-    if (Object.keys(archive).length > 0) {
-      next.archive = archive;
-    }
+  const archive = normalizeArchiveConfig(parsed.archive, 'shared');
+  if (archive) {
+    next.archive = archive;
   }
 
   const explainers = normalizeExplainersConfig(parsed.explainers, 'shared');
@@ -1824,6 +1897,20 @@ function normalizeOatConfig(
 
   if (isRecord(parsed.documentation)) {
     const doc: OatDocumentationConfig = {};
+    const check = normalizeDocumentationCheck(parsed.documentation.check);
+    if (check !== undefined) doc.check = check;
+    const ia = normalizeDocumentationIa(parsed.documentation.ia, configPath);
+    if (ia !== undefined) doc.ia = ia;
+    const navOwner = normalizeDocumentationNavOwner(
+      parsed.documentation.navOwner,
+      configPath,
+    );
+    if (navOwner !== undefined) doc.navOwner = navOwner;
+    const guidance = normalizeDocumentationGuidance(
+      parsed.documentation.guidance,
+      configPath,
+    );
+    if (guidance !== undefined) doc.guidance = guidance;
     if (
       typeof parsed.documentation.root === 'string' &&
       parsed.documentation.root.trim()
@@ -1862,6 +1949,12 @@ function normalizeOatConfig(
       doc.requireForProjectCompletion =
         parsed.documentation.requireForProjectCompletion;
     }
+    const nonReaderPaths = normalizeDocumentationExcludes(
+      parsed.documentation.nonReaderPaths,
+      configPath,
+      'nonReaderPaths',
+    );
+    if (nonReaderPaths.length > 0) doc.nonReaderPaths = nonReaderPaths;
     const excludes = normalizeDocumentationExcludes(
       parsed.documentation.excludes,
       configPath,
@@ -1908,7 +2001,7 @@ function normalizeOatConfig(
     next.autoReviewAtCheckpoints = parsed.autoReviewAtCheckpoints;
   }
 
-  const workflow = normalizeWorkflowConfig(parsed.workflow);
+  const workflow = normalizeWorkflowConfig(parsed.workflow, 'shared');
   if (workflow) {
     next.workflow = workflow;
   }
@@ -1949,12 +2042,17 @@ function normalizeOatLocalConfig(
         : null;
   }
 
+  const archive = normalizeArchiveConfig(parsed.archive, 'local');
+  if (archive) {
+    next.archive = archive;
+  }
+
   const explainers = normalizeExplainersConfig(parsed.explainers, 'local');
   if (explainers) {
     next.explainers = explainers;
   }
 
-  const workflow = normalizeWorkflowConfig(parsed.workflow);
+  const workflow = normalizeWorkflowConfig(parsed.workflow, 'local');
   if (workflow) {
     next.workflow = workflow;
   }
@@ -2466,7 +2564,109 @@ const USER_CONFIG_OWNED_KEYS = new Set([
   'knownStrays',
 ]);
 
-function normalizeUserConfig(parsed: unknown): UserConfig {
+/** Shared by stored-config reads and the real config command. */
+export function normalizeDocumentationIa(
+  value: unknown,
+  configPath: string,
+): OatDocumentationIa | undefined {
+  if (value === undefined || value === null) return undefined;
+  const nonempty = (entry: unknown): entry is string =>
+    typeof entry === 'string' && entry.trim().length > 0;
+  const repoRelative = (entry: unknown): entry is string => {
+    if (typeof entry !== 'string') return false;
+    const path = entry.trim();
+    return (
+      nonempty(path) &&
+      !/^(?:[\\/]|[a-zA-Z]:|[a-zA-Z][a-zA-Z+.-]*:)/.test(path) &&
+      !path.split(String.fromCharCode(92)).join('/').split('/').includes('..')
+    );
+  };
+  if (
+    !isRecord(value) ||
+    Object.keys(value).some(
+      (key) => !['preset', 'decision', 'tracks', 'verification'].includes(key),
+    ) ||
+    !nonempty(value.preset) ||
+    !repoRelative(value.decision) ||
+    (value.verification !== undefined &&
+      !['triad', 'agent-only', 'none'].includes(
+        value.verification as string,
+      )) ||
+    (value.tracks !== undefined &&
+      (!Array.isArray(value.tracks) ||
+        !value.tracks.every(
+          (track) =>
+            isRecord(track) &&
+            Object.keys(track).every((key) =>
+              ['path', 'principle'].includes(key),
+            ) &&
+            repoRelative(track.path) &&
+            nonempty(track.principle),
+        )))
+  ) {
+    throw new Error(
+      `Invalid documentation.ia in ${configPath}: expected { preset, decision (repo-relative path), tracks?: [{ path, principle }], verification?: triad|agent-only|none }. Repair with oat config set documentation.ia '<JSON>' or oat config unset documentation.ia --shared.`,
+    );
+  }
+  const preset = value.preset.trim();
+  if (!isDocumentationIaPreset(preset))
+    throw new DocumentationIaPresetError(configPath, preset);
+  return {
+    preset,
+    decision: value.decision.trim(),
+    ...(value.tracks !== undefined
+      ? {
+          tracks: (
+            value.tracks as Array<{ path: string; principle: string }>
+          ).map((track) => ({
+            path: track.path.trim(),
+            principle: track.principle.trim(),
+          })),
+        }
+      : {}),
+    ...(value.verification !== undefined
+      ? {
+          verification:
+            value.verification as OatDocumentationIa['verification'],
+        }
+      : {}),
+  };
+}
+
+export function normalizeDocumentationNavOwner(
+  value: unknown,
+  configPath: string,
+): OatDocumentationConfig['navOwner'] {
+  if (value === undefined || value === null) return undefined;
+  if (value !== 'nav-sync' && value !== 'hand-authored')
+    throw new Error(
+      `Invalid documentation.navOwner in ${configPath}: expected nav-sync or hand-authored. Repair with oat config set documentation.navOwner <value> or oat config unset documentation.navOwner --shared.`,
+    );
+  return value;
+}
+
+/** Validate guidance without reading, fetching or rewriting the referenced inputs. */
+export function normalizeDocumentationGuidance(
+  value: unknown,
+  configPath: string,
+  scope: 'shared' | 'user' = 'shared',
+): string | string[] | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value === 'string' && value.trim()) return value.trim();
+  if (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every(
+      (source) => typeof source === 'string' && source.trim().length > 0,
+    )
+  )
+    return value.map((source: string) => source.trim());
+  throw new Error(
+    `Invalid documentation.guidance in ${configPath}: expected a non-empty path/URL string or ordered non-empty string array. Run oat config unset documentation.guidance --${scope}.`,
+  );
+}
+
+function normalizeUserConfig(parsed: unknown, configPath: string): UserConfig {
   const next: UserConfig = { ...DEFAULT_USER_CONFIG };
   if (!isRecord(parsed)) {
     return next;
@@ -2479,6 +2679,15 @@ function normalizeUserConfig(parsed: unknown): UserConfig {
         : null;
   }
 
+  if (isRecord(parsed.documentation)) {
+    const guidance = normalizeDocumentationGuidance(
+      parsed.documentation.guidance,
+      configPath,
+      'user',
+    );
+    if (guidance !== undefined) next.documentation = { guidance };
+  }
+
   if (typeof parsed.updateNotifications === 'boolean') {
     next.updateNotifications = parsed.updateNotifications;
   }
@@ -2488,12 +2697,17 @@ function normalizeUserConfig(parsed: unknown): UserConfig {
     next.tools = tools;
   }
 
+  const archive = normalizeArchiveConfig(parsed.archive, 'user');
+  if (archive) {
+    next.archive = archive;
+  }
+
   const explainers = normalizeExplainersConfig(parsed.explainers, 'user');
   if (explainers) {
     next.explainers = explainers;
   }
 
-  const workflow = normalizeWorkflowConfig(parsed.workflow);
+  const workflow = normalizeWorkflowConfig(parsed.workflow, 'user');
   if (workflow) {
     next.workflow = workflow;
   }
@@ -2535,7 +2749,7 @@ export async function readUserConfig(
 
   try {
     const raw = await readFile(configPath, 'utf8');
-    return normalizeUserConfig(parseJsonConfig(raw, configPath));
+    return normalizeUserConfig(parseJsonConfig(raw, configPath), configPath);
   } catch (error) {
     if (isMissingFileError(error)) {
       return { ...DEFAULT_USER_CONFIG };
@@ -2552,8 +2766,38 @@ export async function writeUserConfig(
   const configPath = getUserConfigPath(userConfigDir);
   await resolveUserSyncConfig(userConfigDir);
   const unknownFields = await readUnknownUserConfigFields(configPath);
-  const normalized = normalizeUserConfig(config);
-  await atomicWriteJson(configPath, { ...unknownFields, ...normalized });
+  const normalized = normalizeUserConfig(config, configPath);
+  // Only guidance is a supported user documentation key. Keep other stored
+  // fields intact without exposing them as effective user-level settings.
+  const { guidance: _oldGuidance, ...unrelatedDocumentation } = isRecord(
+    unknownFields.documentation,
+  )
+    ? unknownFields.documentation
+    : {};
+  const documentation = {
+    ...unrelatedDocumentation,
+    ...normalized.documentation,
+  };
+  // The five lifecycle keys are owned by the user writer. Preserve other
+  // archive fields on disk without exposing them through the user reader.
+  const {
+    s3Uri: _oldS3Uri,
+    s3SyncOnComplete: _oldS3SyncOnComplete,
+    summaryExportPath: _oldSummaryExportPath,
+    awsProfile: _oldAwsProfile,
+    awsRegion: _oldAwsRegion,
+    ...unrelatedArchive
+  } = isRecord(unknownFields.archive) && !Array.isArray(unknownFields.archive)
+    ? unknownFields.archive
+    : {};
+  const archive = { ...unrelatedArchive, ...normalized.archive };
+  const output = { ...unknownFields, ...normalized };
+  if (Object.keys(archive).length > 0) output.archive = archive;
+  else delete output.archive;
+  if (Object.keys(documentation).length > 0)
+    output.documentation = documentation;
+  else delete output.documentation;
+  await atomicWriteJson(configPath, output);
 }
 
 export async function resolveActiveIdea(
@@ -2588,30 +2832,30 @@ export async function clearActiveIdea(repoRoot: string): Promise<void> {
   });
 }
 
-export function detectDefaultBranch(repoRoot: string): string {
-  try {
-    const branch = execSync(
-      'gh repo view --json defaultBranchRef --jq .defaultBranchRef.name',
-      {
-        cwd: repoRoot,
-        encoding: 'utf8',
-        timeout: 10_000,
-        stdio: ['pipe', 'pipe', 'pipe'],
-      },
-    ).trim();
-    if (branch) return branch;
-  } catch {
-    // gh not available or not authenticated — fall through
-  }
+export type GitCommandRunner = (args: readonly string[], cwd: string) => string;
 
+const runGitCommand: GitCommandRunner = (args, cwd) =>
+  execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    timeout: 5_000,
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+
+/**
+ * Local-only default-branch detection: `origin/HEAD`, then `main`. It runs
+ * only `git`, so it never contacts a remote service or runs `gh`.
+ */
+export function detectDefaultBranch(
+  repoRoot: string,
+  runGit: GitCommandRunner = runGitCommand,
+): string {
   try {
-    const ref = execSync('git rev-parse --abbrev-ref origin/HEAD', {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      timeout: 5_000,
-      stdio: ['pipe', 'pipe', 'pipe'],
-    }).trim();
-    if (ref.startsWith('origin/')) return ref.replace('origin/', '');
+    const ref = runGit(
+      ['rev-parse', '--abbrev-ref', 'origin/HEAD'],
+      repoRoot,
+    ).trim();
+    if (ref.startsWith('origin/')) return ref.slice('origin/'.length);
   } catch {
     // origin/HEAD not set — fall through
   }

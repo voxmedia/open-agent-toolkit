@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 834" width="680" height="834" role="img" aria-labelledby="title desc">
   <title id="title">OAT project lifecycle map</title>
-  <desc id="desc">Spec-driven default lifecycle: Discovery, then Spec, Design, Plan, Implement (oat-project-implement), Review loop, PR flow, Docs sync (optional), and Complete, in sequence.</desc>
+  <desc id="desc">Spec-driven lifecycle: Discovery, then Spec, Design, Plan, Implement (oat-project-implement), Review loop, PR flow, Docs sync (optional), and Complete, in sequence.</desc>
   <style>
     svg {
       --bg: #ffffff;

@@ -5,12 +5,16 @@ disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash, AskUserQuestion
 metadata:
-  version: 1.7.14
+  version: 1.7.23
 ---
 
 # Complete Project
 
 Mark the active OAT project lifecycle as complete.
+
+## Hook-safe exact-path commits
+
+Before a parent-branch commit, verify `oat internal commit-paths --help` succeeds. If unavailable, stop and update the OAT CLI; never fall back to a staged-index or pathspec-only commit. Set `COMMIT_IDENTITY` to a unique operation/artifact identity before the first attempt and retain it for every retry; use a new identity for a new operation. Pass only the exact produced file list, including tracked removals and both names of a rename. A blocked/failed result stops the workflow; retain its receipt and follow its diagnostics. Hooks remain enabled. Synced project artifacts continue through `oat project push`.
 
 ## Progress Indicators (User-Facing)
 
@@ -33,6 +37,99 @@ When executing this skill, provide lightweight progress feedback so the user can
 ## Process
 
 ### Step 1: Resolve Active Project + Detect Shared Status
+
+**Freestyle projects.** Before the synced archive entry below, which can pull
+and materialize the checkout, read the mode from the repository root: from the
+checkout when it is here, otherwise read-only from the synced ref (an
+objects-only fetch; no local ref, record, checkout or commit). A failed ref
+lookup, or a ref whose mode cannot be read, stops before the arrival. When
+`WORKFLOW_MODE` is `freestyle`, route to
+[references/freestyle-completion.md](references/freestyle-completion.md)
+and end this invocation there, before the synced archive entry and the lifecycle
+steps below. The shell block only selects that route; it does not complete the project.
+For a synced freestyle checkout, even one still on disk, compare the exact
+active and completed ref identities. Also compare them when no checkout is
+present and the remote mode is needed. A matching terminal alias (retained or
+removed) uses the reference's **Retired synced archive resume** section before
+any executor can invoke archive. Only an ordinary unpulled project gets: "Run
+`oat project pull <slug>` to bring it here."
+
+```bash
+PROJECT_PATH=$(oat config get activeProject 2>/dev/null || true)
+WORKFLOW_MODE=null
+COMPLETED_REF_SHA=""
+if [ -n "$PROJECT_PATH" ]; then
+  # activeProject is repo-relative: check paths from the repository root.
+  cd "$(git rev-parse --show-toplevel)" || { echo "oat: cannot resolve the repository root; refusing project arrival" >&2; exit 1; }
+  PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat: cannot resolve project scope for $PROJECT_PATH; refusing project arrival" >&2; exit 1; }
+  PROJECT_SLUG=$(basename "$PROJECT_PATH")
+  if [ -f "$PROJECT_PATH/state.md" ]; then
+    WORKFLOW_MODE=$(oat project status --project-path "$PROJECT_PATH" --field project.workflowMode 2>/dev/null || echo null)
+  fi
+  if [ "$PROJECT_SCOPE" = "synced" ] && { [ "$WORKFLOW_MODE" = "freestyle" ] || [ ! -f "$PROJECT_PATH/state.md" ]; }; then
+    # Probe both names: an exact matching completed ref proves that a
+    # retained active alias is terminal and cannot be pulled.
+    ACTIVE_REF="refs/oat/projects/$PROJECT_SLUG"
+    COMPLETED_REF="refs/oat/completed/$PROJECT_SLUG"
+    REF_LINES=$(git ls-remote --exit-code origin "$ACTIVE_REF" "$COMPLETED_REF" 2>/dev/null)
+    LS_STATUS=$?
+    if [ "$LS_STATUS" -eq 0 ]; then
+      REF_IDENTITIES=$(node -e '
+const [rows, activeRef, completedRef] = process.argv.slice(1);
+const refs = new Map();
+for (const row of rows.split("\n").filter(Boolean)) {
+  const fields = row.trim().split(/\s+/);
+  if (fields.length !== 2 || !/^[0-9a-f]{40}$/.test(fields[0]) ||
+      ![activeRef, completedRef].includes(fields[1]) || refs.has(fields[1])) {
+    console.error("oat: malformed Git advertisement; stopping before arrival");
+    process.exit(1);
+  }
+  refs.set(fields[1], fields[0]);
+}
+const active = refs.get(activeRef) || "";
+const completed = refs.get(completedRef) || "";
+if ((!active && !completed) || (active && completed && active !== completed)) {
+  console.error("oat: mismatched terminal refs; stopping before arrival");
+  process.exit(1);
+}
+console.log(`ACTIVE_REF_SHA=${active}\nCOMPLETED_REF_SHA=${completed}`);
+' "$REF_LINES" "$ACTIVE_REF" "$COMPLETED_REF") || exit 1
+      eval "$REF_IDENTITIES" || exit 1
+      MODE_REF=""
+      if [ -n "$COMPLETED_REF_SHA" ]; then
+        MODE_REF="$COMPLETED_REF"
+        MODE_SHA="$COMPLETED_REF_SHA"
+      elif [ ! -f "$PROJECT_PATH/state.md" ]; then
+        MODE_REF="$ACTIVE_REF"
+        MODE_SHA="$ACTIVE_REF_SHA"
+      fi
+      if [ -n "$MODE_REF" ]; then
+        REF_STATE=$(mktemp -d)
+        # --refmap= keeps configured refspecs from rewriting any local ref.
+        git fetch --quiet --no-tags --refmap= --no-write-fetch-head origin "$MODE_REF" 2>/dev/null &&
+          git show "$MODE_SHA:state.md" > "$REF_STATE/state.md" 2>/dev/null &&
+          WORKFLOW_MODE=$(oat project status --project-path "$REF_STATE" --field project.workflowMode 2>/dev/null) || WORKFLOW_MODE=null
+        rm -rf "$REF_STATE"
+        if [ -z "$WORKFLOW_MODE" ] || [ "$WORKFLOW_MODE" = "null" ]; then
+          echo "oat: cannot read the mode of $PROJECT_SLUG from origin; stopping before arrival" >&2
+          exit 1
+        fi
+      fi
+    elif [ "$LS_STATUS" -ne 2 ]; then
+      echo "oat: cannot look up terminal refs for $PROJECT_SLUG on origin (git ls-remote exit $LS_STATUS); stopping before arrival" >&2
+      exit 1
+    fi
+  fi
+  if [ "$WORKFLOW_MODE" = "freestyle" ]; then
+    if [ -n "$COMPLETED_REF_SHA" ]; then
+      echo "oat: $PROJECT_SLUG is a terminal freestyle archive; follow references/freestyle-completion.md, Retired synced archive resume, before any archive execution" >&2
+      exit 0
+    fi
+    echo "oat: $PROJECT_SLUG is a freestyle project; follow references/freestyle-completion.md before any arrival" >&2
+    exit 0
+  fi
+fi
+```
 
 ```bash
 PROJECT_PATH=$(oat config get activeProject 2>/dev/null || true)
@@ -137,8 +234,13 @@ process.stdout.write(value.route);
     ARCHIVED_PROJECT_STATUS_ASSIGNMENTS=$(oat project status \
       --project-path "$ARCHIVE_PATH" --shell \
       oat_pr_status=project.prStatus \
-      oat_pr_url=project.prUrl) || exit 1
+      oat_pr_url=project.prUrl \
+      WORKFLOW_MODE=project.workflowMode) || exit 1
     eval "$ARCHIVED_PROJECT_STATUS_ASSIGNMENTS" || exit 1
+    if [[ "$WORKFLOW_MODE" == "freestyle" ]]; then
+      echo "Freestyle synced archive resume: terminal receipt retained; follow references/freestyle-completion.md, Retired synced archive resume."
+      exit 0
+    fi
     WAS_PR_OPEN_AT_START="false"
     if [[ "${oat_pr_status:-}" == "open" ]]; then
       WAS_PR_OPEN_AT_START="true"
@@ -175,6 +277,16 @@ fi
 # shared-archive-resume:end
 ```
 
+When the archived status decoder reports `WORKFLOW_MODE="freestyle"`, the
+shell block ends before selecting the generic continuation. Follow
+[Retired synced archive resume](references/freestyle-completion.md#retired-synced-archive-resume)
+and end this invocation there. Retain `ARCHIVE_OUTPUT`, `ARCHIVE_PATH` and the
+validated lifecycle receipt; do not enter Step 8.5, dashboard, mandatory
+code-branch push or PR steps. The generic synced continuation below applies
+only to other modes. An archive retry remains governed by its originating
+archive/publication agreement; do not authorize new publications merely by
+re-entering this skill.
+
 When `SHARED_ARCHIVE_RESUME="true"`, continue directly at **Step 12**. This is
 the single recognized shared-scope checkpoint: the archive already succeeded
 and the run died before the Step 12 clear. Do not execute Steps 2 through 11.5,
@@ -202,6 +314,13 @@ initialized every resume-safe downstream receipt and choice. A resume never
 opens a new PR from an unpersisted prior answer; `SHOULD_OPEN_PR="false"`, while
 an already-tracked open PR is updated by Step 11.5.
 
+**Freestyle projects.** If the resolved project records
+`oat_workflow_mode: freestyle`, follow
+[references/freestyle-completion.md](references/freestyle-completion.md)
+and return. Never continue into Step 1.5 or the lifecycle steps below for it.
+The freestyle path requires no final review, summary, PR, recap, closeout
+snapshot or journal. Other workflow modes keep the process below.
+
 ### Step 1.5: Closeout Invariant Gate
 
 Before the upfront questions and before any completion write (a recap answer,
@@ -224,11 +343,78 @@ configured, autonomous, or lite closeout cannot complete until its
 `oat_post_implement_sequence` snapshot exists and every stored step and the
 final sign-off are recorded. A project whose implementation finished before
 closeout snapshots existed recovers the same way; there is no override.
+
+For a goal project (`oat_workflow_mode: goal`) the boundary also requires a
+valid declaration, an exhaustive outcome audit and delivery coverage
+(`oat-project-brief/references/brief-contract.md` section 12.9); a refusal
+routes to its `nextOwner.skill` (`oat-project-goal`, `oat-project-implement`,
+a review owner, `oat-project-pr-progress`, or `oat-project-pr-final`) rather
+than to implement alone.
 `oat project complete-state` refuses the same state in Step 5.
 
 The shared and synced archive resume branches above continue at Step 12 or
 Step 8.5 and skip this gate, because `complete-state` already succeeded on
 those paths.
+
+### Step 1.75: Observe the Original PR Live (Read Only)
+
+On the normal path, run this before Step 2 and every completion write, including
+Step 3.3's docs-skip metadata and any child summary, retro, recap or review write.
+A tracked URL requires a successful live observation; a failed `gh` request
+or invalid response stops here without completion writes. A closed-unmerged PR
+continues on the existing branch with observed status `closed`,
+`WAS_PR_OPEN_AT_START=false`, and no follow-up preparation.
+No tracked URL follows the existing path and claims no observed PR status.
+
+```bash
+COMPLETION_BRANCH_SCRIPT="$SKILL_DIR/scripts/prepare-completion-branch.mjs"
+PROJECT_PR_FIELDS=$(oat project status --project-path "$PROJECT_PATH" --shell \
+  oat_pr_url=project.prUrl oat_pr_status=project.prStatus \
+  COMPLETION_WORKFLOW_MODE=project.workflowMode) || exit 1
+eval "$PROJECT_PR_FIELDS" || exit 1
+COMPLETION_PR_FIELDS=$(node "$COMPLETION_BRANCH_SCRIPT" --action observe \
+  --pr-url "${oat_pr_url:-}" --format shell) || exit 1
+eval "$COMPLETION_PR_FIELDS" || exit 1
+```
+
+`ORIGINAL_PR_URL`, `OBSERVED_PR_STATUS`, `PR_STATUS_OBSERVED_AT` and
+`WAS_PR_OPEN_AT_START` come from GitHub, never the stale stored status. Keep
+these original-delivery values separate from `FOLLOWUP_PR_URL` and
+`COMPLETION_BRANCH`. Do not update a merged original's body or project its
+bookkeeping successor into `oat_pr_url`/`oat_deliveries`.
+
+Receipt resumes keep their existing route: shared archive resumes go directly
+to Step 12; synced archive resumes go to Step 8.5. Do not replay completed
+archive mutations to prepare a branch. For a synced archive resume, live-observe
+the original URL read from the archived status before Step 8.5:
+
+```bash
+# Only on the existing SYNCED_ARCHIVE_RESUME route, after archived status read.
+COMPLETION_BRANCH_SCRIPT="$SKILL_DIR/scripts/prepare-completion-branch.mjs"
+RESUME_PR_FIELDS=$(node "$COMPLETION_BRANCH_SCRIPT" --action resume \
+  --project-path "$ACTIVE_PROJECT_PATH" --scope synced \
+  --archive-receipt "$ARCHIVE_OUTPUT" --archive-pr-status "${oat_pr_status:-}" \
+  --pr-url "${oat_pr_url:-}" --format shell) || exit 1
+eval "$RESUME_PR_FIELDS" || exit 1
+```
+
+For a merged original with a prepared follow-up, it validates and retains that
+parent branch and resolves its follow-up; missing/mismatched preparation bindings
+still stop before further writes. A validated terminal synced archive whose
+archived PR status was `open` may instead have completed before any follow-up
+was prepared. Without an existing preparation binding, the helper compares the
+receipt-owned discovery-record deletion and exported files with the fetched
+base. Exact resulting trees permit squash merges without commit ancestry. A
+match sets `COMPLETION_ARCHIVE_DELIVERED="true"`: continue at Step 8.5 on the
+current branch, skip the Step 10 push and Steps 11/11.5 publication/body work,
+and clear the pointer only through the existing Step 12 finalizer. No new
+branch or PR is created. A difference stops with
+`E_COMPLETION_BOOKKEEPING_PENDING`, naming the receipt, base and pending record
+or exports. Preserve the active pointer, receipt and work for explicit delivery
+recovery; never push the merged original or replay archive. Failed live
+observation also stops before further writes.
+A shared terminal resume only validates its durable archive and clears the
+pointer as before; it performs no delivery/body work.
 
 ### Step 2: Upfront User Questions (Batched)
 
@@ -240,18 +426,9 @@ Ask all user questions at once so the user can answer them in a single interacti
 - Codex: use structured user-input tooling when available in the current Codex host/runtime
 - Fallback: present as a plain-text conversational prompt
 
-Before asking the batched questions, read `oat_pr_status` and `oat_pr_url` from `state.md` frontmatter.
-
-**Capture pre-mutation PR state for later steps.** The skill mutates `state.md` (Step 5) and the project tree (Step 8) before Step 11.5 needs to know whether the PR was already open at the start. Persist that decision in a shell variable now:
-
-```bash
-WAS_PR_OPEN_AT_START="false"
-if [[ "${oat_pr_status:-}" == "open" ]]; then
-  WAS_PR_OPEN_AT_START="true"
-fi
-```
-
-Use the same `state.md` read you already perform for `oat_pr_status`/`oat_pr_url` — do not re-read after Step 5. Step 11.5 (Sync Open-PR Description on GitHub) consumes this value.
+Use Step 1.75's live observation for the tracked-PR decision. In particular,
+`WAS_PR_OPEN_AT_START="false"` for a merged original even if `state.md` says
+`open`; retain the original URL for the final report.
 
 **Workflow preference checks (before asking questions):**
 
@@ -286,7 +463,8 @@ PROJECT_RECAP_CONFIG=$(oat config get workflow.explainers.projectRecap --json 2>
 - **If `PR_ON_COMPLETE` is `true` AND no tracked open PR exists:** Set `SHOULD_OPEN_PR="true"`. Skip the Open PR question. Print `PR on complete: enabled (from workflow.createPrOnComplete).`
 - **If `PR_ON_COMPLETE` is `false`:** Set `SHOULD_OPEN_PR="false"`. Skip the Open PR question. Print `PR on complete: disabled (from workflow.createPrOnComplete).`
 - **If `PR_ON_COMPLETE` is unset:** Include the Open PR question in the batched prompt as normal (backward compatible).
-- The existing tracked-PR skip still applies: if `oat_pr_status` is `open`, do not ask the Open PR question and do not honor `PR_ON_COMPLETE=true` — the PR already exists.
+- The existing tracked-PR skip still applies: if `OBSERVED_PR_STATUS` is `open`, do not ask the Open PR question and do not honor `PR_ON_COMPLETE=true` — the PR already exists.
+- **Goal mode (`oat_workflow_mode: goal`):** the completion decision consumes the validated goal coverage from Step 1.5. When the declaration and its exhaustive audit are valid, every terminal delivery is at its agreed endpoint (`status: at_endpoint`, or `endpoint_attainment` recorded), and the snapshot's `pr` step is satisfied by coverage (`satisfied_by: { pr: delivery-coverage }`), set `SHOULD_OPEN_PR="false"` for the delivery, skip the Open PR question, and print `PR on complete: satisfied by goal delivery coverage` — even when `PR_ON_COMPLETE` is `true`. Genuinely uncovered delivery work never reaches this step: Step 1.5 refuses it and routes to the goal registration owner (`oat-project-pr-final` for terminal registration, `oat-project-pr-progress` for a milestone delivery). A separately intended bookkeeping PR for the completion commits is not a goal delivery: reuse existing explicit task authority to prepare, publish and land it; do not require a new per-run request. Missing authority still needs the corresponding operator decision in the batched questions. `PR_ON_COMPLETE` alone never authorizes a goal bookkeeping PR. Never register bookkeeping in `oat_deliveries`, count it toward coverage, or replace the projected original delivery PR. Every other mode is unchanged.
 
 Select archive prompt participation before assembling the batched prompt:
 
@@ -304,6 +482,21 @@ if [[ "$IS_DURABLE_PROJECT" == "true" ]]; then
 fi
 # archive-prompt-selection:end
 ```
+
+For a merged original in a durable project, resolve the separate bookkeeping PR choice from existing
+explicit task authority before the preference rules above. Retain its source as
+`COMPLETION_FOLLOWUP_AUTHORITY`; do not ask again for actions it already covers.
+When that authority is absent, obtain the needed decision in this same batched
+prompt before preparing or writing. For goal mode, a create-PR preference is
+insufficient. Set `SHOULD_OPEN_PR="true"` only when follow-up publication is
+authorized, even though the goal delivery step remains satisfied by coverage.
+Publication and landing each require their corresponding existing authority;
+this skill does not add merge permission.
+
+For a local project with a merged original, set `SHOULD_OPEN_PR="false"` and
+skip the follow-up authority question regardless of the PR preference. Local
+artifacts remain ignored on the current branch; there is no tracked completion
+bookkeeping to publish. Keep the live original merged identity/status.
 
 The "Ready to mark complete?" confirmation is always asked — it is a meaningful "are you sure" moment, not a preference.
 
@@ -374,7 +567,7 @@ the current `oat_project_recap` value from the same `state.md` read and the
 source-aware `workflow.explainers.projectRecap` preference. Preserve the state
 content hash required by the adapter's safe intent persistence contract.
 
-When resolution returns `needsPrompt: true`, add exactly one project-recap question to that same batched prompt: "Generate a final project recap as part of completion?" Do not open a second prompt. Resolve the answer as `generate` or `skip`, then use the adapter's intent persistence helper with the captured state hash. Persist either `generate` or `skip` as the returned `interactive` record before continuing. If persistence reports a stale write, re-read state and resolve precedence again; never retry the stale record blindly. A valid persisted `oat_project_recap` decision prevents another prompt.
+When resolution returns `needsPrompt: true`, add exactly one project-recap question to that same batched prompt: "Generate a final project recap as part of completion?" Do not open a second prompt. Resolve the answer as `generate` or `skip` and hold it in memory until Step 2.5 has prepared the branch. Then re-read state, resolve precedence again, and use the adapter's intent persistence helper with the current state hash to persist either `generate` or `skip` as the returned `interactive` record before continuing. If persistence reports a stale write, re-read state and resolve precedence again; never retry the stale record blindly. A valid persisted `oat_project_recap` decision prevents another prompt.
 
 Set `SHOULD_GENERATE_RECAP="true"` only when the final resolved decision is
 `generate`; otherwise set it to `"false"`. Direct `always` or `never` workflow
@@ -386,6 +579,17 @@ Also preflight summary status using the same freshness rules as `oat-project-sum
 - `summary.md` is `missing` when `{PROJECT_PATH}/summary.md` does not exist
 - `summary.md` is `stale` when the tracking frontmatter fields `oat_summary_last_task`, `oat_summary_revision_count`, or `oat_summary_includes_revisions` no longer match `current_last_task`, `current_rev_count`, or `current_rev_list` as defined in `oat-project-summary` Step 3
 - `summary.md` is `current` when those tracking fields still match the `oat-project-summary` Step 3 comparison inputs
+- In brief modes staleness is decided by fingerprint instead: recompute the
+  phase fingerprint with the `oat-project-summary` Step 3 brief fragment, and
+  in goal mode include the Step 3 goal fragment (the delivery IDs at
+  endpoint); `summary.md` is `stale` when its `oat_summary_phase_fingerprint`
+  is absent or differs from the recomputed value and `current` when they
+  match. `oat_summary_last_task` is not consulted for a brief or goal project.
+- In every workflow mode, also recompute `summary_learnings_fingerprint` with
+  the `oat-project-summary` Step 3 function and compare it with
+  `oat_summary_learnings_fingerprint`. A mismatch, or a missing
+  `oat_summary_learnings_fingerprint` field, makes `summary.md` `stale` on its
+  own, whatever the task, revision or phase tracking says.
 
 Preflight `{PROJECT_PATH}/references/project-retro.md` alongside the summary.
 The safety-net offer is governed by how this completion run executes, not by how
@@ -415,7 +619,7 @@ implementation ran:
 5. **Generate final project recap** (only when recap intent resolution returned `needsPrompt: true`): "Generate a final project recap as part of completion?"
 6. **Open PR:** "Open a PR in GitHub after generating the PR description?" — ask this only when no tracked open PR already exists.
 
-If `oat_pr_status` is `open`, do not ask the Open PR question. Set `SHOULD_OPEN_PR="false"` and treat the existing PR as already tracked.
+If `OBSERVED_PR_STATUS` is `open`, do not ask the Open PR question. Set `SHOULD_OPEN_PR="false"` and treat the existing PR as already tracked.
 
 Present all applicable questions together. Example combined prompt:
 
@@ -438,23 +642,70 @@ the decision resolver above. Store the remaining answers as
 and `SHOULD_OPEN_PR` for use in later steps. Set
 `SHOULD_GENERATE_RETRO="false"` when the retro already exists or this completion
 run is non-interactive. Persist a prompted recap answer only after that
-confirmation is accepted.
+confirmation is accepted and Step 2.5 has prepared any merged-PR branch.
 
 If the summary status is `current`, set `SHOULD_GENERATE_SUMMARY="false"` and note that a current summary is already available.
 
 If `oat_pr_url` is present, show it in the completion summary.
 
+### Step 2.5: Prepare Merged-PR Bookkeeping Before Writes
+
+Initialize `COMPLETION_OUTPUT_PATHS=()` now and retain each producer's exact
+paths through Step 10. For a durable project with a live merged original, prepare before Step 3,
+including docs-skip, summary and review-child mutations:
+
+```bash
+if [[ "$IS_DURABLE_PROJECT" == "true" && "$OBSERVED_PR_STATUS" == "merged" ]]; then
+  COMPLETION_BRANCH_FIELDS=$(node "$COMPLETION_BRANCH_SCRIPT" --action prepare \
+    --project-path "$ACTIVE_PROJECT_PATH" --scope "$PROJECT_SCOPE" \
+    --pr-url "$ORIGINAL_PR_URL" \
+    --authority "${COMPLETION_FOLLOWUP_AUTHORITY:?resolve existing authority in Step 2}" \
+    --format shell) || exit 1
+  eval "$COMPLETION_BRANCH_FIELDS" || exit 1
+  PREPARED_PROJECT_SCOPE=$(oat project scope "$ACTIVE_PROJECT_PATH" --format value) || exit 1
+  test "$PREPARED_PROJECT_SCOPE" = "$PROJECT_SCOPE" || exit 1
+  oat project closeout-check "${CLOSEOUT_CHECK_ARGS[@]}" > /dev/null || exit 1
+fi
+```
+
+The helper fetches the live PR's base from `origin` and creates a separate
+`oat/complete-pr-…` branch at that fetched commit. It refuses dirty staged,
+unstaged or untracked work, commits beyond the merged delivery, missing shared
+inputs on base, divergent shared inputs, or a synced checkout that differs
+from its retained ref. Local projects skip preparation and follow-up publication; synced artifacts retain their
+existing owner. A refusal leaves the work intact; report the conflicting inputs
+and stop for recovery, without stashing, dropping or copying work implicitly.
+An updated base may contain unrelated changes after the original merge.
+
+A deterministic name and local branch binding preserve the original URL,
+project, scope and prepared base across retries. An existing branch must match
+that binding and descend from its prepared base, which must still be an
+ancestor of the updated base. Reuse an existing open follow-up rather than
+creating another. Before continuing a resume, inspect
+`git diff --name-status "$COMPLETION_BASE_HEAD" HEAD` and confirm every change
+is a previously produced completion output; refuse unexplained/divergent work.
+Keep the original producer list and exact-path commit identities. A closed or
+merged follow-up is a recovery boundary, not permission to open a duplicate.
+
+After switching, re-resolve the project scope and run the read-only Step 1.5
+closeout check against the now-authoritative inputs. Stop on either failure.
+Do not use old branch's state values or cached artifacts to overwrite newer
+base inputs. Only now persist a prompted recap answer using the adapter and a
+fresh state hash; no Step 2 answer writes before preparation. The later Step 3.65 receipt router remains authoritative for
+synced non-archive pin-source/final-artifact recovery; preparation does not
+replay its skipped writes or invent new receipts.
+
 ### Step 3: Check Completion Gates
 
-#### 3.0: Phase Status Permissiveness
+#### 3.0: Phase Status at Completion
 
-Read `oat_phase_status` from `state.md` frontmatter and handle permissively:
+Read `oat_phase_status` from `state.md` frontmatter and route on it:
 
 - **`pr_open`:** Proceed normally. This is the expected entry point after `oat-project-pr-final`.
 - **`complete`:** Proceed normally. Implementation is done.
-- **`in_progress`:** Note: "Project is still in progress. Completing anyway." — proceed without additional confirmation.
+- **`in_progress`:** Stop and route back to `oat-project-implement`. At completion the journal and `state.md` must agree: the Step 3.55 journal check and `oat project complete-state` refuse `state-status-disagrees` for `oat_phase_status: in_progress`. Status disagreement is not an override-eligible gap, so no override line can complete it; finish implementation (its Step 16 writes the terminal headers) and run completion again.
 
-All three are valid starting states for completion. Do not block on any phase status value. The Step 1.5 closeout invariant gate still applies to every phase status.
+`pr_open` and `complete` are the valid starting states for completion. The Step 1.5 closeout invariant gate still applies to both.
 
 #### 3.1: Final Review Status
 
@@ -492,7 +743,10 @@ IMPL_FILE="${PROJECT_PATH}/implementation.md"
 
 if [[ -f "$IMPL_FILE" ]]; then
   medium_items=$(awk '
-    BEGIN { in_medium = 0 }
+    BEGIN { in_medium = 0; in_slot = 0 }
+    /^## Deferred Findings[[:space:]]*$/ { in_slot = 1; next }
+    /^## / { in_slot = 0 }
+    in_slot && /^[[:space:]]*-[[:space:]]+/ && /Medium/ { print; next }
     /^\*\*Deferred Findings \(Medium\):\*\*/ { in_medium = 1; next }
     /^\*\*Deferred Findings \(Medium\/Minor\):\*\*/ { in_medium = 1; next }
     in_medium && /^\*\*/ { in_medium = 0; next }
@@ -538,6 +792,9 @@ If `oat_docs_updated` is `null` or empty:
 - **If `requireForProjectCompletion` is `true`:** Hard gate — ask user to run `oat-project-document` or explicitly skip. If user chooses to skip, update `state.md` frontmatter to set `oat_docs_updated: skipped`.
 - **If `requireForProjectCompletion` is `false` (default):** Soft suggestion — inform user about `oat-project-document` and allow proceeding. If user wants to skip, set `oat_docs_updated: skipped`.
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 If `oat_docs_updated` is `skipped` or `complete`: proceed normally.
 
 #### Gate Confirmation
@@ -552,9 +809,9 @@ After collecting all warnings from 3.1, 3.2, and 3.3:
 
 Check if `{PROJECT_PATH}/summary.md` exists and whether it is current against the implementation state:
 
-- If `summary.md` is missing or stale and `SHOULD_GENERATE_SUMMARY="true"`, generate or refresh it before completing.
+- If `summary.md` is missing or stale and `SHOULD_GENERATE_SUMMARY="true"`, generate or refresh it before completing, as a **staged** invocation: state `staged: true` so the summary skill writes only its `summary.md` sections and freshness frontmatter, records any selected promotions without appending them, and suspends before its Step 6 roll-up. Record `SUMMARY_STAGED="true"`; Step 3.7 sends `resume: roll-up` only after Step 3.55's final journal check succeeds.
 - When skill-to-skill invocation is available in the current host/runtime, load the current `oat-project-summary/SKILL.md` and follow it; never synthesize the summary from a remembered version of that skill.
-- If direct skill invocation is unavailable, generate or update `summary.md` inline by following the same synthesis rules as `oat-project-summary` (validate implementation state, read the same project artifacts, apply the same freshness checks, update the same frontmatter tracking fields, and write a complete `summary.md` before continuing).
+- If direct skill invocation is unavailable, generate or update `summary.md` inline by following the same synthesis rules as `oat-project-summary` (validate implementation state, read the same project artifacts, apply the same freshness checks, update the same frontmatter tracking fields, and write a complete `summary.md` before continuing). The inline fallback honors the same suspension point: it writes no project-log append, roll-up, ledger write or promotion before `resume: roll-up`.
 - Do not assume `oat-project-summary` is a shell command on `PATH`. Only execute a shell command with that name if the environment explicitly provides a real executable.
 - If `summary.md` is missing or stale and `SHOULD_GENERATE_SUMMARY="false"`, emit: `Warning: Proceeding without summary generation.`
 - If summary generation succeeds, proceed with the refreshed `summary.md` available for PR and archive steps.
@@ -562,6 +819,53 @@ Check if `{PROJECT_PATH}/summary.md` exists and whether it is current against th
 - If `summary.md` already exists and is current, note it as available. Summary.md will be:
   - Used as source for the PR description (in Step 7)
   - Preserved in the archived project directory (in Step 8)
+
+### Step 3.55: Terminal Prose and Final Journal Validation
+
+Run this step on every completion, after the summary refresh and before any
+roll-up, promotion append, seal, archive or lifecycle write.
+
+**Terminal prose refresh.** Rewrite only the journal's
+`## Final Summary (for PR/docs)` and `summary.md` prose from observed facts:
+present-tense status that the journal and `state.md` now contradict ("PR
+pending", "phase in progress") is rewritten; real follow-ups and timestamped
+historical observations stay. Never rewrite task blocks, receipts, completed
+synthesis, or project-log entries: a wrong log judgment is corrected by
+appending a source-linked correction before the seal. A mechanical pointer or
+projection refresh (overview totals, resume pointers, a run line re-render)
+creates no task; a substantive evidence correction stays traceable work.
+
+**Final journal check.**
+
+```bash
+JOURNAL_CHECK_EXIT=0
+JOURNAL_CHECK_JSON=$(oat project journal check --project "$PROJECT_PATH" --at completion --json) || JOURNAL_CHECK_EXIT=$?
+```
+
+Show every warning, including when `status` is `ok`. Continue only when
+`status` is `ok`. On `refused` (or a command error), stop
+completion: report each reason's `code`, `path:line` and `owner`, and route the
+correction to that owner. The prose refresh above may remain; nothing else
+happens: no `resume: roll-up`, no deferred promotion append, no roll-up, no
+ledger graduation, no seal, no archive or export, and no lifecycle write.
+
+**Overrides.** When every remaining reason is an overridable gap (a missing
+task block, an incomplete task, missing commit evidence, or an unaccepted
+phase) and the user authorizes an override with a decision identity, record it
+as exactly one line under `## Deviations from Plan / Design`:
+
+```markdown
+**Override:** <scope-disposition-approved|evidence-lost|operator-accepted-gap> · **Authorized by:** <decision id> · **Scope:** <pNN-tNN|pNN> · <reason>
+```
+
+Write it idempotently: when a line with the same code, scope and decision id
+already exists, write nothing. When the project log is enabled and not sealed,
+also append one structural entry for it
+(`oat project log append --structural --producer oat-project-complete --ref override --idempotency-key "oat-override:<code>:<scope>:<decision id>" --body "... oat-override:<code>:<scope>:<decision id>"`)
+before any seal. Commit both, then run the journal check again. Under
+`OAT_AUTONOMOUS=1` never author an override: refuse and report. No override
+bypasses the closeout invariant, the goal audit, delivery coverage, the
+project-log ambiguity refusal or the seal guards.
 
 ### Step 3.5.5: Retro Safety-Net
 
@@ -631,6 +935,7 @@ IFS=$'\t' read -r PERSISTED_RECAP_DECISION PERSISTED_RECAP_SOURCE \
 
 RECAP_TERMINAL_EVIDENCE_ARGS=()
 if [[ "$PERSISTED_RECAP_SOURCE" == "failed_attempt" ]]; then
+  RECAP_TERMINAL_EVIDENCE_ARGS+=(--project-root "$PROJECT_PATH")
   while IFS= read -r -d '' RECAP_EVIDENCE_ARG; do
     RECAP_TERMINAL_EVIDENCE_ARGS+=("$RECAP_EVIDENCE_ARG")
   done < <(node -e '
@@ -674,10 +979,9 @@ before continuing. Never silently skip a failed attempt.
 
 Before any lifecycle mutation, invoke `"$RECAP_TERMINAL_GUARD"` with the
 persisted intent. For `generate`, pass the selected package's canonical
-`manifest.json`; for `skip`, pass `--project-root "$PROJECT_PATH"`, the
-recorded source, and `"${RECAP_TERMINAL_EVIDENCE_ARGS[@]}"`. This passes only
-the failed-attempt proof path already validated and canonicalized by the
-executable consumer.
+`manifest.json`. For `skip`, pass the recorded source, and
+`"${RECAP_TERMINAL_EVIDENCE_ARGS[@]}"`. The array contains the project root
+and the consumer's validated canonical proof path only for a failed attempt.
 The outcome vocabulary is `built`, `built-needs-review`, `failed`, and
 `incomplete`: only the first two satisfy generation. Missing packages do not
 satisfy generation.
@@ -834,6 +1138,12 @@ disposition, `deferred advisory`, described below. Append the dispositions to th
 log before the roll-up runs, so the roll-up summarizes them and the seal remains
 the final entry:
 
+If a fix edits another active project's `state.md` frontmatter, bind
+`AFFECTED_PROJECT_PATH` to that file's containing project directory and run
+`oat project check-state "$AFFECTED_PROJECT_PATH"` immediately after the write.
+On nonzero, stop; repair and recheck before committing, appending the
+disposition, or continuing.
+
 ```bash
 oat project log append \
   --project "$PROJECT_PATH" \
@@ -879,6 +1189,12 @@ sweep runs:
 Skip this roll-up entirely when the probe reported `sealed: true`; a sealed log
 has already been rolled up and sealed, and the seal must remain its final
 entry.
+
+When `SUMMARY_STAGED="true"`, send the suspended summary run `resume: roll-up`
+now, after Step 3.55's journal check returned `ok`: it performs its deferred
+promotion appends first and then its Step 6 roll-up, and that roll-up result is
+the one reused below. A staged run is resumed only here, never after a refused
+journal check.
 
 For an unsealed log with entries, reuse the summary flow's structured roll-up
 result only
@@ -993,8 +1309,21 @@ oat project complete-state "${COMPLETE_STATE_ARGS[@]}"
 
 Re-run the closeout check immediately before `complete-state`, because the
 Step 3 gates ran children that can change `state.md`. `complete-state`
-evaluates the same invariant and refuses an incomplete closeout without
+evaluates the same invariant and the final journal evaluator (the Step 3.55
+check, on the bytes it is about to complete) and refuses either without
 writing.
+
+After `complete-state` succeeds and before any archive, when
+`OBSERVED_PR_STATUS` is nonempty, set `oat_pr_status` to that live observed
+`open`, `closed` or `merged` value, retain `oat_pr_url: ORIGINAL_PR_URL`, and set
+`oat_pr_status_observed_at` to `PR_STATUS_OBSERVED_AT` from the actual lookup.
+Do not stamp "now" onto a stale stored status. With no tracked URL, do not
+assert an observed status or timestamp. A merged original stays merged even
+when its separate bookkeeping PR is open. An archived PR status is an
+observation at that time, not a continuously live state.
+
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
 
 For `synced`, keep this finalized lifecycle state in the project checkout until
 Step 7.5 publishes it together with every later pre-archive artifact write. Do
@@ -1054,11 +1383,22 @@ carries the same Steps 0.5 through 4 contract:
 1. **Archive residual review artifacts** — already handled in Step 4.
 2. **Validate required artifacts** — read available project artifacts (`plan.md`, `implementation.md`, `spec.md`, `design.md`, `discovery.md`) based on workflow mode from `state.md`.
 3. **Check final review status** — already checked in Step 3.1. Use the result, don't re-check.
-4. **Collect project summary** — if `summary.md` exists (from Step 3.5), use it as the primary source for the PR description's Summary section (per `oat-project-pr-final` Step 3.0). Read remaining artifacts and collect git context:
+4. **Collect project summary** — if `summary.md` exists (from Step 3.5), use it as the primary source for the PR description's Summary section (per `oat-project-pr-final` Step 3.0). Read remaining artifacts and collect git context. Keep the observed `BASE_BRANCH` from Step 1.75 or Step 2.5. With no observed base, resolve it from configured `git.defaultBranch`, then `origin/HEAD`, then `main`. Step 11 uses the same base:
 
 ```bash
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
-MERGE_BASE=$(git merge-base origin/main HEAD 2>/dev/null || git merge-base main HEAD 2>/dev/null || echo "")
+if [ -z "${BASE_BRANCH:-}" ]; then
+  # Resolution chain: configured OAT value > origin/HEAD > main
+  DEFAULT_BRANCH=$(oat config get git.defaultBranch --json 2>/dev/null | node -pe '
+    const { status, source, value } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    status === "ok" && source !== "default" ? value : ""
+  ' 2>/dev/null) || DEFAULT_BRANCH=""
+  if [ -z "$DEFAULT_BRANCH" ] && REMOTE_HEAD=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null); then
+    DEFAULT_BRANCH="${REMOTE_HEAD#origin/}"
+  fi
+  BASE_BRANCH="${DEFAULT_BRANCH:-main}"
+fi
+MERGE_BASE=$(git merge-base "origin/$BASE_BRANCH" HEAD 2>/dev/null || git merge-base "$BASE_BRANCH" HEAD 2>/dev/null || echo "")
 
 if [[ -n "$MERGE_BASE" ]]; then
   git log --oneline "${MERGE_BASE}..HEAD"
@@ -1084,7 +1424,7 @@ If a PR description artifact already exists at `{PROJECT_PATH}/pr/project-pr-*.m
 
 **Archive-aware References (required when `SHOULD_ARCHIVE` is `true`):**
 
-When archiving, the project artifacts at `{PROJECT_PATH}/{plan,implementation,discovery,spec,design,summary}.md` will move to a gitignored archive location in Step 8. After commit + push (Step 10), those paths no longer exist on the branch and any blob link to them returns 404 on GitHub. The PR description must anticipate this:
+When archiving, the project artifacts at `{PROJECT_PATH}/{plan,implementation,discovery,spec,design,summary}.md` will move to a gitignored archive location in Step 8. After commit + push (Step 10), those paths no longer exist on the branch and any blob link to them returns 404 on GitHub. The PR description must anticipate this. A brief project's artifact set is `plan.md` (the Project Brief), `implementation.md` (the phase journal), `summary.md`, and `references/`; it has no discovery, spec, or design artifact:
 
 - **Drop References bullets** that point to artifacts about to become local-only:
   - `plan.md`, `implementation.md`, `discovery.md`, `spec.md`, `design.md`, `summary.md`, `references/imported-plan.md`
@@ -1104,6 +1444,36 @@ When archiving, the project artifacts at `{PROJECT_PATH}/{plan,implementation,di
   the date or project name.
 
 Anti-pattern: do not "rescue" a dropped artifact by linking to its archived path under `.oat/projects/archived/<name>/...`. That path is gitignored on every checkout and never reaches the remote.
+
+**Carry the PR body across the archive (archive completion only).** Step 8
+copies the project into an archive that never retains `pr/` (review and PR
+evidence are not archived) and then removes the active project, so after Step 8
+the PR-description artifact exists nowhere on disk. Once the artifact above is
+final and before Step 8 runs, copy its frontmatter-stripped body to a
+run-scoped temporary file recorded as `PR_BODY_FILE`:
+
+```bash
+PR_BODY_FILE=""
+if [[ "$SHOULD_ARCHIVE" == "true" && "$IS_DURABLE_PROJECT" == "true" ]]; then
+  test -f "$PR_DESCRIPTION_PATH" || exit 1
+  PR_BODY_FILE=$(mktemp "${TMPDIR:-/tmp}/oat-pr-body.XXXXXX") || exit 1
+  awk 'NR == 1 && $0 == "---" { in_frontmatter = 1; next }
+    in_frontmatter { if ($0 == "---") in_frontmatter = 0; next }
+    !started && /^[[:space:]]*$/ { next }
+    { started = 1; print }' "$PR_DESCRIPTION_PATH" > "$PR_BODY_FILE" || exit 1
+  head -n 1 "$PR_BODY_FILE" | grep -q '^# ' || {
+    echo "The PR body carried from $PR_DESCRIPTION_PATH does not start with a markdown heading; refusing to archive." >&2
+    exit 1
+  }
+fi
+```
+
+Every later read or edit of an archive completion's PR body uses
+`PR_BODY_FILE`: the Step 8 recap-link rewrite, the Step 8.6 links block, and
+Steps 11 and 11.5. Never read `pr/` from `ARCHIVE_PATH`. A resumed archive run
+(`SHARED_ARCHIVE_RESUME="true"` or `SYNCED_ARCHIVE_RESUME="true"`) skips this
+step, so it carries no body: treat an unset `PR_BODY_FILE` as empty
+(`${PR_BODY_FILE:-}`). Non-archive completion keeps `PR_DESCRIPTION_PATH`.
 
 #### Step 7.5: Publish Synced Project Pin Source
 
@@ -1237,21 +1607,23 @@ another lifecycle commit. `removed` is the completed-only terminal shape;
 `retained` is the equally terminal same-SHA active alias shape. A differing-SHA
 state is never a successful report.
 
-When `SELECTED_PROJECT_RECAP_RUN` is non-empty, also require the report's
-`projectRecapExport.sourceRunRoot`, `projectRecapExport.exportRoot`, and
-`projectRecapExport.manifest.relativePath === "manifest.json"`. Confirm the
-reported source is the selected run under the pre-archive project path and the
-export root is inside the tracked
-`.oat/repo/reference/project-recaps/` root. Record:
+When `SELECTED_PROJECT_RECAP_RUN` is non-empty, require the report's
+`projectRecapExport.sourceRunRoot`, `exportRoot`, `runId`,
+`page.sourceRelativePath`, `page.originalSha256`, `page.exportedSha256`, and
+positive `verifiedArtifactCount`. The export is one tracked
+`.oat/repo/reference/project-recaps/<snapshotId>.html` page. Confirm the source
+is the selected run under the pre-archive project path, or under `archivePath`
+on a terminal retry. Verify the run ID and manifest-declared original page/hash
+against the retained archived run, and the exported hash against the tracked
+page. Record `exportRoot` as the final page, never as a package directory.
 
-- `sourceRunRoot` as the relocation source;
-- `exportRoot` as the final recap run root; and
-- `exportRoot/manifest.relativePath` as the final manifest.
-
-Do not infer or reconstruct the recap export root. The archive report is
-authoritative. A missing, malformed, mismatched, outside-root, or gitignored
-export report is an archive failure; stop before lifecycle bookkeeping.
-Never use the gitignored archive as evidence or a link target.
+The archive report is authoritative. A missing, malformed, mismatched,
+outside-root, or gitignored export report is an archive failure; stop before
+lifecycle bookkeeping. Link only to the tracked page. The full original run,
+including source, manifest, and QA evidence, remains in the archived project;
+it is retained evidence rather than a remote link target. Persisted older
+receipts with `manifest.relativePath === "manifest.json"` remain readable as
+legacy package receipts; new exports never create a tracked manifest sidecar.
 
 SELECTED_PROJECT_RECAP_RUN must be project-relative. Never add `--project-recap-run` when `SELECTED_PROJECT_RECAP_RUN` is empty. The empty case remains the existing archive behavior. Because this step runs only for durable projects, local-scope projects never pass a recap archive argument.
 
@@ -1270,6 +1642,8 @@ archive and clears the pointer without archiving again.
 
 #### Step 8.5: Finalize Archive-Aware Recap Links
 
+When `COMPLETION_ARCHIVE_DELIVERED="true"`, preserve the already-delivered summary export and skip both summary-export and PR-body recap-link rewrites; continue at Step 8.6.
+
 The recap-link rewrite in this subsection runs only when archive returned a
 `projectRecapExport`. A synced archive resume with no recap export performs no
 recap-link rewrite, then still continues at Step 8.6.
@@ -1286,13 +1660,14 @@ final synced links,
 dashboard refresh, the required bookkeeping push, tracked-PR closeout when
 applicable, and final confirmation.
 
-Rewrite recap links in the tracked summary export and the PR description body from `projectRecapExport.exportRoot`; do not derive them from the local archive.
+Rewrite recap links in the tracked summary export and the PR description body from the reported HTML `projectRecapExport.exportRoot`; do not derive them from the local archive. Preserve the reported run ID and original/exported page hashes in the summary outcome. On resume use `EXPORTED_PAGE_PATH`; `EXPORTED_MANIFEST_PATH` is populated only for a persisted legacy package receipt.
 Use a repository-relative path under
 `.oat/repo/reference/project-recaps/` and a blob URL on the current head branch
 while the PR is open. If `summaryExportFile` is non-null, update its concise
-`Explainer Outcome` recap link. Update the archived PR-description artifact
-used by Step 11 or 11.5 so its recap reference points to the same tracked root.
-Omit either link when its containing artifact does not exist.
+`Explainer Outcome` recap link. Update the carried PR body (`PR_BODY_FILE`)
+used by Step 11 or 11.5 so its recap reference points to the same tracked HTML page.
+Omit either link when its containing artifact does not exist (an empty
+`PR_BODY_FILE` on a resumed archive run).
 
 Use the current head branch for the blob URL while the PR is open. Never link to `.oat/projects/archived/`; it is gitignored and will return 404 remotely.
 
@@ -1302,23 +1677,33 @@ make pinned project links conditional on a recap export.
 #### Step 8.6: Render Final Synced Project Links
 
 Run this for every synced completion after the final project ref or archive SHA
-is known. It is required even when no project recap was selected and
+is known, except when `COMPLETION_ARCHIVE_DELIVERED="true"`. That receipt has
+already proved the exports on the fetched base and publishes no PR body: skip
+this entire step, including local export checks and link rendering. The current
+checkout may safely be an older ancestor without those exports. For other synced
+completions, this step is required even when no project recap was selected and
 `summaryExportFile` is null.
 
-Locate the PR-description artifact under the current `PROJECT_PATH` (which is
-the archive path after Step 8). Render the canonical pinned block:
+Render into the PR body this run publishes. For archive completion that is the
+carried `PR_BODY_FILE` from Step 7 (the archive keeps no `pr/`, so never look
+under `ARCHIVE_PATH`); when `PR_BODY_FILE` is empty on a resumed archive run,
+skip the insertion and let Step 11.5 report the skipped sync. For non-archive
+synced completion it is the active PR-description artifact. Render the
+canonical pinned block:
 
 ```bash
-FINAL_LINK_ARGS=("$PROJECT_NAME" --format markdown)
-if [[ -n "${SUMMARY_EXPORT_FILE:-}" ]]; then
-  test -f "$SUMMARY_EXPORT_FILE" || exit 1
-  git ls-files --error-unmatch -- "$SUMMARY_EXPORT_FILE" >/dev/null || exit 1
-  git check-ignore --quiet -- "$SUMMARY_EXPORT_FILE" && exit 1
-  SUMMARY_EXPORT_RELATIVE=$(git ls-files --full-name -- "$SUMMARY_EXPORT_FILE") || exit 1
-  [[ -n "$SUMMARY_EXPORT_RELATIVE" ]] || exit 1
-  FINAL_LINK_ARGS+=(--durable-summary "$SUMMARY_EXPORT_RELATIVE")
+if [[ "${COMPLETION_ARCHIVE_DELIVERED:-false}" != "true" ]]; then
+  FINAL_LINK_ARGS=("$PROJECT_NAME" --format markdown)
+  if [[ -n "${SUMMARY_EXPORT_FILE:-}" ]]; then
+    test -f "$SUMMARY_EXPORT_FILE" || exit 1
+    git ls-files --error-unmatch -- "$SUMMARY_EXPORT_FILE" >/dev/null || exit 1
+    git check-ignore --quiet -- "$SUMMARY_EXPORT_FILE" && exit 1
+    SUMMARY_EXPORT_RELATIVE=$(git ls-files --full-name -- "$SUMMARY_EXPORT_FILE") || exit 1
+    [[ -n "$SUMMARY_EXPORT_RELATIVE" ]] || exit 1
+    FINAL_LINK_ARGS+=(--durable-summary "$SUMMARY_EXPORT_RELATIVE")
+  fi
+  FINAL_PROJECT_LINKS=$(oat project links "${FINAL_LINK_ARGS[@]}") || exit 1
 fi
-FINAL_PROJECT_LINKS=$(oat project links "${FINAL_LINK_ARGS[@]}") || exit 1
 ```
 
 Insert `FINAL_PROJECT_LINKS` when the body has no
@@ -1418,13 +1803,22 @@ Expected changes may include:
 - `{PROJECT_PATH}/state.md`
 - `{PROJECT_PATH}/implementation.md` (if touched earlier in the lifecycle closeout)
 - `{PROJECT_PATH}/plan.md` (if review receive just ran)
-- `{PROJECT_PATH}/pr/project-pr-*.md` (PR description artifact)
+- `PR_DESCRIPTION_PATH` (the active PR description artifact, non-archive
+  completion only; an archive completion carries the body in `PR_BODY_FILE`
+  and the archive keeps no `pr/`)
 - `.oat/state.md` is regenerated locally in Step 9 but should not be staged; it is generated dashboard state and normally gitignored.
 - `.oat/config.local.json` (if `activeProject` cleared)
 - Shared-project deletions; synced archive record deletion is already sealed by
   the archive-owned lifecycle commit
-- The complete tracked recap export and tracked summary export reported by
+- The tracked recap page and tracked summary export reported by
   archive (if present)
+
+Initialize `COMPLETION_OUTPUT_PATHS=()` before closeout writes. Each producer
+appends its exact successful output paths from the expected changes above,
+including tracked removals and both names of a rename; omit ignored local
+config/dashboard outputs. Retain that list for retries. Do not infer ownership
+from the staged index or pass project/export directories. The synced record
+producer already supplies the single exact `SYNCED_RECORD_PATH`.
 
 Run:
 
@@ -1433,23 +1827,15 @@ if [[ "$PROJECT_SCOPE" == "synced" ]]; then
   if [[ "$SHOULD_ARCHIVE" == "true" ]]; then
     test -n "$LIFECYCLE_COMMIT"
   else
-    git add -- "$SYNCED_RECORD_PATH"
-    if git diff --cached --quiet -- "$SYNCED_RECORD_PATH"; then
-      LIFECYCLE_COMMIT=$(git log -1 --format=%H -- "$SYNCED_RECORD_PATH")
-      node "$NONARCHIVE_LIFECYCLE_RECEIPT_SCRIPT" \
-        "$SYNCED_RECORD_PATH" "$LIFECYCLE_COMMIT" "$PROJECT_NAME" || exit 1
-    else
-      git commit --only "$SYNCED_RECORD_PATH" \
-        -m "chore(oat): complete synced project ${PROJECT_NAME}" &&
-        LIFECYCLE_COMMIT=$(git rev-parse HEAD) &&
-        node "$NONARCHIVE_LIFECYCLE_RECEIPT_SCRIPT" \
-          "$SYNCED_RECORD_PATH" "$LIFECYCLE_COMMIT" "$PROJECT_NAME" || exit 1
-    fi
+    oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-complete:1" --message "chore(oat): complete synced project ${PROJECT_NAME}" -- "$SYNCED_RECORD_PATH" || exit 1
+    LIFECYCLE_COMMIT=$(git log -1 --format=%H -- "$SYNCED_RECORD_PATH") || exit 1
+    node "$NONARCHIVE_LIFECYCLE_RECEIPT_SCRIPT" \
+      "$SYNCED_RECORD_PATH" "$LIFECYCLE_COMMIT" "$PROJECT_NAME" || exit 1
   fi
 else
   git status --short
-  git add -- <exact completion and lifecycle paths>
-  git commit -m "chore(oat): complete project lifecycle for ${PROJECT_NAME}"
+  : "${COMPLETION_OUTPUT_PATHS:?retain the exact lifecycle producer file list}"
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-complete:2" --message "chore(oat): complete project lifecycle for ${PROJECT_NAME}" -- "${COMPLETION_OUTPUT_PATHS[@]}" || exit 1
   LIFECYCLE_COMMIT=$(git rev-parse HEAD)
 fi
 ```
@@ -1471,16 +1857,25 @@ Rules:
   one was selected.
 - Snapshot unrelated working-tree changes and verify they remain unchanged.
 
-For every synced archive completion, including `SYNCED_ARCHIVE_RESUME="true"`,
-push the parent branch exactly once after the lifecycle receipt is final.
-Verify the pushed upstream contains that exact bookkeeping commit before
+For synced archive completion, including `SYNCED_ARCHIVE_RESUME="true"`,
+push the parent branch exactly once after the lifecycle receipt is final,
+except when Step 1.75 already verified `COMPLETION_ARCHIVE_DELIVERED="true"`.
+That merged-later terminal archive needs no original-branch push. Otherwise
+verify the pushed upstream contains that exact bookkeeping commit before
 continuing to PR closeout or claiming completion:
 
 ```bash
-if [[ "$PROJECT_SCOPE" == "synced" && "$SHOULD_ARCHIVE" == "true" ]]; then
+if [[ "$PROJECT_SCOPE" == "synced" && "$SHOULD_ARCHIVE" == "true" && \
+  "${COMPLETION_ARCHIVE_DELIVERED:-false}" == "true" ]]; then
+  echo "Completion bookkeeping already delivered on $BASE_BRANCH at $COMPLETION_BASE_HEAD: $LIFECYCLE_COMMIT; no push required."
+elif [[ "$PROJECT_SCOPE" == "synced" && "$SHOULD_ARCHIVE" == "true" ]]; then
   BOOKKEEPING_PUSH_COMMIT="$LIFECYCLE_COMMIT"
   test -n "$BOOKKEEPING_PUSH_COMMIT" || exit 1
-  git push || exit 1
+  if [[ "${COMPLETION_FOLLOWUP:-false}" == "true" ]]; then
+    git push --set-upstream origin "$COMPLETION_BRANCH" || exit 1
+  else
+    git push || exit 1
+  fi
   BOOKKEEPING_UPSTREAM=$(git rev-parse --abbrev-ref \
     --symbolic-full-name '@{u}') || exit 1
   BOOKKEEPING_UPSTREAM_COMMIT=$(git rev-parse \
@@ -1491,32 +1886,99 @@ if [[ "$PROJECT_SCOPE" == "synced" && "$SHOULD_ARCHIVE" == "true" ]]; then
 fi
 ```
 
+For a prepared follow-up outside the synced-archive block above, push its
+explicit branch and establish the upstream before PR publication:
+
+```bash
+if [[ "${COMPLETION_FOLLOWUP:-false}" == "true" && \
+  ! ( "$PROJECT_SCOPE" == "synced" && "$SHOULD_ARCHIVE" == "true" ) ]]; then
+  git push --set-upstream origin "$COMPLETION_BRANCH" || exit 1
+fi
+```
+
+Keep the follow-up diff completion-only: compare its prepared base with HEAD
+and reconcile every changed path to the retained exact producer list, including
+outputs already committed by summary/archive children. Unexplained paths stop
+publication. Never force-push or push the merged original's feature branch.
+
 ### Step 11: Open PR in GitHub (Conditional)
 
 **Skip if `SHOULD_OPEN_PR` is false.**
+
+For `COMPLETION_FOLLOWUP="true"`, use the prepared branch and live PR base.
+If `FOLLOWUP_PR_URL` already names its observed open PR, skip creation and
+reuse that URL. Otherwise re-run the helper with `--action resume` immediately
+before creating, retaining the prepared branch and existing explicit authority;
+a failed/ambiguous lookup stops, and a newly discovered open follow-up is reused.
+Capture a newly created URL as `FOLLOWUP_PR_URL`. Never assign it to
+`oat_pr_url`, run goal delivery registration, or replace the original delivery's
+identity/status/body. Receipt resumes with no carried PR body report the
+pending publication rather than creating an empty or guessed PR. Existing
+explicit publication authority may be reused; an unpersisted old answer alone
+is still insufficient.
 
 **CRITICAL — Strip YAML frontmatter before submitting to GitHub.**
 The local artifact file contains YAML frontmatter (`---` delimited block at the top) for OAT metadata. This frontmatter MUST NOT appear in the GitHub PR body. Before passing the file to `gh pr create`, strip everything from the start of the file through and including the closing `---` line. Verify the resulting body starts with the markdown heading (e.g., `# feat: ...`), not YAML keys.
 
 Steps:
 
-1. Locate the PR description artifact at `{PROJECT_PATH}/pr/project-pr-*.md`.
-2. Write the stripped body to a temporary file (remove all lines from the opening `---` through the closing `---`, inclusive).
+1. For archive completion, use the carried body: `TMP_BODY="$PR_BODY_FILE"`
+   (Step 7 already stripped and verified it). Otherwise locate the PR
+   description artifact at `PR_DESCRIPTION_PATH`.
+2. For the non-archive artifact, write the stripped body to a temporary file (remove all lines from the opening `---` through the closing `---`, inclusive).
 3. Verify the temp file does not start with YAML frontmatter keys.
-4. Create the PR from the branch already pushed in Step 10:
+4. Reuse the `BASE_BRANCH` resolved in Step 7 item 4. A Step 3.65 resume
+   route that skipped Step 7 has not set it: run that step's resolution block
+   first. Never create the PR with an empty base.
+5. Create the PR from the branch already pushed in Step 10:
 
 ```bash
-gh pr create --base main --title "{title}" --body-file "$TMP_BODY"
+: "${BASE_BRANCH:?BASE_BRANCH is unset; run the Step 7 base-branch resolution first}"
+if [[ "${COMPLETION_FOLLOWUP:-false}" == "true" ]]; then
+  FOLLOWUP_FIELDS=$(node "$COMPLETION_BRANCH_SCRIPT" --action resume \
+    --project-path "$ACTIVE_PROJECT_PATH" --scope "$PROJECT_SCOPE" \
+    --pr-url "$ORIGINAL_PR_URL" --format shell) || exit 1
+  eval "$FOLLOWUP_FIELDS" || exit 1
+  if [[ -z "$FOLLOWUP_PR_URL" ]]; then
+    : "${COMPLETION_FOLLOWUP_AUTHORITY:?retain explicit publication authority}"
+    FOLLOWUP_PR_URL=$(gh pr create --base "$BASE_BRANCH" \
+      --head "$COMPLETION_BRANCH" --title "{title}" --body-file "$TMP_BODY") || exit 1
+    NEW_FOLLOWUP_CREATED="true"
+  fi
+else
+  gh pr create --base "$BASE_BRANCH" --title "{title}" --body-file "$TMP_BODY"
+fi
 ```
 
-5. Clean up the temp file.
+6. Clean up the temp file, including `PR_BODY_FILE`, once the PR is created.
+   When `gh` is missing or `gh pr create` fails, keep it and report its path
+   in Step 12.
 
-Do not assume `gh` is installed; if missing, instruct manual PR creation using the file contents.
+Do not assume `gh` is installed; if missing, instruct manual PR creation using the file contents and note the resolved base branch (`BASE_BRANCH`).
 
 ### Step 11.5: Sync Open-PR Description on GitHub (Conditional)
 
-**Run only when `WAS_PR_OPEN_AT_START="true"` and either
-`SHOULD_ARCHIVE="true"` or `PROJECT_SCOPE="synced"`.**
+**Run for an already-open original or a reused open follow-up, and either
+`SHOULD_ARCHIVE="true"` or `PROJECT_SCOPE="synced"`.** Evaluate the eligibility
+below before the body lookup and target selection; skip the rest of this step
+unless `SHOULD_SYNC_PR="true"`:
+
+```bash
+SHOULD_SYNC_PR="false"
+if [[ "${IS_DURABLE_PROJECT:-false}" == "true" && \
+  ( "${SHOULD_ARCHIVE:-false}" == "true" || "${PROJECT_SCOPE:-}" == "synced" ) ]]; then
+  if [[ "${COMPLETION_FOLLOWUP:-false}" != "true" && "${WAS_PR_OPEN_AT_START:-false}" == "true" ]] || \
+    [[ "${COMPLETION_FOLLOWUP:-false}" == "true" && "${FOLLOWUP_PR_STATUS:-}" == "open" && "${NEW_FOLLOWUP_CREATED:-false}" != "true" ]]; then
+    SHOULD_SYNC_PR="true"
+  fi
+fi
+```
+
+For a merged original, this condition never targets the original. An already
+open follow-up (`COMPLETION_FOLLOWUP="true"` and `FOLLOWUP_PR_STATUS="open"`)
+uses the same archive-aware body rules below with `PR_REF="$FOLLOWUP_PR_URL"`.
+A newly created follow-up already received the final body in Step 11. Never
+fall back to the merged original or a current-branch guess for follow-up sync.
 
 When the PR was already open at the start, push the final validated completion
 body to the existing PR. Archive completion uses the regenerated archive-aware
@@ -1527,15 +1989,21 @@ commit.
 
 Skip this step when:
 
-- The PR was not yet open at the start (`WAS_PR_OPEN_AT_START="false"`) — Step 11 already created the PR with the archive-aware body.
+- Neither an already-open original nor a reused open follow-up is eligible, or Step 11 just created the follow-up with the final body.
 - No archive happened and the project is not synced — no final retained-ref
   body was published.
 - `IS_DURABLE_PROJECT="false"` — local projects are not archived in this skill, so no link breakage.
 
 Steps:
 
-1. Locate the exact PR description artifact. After archive, use
-   `{ARCHIVE_PATH}/pr/project-pr-*.md`. For non-archive synced completion, use
+1. Locate the exact PR description body. After archive, use the carried body:
+   `TMP_BODY="$PR_BODY_FILE"` (Step 7 already stripped and verified it; skip
+   step 2). The archive keeps no `pr/`, so never read `{ARCHIVE_PATH}/pr/`.
+   When `${PR_BODY_FILE:-}` is empty after an archive, the run resumed an
+   archive whose regenerated body was not carried across the interruption: do
+   not fail; skip steps 2 through 5 and print
+   `PR description not synced: this resumed archive run carries no archive-aware body; update the tracked PR description manually.`
+   For non-archive synced completion, use
    `PR_DESCRIPTION_PATH`, require the retained remote ref to contain
    `PROJECT_REF_COMMIT`, and require
    `git show "$PROJECT_REF_COMMIT:$PR_DESCRIPTION_RELATIVE_PATH"` to equal the
@@ -1545,7 +2013,10 @@ Steps:
 3. Resolve the open PR. Prefer the tracked URL captured in Step 2:
 
    ```bash
-   PR_REF="${oat_pr_url:-}"
+   PR_REF="${ORIGINAL_PR_URL:-${oat_pr_url:-}}"
+   if [[ "${COMPLETION_FOLLOWUP:-false}" == "true" ]]; then
+     PR_REF="${FOLLOWUP_PR_URL:?follow-up URL required; never edit the merged original}"
+   fi
    if [[ -z "$PR_REF" ]]; then
      # Fall back to the head branch — gh auto-resolves to the open PR for the current branch.
      PR_REF=$(git rev-parse --abbrev-ref HEAD)
@@ -1568,15 +2039,18 @@ Steps:
    fi
    ```
 
-5. Clean up the temp file.
+5. Clean up the temp file, including `PR_BODY_FILE`, once the PR body is
+   updated. When the update failed, keep it for the manual update.
 
 Failure handling:
 
 - If `gh` is missing or `gh pr edit` fails, always print the manual-update path.
-  For a synced archive completion this tracked-PR update is required: stop
-  before Step 12, retain the active pointer, and let the next invocation resume
-  recordlessly. Other completion shapes retain their existing warning-only
-  behavior and Step 12 summary guidance.
+  For a synced archive completion, stop before Step 12 and retain the active
+  pointer; the failed run keeps `PR_BODY_FILE` and prints its path. The next
+  invocation resumes recordlessly without a carried body, so it reports the
+  skipped sync (Step 12) rather than retrying the update: apply the retained
+  body to the tracked PR by hand. Other completion shapes retain their existing
+  warning-only behavior and Step 12 summary guidance.
 - A shared archive completion also reaches this step with the pointer still
   retained, but its sync failure stays warning-only. Its shared-scope resume
   goes straight to the Step 12 clear and would not retry this PR update, so
@@ -1622,12 +2096,17 @@ Show user:
 - "Project **{PROJECT_NAME}** marked as complete."
 - If archived: "Archived location: **{PROJECT_PATH}**"
 - If S3 archive sync ran: include `ARCHIVE_S3_CONTEXT` when the archive command reported profile/region details. If only `ARCHIVE_S3_PATH` is available, include the S3 destination and note that profile/region context was not reported by the command. Never echo raw credentials (`AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, etc.).
-- Include the lifecycle bookkeeping commit hash and the single push result.
-- Report the final recap outcome and tracked reference root.
+- Include the lifecycle bookkeeping commit hash and the single push result. When
+  `COMPLETION_ARCHIVE_DELIVERED="true"`, instead report the lifecycle commit,
+  `BASE_BRANCH` and `COMPLETION_BASE_HEAD` as "already delivered; no push or
+  bookkeeping PR"; no follow-up URL is required.
+- Report the final recap outcome and tracked recap page path.
 - Report every absorbed-project retirement finding from the Step 3.7 sweep with
   its disposition. This is the required destination whenever the sweep could not
   append them to the project log — an absent log, or a resume whose log is
   already sealed — and it stays a report, never a completion failure.
-- If PR was opened: include the PR URL.
+- If PR was opened: include the PR URL. For post-merge completion that prepared a follow-up, report the
+  original merged URL and separate bookkeeping URL/branch/base, including any
+  pending authorized publication or landing; never label the original open.
 - If `oat_pr_url` is present, show it in the completion summary even when PR creation was skipped because the project already tracked an open PR.
-- If Step 11.5 ran, report whether the PR description was synced (e.g. `PR description synced: <PR URL>`) or warn that the sync failed and surface the artifact path so the user can update it manually.
+- If Step 11.5 ran, report whether the PR description was synced (e.g. `PR description synced: <PR URL>`), that it was skipped because a resumed archive run carried no body, or warn that the sync failed and surface the retained body path (`PR_BODY_FILE` for archive completion) so the user can update it manually.

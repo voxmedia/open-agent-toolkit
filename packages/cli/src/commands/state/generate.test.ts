@@ -1,9 +1,11 @@
+import { execFileSync } from 'node:child_process';
 import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { GitRunner } from '@commands/project/sync/git';
 import { getProjectState } from '@open-agent-toolkit/control-plane';
+import { createSyncedFixture } from '@test-support/synced-fixture';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
@@ -276,7 +278,7 @@ describe('generateStateDashboard', () => {
     await mkdir(knowledgePath, { recursive: true });
     await writeFile(
       join(knowledgePath, 'project-index.md'),
-      '---\noat_generated_at: 2026-02-10\noat_source_main_merge_base_sha: abc123\n---\n# Index\n',
+      '---\noat_generated_at: 2026-02-10\noat_source_head_sha: abc123\n---\n# Index\n',
     );
 
     const staleGit: GitOperations = {
@@ -296,6 +298,73 @@ describe('generateStateDashboard', () => {
     expect(dashboard).toContain('| Status | stale |');
   });
 
+  it.each([
+    {
+      condition: 'the recorded source head is unknown',
+      sourceHead: '1234567890123456789012345678901234567890',
+    },
+    { condition: 'the recorded source head is absent', sourceHead: null },
+  ])(
+    'reports an unverifiable index when $condition',
+    async ({ sourceHead }) => {
+      const root = await createTempRepo();
+      tempDirs.push(root);
+      execFileSync('git', ['init', '-q'], { cwd: root });
+      execFileSync(
+        'git',
+        [
+          '-c',
+          'user.name=OAT',
+          '-c',
+          'user.email=oat@example.test',
+          'commit',
+          '--allow-empty',
+          '-qm',
+          'Initial commit',
+        ],
+        { cwd: root },
+      );
+
+      const knowledgePath = join(root, '.oat', 'repo', 'knowledge');
+      const indexPath = join(knowledgePath, 'project-index.md');
+      await mkdir(knowledgePath, { recursive: true });
+      const head = execFileSync('git', ['rev-parse', 'HEAD'], {
+        cwd: root,
+        encoding: 'utf8',
+      }).trim();
+      const writeIndex = (sha: string | null) =>
+        writeFile(
+          indexPath,
+          [
+            '---',
+            'oat_generated_at: 2026-02-17',
+            `oat_source_main_merge_base_sha: ${head}`,
+            ...(sha ? [`oat_source_head_sha: ${sha}`] : []),
+            '---',
+            '# Index',
+            '',
+          ].join('\n'),
+        );
+
+      await writeIndex(head);
+      const fresh = await generateStateDashboard({
+        repoRoot: root,
+        today: '2026-02-17',
+      });
+      expect(fresh.stalenessStatus).toBe('fresh');
+
+      await writeIndex(sourceHead);
+      const result = await generateStateDashboard({
+        repoRoot: root,
+        today: '2026-02-17',
+      });
+      expect(result.stalenessStatus).toBe('unverifiable');
+      const dashboard = await readFile(result.dashboardPath, 'utf8');
+      expect(dashboard).toContain('| Status | unverifiable |');
+      expect(dashboard).toContain('| Files Changed | unknown |');
+    },
+  );
+
   it('calculates aging staleness', async () => {
     const root = await createTempRepo();
     tempDirs.push(root);
@@ -304,7 +373,7 @@ describe('generateStateDashboard', () => {
     await mkdir(knowledgePath, { recursive: true });
     await writeFile(
       join(knowledgePath, 'project-index.md'),
-      '---\noat_generated_at: 2026-02-13\noat_source_main_merge_base_sha: abc123\n---\n# Index\n',
+      '---\noat_generated_at: 2026-02-13\noat_source_head_sha: abc123\n---\n# Index\n',
     );
 
     const agingGit: GitOperations = {
@@ -497,7 +566,7 @@ describe('generateStateDashboard', () => {
       today: '2026-09-05',
       git: mockGit,
     });
-    expect(discovering.recommendedStep).toBe('oat-project-discover');
+    expect(discovering.recommendedStep).toBe('oat-project-quick-start');
   });
 
   it('routes a quick plan in progress by quick plan readiness, matching the router', async () => {
@@ -671,6 +740,177 @@ describe('generateStateDashboard', () => {
     const dashboard = await readFile(result.dashboardPath, 'utf8');
     expect(dashboard).toContain('**proj-a** - discovery');
     expect(dashboard).toContain('**proj-b** - implement');
+  });
+
+  it('shows an active freestyle project by mode only and recommends nothing, matching the router', async () => {
+    const root = await createTempRepo();
+    tempDirs.push(root);
+    const projectPath = '.oat/projects/shared/free';
+    await writeStateFile(root, projectPath, {
+      oat_workflow_mode: 'freestyle',
+      oat_project_created: '"2026-11-21T00:00:00Z"',
+    });
+    // A lifecycle sibling keeps its phase line in Available Projects.
+    await writeStateFile(root, '.oat/projects/shared/proj-b', {
+      oat_phase: 'implement',
+    });
+    await writeLocalConfig(root, { activeProject: projectPath });
+
+    const result = await generateStateDashboard({
+      repoRoot: root,
+      today: '2026-11-21',
+      git: mockGit,
+    });
+
+    const { recommendation } = await getProjectState(join(root, projectPath));
+    expect(recommendation.skill).toBe('none');
+    expect({
+      skill: result.recommendedStep,
+      reason: result.recommendedReason,
+    }).toEqual(recommendation);
+
+    const dashboard = await readFile(result.dashboardPath, 'utf8');
+    const summary = dashboard.slice(
+      dashboard.indexOf('## Active Project Summary'),
+      dashboard.indexOf('## Knowledge Status'),
+    );
+    expect(summary).toContain('| Mode | freestyle |');
+    for (const row of [
+      '| Phase |',
+      '| Status |',
+      '| HiLL Gate |',
+      '| Current Task |',
+      '| Docs Updated |',
+    ]) {
+      expect(summary).not.toContain(row);
+    }
+    expect(dashboard).toContain(`**none** - ${recommendation.reason}`);
+    expect(dashboard).toContain('**free** - freestyle');
+    expect(dashboard).toContain('**proj-b** - implement');
+    expect(dashboard).toContain(
+      '- `oat-project-freestyle` - Create or shape a freestyle project',
+    );
+  });
+
+  it('reads a quoted or commented freestyle mode from the parsed YAML in the summary and the project list', async () => {
+    const root = await createTempRepo();
+    tempDirs.push(root);
+    const projectPath = '.oat/projects/shared/free';
+    await writeStateFile(root, projectPath, {
+      oat_workflow_mode: '"freestyle"',
+    });
+    await writeStateFile(root, '.oat/projects/shared/other-free', {
+      oat_workflow_mode: "'freestyle' # no lifecycle",
+    });
+    // Control: a quick project whose body shows a freestyle example in a fence
+    // keeps its phase line.
+    const quickPath = join(root, '.oat/projects/shared/quick-fence');
+    await mkdir(quickPath, { recursive: true });
+    await writeFile(
+      join(quickPath, 'state.md'),
+      [
+        '---',
+        'oat_phase: implement',
+        'oat_workflow_mode: quick',
+        '---',
+        '',
+        '```yaml',
+        'oat_workflow_mode: freestyle',
+        '```',
+        '',
+      ].join('\n'),
+      'utf8',
+    );
+    await writeLocalConfig(root, { activeProject: projectPath });
+
+    const result = await generateStateDashboard({
+      repoRoot: root,
+      today: '2026-11-21',
+      git: mockGit,
+    });
+
+    expect(result.recommendedStep).toBe('none');
+    const dashboard = await readFile(result.dashboardPath, 'utf8');
+    expect(dashboard).toContain('| Mode | freestyle |');
+    expect(dashboard).not.toContain('| Phase |');
+    expect(dashboard).toContain('**free** - freestyle');
+    expect(dashboard).toContain('**other-free** - freestyle');
+    expect(dashboard).toContain('**quick-fence** - implement');
+  });
+
+  it('reads a CRLF or padded freestyle mode as status does, in the summary and the project list', async () => {
+    const root = await createTempRepo();
+    tempDirs.push(root);
+    const write = async (name: string, lines: string[], eol: string) => {
+      const dir = join(root, '.oat/projects/shared', name);
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, 'state.md'), lines.join(eol), 'utf8');
+    };
+    await write(
+      'crlf-free',
+      [
+        '---',
+        'oat_phase: discovery',
+        'oat_workflow_mode: freestyle',
+        '---',
+        '',
+      ],
+      '\r\n',
+    );
+    await write(
+      'padded-free',
+      [
+        '---',
+        'oat_phase: discovery',
+        'oat_workflow_mode: " freestyle "',
+        '---',
+        '',
+      ],
+      '\n',
+    );
+    await write(
+      'crlf-quick',
+      ['---', 'oat_phase: implement', 'oat_workflow_mode: quick', '---', ''],
+      '\r\n',
+    );
+    await writeLocalConfig(root, {
+      activeProject: '.oat/projects/shared/crlf-free',
+    });
+
+    const result = await generateStateDashboard({
+      repoRoot: root,
+      today: '2026-11-21',
+      git: mockGit,
+    });
+
+    expect(result.recommendedStep).toBe('none');
+    const dashboard = await readFile(result.dashboardPath, 'utf8');
+    expect(dashboard).toContain('| Mode | freestyle |');
+    expect(dashboard).not.toContain('| Phase |');
+    expect(dashboard).toContain('**crlf-free** - freestyle');
+    expect(dashboard).toContain('**padded-free** - freestyle');
+    expect(dashboard).not.toContain('**crlf-quick** - freestyle');
+  });
+
+  it('still resumes a paused freestyle project through project open', async () => {
+    const root = await createTempRepo();
+    tempDirs.push(root);
+    const projectPath = '.oat/projects/shared/free';
+    await writeStateFile(root, projectPath, {
+      oat_workflow_mode: 'freestyle',
+      oat_lifecycle: 'paused',
+    });
+    await writeLocalConfig(root, { activeProject: projectPath });
+
+    const result = await generateStateDashboard({
+      repoRoot: root,
+      today: '2026-11-21',
+      git: mockGit,
+    });
+
+    expect(result.recommendedStep).toBe('oat project open free');
+    const dashboard = await readFile(result.dashboardPath, 'utf8');
+    expect(dashboard).toContain('| Lifecycle | paused |');
   });
 
   it('renders legacy terminal cleanup without a continuation recommendation', async () => {
@@ -931,41 +1171,50 @@ describe('generateStateDashboard', () => {
     expect(dashboard).toContain('**paused-demo**');
   });
 
-  it('computeNextStep resumes when active project lifecycle is paused', async () => {
-    const root = await createTempRepo();
-    tempDirs.push(root);
+  it.each([
+    { stored: 'qa hold', displayed: 'qa hold' },
+    {
+      stored: JSON.stringify('QA: review #42 | "hold"\nuntil Monday'),
+      displayed: 'QA: review #42 \\| "hold" until Monday',
+    },
+  ])(
+    'resumes a paused active project and displays $displayed',
+    async ({ stored, displayed }) => {
+      const root = await createTempRepo();
+      tempDirs.push(root);
 
-    await writeStateFile(root, '.oat/projects/shared/paused-active', {
-      oat_phase: 'implement',
-      oat_phase_status: 'in_progress',
-      oat_current_task: 'p03-t01',
-      oat_workflow_mode: 'full',
-      oat_hill_checkpoints: '[]',
-      oat_hill_completed: '[]',
-      oat_lifecycle: 'paused',
-      oat_pause_timestamp: '2026-02-20T12:00:00.000Z',
-      oat_pause_reason: 'qa hold',
-    });
-    await writeLocalConfig(root, {
-      activeProject: '.oat/projects/shared/paused-active',
-    });
+      await writeStateFile(root, '.oat/projects/shared/paused-active', {
+        oat_phase: 'implement',
+        oat_phase_status: 'in_progress',
+        oat_current_task: 'p03-t01',
+        oat_workflow_mode: 'full',
+        oat_hill_checkpoints: '[]',
+        oat_hill_completed: '[]',
+        oat_lifecycle: 'paused',
+        oat_pause_timestamp: '2026-02-20T12:00:00.000Z',
+        oat_pause_reason: stored,
+      });
+      await writeLocalConfig(root, {
+        activeProject: '.oat/projects/shared/paused-active',
+      });
 
-    const result = await generateStateDashboard({
-      repoRoot: root,
-      today: '2026-02-21',
-      git: mockGit,
-    });
+      const result = await generateStateDashboard({
+        repoRoot: root,
+        today: '2026-02-21',
+        git: mockGit,
+      });
 
-    expect(result.recommendedStep).toBe('oat project open paused-active');
-    expect(result.recommendedReason).toContain('paused');
+      expect(result.recommendedStep).toBe('oat project open paused-active');
+      expect(result.recommendedReason).toContain('paused');
 
-    const dashboard = await readFile(result.dashboardPath, 'utf8');
-    expect(dashboard).toContain('| Lifecycle | paused |');
-    expect(dashboard).toContain(
-      '| Pause Timestamp | 2026-02-20T12:00:00.000Z |',
-    );
-    expect(dashboard).toContain('| Pause Reason | qa hold |');
-  });
+      const dashboard = await readFile(result.dashboardPath, 'utf8');
+      expect(dashboard).toContain('| Lifecycle | paused |');
+      expect(dashboard).toContain(
+        '| Pause Timestamp | 2026-02-20T12:00:00.000Z |',
+      );
+      expect(dashboard).toContain(`| Pause Reason | ${displayed} |`);
+    },
+  );
 
   it('routes to oat-project-revise when phase status is pr_open', async () => {
     const root = await createTempRepo();
@@ -1007,7 +1256,7 @@ describe('generateStateDashboard', () => {
     await mkdir(knowledgePath, { recursive: true });
     await writeFile(
       join(knowledgePath, 'project-index.md'),
-      '---\noat_generated_at: 2026-02-10\noat_source_main_merge_base_sha: abc123\n---\n# Index\n',
+      '---\noat_generated_at: 2026-02-10\noat_source_head_sha: abc123\n---\n# Index\n',
     );
 
     // Should not throw — degraded but valid output
@@ -1047,5 +1296,491 @@ describe('phaseInHillList', () => {
   it('accepts an already parsed list', () => {
     expect(phaseInHillList('plan', ['design', 'plan'])).toBe(true);
     expect(phaseInHillList('plan', ['design'])).toBe(false);
+  });
+});
+
+// Bounded parity for brief mode. The dashboard builds state from `state.md`
+// frontmatter only and never reads phase-unit progress, so parity with
+// `recommendSkill` is asserted for the plan-phase states and
+// `implement:in_progress` only. At `implement:complete`/`pr_open` the router
+// (reached through `oat project status` and `oat-project-next`) is the
+// authority for the brief-unit guard, and the dashboard says so.
+describe('generateStateDashboard brief routes', () => {
+  const tempDirs: string[] = [];
+
+  afterEach(async () => {
+    await Promise.all(
+      tempDirs.map((dir) => rm(dir, { recursive: true, force: true })),
+    );
+    tempDirs.length = 0;
+  });
+
+  const BRIEF_PHASES = [
+    '## Phase p01: Research the parser contract',
+    '',
+    '**Intent:** Learn the parser contract.',
+    '**Exit evidence:** Notes recorded.',
+    '',
+    '## Phase p02: Build the reader',
+    '',
+    '**Intent:** Wire the reader.',
+    '**Exit evidence:** Tests pass.',
+    '',
+  ].join('\n');
+
+  const briefPlan = (frontmatter: string) =>
+    ['---', frontmatter, '---', '', '# Plan: demo', '', BRIEF_PHASES].join(
+      '\n',
+    );
+
+  const TIER_3_PLAN = briefPlan(
+    'oat_status: in_progress\noat_ready_for: null\noat_template: true',
+  );
+  const TIER_2_PLAN = briefPlan(
+    'oat_status: in_progress\noat_ready_for: null\noat_template: false',
+  );
+  const COMPLETE_PLAN = briefPlan(
+    'oat_status: complete\noat_ready_for: oat-project-implement\noat_template: false',
+  );
+
+  async function briefFixture(
+    state: Record<string, string>,
+    plan: string,
+    implementation?: string,
+  ) {
+    const root = await createTempRepo();
+    tempDirs.push(root);
+    const projectPath = '.oat/projects/shared/brief-proj';
+    await writeLocalConfig(root, { activeProject: projectPath });
+    await writeStateFile(root, projectPath, {
+      oat_workflow_mode: 'brief',
+      oat_hill_checkpoints: '[]',
+      oat_hill_completed: '[]',
+      ...state,
+    });
+    await writeFile(join(root, projectPath, 'plan.md'), plan, 'utf8');
+    if (implementation !== undefined) {
+      await writeFile(
+        join(root, projectPath, 'implementation.md'),
+        implementation,
+        'utf8',
+      );
+    }
+
+    const dashboard = await generateStateDashboard({
+      repoRoot: root,
+      today: '2026-10-10',
+      git: mockGit,
+    });
+    const { recommendation } = await getProjectState(join(root, projectPath));
+    return {
+      dashboard,
+      recommendation,
+      markdown: await readFile(dashboard.dashboardPath, 'utf8'),
+    };
+  }
+
+  it.each([
+    ['plan:in_progress tier 3', 'plan', 'in_progress', TIER_3_PLAN, '[]'],
+    ['plan:in_progress tier 2', 'plan', 'in_progress', TIER_2_PLAN, '[]'],
+    ['plan:complete', 'plan', 'complete', COMPLETE_PLAN, '[]'],
+    [
+      'plan:complete with a pending plan HiLL checkpoint',
+      'plan',
+      'complete',
+      COMPLETE_PLAN,
+      '["plan"]',
+    ],
+    ['implement:in_progress', 'implement', 'in_progress', COMPLETE_PLAN, '[]'],
+  ])(
+    'matches the router skill for a brief at %s',
+    async (_label, phase, phaseStatus, plan, checkpoints) => {
+      const { dashboard, recommendation } = await briefFixture(
+        {
+          oat_phase: phase,
+          oat_phase_status: phaseStatus,
+          oat_hill_checkpoints: checkpoints,
+        },
+        plan,
+      );
+
+      expect(dashboard.recommendedStep).toBe(recommendation.skill);
+    },
+  );
+
+  it('keeps brief planning and its plan HiLL checkpoint with the brief entry skill', async () => {
+    const inProgress = await briefFixture(
+      { oat_phase: 'plan', oat_phase_status: 'in_progress' },
+      TIER_2_PLAN,
+    );
+    expect(inProgress.dashboard.recommendedStep).toBe('oat-project-brief');
+
+    const hill = await briefFixture(
+      {
+        oat_phase: 'plan',
+        oat_phase_status: 'complete',
+        oat_hill_checkpoints: '["plan"]',
+      },
+      COMPLETE_PLAN,
+    );
+    expect(hill.dashboard.recommendedStep).toBe('oat-project-brief');
+    expect(hill.dashboard.recommendedReason).toContain('HiLL approval');
+
+    const complete = await briefFixture(
+      { oat_phase: 'plan', oat_phase_status: 'complete' },
+      COMPLETE_PLAN,
+    );
+    expect(complete.dashboard.recommendedStep).toBe('oat-project-implement');
+  });
+
+  it('shows the brief mode row and help line without the router-authority note while planning', async () => {
+    const { markdown } = await briefFixture(
+      { oat_phase: 'plan', oat_phase_status: 'in_progress' },
+      TIER_2_PLAN,
+    );
+
+    expect(markdown).toContain('| Mode | brief |');
+    expect(markdown).toContain(
+      '- `oat-project-brief` - Create a brief workflow project',
+    );
+    // The note explains an implement-phase guard a planning brief cannot
+    // reach yet, so it is printed only in the implement phase.
+    expect(markdown).not.toContain('phase-units');
+  });
+
+  it('defers the brief-unit guard to the router at implement:complete', async () => {
+    const implementation = [
+      '## Phase p01: Research the parser contract',
+      '',
+      '**Status:** completed',
+      '',
+      '## Phase p02: Build the reader',
+      '',
+      '**Status:** in_progress',
+      '',
+    ].join('\n');
+    const { dashboard, recommendation, markdown } = await briefFixture(
+      {
+        oat_phase: 'implement',
+        oat_phase_status: 'complete',
+      },
+      COMPLETE_PLAN,
+      implementation,
+    );
+
+    // The router reads phase-unit progress and resumes implementation; the
+    // dashboard cannot, so it follows the shared post-implementation map and
+    // points at the router as the authority instead of claiming parity.
+    expect(recommendation).toEqual({
+      skill: 'oat-project-implement',
+      reason: 'Incomplete phase-units remain in the active scope',
+    });
+    expect(dashboard.recommendedStep).not.toBe(recommendation.skill);
+    expect(markdown).toContain(
+      'Brief projects count progress in phase-units, which this dashboard does not read',
+    );
+    expect(markdown).toContain('`oat project status`');
+    expect(markdown).toContain('brief-unit guard');
+  });
+
+  it('omits the router-authority note for non-brief projects', async () => {
+    const root = await createTempRepo();
+    tempDirs.push(root);
+    const projectPath = '.oat/projects/shared/quick-proj';
+    await writeLocalConfig(root, { activeProject: projectPath });
+    await writeStateFile(root, projectPath, {
+      oat_phase: 'implement',
+      oat_phase_status: 'complete',
+      oat_workflow_mode: 'quick',
+      oat_hill_checkpoints: '[]',
+      oat_hill_completed: '[]',
+    });
+
+    const dashboard = await generateStateDashboard({
+      repoRoot: root,
+      today: '2026-10-10',
+      git: mockGit,
+    });
+    const markdown = await readFile(dashboard.dashboardPath, 'utf8');
+    expect(markdown).not.toContain('phase-units');
+  });
+});
+
+// Bounded parity for goal mode, like brief: the dashboard reads `state.md`
+// frontmatter only, so parity with `recommendSkill` is asserted for the
+// plan-phase states and an implementing milestone with work remaining. In the
+// implement phase the router's goal priority block is the authority.
+describe('generateStateDashboard goal routes', () => {
+  const tempDirs: string[] = [];
+
+  afterEach(async () => {
+    await Promise.all(
+      tempDirs.map((dir) => rm(dir, { recursive: true, force: true })),
+    );
+    tempDirs.length = 0;
+  });
+
+  const GOAL_BODY = [
+    '# Project Brief: demo',
+    '',
+    '## Milestones',
+    '',
+    '| Milestone | Phases |',
+    '| --------- | ------ |',
+    '| m01       | p01, p02 |',
+    '',
+    '## Phase p01: Research',
+    '',
+    '**Intent:** Learn.',
+    '**Exit evidence:** Notes recorded.',
+    '',
+    '## Phase p02: Build',
+    '',
+    '**Intent:** Build.',
+    '**Exit evidence:** Tests pass.',
+    '',
+  ].join('\n');
+
+  const goalPlan = (frontmatter: string) =>
+    ['---', frontmatter, 'oat_plan_source: goal', '---', '', GOAL_BODY].join(
+      '\n',
+    );
+  const TIER_3_PLAN = goalPlan(
+    'oat_status: in_progress\noat_ready_for: null\noat_template: true',
+  );
+  const TIER_2_PLAN = goalPlan(
+    'oat_status: in_progress\noat_ready_for: null\noat_template: false',
+  );
+  const COMPLETE_PLAN = goalPlan(
+    'oat_status: complete\noat_ready_for: oat-project-implement\noat_template: false',
+  );
+  const PLAN_CARRIER = [
+    '',
+    '  m01:',
+    '    plan:',
+    '      status: allowed',
+    '      resolution: configured',
+    '      disposition: passed',
+    '      subject: { kind: plan, scope: [p01, p02] }',
+    '      freshness: fresh',
+  ].join('\n');
+
+  async function goalFixture(state: Record<string, string>, plan: string) {
+    const root = await createTempRepo();
+    tempDirs.push(root);
+    const projectPath = '.oat/projects/shared/goal-proj';
+    await writeLocalConfig(root, { activeProject: projectPath });
+    await writeStateFile(root, projectPath, {
+      oat_workflow_mode: 'goal',
+      oat_hill_checkpoints: '[]',
+      oat_hill_completed: '[]',
+      ...state,
+    });
+    await writeFile(join(root, projectPath, 'plan.md'), plan, 'utf8');
+
+    const dashboard = await generateStateDashboard({
+      repoRoot: root,
+      today: '2026-10-11',
+      git: mockGit,
+    });
+    const { recommendation } = await getProjectState(join(root, projectPath));
+    return {
+      dashboard,
+      recommendation,
+      markdown: await readFile(dashboard.dashboardPath, 'utf8'),
+    };
+  }
+
+  const ALIGNING = { oat_milestone: 'm01', oat_milestone_status: 'aligning' };
+
+  it.each([
+    ['plan:in_progress tier 3', 'plan', 'in_progress', TIER_3_PLAN, '[]', {}],
+    ['plan:in_progress tier 2', 'plan', 'in_progress', TIER_2_PLAN, '[]', {}],
+    ['plan:complete', 'plan', 'complete', COMPLETE_PLAN, '[]', ALIGNING],
+    [
+      'plan:complete with a pending plan HiLL checkpoint',
+      'plan',
+      'complete',
+      COMPLETE_PLAN,
+      '["plan"]',
+      ALIGNING,
+    ],
+    [
+      'implement:in_progress',
+      'implement',
+      'in_progress',
+      COMPLETE_PLAN,
+      '[]',
+      {
+        oat_milestone: 'm01',
+        oat_milestone_status: 'implementing',
+        oat_milestone_gates: PLAN_CARRIER,
+      },
+    ],
+  ])(
+    'matches the router skill for a goal at %s',
+    async (_label, phase, phaseStatus, plan, checkpoints, extra) => {
+      const { dashboard, recommendation } = await goalFixture(
+        {
+          oat_phase: phase,
+          oat_phase_status: phaseStatus,
+          oat_hill_checkpoints: checkpoints,
+          ...extra,
+        },
+        plan,
+      );
+
+      expect(dashboard.recommendedStep).toBe(recommendation.skill);
+    },
+  );
+
+  it('keeps goal planning and its plan HiLL checkpoint with the goal entry skill', async () => {
+    const inProgress = await goalFixture(
+      { oat_phase: 'plan', oat_phase_status: 'in_progress' },
+      TIER_2_PLAN,
+    );
+    expect(inProgress.dashboard.recommendedStep).toBe('oat-project-goal');
+
+    const hill = await goalFixture(
+      {
+        oat_phase: 'plan',
+        oat_phase_status: 'complete',
+        oat_hill_checkpoints: '["plan"]',
+        ...ALIGNING,
+      },
+      COMPLETE_PLAN,
+    );
+    expect(hill.dashboard.recommendedStep).toBe('oat-project-goal');
+    expect(hill.dashboard.recommendedReason).toContain('HiLL approval');
+  });
+
+  it('shows the goal help line and prints the goal router-authority note only in the implement phase', async () => {
+    const planning = await goalFixture(
+      { oat_phase: 'plan', oat_phase_status: 'in_progress' },
+      TIER_2_PLAN,
+    );
+    expect(planning.markdown).toContain('| Mode | goal |');
+    expect(planning.markdown).toContain(
+      '- `oat-project-goal` - Create a goal workflow project',
+    );
+    // Quick Commands is mode-independent: a goal dashboard lists it too.
+    expect(planning.markdown).toContain(
+      '- `oat-project-freestyle` - Create or shape a freestyle project',
+    );
+    expect(planning.markdown).not.toContain('Goal projects route');
+
+    const implementing = await goalFixture(
+      {
+        oat_phase: 'implement',
+        oat_phase_status: 'complete',
+        oat_milestone: 'm01',
+        oat_milestone_status: 'reviewing',
+      },
+      COMPLETE_PLAN,
+    );
+    expect(implementing.markdown).toContain(
+      'Goal projects route by milestone status',
+    );
+    expect(implementing.markdown).toContain('`oat project status`');
+    expect(implementing.markdown).not.toContain('brief-unit guard');
+    // The router owns the reviewing route the dashboard cannot see.
+    expect(implementing.recommendation.skill).toBe('oat-project-implement');
+    expect(implementing.recommendation.context).toBe('closeout m01: p01, p02');
+  });
+});
+
+describe('generateStateDashboard for an active synced project not pulled here (m01 J-2)', () => {
+  const cli = join(import.meta.dirname, '../../../dist/index.js');
+  const cleanups: Array<() => Promise<void>> = [];
+
+  afterEach(async () => {
+    await Promise.all(cleanups.map((cleanup) => cleanup()));
+    cleanups.length = 0;
+  });
+
+  function oat(cwd: string, home: string, args: string[]): string {
+    return execFileSync('node', [cli, ...args], {
+      cwd,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        HOME: home,
+        OAT_PROJECTS_DEFAULT_SCOPE: '',
+        OAT_PROJECTS_ROOT: '',
+      },
+    });
+  }
+
+  it.each(['freestyle', 'quick'])(
+    'gives the pull instruction status gives for an unpulled synced %s project in a fresh clone',
+    async (mode) => {
+      const fixture = await createSyncedFixture({ secondClone: true });
+      cleanups.push(fixture.cleanup);
+      const publisher = fixture.cloneB as string;
+      const home = join(fixture.rootDir, 'home');
+      // Another clone creates and publishes the project and its record.
+      oat(publisher, home, [
+        'project',
+        'new',
+        'proj',
+        '--mode',
+        mode,
+        '--scope',
+        'synced',
+        '--no-set-active',
+        '--no-dashboard',
+      ]);
+      execFileSync('git', ['push', '-q', 'origin', 'HEAD:main'], {
+        cwd: publisher,
+      });
+      const root = fixture.cloneA;
+      execFileSync('git', ['pull', '-q', 'origin', 'main'], { cwd: root });
+      const projectPath = '.oat/projects/synced/proj';
+      await mkdir(join(root, '.oat'), { recursive: true });
+      await writeLocalConfig(root, { activeProject: projectPath });
+
+      const status = JSON.parse(
+        oat(root, home, ['--json', 'project', 'status']),
+      ) as {
+        project: { recommendation: { skill: string; reason: string } };
+      };
+      expect(status.project.recommendation.skill).toBe('oat project pull');
+
+      const result = await generateStateDashboard({
+        repoRoot: root,
+        today: '2026-11-22',
+        git: mockGit,
+      });
+      expect(result.recommendedStep).toBe('oat project pull proj');
+      expect(result.recommendedReason).toBe(
+        status.project.recommendation.reason,
+      );
+      expect(result.projectStatus).toBe('checkout absent');
+      const dashboard = await readFile(result.dashboardPath, 'utf8');
+      expect(dashboard).toContain('oat project pull proj');
+      expect(dashboard).not.toContain('oat-project-open');
+      expect(dashboard).not.toContain('directory missing');
+    },
+    60_000,
+  );
+
+  it('keeps the missing-directory recommendation for an active synced project with no record and no ref', async () => {
+    const fixture = await createSyncedFixture();
+    cleanups.push(fixture.cleanup);
+    const root = fixture.cloneA;
+    await mkdir(join(root, '.oat'), { recursive: true });
+    await writeLocalConfig(root, {
+      activeProject: '.oat/projects/synced/never-recorded',
+    });
+
+    const result = await generateStateDashboard({
+      repoRoot: root,
+      today: '2026-11-22',
+      git: mockGit,
+    });
+    expect(result.projectStatus).toBe('directory missing');
+    expect(result.recommendedStep).toBe('oat-project-open');
+    const dashboard = await readFile(result.dashboardPath, 'utf8');
+    expect(dashboard).toContain('**Warning:** directory missing');
   });
 });

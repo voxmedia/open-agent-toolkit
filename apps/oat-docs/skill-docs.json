@@ -218,6 +218,14 @@
       "applicabilityNotes": "Entry point: a substantive goal creates a project; an explicit project path, slug or valid active pointer resumes an existing one."
     },
     {
+      "name": "oat-project-brief",
+      "family": "Project entry",
+      "page": "workflows/projects/planning/starting-projects.md",
+      "anchor": "oat-project-brief",
+      "applicability": "none",
+      "applicabilityNotes": "Interviews for and scaffolds a brief project; resumes an active brief project in place."
+    },
+    {
       "name": "oat-project-capture",
       "family": "Project entry",
       "page": "workflows/projects/planning/starting-projects.md",
@@ -239,7 +247,7 @@
       "page": "workflows/projects/closeout/closeout-skills.md",
       "anchor": "oat-project-complete",
       "applicability": "required",
-      "applicabilityNotes": "Requires an existing project and the lifecycle artifacts/readiness appropriate to this action; resolve the configured active project or the supported explicit project target."
+      "applicabilityNotes": "Requires an existing project; freestyle uses shape.md and available records, with commits and pushes governed by its shape and scope. Lifecycle modes retain their artifact prerequisites."
     },
     {
       "name": "oat-project-design",
@@ -263,7 +271,7 @@
       "page": "workflows/projects/closeout/closeout-skills.md",
       "anchor": "oat-project-document",
       "applicability": "required",
-      "applicabilityNotes": "Requires an existing project and the lifecycle artifacts/readiness appropriate to this action; resolve the configured active project or the supported explicit project target."
+      "applicabilityNotes": "Requires an existing project; freestyle uses shape.md and available records, with commits and pushes governed by its shape and scope. Lifecycle modes retain their artifact prerequisites."
     },
     {
       "name": "oat-project-implement",
@@ -272,6 +280,22 @@
       "anchor": "oat-project-implement",
       "applicability": "required",
       "applicabilityNotes": "Requires an existing project and the lifecycle artifacts/readiness appropriate to this action; resolve the configured active project or the supported explicit project target."
+    },
+    {
+      "name": "oat-project-goal",
+      "family": "Project entry",
+      "page": "workflows/projects/planning/starting-projects.md",
+      "anchor": "oat-project-goal",
+      "applicability": "none",
+      "applicabilityNotes": "Interviews for and scaffolds a goal project; resumes an active goal project at authoring, activation, re-alignment or the terminal declaration."
+    },
+    {
+      "name": "oat-project-freestyle",
+      "family": "Project entry",
+      "page": "workflows/projects/planning/starting-projects.md",
+      "anchor": "oat-project-freestyle",
+      "applicability": "none",
+      "applicabilityNotes": "Scaffolds a freestyle project; resumes an active freestyle project to shape or reshape it."
     },
     {
       "name": "oat-project-import-plan",
@@ -295,7 +319,7 @@
       "page": "workflows/projects/planning/starting-projects.md",
       "anchor": "oat-project-new",
       "applicability": "none",
-      "applicabilityNotes": "Scaffolds and activates a new project; requires repository tooling/templates, not an existing project."
+      "applicabilityNotes": "Helps choose a workflow and invokes the selected entry skill."
     },
     {
       "name": "oat-project-next",
@@ -375,7 +399,7 @@
       "page": "workflows/projects/closeout/closeout-skills.md",
       "anchor": "oat-project-retro",
       "applicability": "required",
-      "applicabilityNotes": "Requires an existing project and the lifecycle artifacts/readiness appropriate to this action; resolve the configured active project or the supported explicit project target."
+      "applicabilityNotes": "Requires an existing project; freestyle uses shape.md and available records, with commits and pushes governed by its shape and scope. Lifecycle modes retain their artifact prerequisites."
     },
     {
       "name": "oat-project-retro-file",
@@ -432,6 +456,14 @@
       "anchor": "oat-project-spec",
       "applicability": "required",
       "applicabilityNotes": "Requires an existing project and the lifecycle artifacts/readiness appropriate to this action; resolve the configured active project or the supported explicit project target."
+    },
+    {
+      "name": "oat-project-spec-driven",
+      "family": "Project entry",
+      "page": "workflows/projects/planning/starting-projects.md",
+      "anchor": "oat-project-spec-driven",
+      "applicability": "none",
+      "applicabilityNotes": "Scaffolds and activates a new project; requires repository tooling/templates, not an existing project."
     },
     {
       "name": "oat-project-split",
@@ -589,7 +621,7 @@
     },
     {
       "name": "docs-completed-projects-gap-review",
-      "reason": "Currently unshipped: no installable pack membership; future distribution intent is not established by this mapping."
+      "reason": "Repository-internal OAT maintainer audit; intentionally unshipped with no installable pack membership."
     },
     {
       "name": "oat-dispatch-subagents",

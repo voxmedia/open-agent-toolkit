@@ -1,14 +1,26 @@
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { basename, extname, join, posix } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
+import {
+  createExclusionMatcher,
+  type ExclusionMatcher,
+} from '@commands/docs/shared/exclusions';
 import {
   getFrontmatterBlock,
   parseFrontmatterScalarFields,
 } from '@commands/shared/frontmatter';
 import { fileExists } from '@fs/io';
 
-import { parseIndexContents, resolveEntryTarget } from './contents';
+import {
+  type DocsContentsEntry,
+  type DocsInventory,
+  inventoryDocs,
+  isIndexOnlyLeaf,
+  PAGE_EXTENSIONS,
+  parseIndexContents,
+  resolveEntryTarget,
+} from './contents';
 
 /**
  * The `meta.json` keys nav sync owns. Every other key (`icon`, `defaultOpen`,
@@ -42,59 +54,24 @@ export interface SyncFumadocsNavigationResult {
   unlisted: string[];
 }
 
-const PAGE_EXTENSIONS = ['.md', '.mdx'];
 const GROUP_FOLDER = /^\(.+\)$/;
 // The `pages` item grammar of the fumadocs-core 16.10.2 page-tree builder
 // (`resolveFolderItem`): exact rest entries, separators, links, and the
 // exclude and extract prefixes are checked before an item is read as a path.
-const FUMADOCS_REST_ITEMS = new Set(['...', 'z...a']);
-const FUMADOCS_SEPARATOR = /^---(?:\[(?<icon>[^\]]+)])?(?<name>.+)---|^---$/;
-const FUMADOCS_LINK =
+export const FUMADOCS_REST_ITEMS: ReadonlySet<string> = new Set([
+  '...',
+  'z...a',
+]);
+export const FUMADOCS_SEPARATOR =
+  /^---(?:\[(?<icon>[^\]]+)])?(?<name>.+)---|^---$/;
+export const FUMADOCS_LINK =
   /^(?<external>external:)?(?:\[(?<icon>[^\]]+)])?\[(?<name>[^\]]+)]\((?<url>[^)]+)\)$/;
 const FUMADOCS_PREFIXES = ['!', '...'];
 const H1 = /^#\s+(.+?)\s*#*\s*$/;
 const FENCE = /^\s*(```|~~~)/;
 
-interface DocsInventory {
-  /** Docs-relative POSIX directory paths, `.` for the docs root. */
-  directories: string[];
-  /** Docs-relative POSIX page paths. */
-  pages: string[];
-}
-
 function parentDir(path: string): string {
   return posix.dirname(path);
-}
-
-async function inventoryDocs(docsRoot: string): Promise<DocsInventory> {
-  const directories: string[] = [];
-  const pages: string[] = [];
-
-  async function walk(relativeDir: string): Promise<void> {
-    directories.push(relativeDir);
-    const entries = await readdir(join(docsRoot, relativeDir), {
-      withFileTypes: true,
-    });
-    for (const entry of entries) {
-      if (entry.name.startsWith('.') || entry.name === 'node_modules') {
-        continue;
-      }
-      const entryPath = posix.join(relativeDir, entry.name);
-      if (entry.isDirectory()) {
-        await walk(entryPath);
-      } else if (
-        entry.isFile() &&
-        PAGE_EXTENSIONS.includes(extname(entry.name))
-      ) {
-        pages.push(entryPath);
-      }
-    }
-  }
-
-  await walk('.');
-  directories.sort();
-  pages.sort();
-  return { directories, pages };
 }
 
 /**
@@ -156,7 +133,10 @@ export function resolveFolderTitle(markdown: string): string | undefined {
  * slugs plugin with the scaffolded `baseUrl: '/'`: group folders are dropped,
  * segments are URI-encoded, and an `index` file maps to its folder.
  */
-function pageUrl(pagePath: string): string {
+export function pageUrl(
+  pagePath: string,
+  nonIndexUrls: ReadonlySet<string> = new Set(),
+): string {
   const slugs = parentDir(pagePath)
     .split('/')
     .filter((segment) => segment.length > 0 && segment !== '.')
@@ -166,7 +146,12 @@ function pageUrl(pagePath: string): string {
   if (name !== 'index') {
     slugs.push(encodeURI(name));
   }
-  return `/${slugs.join('/')}`;
+  const url = `/${slugs.join('/')}`;
+  // core16.10.2 defers index slugs and appends /index when a non-index
+  // page has already claimed the folder URL.
+  return name === 'index' && nonIndexUrls.has(url)
+    ? `${url.replace(/\/$/, '')}/index`
+    : url;
 }
 
 /** Whether the Fumadocs page-tree builder reads `item` as a directive, not a path. */
@@ -197,9 +182,11 @@ function hrefFragment(href: string): string {
 /**
  * Build one folder's `pages` from its index.md Contents map.
  *
- * A page in this folder or an immediate subfolder is referenced by name. Any
- * other target becomes a Fumadocs link entry, so no page is claimed by two
- * folders. There is never a `"..."` rest entry: pages the Contents map does
+ * A page in this folder or an immediate subfolder is referenced by name.
+ * Local same-name page/folder collisions use a precise source-file item, as
+ * does `../contributing.md` from its own contributing/ map: pinned core16.10.2
+ * selects the folder first for an extensionless reference. Other non-local
+ * targets become link entries. There is never a `"..."` rest entry: pages the Contents map does
  * not list stay out of the tree and are reported instead.
  */
 /**
@@ -211,11 +198,15 @@ function hrefFragment(href: string): string {
  * and no `pagesIndex` names a different page. Otherwise the page is shown
  * only if `pages` lists it.
  */
-function hasImplicitIndex(
+export function hasImplicitIndex(
   relativeDir: string,
   existing: Record<string, unknown> | null,
 ): boolean {
-  if (relativeDir === '.' || existing?.root === true) {
+  if (
+    relativeDir === '.' ||
+    existing?.root === true ||
+    (typeof existing?.root === 'string' && existing.root.trim().length > 0)
+  ) {
     return false;
   }
   const pagesIndex = existing?.pagesIndex;
@@ -227,15 +218,20 @@ async function buildFolderPages(
   relativeDir: string,
   markdown: string,
   implicitIndex: boolean,
+  matcher: ExclusionMatcher,
+  inventory: DocsInventory,
+  nonIndexUrls: ReadonlySet<string>,
 ): Promise<string[]> {
   const indexPath = join(docsRoot, relativeDir, 'index.md');
-  const entries = parseIndexContents(markdown, indexPath);
+  const entries = parseIndexContents(markdown, indexPath, { locations: true });
+  const indexOnlyLeaf = isIndexOnlyLeaf(relativeDir, inventory.pages);
   // A folder the loader gives no implicit index (the docs root, a `root: true`
   // folder) must list `index` to show its landing page. Elsewhere, listing
   // `index` would demote the folder index to an ordinary child, so it is left
   // implicit.
   const pages: string[] = implicitIndex ? [] : ['index'];
 
+  let currentGroup: DocsContentsEntry['group'];
   for (const entry of entries) {
     const target = await resolveEntryTarget(
       docsRoot,
@@ -243,11 +239,28 @@ async function buildFolderPages(
       relativeDir,
       entry,
       PAGE_EXTENSIONS,
+      matcher,
+      { indexOnlyLeaf },
     );
+    // Same-page anchors in an index-only leaf are an in-page table of
+    // contents, not navigation.
+    if (target.kind === 'excluded' || target.kind === 'anchor') continue;
     const targetDir = parentDir(target.path);
     let item: string;
 
-    if (target.kind === 'section' && targetDir === relativeDir) {
+    if (
+      target.kind === 'page' &&
+      (targetDir === relativeDir ||
+        target.path.slice(0, -extname(target.path).length) === relativeDir) &&
+      inventory.directories.includes(
+        target.path.slice(0, -extname(target.path).length),
+      )
+    ) {
+      // An extensionless reference selects the same-name folder first.
+      // Keep source identity only in local/owning placement. A nonlocal map
+      // needs an authored URL link: core16.10.2 globally dedups source refs.
+      item = toFumadocsPageItem(posix.relative(relativeDir, target.path));
+    } else if (target.kind === 'section' && targetDir === relativeDir) {
       continue;
     } else if (
       target.kind === 'section' &&
@@ -257,10 +270,16 @@ async function buildFolderPages(
     } else if (target.kind === 'page' && targetDir === relativeDir) {
       item = toFumadocsPageItem(basename(target.path, extname(target.path)));
     } else {
-      item = `[${entry.title}](${pageUrl(target.path)}${hrefFragment(entry.href)})`;
+      item = `[${entry.title}](${pageUrl(target.path, nonIndexUrls)}${hrefFragment(entry.href)})`;
     }
 
     if (!pages.includes(item)) {
+      if (entry.group !== currentGroup) {
+        currentGroup = entry.group;
+        // A leading space prevents the loader treating a literal [label] as an icon.
+        const title = currentGroup!.title;
+        pages.push(`---${title.startsWith('[') ? ' ' : ''}${title}---`);
+      }
       pages.push(item);
     }
   }
@@ -305,6 +324,7 @@ function collectUnlisted(
   metas: Map<string, FumadocsMeta>,
   implicitIndexDirs: ReadonlySet<string>,
 ): string[] {
+  const pagePaths = new Set(inventory.pages);
   const reachableDirs = new Set<string>();
   const reachablePages = new Set<string>();
   const pagesByFlattenPath = new Map(
@@ -337,7 +357,9 @@ function collectUnlisted(
         visit(itemPath);
         continue;
       }
-      const page = pagesByFlattenPath.get(itemPath);
+      const page = pagePaths.has(itemPath)
+        ? itemPath
+        : pagesByFlattenPath.get(itemPath);
       if (page) {
         reachablePages.add(page);
       }
@@ -379,16 +401,26 @@ export async function syncFumadocsNavigation(options: {
   docsRoot: string;
   /** Compute and compare only; never write. */
   check?: boolean;
+  nonReaderPaths?: readonly string[];
 }): Promise<SyncFumadocsNavigationResult> {
   const { docsRoot } = options;
-  const inventory = await inventoryDocs(docsRoot);
+  const matcher = createExclusionMatcher(options.nonReaderPaths ?? []);
+  const inventory = await inventoryDocs(docsRoot, matcher);
+  const nonIndexUrls = new Set(
+    inventory.pages
+      .filter((page) => basename(page, extname(page)) !== 'index')
+      .map((page) => pageUrl(page)),
+  );
   const metas = new Map<string, FumadocsMeta>();
   const existingMetas = new Map<string, Record<string, unknown> | null>();
   const implicitIndexDirs = new Set<string>();
 
   for (const relativeDir of inventory.directories) {
     const indexPath = join(docsRoot, relativeDir, 'index.md');
-    if (!(await fileExists(indexPath))) {
+    if (
+      matcher.excludesFile(posix.join(relativeDir, 'index.md')) ||
+      !(await fileExists(indexPath))
+    ) {
       continue;
     }
     // Index handling depends on the effective metadata, which keeps the
@@ -410,6 +442,9 @@ export async function syncFumadocsNavigation(options: {
         relativeDir,
         markdown,
         implicitIndex,
+        matcher,
+        inventory,
+        nonIndexUrls,
       ),
     });
   }

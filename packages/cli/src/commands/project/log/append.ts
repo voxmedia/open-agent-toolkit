@@ -33,6 +33,8 @@ import {
   type CommandContext,
   type GlobalOptions,
 } from '@app/command-context';
+import { commitExactPaths } from '@commands/shared/exact-path-commit';
+import { isFreestyleState } from '@commands/shared/frontmatter';
 import { readGlobalOptions } from '@commands/shared/shared.utils';
 import {
   resolveActiveProject,
@@ -51,27 +53,41 @@ import {
   type ProjectLogSeal,
 } from './check';
 import {
+  composeJudgmentBodyHead,
   composeJudgmentHeading,
+  composeStructuralBodyHead,
   composeStructuralHeading,
   containsAmbiguousProjectLogMarker,
+  isProjectLogCategory,
   isProjectLogEntryMarker,
   findProjectLogSealHeadingLine,
   isProjectLogSealHeading,
   isProjectLogSectionMarker,
   PROJECT_LOG_AREA_MAX_LENGTH,
+  PROJECT_LOG_CATEGORIES,
   PROJECT_LOG_HEADING_DELIMITER,
   PROJECT_LOG_LINE_TERMINATOR_RE,
   PROJECT_LOG_LONE_TERMINATOR_RE,
   PROJECT_LOG_SCOPES,
   PROJECT_LOG_TYPES,
   normalizeProjectLogLineEndings,
+  parseProjectLogStructuralHead,
+  projectLogTimeOfDay,
   splitProjectLogLines,
+  STRUCTURAL_HEADING_RE,
+  type ProjectLogBodyHead,
+  type ProjectLogStructuralHead,
   type ProjectLogScope,
   type ProjectLogType,
 } from './grammar';
 
 export const PROJECT_LOG_FILENAME = 'project-log.md';
-const SYNTHESIS_HEADING_PREFIX = '\n## End-of-run synthesis';
+/**
+ * Where `appendEntry` inserts: entries go before the end-of-run synthesis
+ * section, so an append is not a byte-suffix of the previous log. The
+ * delivery-evidence evaluator reads the same marker to recognize an append.
+ */
+export const SYNTHESIS_HEADING_PREFIX = '\n## End-of-run synthesis';
 
 /**
  * Directory, relative to a project, that holds gate partial-finalization
@@ -504,7 +520,7 @@ export interface CommitProjectLogInput {
    * log whose content still carries this entry is a log whose HEAD content
    * carries it too.
    */
-  identity?: { key: string; body: string };
+  identity?: { key: string; body: string; exact?: boolean };
 }
 
 export interface CommitProjectLogDependencies {
@@ -612,17 +628,6 @@ function lockMtimeMs(lockPath: string): number | undefined {
   }
 }
 
-function resolveIndexLockPath(repoRoot: string): string {
-  try {
-    return join(
-      runGit(repoRoot, ['rev-parse', '--absolute-git-dir']),
-      'index.lock',
-    );
-  } catch {
-    return join(repoRoot, '.git', 'index.lock');
-  }
-}
-
 /**
  * Classifies a failed git invocation as an index-lock contention or a real
  * failure.
@@ -678,6 +683,7 @@ function logCarriesIdentity(input: CommitProjectLogInput): boolean {
         readFileSync(input.logPath, 'utf8'),
         input.identity.key,
         input.identity.body,
+        input.identity.exact,
       ) !== undefined
     );
   } catch {
@@ -730,12 +736,14 @@ function committedIdentityState(
   logPath: string,
   key: string,
   body?: string,
+  exact?: boolean,
 ): CommittedLogIdentityState {
   const committed = readCommittedProjectLog(run, logPath);
   if (committed === undefined) {
     return 'unknown';
   }
-  return findProjectLogEntryByIdempotencyKey(committed, key, body) !== undefined
+  return findProjectLogEntryByIdempotencyKey(committed, key, body, exact) !==
+    undefined
     ? 'present'
     : 'absent';
 }
@@ -778,6 +786,7 @@ function committedInputIdentityState(
     input.logPath,
     input.identity.key,
     input.identity.body,
+    input.identity.exact,
   );
 }
 
@@ -876,106 +885,74 @@ async function commitLockedProjectLog(
     return { outcome: 'nothing-to-commit', committed: false, attempts: 0 };
   }
 
-  const lockPath = resolveIndexLockPath(input.repoRoot);
-  let lockObserved = false;
-  let firstLockMtimeMs: number | undefined;
-  let lastError = '';
-  let attempt = 0;
-
-  while (attempt < dependencies.attempts) {
-    attempt += 1;
-    let staged = false;
-    try {
-      run(['add', '--', input.logPath]);
-      staged = true;
-      run(['commit', '-m', message, '--', input.logPath]);
-      // A nominally successful commit is not a successful finalization. A
-      // caller that named its entry gets `committed` only when HEAD is read and
-      // positively carries that entry: `absent` means an overlapping writer
-      // clobbered the append before it was staged, and `unknown` means the
-      // verification could not be performed at all. Settling on unread evidence
-      // is what would let both writers succeed with one run id missing, so
-      // neither state settles — both route to the same idempotent recovery.
-      const verified =
-        input.identity === undefined
-          ? 'present'
-          : committedInputIdentityState(run, input);
-      if (verified !== 'present') {
-        return {
-          outcome:
-            verified === 'absent'
-              ? 'entry-missing-after-commit'
-              : 'commit-unverified',
-          committed: false,
-          attempts: attempt,
-          error:
-            verified === 'absent'
-              ? entryMissingMessage(input)
-              : `the commit succeeded but the committed project log could not be read back to confirm this entry (${input.identity?.key ?? 'unknown'})`,
-        };
-      }
-      return { outcome: 'committed', committed: true, attempts: attempt };
-    } catch (error) {
-      if (staged) {
-        try {
-          // A failed commit (hook, signing, identity) would otherwise leave the
-          // log staged, which is a worse state than the dirty tree we started
-          // in.
-          run(['reset', '--quiet', '--', input.logPath]);
-        } catch {
-          // Best effort: the reported commit failure already tells the caller
-          // the log needs attention.
-        }
-      }
-      lastError = gitFailureMessage(error);
-      if (classifyGitLockFailure(lastError, lockPath) === 'other') {
-        // A retry can race a competing writer: once it commits our appended
-        // entry and releases the lock, our next `git commit` fails with
-        // "nothing to commit", which is settlement rather than a failure.
-        // Settlement demands a moved HEAD and a clean log that still carries
-        // this entry, so a genuine failure — where the log stays dirty — can
-        // never be reclassified by this branch.
-        if (settledByAnotherWriter(run, snapshot, input)) {
-          return {
-            outcome: 'already-committed',
-            committed: false,
-            attempts: attempt,
-          };
-        }
-        return {
-          outcome: 'failed',
-          committed: false,
-          attempts: attempt,
-          error: lastError,
-          lockClass: 'other',
-        };
-      }
-      if (!lockObserved) {
-        // Record the first observation even when the lock is already gone: an
-        // absent baseline means the lock changed during the window, which is
-        // contention rather than a stuck lock.
-        lockObserved = true;
-        firstLockMtimeMs = lockMtimeMs(lockPath);
-      }
-      if (attempt < dependencies.attempts) {
-        await dependencies.sleep(dependencies.retryDelaysMs[attempt - 1] ?? 0);
-      }
-    }
+  const artifact = input.identity
+    ? `${input.logPath}:${input.identity.key}`
+    : `${input.logPath}:${createHash('sha256')
+        .update(await readFile(input.logPath))
+        .digest('hex')}`;
+  const result = await commitExactPaths(
+    {
+      repoRoot: input.repoRoot,
+      paths: [
+        relative(await realpath(input.repoRoot), await realpath(input.logPath)),
+      ],
+      message,
+      identity: `project-log:${artifact}`,
+    },
+    {
+      attempts: dependencies.attempts,
+      retryDelaysMs: dependencies.retryDelaysMs,
+      sleep: dependencies.sleep,
+    },
+  );
+  if (
+    result.outcome === 'committed' ||
+    result.outcome === 'already-matching' ||
+    result.outcome === 'nothing'
+  ) {
+    const verified =
+      input.identity === undefined
+        ? 'present'
+        : committedInputIdentityState(run, input);
+    if (verified !== 'present')
+      return {
+        outcome:
+          verified === 'absent'
+            ? 'entry-missing-after-commit'
+            : 'commit-unverified',
+        committed: false,
+        attempts: result.attempts,
+        error:
+          verified === 'absent'
+            ? entryMissingMessage(input)
+            : `the committed project log could not be read back to confirm this entry (${input.identity?.key ?? 'unknown'})`,
+      };
+    return {
+      outcome:
+        result.outcome === 'committed'
+          ? 'committed'
+          : result.outcome === 'already-matching' ||
+              settledByAnotherWriter(run, snapshot, input)
+            ? 'already-committed'
+            : 'nothing-to-commit',
+      committed: result.outcome === 'committed',
+      attempts: result.attempts,
+    };
   }
-
-  if (settledByAnotherWriter(run, snapshot, input)) {
+  // Caller-owned entry verification remains authoritative even when another
+  // writer finished during the helper's inspected lock window.
+  if (!result.committed && settledByAnotherWriter(run, snapshot, input))
     return {
       outcome: 'already-committed',
       committed: false,
-      attempts: attempt,
+      attempts: result.attempts,
     };
-  }
   return {
-    outcome: 'blocked-by-index-lock',
+    outcome: result.outcome === 'blocked' ? 'blocked-by-index-lock' : 'failed',
     committed: false,
-    attempts: attempt,
-    error: lastError,
-    lockClass: classifyGitLockFailure(lastError, lockPath, firstLockMtimeMs),
+    attempts: result.attempts,
+    error: result.error,
+    lockClass: result.lockClass,
   };
 }
 
@@ -985,7 +962,7 @@ async function commitLockedProjectLog(
  *
  * The log is tracked, so an uncommitted append leaves the worktree dirty for
  * whatever runs next — including a dispatched subagent whose preflight requires
- * a clean tree. The commit is pathspec-scoped to the log alone so unrelated
+ * a clean tree. The shared helper commits exact log paths with enabled hooks so unrelated
  * working-tree changes are never swept in.
  *
  * Scope note: this commits the whole log file, so a log that was already dirty
@@ -997,8 +974,7 @@ async function commitLockedProjectLog(
  * Never throws, and never deletes, moves, or forces an index lock: a lock this
  * process did not take is another process's, and only its owner may clear it.
  * Git failures are reported to the caller, which degrades to a diagnostic
- * rather than altering any exit status. On failure the index is restored so a
- * partially staged log is not left behind.
+ * rather than altering any exit status. The helper preserves the real index on failure; pending evidence remains resumable.
  *
  * Exactly one outcome is derived from a single pre-action snapshot (entry HEAD
  * plus entry dirtiness) rather than from eligibility re-sampled after the
@@ -1044,13 +1020,22 @@ function idempotencyToken(key: string, body?: string): string | undefined {
 }
 
 /**
+ * A freestyle key matches whole: the bare key or the `key:<key>` word the CLI
+ * adds, never a longer word that contains it.
+ */
+function isExactKeyWord(word: string, key: string): boolean {
+  return word === key || word === `key:${key}`;
+}
+
+/**
  * Returns the heading of the first existing entry whose body already carries
  * this idempotency identity, or undefined when the log has no such entry.
  *
  * With `body` supplied the match is the exact whole-word token derived from it;
  * without one — the advisory staleness check, which has only a run id — any
  * word containing `key` counts. Callers that must not duplicate an entry always
- * pass the body.
+ * pass the body. With `exact` (freestyle logs) a word matches only as the
+ * bare key or `key:<key>`, and `body` is not consulted.
  *
  * The scan lives here, in the log module, because log reads and mutations are
  * CLI-owned (DR-260718); callers such as the gate never open `project-log.md`
@@ -1060,30 +1045,55 @@ export function findProjectLogEntryByIdempotencyKey(
   content: string,
   key: string,
   body?: string,
+  exact = false,
 ): string | undefined {
   const token = idempotencyToken(key, body);
   const carries = (line: string): boolean =>
     line
       .split(/\s+/)
       .some((word) =>
-        token === undefined ? word.includes(key) : word === token,
+        exact
+          ? isExactKeyWord(word, key)
+          : token === undefined
+            ? word.includes(key)
+            : word === token,
       );
 
   let heading: string | undefined;
+  let entryLines: string[] = [];
+  const match = (): string | undefined => {
+    if (heading === undefined) return undefined;
+    // A structural entry's parsed event head (time, subject, source project)
+    // describes the event, not its identity: only the body below the head is
+    // scanned, so a key named in another entry's `**Subject:**` never reads as
+    // a prior append. A judgment entry is scanned whole, as it always was.
+    const scanned = STRUCTURAL_HEADING_RE.test(heading)
+      ? structuralIdentityLines(entryLines)
+      : entryLines;
+    return scanned.some(carries) ? heading : undefined;
+  };
   for (const line of content.split(/\r?\n/)) {
-    if (isProjectLogEntryMarker(line)) {
-      heading = line.trim();
+    if (isProjectLogEntryMarker(line) || isProjectLogSectionMarker(line)) {
+      const found = match();
+      if (found !== undefined) {
+        return found;
+      }
+      heading = isProjectLogEntryMarker(line) ? line.trim() : undefined;
+      entryLines = [];
       continue;
     }
-    if (isProjectLogSectionMarker(line)) {
-      heading = undefined;
-      continue;
-    }
-    if (heading !== undefined && carries(line)) {
-      return heading;
+    if (heading !== undefined) {
+      entryLines.push(line);
     }
   }
-  return undefined;
+  return match();
+}
+
+/** A structural entry's lines without its parsed event head, if it has one. */
+function structuralIdentityLines(entryLines: readonly string[]): string[] {
+  const body = entryLines.join('\n').replace(/^(?:[ \t]*\n)+/, '');
+  const { head, rest } = parseProjectLogStructuralHead(body);
+  return Object.keys(head).length === 0 ? [...entryLines] : rest.split('\n');
 }
 
 /**
@@ -1123,6 +1133,18 @@ export interface AppendProjectLogInput {
   body?: string;
   versionNote?: string;
   idempotencyKey?: string;
+  /** Learning category for a judgment entry; one of `PROJECT_LOG_CATEGORIES`. */
+  category?: string;
+  /** Stable per-observation source id; required with `category`. */
+  source?: string;
+  /** The producer that recorded the learning. */
+  origin?: string;
+  /** Structural only: record the UTC time of day of the append. */
+  time?: boolean;
+  /** Structural only: the phase or other id the event is about. */
+  subject?: string;
+  /** Structural only: the project the event came from. */
+  sourceProject?: string;
 }
 
 /**
@@ -1168,12 +1190,15 @@ export type ProjectLogAppendResult =
        * the bytes on disk then differ from the bytes the caller passed.
        */
       normalizedLineEndings?: true;
+      /** A freestyle project's key, given or derived; see `freestyleKey`. */
+      idempotencyKey?: string;
     }
   | {
       status: 'already-appended';
       logPath: string;
       heading: string;
       created: false;
+      idempotencyKey?: string;
     }
   | {
       status: 'skipped';
@@ -1228,6 +1253,13 @@ interface AppendCommandOptions {
   project?: string;
   idempotencyKey?: string;
   commit?: boolean;
+  dryRun?: boolean;
+  category?: string;
+  source?: string;
+  origin?: string;
+  time?: boolean;
+  subject?: string;
+  sourceProject?: string;
 }
 
 export interface ProjectLogAppendCommandDependencies extends AppendProjectLogDependencies {
@@ -1292,6 +1324,132 @@ function validateVersionNote(value: string | undefined): string | undefined {
 }
 
 /**
+ * Validates `--category`. The named guard `learning-category-validation`: a
+ * category outside the six is refused, so a typo can never become a seventh
+ * category that summary, retro and the digest silently fail to recognize.
+ */
+function validateCategory(value: string): string {
+  const category = validateSingleLine(value, '--category');
+  if (!isProjectLogCategory(category)) {
+    throw new Error(
+      `Invalid --category '${category}'; accepted values: ${PROJECT_LOG_CATEGORIES.join(
+        ' | ',
+      )}.`,
+    );
+  }
+  return category;
+}
+
+/**
+ * Validates `--source`, the stable per-observation id. It is one
+ * whitespace-free word so a producer can pass the same id as
+ * `--idempotency-key` and the existing whole-word replay check recognizes it in
+ * the `**Source:**` head line.
+ */
+function validateSource(value: string): string {
+  const source = validateSingleLine(value, '--source');
+  if (/\s/.test(source)) {
+    throw new Error('--source must be one word without whitespace.');
+  }
+  return source;
+}
+
+/**
+ * The judgment body head requested by `--category`, `--source` and `--origin`,
+ * or undefined when none was passed. `recorded` is filled by the caller.
+ */
+function validateBodyHead(
+  input: AppendProjectLogInput,
+): Omit<ProjectLogBodyHead, 'recorded'> | undefined {
+  if (
+    input.category === undefined &&
+    input.source === undefined &&
+    input.origin === undefined
+  ) {
+    return undefined;
+  }
+  if (input.category !== undefined && input.source === undefined) {
+    throw new Error(
+      '--category requires --source: a categorized learning carries a stable per-observation source id.',
+    );
+  }
+  return {
+    ...(input.category !== undefined
+      ? {
+          category: validateCategory(
+            input.category,
+          ) as ProjectLogBodyHead['category'],
+        }
+      : {}),
+    ...(input.source !== undefined
+      ? { source: validateSource(input.source) }
+      : {}),
+    ...(input.origin !== undefined
+      ? { origin: validateHeadingField(input.origin, '--origin') }
+      : {}),
+  };
+}
+
+/**
+ * Validates one event-head word (`--subject`, `--source-project`): a single
+ * whitespace-free word, so a lane, phase or project id reads back exactly.
+ */
+function validateEventWord(value: string, option: string): string {
+  const word = validateSingleLine(value, option);
+  if (/\s/.test(word)) {
+    throw new Error(`${option} must be one word without whitespace.`);
+  }
+  return word;
+}
+
+/**
+ * The structural event head requested by `--time`, `--subject` and
+ * `--source-project`, or undefined when none was passed. `--time` takes the
+ * append's own clock reading, the same one the heading date comes from, so the
+ * heading date and the time of day always name one UTC instant; an event's own
+ * time on another system (a forge merge time, say) belongs in the body.
+ */
+function validateStructuralHead(
+  input: AppendProjectLogInput,
+  now: Date,
+): ProjectLogStructuralHead | undefined {
+  if (
+    input.time !== true &&
+    input.subject === undefined &&
+    input.sourceProject === undefined
+  ) {
+    return undefined;
+  }
+  return {
+    ...(input.time === true ? { time: projectLogTimeOfDay(now) } : {}),
+    ...(input.subject !== undefined
+      ? { subject: validateEventWord(input.subject, '--subject') }
+      : {}),
+    ...(input.sourceProject !== undefined
+      ? {
+          sourceProject: validateEventWord(
+            input.sourceProject,
+            '--source-project',
+          ),
+        }
+      : {}),
+  };
+}
+
+/**
+ * The body a judgment entry is stored with: the head lines, a blank line, then
+ * the caller's body. Without a head the body is returned unchanged, so an entry
+ * written without the new flags keeps exactly the bytes it always had.
+ */
+function composeJudgmentBody(
+  head: ProjectLogBodyHead | undefined,
+  body: string,
+): string {
+  if (head === undefined) return body;
+  return `${composeJudgmentBodyHead(head).join('\n')}\n\n${body}`;
+}
+
+/**
  * Whether any line of `body` is a `## ` or `### ` marker the command owns.
  *
  * The split is `splitProjectLogLines` rather than `/\r?\n/` so validation
@@ -1309,13 +1467,20 @@ function containsCommandOwnedMarker(body: string): boolean {
 
 function validateEntry(
   input: AppendProjectLogInput,
-  date: string,
+  now: Date,
 ): {
   heading: string;
   body: string;
   versionNote: string | undefined;
   /** True when an accepted CRLF body was canonicalized to LF before storage. */
   normalized: boolean;
+  /**
+   * The text `--idempotency-key` must appear in: the caller's `--body` for a
+   * structural entry, so an event head never satisfies "must appear in
+   * --body"; the composed body for a judgment entry, whose `**Source:**` head
+   * line is documented to carry the key.
+   */
+  keyBody: string;
 } {
   // The lone-terminator rule is tested against the *raw* body, before trimming.
   // `String.prototype.trim` strips CR, LF, U+2028 and U+2029 as whitespace, so a
@@ -1341,6 +1506,7 @@ function validateEntry(
   const normalized = supplied.includes('\r\n');
   const body = normalizeProjectLogLineEndings(supplied);
   const versionNote = validateVersionNote(input.versionNote);
+  const date = now.toISOString().slice(0, 10);
 
   if (input.structural) {
     if (
@@ -1350,6 +1516,15 @@ function validateEntry(
     ) {
       throw new Error(
         '--structural cannot be combined with judgment flags --type, --scope, or --area.',
+      );
+    }
+    if (
+      input.category !== undefined ||
+      input.source !== undefined ||
+      input.origin !== undefined
+    ) {
+      throw new Error(
+        '--structural cannot be combined with judgment flags --category, --source, or --origin.',
       );
     }
     if (PROJECT_LOG_LINE_TERMINATOR_RE.test(body)) {
@@ -1364,17 +1539,31 @@ function validateEntry(
     }
     const producer = validateHeadingField(input.producer, '--producer');
     const ref = validateHeadingField(input.ref, '--ref');
+    const head = validateStructuralHead(input, now);
     return {
       heading: composeStructuralHeading({ date, producer, ref }),
-      body,
+      body:
+        head === undefined
+          ? body
+          : `${composeStructuralBodyHead(head).join('\n')}\n\n${body}`,
       versionNote,
       normalized,
+      keyBody: body,
     };
   }
 
   if (input.producer !== undefined || input.ref !== undefined) {
     throw new Error(
       'Judgment entries cannot use structural flags --producer or --ref; add --structural or remove those flags.',
+    );
+  }
+  if (
+    input.time !== undefined ||
+    input.subject !== undefined ||
+    input.sourceProject !== undefined
+  ) {
+    throw new Error(
+      'Judgment entries cannot use structural event flags --time, --subject, or --source-project; add --structural or remove those flags.',
     );
   }
   if (!input.type) {
@@ -1420,6 +1609,13 @@ function validateEntry(
     );
   }
   const area = validateHeadingField(input.area, '--area');
+  const head = validateBodyHead(input);
+  const judgmentBody = composeJudgmentBody(
+    head === undefined
+      ? undefined
+      : { ...head, recorded: now.toISOString().replace(/\.\d{3}Z$/, 'Z') },
+    body,
+  );
   return {
     heading: composeJudgmentHeading({
       date,
@@ -1427,10 +1623,97 @@ function validateEntry(
       scope: input.scope as ProjectLogScope,
       area,
     }),
-    body,
+    body: judgmentBody,
     versionNote,
     normalized,
+    keyBody: judgmentBody,
   };
+}
+
+/**
+ * The key a freestyle append derives when the caller gives none: a short hash
+ * of every caller-supplied entry field, so the same command run again finds
+ * its own entry. Only what the caller passed counts; the heading date, the
+ * `--time` value and `**Recorded:**` are generated, so `--time` counts only as
+ * having been passed.
+ */
+export function deriveProjectLogKey(input: AppendProjectLogInput): string {
+  const fields = {
+    structural: input.structural === true,
+    type: input.type,
+    scope: input.scope,
+    area: input.area,
+    producer: input.producer,
+    ref: input.ref,
+    category: input.category,
+    source: input.source,
+    origin: input.origin,
+    time: input.time === true,
+    subject: input.subject,
+    sourceProject: input.sourceProject,
+    versionNote: input.versionNote,
+    body: input.body,
+  };
+  const normalized = JSON.stringify(fields, (_key, value: unknown) =>
+    typeof value === 'string' ? value.trim() : value,
+  );
+  return `log-${createHash('sha256').update(normalized).digest('hex').slice(0, 12)}`;
+}
+
+/** Whether the project folder holding `logPath` is a freestyle project. */
+async function isFreestyleLog(logPath: string): Promise<boolean> {
+  try {
+    return isFreestyleState(
+      await readFile(join(dirname(logPath), 'state.md'), 'utf8'),
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A freestyle project's key: the given one, or one derived from the entry.
+ * A key the body lacks as a whole word is added as `key:<key>`, at the end
+ * of a one-line body or as its own paragraph after a multiline one (so it
+ * never lands on a closing code fence). Replay matches the key exactly; every
+ * other mode still refuses a key missing from the body.
+ */
+function freestyleKey(
+  input: AppendProjectLogInput,
+  now: Date,
+  entry: ReturnType<typeof validateEntry>,
+): { idempotencyKey: string; entry: ReturnType<typeof validateEntry> } {
+  const idempotencyKey =
+    input.idempotencyKey === undefined
+      ? deriveProjectLogKey(input)
+      : validateKeyWord(input.idempotencyKey);
+  if (
+    entry.keyBody
+      .split(/\s+/)
+      .some((word) => isExactKeyWord(word, idempotencyKey))
+  ) {
+    return { idempotencyKey, entry };
+  }
+  const body = (input.body ?? '').trimEnd();
+  const separator = body.includes('\n') ? '\n\n' : ' ';
+  return {
+    idempotencyKey,
+    entry: validateEntry(
+      {
+        ...input,
+        body: `${body}${separator}key:${idempotencyKey}`,
+      },
+      now,
+    ),
+  };
+}
+
+function validateKeyWord(value: string): string {
+  const key = validateSingleLine(value, '--idempotency-key');
+  if (/\s/.test(key)) {
+    throw new Error('--idempotency-key must not contain whitespace.');
+  }
+  return key;
 }
 
 /**
@@ -1449,10 +1732,7 @@ function validateIdempotencyKey(
   if (value === undefined) {
     return undefined;
   }
-  const key = validateSingleLine(value, '--idempotency-key');
-  if (/\s/.test(key)) {
-    throw new Error('--idempotency-key must not contain whitespace.');
-  }
+  const key = validateKeyWord(value);
   if (idempotencyToken(key, body) === undefined) {
     throw new Error(
       '--idempotency-key must appear in --body so a replayed append can recognize its own entry.',
@@ -1563,11 +1843,113 @@ export async function appendProjectLog(
   );
 }
 
+type PreparedProjectLogAppend =
+  | Extract<ProjectLogAppendResult, { status: 'skipped' | 'already-appended' }>
+  | {
+      status: 'ready';
+      logPath: string;
+      heading: string;
+      body: string;
+      versionNote: string | undefined;
+      normalized: boolean;
+      instantiated: string | undefined;
+      freestyleKey: string | undefined;
+    };
+
+type ProjectLogAppendPreview =
+  | {
+      status: 'dry-run';
+      outcome: 'append' | 'already-appended';
+      logPath: string;
+      heading: string;
+      wouldAppend: boolean;
+      wouldCreate: boolean;
+      normalizedLineEndings?: true;
+    }
+  | {
+      status: 'dry-run';
+      outcome: 'skipped';
+      reason: 'projectLog=false';
+      wouldAppend: false;
+      wouldCreate: false;
+    };
+
+async function previewProjectLogAppend(
+  input: AppendProjectLogInput,
+  dependencies: AppendProjectLogDependencies,
+): Promise<ProjectLogAppendPreview> {
+  const projectPath = await resolveTargetProject(input, dependencies);
+  const prepared = await prepareProjectLogAppend(
+    input,
+    dependencies,
+    join(projectPath, PROJECT_LOG_FILENAME),
+  );
+  if (prepared.status === 'skipped') {
+    return {
+      status: 'dry-run',
+      outcome: 'skipped',
+      reason: prepared.reason,
+      wouldAppend: false,
+      wouldCreate: false,
+    };
+  }
+  if (prepared.status === 'already-appended') {
+    return {
+      status: 'dry-run',
+      outcome: 'already-appended',
+      logPath: prepared.logPath,
+      heading: prepared.heading,
+      wouldAppend: false,
+      wouldCreate: false,
+    };
+  }
+  return {
+    status: 'dry-run',
+    outcome: 'append',
+    logPath: prepared.logPath,
+    heading: prepared.heading,
+    wouldAppend: true,
+    wouldCreate: prepared.instantiated !== undefined,
+    ...(prepared.normalized ? { normalizedLineEndings: true as const } : {}),
+  };
+}
+
 async function appendLockedProjectLog(
   input: AppendProjectLogInput,
   dependencies: AppendProjectLogDependencies,
   logPath: string,
 ): Promise<ProjectLogAppendResult> {
+  // Normal append prepares fresh state only after taking its required lock.
+  const prepared = await prepareProjectLogAppend(input, dependencies, logPath);
+  if (prepared.status !== 'ready') return prepared;
+  if (prepared.instantiated !== undefined) {
+    await dependencies.writeLog(logPath, prepared.instantiated);
+  }
+  await appendEntry(
+    logPath,
+    prepared.heading,
+    prepared.body,
+    prepared.versionNote,
+    dependencies,
+  );
+  return {
+    status: 'appended',
+    logPath,
+    heading: prepared.heading,
+    created: prepared.instantiated !== undefined,
+    ...(prepared.normalized ? { normalizedLineEndings: true as const } : {}),
+    ...(prepared.freestyleKey !== undefined
+      ? { idempotencyKey: prepared.freestyleKey }
+      : {}),
+  };
+}
+
+/** Read-only validation shared by advisory previews and locked mutations. */
+async function prepareProjectLogAppend(
+  input: AppendProjectLogInput,
+  dependencies: AppendProjectLogDependencies,
+  logPath: string,
+): Promise<PreparedProjectLogAppend> {
   const logExists = await fileExists(logPath);
 
   if (!logExists) {
@@ -1580,10 +1962,22 @@ async function appendLockedProjectLog(
     }
   }
 
-  const date = dependencies.now().toISOString().slice(0, 10);
-  const { heading, body, versionNote, normalized } = validateEntry(input, date);
-  const idempotencyKey = validateIdempotencyKey(input.idempotencyKey, body);
-  let created = false;
+  const now = dependencies.now();
+  const date = now.toISOString().slice(0, 10);
+  let entry = validateEntry(input, now);
+  let idempotencyKey: string | undefined;
+  let keyed: string | undefined;
+  if (await isFreestyleLog(logPath)) {
+    ({ idempotencyKey, entry } = freestyleKey(input, now, entry));
+    keyed = idempotencyKey;
+  } else {
+    idempotencyKey = validateIdempotencyKey(
+      input.idempotencyKey,
+      entry.keyBody,
+    );
+  }
+  const { heading, body, versionNote, normalized, keyBody } = entry;
+  let instantiated: string | undefined;
 
   if (logExists) {
     const content = await dependencies.readLog(logPath);
@@ -1653,7 +2047,8 @@ async function appendLockedProjectLog(
         const existing = findProjectLogEntryByIdempotencyKey(
           content,
           idempotencyKey,
-          body,
+          keyBody,
+          keyed !== undefined,
         );
         if (existing !== undefined) {
           // Append-only order is preserved (DR-260714): a replay observes the
@@ -1663,6 +2058,7 @@ async function appendLockedProjectLog(
             logPath,
             heading: existing,
             created: false,
+            ...(keyed !== undefined ? { idempotencyKey: keyed } : {}),
           };
         }
       }
@@ -1687,7 +2083,7 @@ async function appendLockedProjectLog(
       join(assetsRoot, 'templates', PROJECT_LOG_FILENAME),
       'utf8',
     );
-    const instantiated = instantiateProjectLogTemplate(
+    instantiated = instantiateProjectLogTemplate(
       template,
       basename(dirname(logPath)),
       date,
@@ -1701,17 +2097,17 @@ async function appendLockedProjectLog(
         `Project name ${basename(dirname(logPath))} would put a '## ' heading after a carriage return, U+2028, or U+2029 in the new log's title, leaving a file with two readings. Rename the project directory using line feeds only.`,
       );
     }
-    await dependencies.writeLog(logPath, instantiated);
-    created = true;
   }
 
-  await appendEntry(logPath, heading, body, versionNote, dependencies);
   return {
-    status: 'appended',
+    status: 'ready',
     logPath,
     heading,
-    created,
-    ...(normalized ? { normalizedLineEndings: true as const } : {}),
+    body,
+    versionNote,
+    normalized,
+    instantiated,
+    freestyleKey: keyed,
   };
 }
 
@@ -1872,12 +2268,54 @@ function reportReceiptMismatch(
   );
 }
 
+/**
+ * The body the commit's identity check derives its token from. A judgment head
+ * puts `--source` above the caller's body, and a producer passes that same id
+ * as `--idempotency-key`, so the identity must see the head the stored entry
+ * carries (without the varying `**Recorded:**` line) to find the same token.
+ */
+function identityBody(options: AppendCommandOptions, body: string): string {
+  if (
+    options.structural ||
+    (options.category === undefined &&
+      options.source === undefined &&
+      options.origin === undefined)
+  ) {
+    return body;
+  }
+  return composeJudgmentBody(
+    {
+      ...(options.category !== undefined
+        ? {
+            category: options.category.trim() as ProjectLogBodyHead['category'],
+          }
+        : {}),
+      ...(options.source !== undefined
+        ? { source: options.source.trim() }
+        : {}),
+      ...(options.origin !== undefined
+        ? { origin: options.origin.trim() }
+        : {}),
+    },
+    body,
+  );
+}
+
 async function runAppendCommand(
   options: AppendCommandOptions,
   context: CommandContext,
   dependencies: ProjectLogAppendCommandDependencies,
+  operands: readonly string[] = [],
 ): Promise<void> {
   try {
+    // `--time` is a flag, and `append` accepts stray operands, so `--time 10:00`
+    // would record the append's own clock and silently drop `10:00`. Refusing
+    // only when `--time` is present leaves every other invocation as it was.
+    if (options.time === true && operands.length > 0) {
+      throw new Error(
+        `--time takes no value (got ${operands.join(' ')}); it records the append's own UTC time of day. Put an event's own time in --body.`,
+      );
+    }
     const repoRoot = await dependencies.resolveProjectRoot(context.cwd);
     const body =
       options.body === '-' ? await dependencies.readStdin() : options.body;
@@ -1912,9 +2350,11 @@ async function runAppendCommand(
       }
     }
 
-    let result: ProjectLogAppendResult;
+    let result: ProjectLogAppendResult | ProjectLogAppendPreview;
     try {
-      result = await appendProjectLog(
+      result = await (
+        options.dryRun ? previewProjectLogAppend : appendProjectLog
+      )(
         {
           repoRoot,
           home: context.home,
@@ -1945,12 +2385,24 @@ async function runAppendCommand(
 
     let commit: ProjectLogCommitResult | undefined;
     let receiptRemoved = false;
-    if (options.commit && result.status !== 'skipped') {
+    if (
+      options.commit &&
+      result.status !== 'skipped' &&
+      result.status !== 'dry-run'
+    ) {
+      // A freestyle append reports the key it used, given or derived.
+      const key = options.idempotencyKey ?? result.idempotencyKey;
       commit = await commitProjectLog({
         repoRoot,
         logPath: result.logPath,
-        ...(options.idempotencyKey !== undefined && body !== undefined
-          ? { identity: { key: options.idempotencyKey, body } }
+        ...(key !== undefined && body !== undefined
+          ? {
+              identity: {
+                key,
+                body: identityBody(options, body),
+                exact: result.idempotencyKey !== undefined,
+              },
+            }
           : {}),
       });
       if (
@@ -1972,11 +2424,21 @@ async function runAppendCommand(
           ? { receipt: { path: receiptPath, removed: receiptRemoved } }
           : {}),
       });
+    } else if (result.status === 'dry-run') {
+      const prediction =
+        result.outcome === 'append'
+          ? `Would append project log entry: ${result.logPath}${result.wouldCreate ? ' (would create log)' : ''}.`
+          : result.outcome === 'already-appended'
+            ? `Project log entry already present: ${result.heading}.`
+            : 'Would skip project log append (projectLog=false).';
+      context.logger.success(`${prediction} No changes were made.`);
     } else if (result.status === 'appended') {
       context.logger.success(`Appended project log entry: ${result.logPath}`);
     } else if (result.status === 'already-appended') {
       context.logger.success(
-        `Project log entry already present for --idempotency-key: ${result.heading}`,
+        options.idempotencyKey === undefined && result.idempotencyKey
+          ? `Project log entry already present for the derived key ${result.idempotencyKey}: ${result.heading}`
+          : `Project log entry already present for --idempotency-key: ${result.heading}`,
       );
     }
 
@@ -2010,6 +2472,10 @@ export function createProjectLogAppendCommand(
 
   return new Command('append')
     .description('Append a validated entry to the active project log')
+    .option(
+      '--dry-run',
+      'Validate and preview without writing files, acquiring locks, or committing',
+    )
     .option('--structural', 'Write a structural lifecycle entry')
     .option(
       '--type <type>',
@@ -2030,7 +2496,31 @@ export function createProjectLogAppendCommand(
     )
     .option(
       '--idempotency-key <key>',
-      'Globally unique key (a run id, not a common word) that must appear in --body; an entry already carrying it is reported as already-appended instead of duplicated',
+      'Globally unique key (a run id, not a common word) that must appear in --body; an entry already carrying it is reported as already-appended instead of duplicated. In a freestyle project it is optional and is added to the body when missing',
+    )
+    .option(
+      '--category <category>',
+      `Learning category for a judgment entry: ${PROJECT_LOG_CATEGORIES.join(', ')}; requires --source`,
+    )
+    .option(
+      '--source <id>',
+      'Stable per-observation source id for a judgment entry (one word); pass the same id as --idempotency-key so a retry appends nothing',
+    )
+    .option(
+      '--origin <producer>',
+      'Producer that recorded a judgment entry, for example oat-project-autonomous',
+    )
+    .option(
+      '--time',
+      'Structural only: record the UTC time of day of the append (**Time:** HH:MM:SSZ)',
+    )
+    .option(
+      '--subject <id>',
+      'Structural only: the phase or other id the event is about (one word)',
+    )
+    .option(
+      '--source-project <name>',
+      'Structural only: the project the event came from (one word)',
     )
     .option(
       '--commit',
@@ -2044,8 +2534,11 @@ Entry contract:
   worked-well entries are do-not-regress evidence. Judgment bodies should use 1–3 sentences.
   High-value judgments may use Observation:, Impact:, and Recommendation: fields.
   Structural bodies are one line and reference artifacts by path instead of inlining them.
+  Events ("merged", a dispatch, a review verdict) are structural entries: --time, --subject, and --source-project write an optional head (**Time:**, **Subject:**, **Source project:**) above the one-line body; the time is the UTC time of day of the heading's date.
   Add --version-note for tool-related observations.
+  Learnings: --category, --source, and --origin write a body head (**Category:**, **Source:**, **Origin:**, **Recorded:**) above a judgment body; --category requires --source, and the category must be one of the six.
   Pass --idempotency-key so a replay reports already-appended instead of duplicating the entry; the key must appear in --body as its own word. Adding --commit also finalizes a gate partial-finalization receipt.
+  In a freestyle project --idempotency-key is optional: without one the append derives a key (log-<12 hex>) from every entry field you pass, never the date or the --time value, so running the same command again appends nothing. A key matches only as a whole word, bare or as key:<key>. A derived or given key missing from the body is added as key:<key> (its own paragraph after a multiline body); --json reports it as idempotencyKey.
   The completion seal (--structural --producer oat-project-complete --ref seal) dedupes on its own, and every append carrying new content onto a sealed log is refused.
   A replay recognized by its own --idempotency-key still reports already-appended on a sealed log and writes nothing.
   Never record secret values (tokens, keys, signed URLs, or credentials); reference secrets by name or source.
@@ -2060,6 +2553,6 @@ Heading grammars:
       const context = dependencies.buildCommandContext(
         readGlobalOptions(command),
       );
-      await runAppendCommand(options, context, dependencies);
+      await runAppendCommand(options, context, dependencies, command.args);
     });
 }

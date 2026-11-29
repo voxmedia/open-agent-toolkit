@@ -1,23 +1,27 @@
 ---
 name: oat-project-plan
-description: Use when design.md is complete and executable implementation tasks are needed. Breaks design into bite-sized TDD tasks in canonical plan.md format.
+description: Use when design.md is complete and executable implementation tasks are needed. Breaks design into bite-sized tasks with proportionate proof in canonical plan.md format.
 oat_gateable: true
 disable-model-invocation: true
 user-invocable: true
-allowed-tools: Read, Write, Bash(git:*), Bash(oat template:*), Glob, Grep, AskUserQuestion
+allowed-tools: Read, Write, Bash(git:*), Bash(oat project check-state:*), Bash(oat template:*), Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.4.16
+  version: 1.4.25
 ---
 
 # Planning Phase
 
 Transform detailed design into an executable implementation plan with bite-sized tasks.
 
+## Hook-safe exact-path commits
+
+Before a parent-branch commit, verify `oat internal commit-paths --help` succeeds. If unavailable, stop and update the OAT CLI; never fall back to a staged-index or pathspec-only commit. Set `COMMIT_IDENTITY` to a unique operation/artifact identity before the first attempt and retain it for every retry; use a new identity for a new operation. Pass only the exact produced file list, including tracked removals and both names of a rename. A blocked/failed result stops the workflow; retain its receipt and follow its diagnostics. Hooks remain enabled. Synced project artifacts continue through `oat project push`.
+
 ## Prerequisites
 
 This skill is the plan authoring path for **spec-driven** projects only. Quick,
-import, and lite modes have dedicated entry skills that produce `plan.md`
-directly.
+import, lite, brief, and goal modes have dedicated entry skills that produce
+`plan.md` directly, and a freestyle project has no lifecycle plan.
 
 Read `oat_workflow_mode` from `{PROJECT_PATH}/state.md` (default: `spec-driven`):
 
@@ -25,6 +29,9 @@ Read `oat_workflow_mode` from `{PROJECT_PATH}/state.md` (default: `spec-driven`)
 - **`quick`**: **Stop.** Spec-driven planning does not apply here: the quick workflow authors `plan.md` itself and owns it through its own review disposition. Step 1 routes the project by the named **quick plan readiness** predicate instead of assuming the plan is finished.
 - **`import`**: **Stop.** If a normalized `plan.md` exists, tell the user: "Imported plan is ready. Run `oat-project-implement` to begin execution." If no `plan.md` exists, tell the user: "Run `oat-project-import-plan` to import and normalize the external plan first."
 - **`lite`**: **Stop.** Tell the user: "Lite planning is owned by `oat-project-lite`; run it to author or resume the combined plan contract."
+- **`brief`**: **Stop.** Tell the user: "Brief planning is owned by `oat-project-brief`; run it to author or resume the Project Brief."
+- **`goal`**: **Stop.** Tell the user: "Goal planning is owned by `oat-project-goal`; run it to author, amend, or re-align the Project Brief and its milestones."
+- **`freestyle`**: **Stop.** Tell the user: "This is a freestyle project: it has no lifecycle plan. Its documents and how it runs are agreed in `shape.md`; shape or reshape it with `oat-project-freestyle`."
 
 ## Plan Format Contract
 
@@ -66,8 +73,8 @@ When executing this skill, provide lightweight progress feedback so the user can
 - Breaking design into phases
 - Creating bite-sized tasks (2-5 minutes each)
 - Specifying exact files and interface signatures
-- Defining test cases and verification commands
-- Planning test-first approach
+- Defining verification commands or manual proof
+- Choosing a proof strategy for each task
 
 **Self-Correction Protocol:**
 If you catch yourself:
@@ -92,21 +99,23 @@ OAT stores active project context in `.oat/config.local.json` (`activeProject`, 
 
 ```bash
 PROJECT_PATH=$(oat config get activeProject 2>/dev/null || true)
-PROJECTS_ROOT="${OAT_PROJECTS_ROOT:-$(oat config get projects.root 2>/dev/null || echo ".oat/projects/shared")}"
-PROJECTS_ROOT="${PROJECTS_ROOT%/}"
 ```
 
 **If `PROJECT_PATH` is missing/invalid:**
 
 - Ask the user for `{project-name}`
-- Set `PROJECT_PATH` to `${PROJECTS_ROOT}/{project-name}`
+- Run `oat project list --json` and find the named entry in `projects`. If
+  several scopes have that name, get the intended scope from the user.
+- Use the selected entry's `path` as `PROJECT_PATH`. If its synced checkout is
+  absent, run `oat project pull "$PROJECT_PATH"` first. Stop if no matching
+  project exists or its `state.md` is unavailable.
 - Write it for future phases:
   ```bash
   mkdir -p .oat
   oat config set activeProject "$PROJECT_PATH"
   ```
 
-**If `PROJECT_PATH` is valid:** derive `{project-name}` as the directory name (basename of the path).
+Once `PROJECT_PATH` is resolved, derive `{project-name}` as the directory name (basename of the path).
 
 ### Step 1: Determine Workflow Mode and Route
 
@@ -158,6 +167,25 @@ Exit skill.
 
 Exit skill.
 
+**Mode: `brief`** — **STOP.** Print:
+
+```
+⚠️  This project uses brief mode. Run `oat-project-brief` to author or resume
+    its Project Brief; brief phases carry intent and exit evidence, not tasks.
+```
+
+Exit skill.
+
+**Mode: `goal`** — **STOP.** Print:
+
+```
+⚠️  This project uses goal mode. Run `oat-project-goal` to author, amend, or
+    re-align its Project Brief and milestones; goal phases carry intent and
+    exit evidence, not tasks.
+```
+
+Exit skill.
+
 **Mode: `import`** — **STOP.** Check if `"$PROJECT_PATH/plan.md"` exists:
 
 - If yes: Print: "Imported plan is ready. Run `oat-project-implement` to begin execution."
@@ -188,7 +216,7 @@ Read `"$PROJECT_PATH/design.md"` completely to understand:
 
 ### Step 4: Read Knowledge Base for Context
 
-Read for implementation context:
+Read the generated knowledge below when present, and otherwise report its absence and work from applicable instruction files, any authored docs, and source.
 
 - `.oat/repo/knowledge/conventions.md` - Code patterns to follow
 - `.oat/repo/knowledge/testing.md` - Testing patterns
@@ -301,43 +329,31 @@ For each phase, create bite-sized tasks.
 - Create: `{path/to/new.ts}`
 - Modify: `{path/to/existing.ts}`
 
-**Step 1: Write test (RED)**
-{Test code or test case description}
+Before the first edit, initialize `TASK_OWNED_FILES=()` and append each exact
+created, modified or removed file at its producer, including both rename sides.
+Retain the task list and its unique task identity for commit/retry.
 
-**Step 2: Implement (GREEN)**
-{Interface signatures or implementation outline}
+**Step 1: Implement**
+{Interface signatures or implementation outline, ordered to fit the chosen proof strategy}
 
-**Step 3: Refactor**
-{Optional cleanup}
-
-**Step 4: Verify**
-Run: `{command}`
+**Step 2: Verify**
+{Strategy and why it fits the observable risk}
+Run: `{command}` or `manual:` {procedure}
 Expected: {output}
 
-**Step 5: Commit**
+**Step 3: Commit**
 
 ```bash
-git add {files}
-git commit -m "feat(p{NN}-t{NN}): {description}"
+OWNED_COMMIT_PATHS=("${TASK_OWNED_FILES[@]}")
+oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-plan:p{NN}-t{NN}" --message "feat(p{NN}-t{NN}): {description}" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 ```
 ````
 
-### Step 8: Apply TDD Discipline
+### Step 8: Set the Proof Strategy for Each Task
 
-For each task that involves code:
-
-1. **Test first:** Write test before implementation
-2. **Red:** Verify test fails
-3. **Green:** Implement minimal code to pass
-4. **Refactor:** Clean up while tests pass
-
-**Task order for features:**
-
-1. Write test file
-2. Run tests (red)
-3. Write implementation
-4. Run tests (green)
-5. Commit
+The `oat-project-plan-writing/SKILL.md` contract defines proportionate proof.
+Put the strategy and why it fits in Verify with the command or manual proof.
+Order the steps to suit the chosen strategy.
 
 ### Step 9: Specify Exact Details
 
@@ -345,8 +361,8 @@ For each task, include:
 
 - **Files:** Exact paths for create/modify/delete
 - **Signatures:** Interface definitions, function signatures, type declarations
-- **Test cases:** Test file paths and test descriptions (pseudocode OK for test bodies)
-- **Commands:** Exact verification commands that match the claimed scope. If the task says "run this file" or "run this test target," use the real runner invocation that actually scopes to that target rather than a shortcut that may execute the full package suite.
+- **Test cases (when the chosen strategy uses tests):** Test file paths and test descriptions (pseudocode OK for test bodies)
+- **Verification:** The exact command or `manual:` proof that matches the claimed scope. If the task says "run this file" or "run this test target," use the runner invocation that scopes to that target.
 - **Commit:** Conventional commit message with task ID (e.g., `feat(p01-t03): ...`)
 
 **Avoid:**
@@ -368,11 +384,14 @@ For each requirement (FR/NFR):
 
 This creates traceability: Requirement → Tasks → Implementation
 
+Record whether you changed `spec.md` in this step as `SPEC_CHANGED=true` or
+`SPEC_CHANGED=false`. Carry that value through Step 15 and any commit retry.
+
 ### Step 10.1: Keep Reviews Table Rows
 
 Load the current `oat-project-plan-writing/SKILL.md` and follow its review table preservation rules:
 
-- Include both **code** rows (p01/p02/…/final) and **artifact** rows (`spec`, `design`, `plan`)
+- Include both **code** rows (p01/p02/…/final) and **artifact** rows (`spec`, `design`, `plan`); quick and import scaffolds seed only the `plan` artifact placeholder; a review of `spec` or `design` in those modes, such as a quick lightweight-design review, appends its own row under review-provide Step 9
 - Add additional rows as needed (e.g., p03), but never delete existing rows
 
 **Why stable IDs:** Using `p01-t03` instead of "Task 3" prevents broken references when tasks are inserted or reordered.
@@ -460,6 +479,9 @@ Persist this normalized shape only in `"$PROJECT_PATH/state.md"`. Never copy
 compiled provider targets into project state, and do not persist the active
 project ceiling to user config.
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 `Uncapped` persists explicit managed uncapped state. `Inherit Host
 Defaults` persists explicit inherit/default state. `Leave Unresolved` is
 a planning deferral and is not implementation-ready. Do not prompt when
@@ -543,6 +565,9 @@ every gate leaves the map absent. Never modify the shared, local, or user
 configuration layers, and never prompt or write a new map in non-interactive
 mode.
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 ### Step 12.5: Run Plan Artifact Review Loop
 
 Before dispatching the artifact reviewer, invoke the `Managed Dispatch
@@ -594,7 +619,7 @@ Apply the shared loop exactly:
   neither route applies, fail closed before artifact review.
 - Apply Critical and High artifact-local fixes when unambiguous; offer Medium and Low fixes instead of silently applying them.
 - Re-dispatch after rewrites until clean or the retry bound is exhausted.
-- Update the `plan` artifact row in the `## Reviews` table to `passed` when clean. If residual findings remain, preserve the row and surface the residual findings before downstream handoff.
+- Update the `plan` artifact row in the `## Reviews` table to `passed` when clean. If residual findings remain, preserve the row and surface the residual findings before downstream handoff. The row is this review's own event row under the plan-writing one-writer rule; never append a second row for it.
 
 ### Gate Execution
 
@@ -648,11 +673,29 @@ the last check before the completion boundary:
    - `receiveEligible: false` is a hard stop even when `artifactPath` is present. Never receive `targeting_correlation_failed`; correct the project/run routing and run a new gate.
    - Keep `artifact_validation_failed` outside receive until the artifact is corrected and the gate successfully revalidates it. Treat `review_failed`, unknown statuses, null handoffs, and contradictory eligibility fields as operational failures.
    - `blocked` exits nonzero but is receive-eligible; `ok` exits zero and still requires durable receive disposition. Route by structured status and eligibility, not by exit code.
+   - Pass review-receive the gate result's event (`artifactPath`, `scope`, `reviewType`, `runId` and `reviewedHead`) as its Step 1 gate event, so receive consumes exactly that artifact through `oat review resolve` and stops on a mismatch instead of selecting the newest review.
 
 6. If the command exits nonzero, use `description` to orient the next steps and handle `onFailure`:
    - `block`: read gate feedback, remediate, and re-run the gate up to `maxAttempts` attempts (default `2`). If attempts are exhausted, escalate to the human with accumulated feedback and append that feedback to `implementation.md`. Treat a launch failure, missing CLI, or no eligible runtime as escalation-biased and do not spend it as a remediation attempt.
    - `prompt`: surface the gate failure and ask the human how to proceed.
    - `warn`: record the gate failure and continue.
+
+   A receive-eligible `blocked` result that review-receive settled in its
+   bookkeeping-only mode (every finding bookkeeping under
+   `references/docs/bookkeeping-findings.md`, fixed in one tracking-file commit,
+   receipt Outcome `passed — bookkeeping-only fixes applied at receive`) has
+   satisfied the gate: skip `onFailure`, count no attempt toward `maxAttempts`,
+   and do not re-run the gate. A result with any finding that is not bookkeeping
+   follows the policies above unchanged.
+
+   Review-receive records one class per finding of the gate result, in its
+   Step 2.6 under `references/docs/bookkeeping-findings.md`. A finding it
+   routes to the operator (`new-hardening`, or an `accepted-requirement` that
+   cites no source) gets no remediation edit until the operator decides it;
+   under `OAT_AUTONOMOUS=1` receive stops at `REVIEWRECEIVE-10` for a Critical
+   or High one and records a Medium or Low one `awaiting operator` without
+   stopping. The `onFailure` policy and the attempt count apply to the result
+   unchanged, whatever the operator decides.
 
 7. Runtime selection note: the review-only declaration carries producer
    identity, not reviewer runtime identity. By default, `oat gate review` and
@@ -707,6 +750,9 @@ Update `"$PROJECT_PATH/state.md"`:
 
 **Note:** Only append to `oat_hill_completed` when the phase is configured as a HiLL gate.
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 Update content:
 
 ```markdown
@@ -740,8 +786,11 @@ Total: {N} tasks
 Ready for implementation" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
   PROJECT_OUTPUT_PATHS=("$PROJECT_PATH/plan.md" "$PROJECT_PATH/state.md")
-  git add -- "${PROJECT_OUTPUT_PATHS[@]}"
-  git commit -m "docs: complete implementation plan for {project-name}
+  if [ "$SPEC_CHANGED" = true ]; then
+    PROJECT_OUTPUT_PATHS+=("$PROJECT_PATH/spec.md")
+  fi
+  OWNED_COMMIT_PATHS=("${PROJECT_OUTPUT_PATHS[@]}")
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-plan:2" --message "docs: complete implementation plan for {project-name}
 
 Phases:
 - Phase 1: {description} ({N} tasks)
@@ -749,7 +798,7 @@ Phases:
 
 Total: {N} tasks
 
-Ready for implementation"
+Ready for implementation" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```
 
@@ -777,15 +826,16 @@ Phases:
 - Phase 2: {description} ({N} tasks)
 
 Total: {N} tasks
+Plan artifact review: {recorded outcome, or skipped if disabled}
 
-Next: Run oat-project-implement to begin execution.
+Next: Run oat-project-implement. It asks for plan approval before phase work if no approval is recorded.
 ```
 
 ## Success Criteria
 
 - All design components covered by tasks
 - Tasks are bite-sized (2-5 minutes)
-- TDD discipline applied to code tasks
+- Each task names proof proportionate to its observable risk
 - Each task has clear verification
 - Requirement Index updated with task mappings
 - User confirmed plan is complete

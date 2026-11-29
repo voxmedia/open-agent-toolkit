@@ -18,6 +18,7 @@ import {
   providerSyncOutcomeFromAutoSync,
   type PackLifecycleOutcome,
 } from '@commands/tools/shared/pack-lifecycle-outcome';
+import { getPackDefinition } from '@commands/tools/shared/pack-manifest';
 import { withLifecycleProviderEvidence } from '@commands/tools/shared/pack-provider-evidence';
 import { resolveProviderScopeContexts } from '@commands/tools/shared/provider-context';
 import { applySyncEvidence } from '@commands/tools/shared/provider-reachability';
@@ -25,20 +26,22 @@ import { scanTools } from '@commands/tools/shared/scan-tools';
 import {
   hasScopedPackOwnershipEvidence,
   writeScopedPackIntent,
+  writeScopedPackLease,
 } from '@commands/tools/shared/scoped-pack-intent';
 import type { PackName } from '@commands/tools/shared/types';
 import { resolveAssetsRoot } from '@fs/assets';
 import { resolveProjectRoot, resolveScopeRoot } from '@fs/paths';
+import type { CliLogger } from '@ui/logger';
 import { Command } from 'commander';
 
 import {
   type RemoveTarget,
+  type RemoveResult,
   type RemoveToolsDependencies,
   failedPostRemovalLifecycleOutcomes,
   failedRemovalLifecycleOutcomes,
   removalLifecycleOutcomes,
   removeTools,
-  selectedPacks,
 } from './remove-tools';
 
 const defaultDependencies: RemoveToolsDependencies = {
@@ -100,7 +103,7 @@ export function createToolsRemoveCommand(
       '--pack <pack>',
       'Remove all tools in a pack (core|ideas|docs|workflows|utility|project-management|research|brainstorm)',
     )
-    .option('--all', 'Remove all installed tools')
+    .option('--all', 'Remove all managed pack assets')
     .option('--dry-run', 'Preview removals without applying')
     .option('--no-sync', 'Skip auto-sync after removal')
     .action(async (name: string | undefined, opts, command) => {
@@ -117,9 +120,9 @@ export function createToolsRemoveCommand(
 
       const scopes = resolveConcreteScopes(context.scope);
       const dryRun = opts.dryRun ?? false;
-      let result: Awaited<ReturnType<typeof removeTools>>;
+      let removal: RemoveResult;
       try {
-        result = await removeTools(
+        removal = await removeTools(
           target,
           scopes,
           context.cwd,
@@ -145,11 +148,11 @@ export function createToolsRemoveCommand(
         process.exitCode = 1;
         return;
       }
+      const { plannedAssets, ...result } = removal;
 
       if (!dryRun && target.kind !== 'name' && !dependencies.reconcilePacks) {
-        const packs = target.kind === 'pack' ? [target.pack] : [...VALID_PACKS];
         let stage: 'intent-write' | 'final-inventory' = 'intent-write';
-        let currentPack = packs[0]!;
+        let currentPack = result.packOutcomes[0]?.pack ?? VALID_PACKS[0];
         let currentScope = scopes[0]!;
         try {
           for (const scope of scopes) {
@@ -159,18 +162,14 @@ export function createToolsRemoveCommand(
               context.cwd,
               context.home,
             );
-            for (const pack of packs) {
+            for (const { pack, removed } of result.packOutcomes.filter(
+              (outcome) => outcome.scope === scope,
+            )) {
               currentPack = pack;
               // Durable scoped intent is what lets `oat tools update` restore a
               // pack whose files are all missing, so it may only be cleared for a
               // pack this run actually removed something for.
-              const removedForPack = result.packOutcomes.some(
-                (outcome) =>
-                  outcome.pack === pack &&
-                  outcome.scope === scope &&
-                  outcome.removed,
-              );
-              if (!removedForPack) continue;
+              if (!removed) continue;
               await (
                 dependencies.writeScopedPackIntent ?? writeScopedPackIntent
               )({
@@ -179,6 +178,16 @@ export function createToolsRemoveCommand(
                 scopeRoot,
                 enabled: false,
               });
+              for (const dependency of getPackDefinition(pack).dependencies ??
+                []) {
+                await writeScopedPackLease({
+                  pack: dependency.pack,
+                  scope,
+                  scopeRoot,
+                  requiredBy: pack,
+                  enabled: false,
+                });
+              }
             }
           }
           if (dependencies.inventoryScopedPack) {
@@ -194,7 +203,9 @@ export function createToolsRemoveCommand(
                 context.cwd,
                 context.home,
               );
-              for (const pack of selectedPacks(target)) {
+              for (const { pack } of result.packOutcomes.filter(
+                (outcome) => outcome.scope === scope,
+              )) {
                 currentPack = pack;
                 finalInventories.push(
                   await dependencies.inventoryScopedPack({
@@ -207,7 +218,7 @@ export function createToolsRemoveCommand(
               }
             }
             result.lifecycle = removalLifecycleOutcomes(
-              selectedPacks(target),
+              target,
               scopes,
               result.packOutcomes,
               false,
@@ -251,8 +262,8 @@ export function createToolsRemoveCommand(
               lifecycle,
             });
           } else {
-            for (const tool of result.removed) {
-              logger.success(`Removed: ${tool.name} (${tool.scope})`);
+            if (result.removed.length > 0 || result.removedAssets.length > 0) {
+              reportRemoval(logger, result, false);
             }
             for (const outcome of lifecycle) {
               logger.warn(
@@ -285,7 +296,8 @@ export function createToolsRemoveCommand(
             context.home,
           );
           const removedCanonicalPaths = canonicalRemovalPaths(
-            result,
+            plannedAssets,
+            result.removed,
             scope,
             scopeRoot,
           );
@@ -319,14 +331,7 @@ export function createToolsRemoveCommand(
         return;
       }
 
-      if (result.removed.length > 0) {
-        const verb = dryRun ? 'Would remove' : 'Removed';
-        for (const tool of result.removed) {
-          logger.success(`${verb}: ${tool.name} (${tool.scope})`);
-        }
-      } else {
-        logger.info('No tools to remove.');
-      }
+      reportRemoval(logger, result, dryRun);
       for (const outcome of lifecycle ?? []) {
         if (outcome.status === 'complete') continue;
         logger.warn(
@@ -392,25 +397,55 @@ function finalizeRemovalLifecycle(
   });
 }
 
+function canonicalToolPath(tool: RemoveResult['removed'][number]): string {
+  return tool.type === 'skill'
+    ? `.agents/skills/${tool.name}`
+    : `.agents/agents/${tool.name}.md`;
+}
+
+function reportRemoval(
+  logger: CliLogger,
+  result: Pick<RemoveResult, 'removed' | 'removedAssets'>,
+  dryRun: boolean,
+): void {
+  if (result.removed.length === 0 && result.removedAssets.length === 0) {
+    logger.info('No tools to remove.');
+    return;
+  }
+  const verb = dryRun ? 'Would remove' : 'Removed';
+  for (const tool of result.removed) {
+    logger.success(`${verb}: ${tool.name} (${tool.scope})`);
+  }
+  for (const asset of result.removedAssets) {
+    const alreadyReported = result.removed.some(
+      (tool) =>
+        tool.scope === asset.scope &&
+        asset.path
+          .replaceAll('\\', '/')
+          .endsWith(`/${canonicalToolPath(tool)}`),
+    );
+    if (!alreadyReported) {
+      logger.success(`${verb}: ${asset.path} (${asset.scope})`);
+    }
+  }
+}
+
 function canonicalRemovalPaths(
-  result: Awaited<ReturnType<typeof removeTools>>,
-  scope: (typeof result.removedAssets)[number]['scope'],
+  plannedAssets: RemoveResult['plannedAssets'],
+  removedTools: RemoveResult['removed'],
+  scope: RemoveResult['removedAssets'][number]['scope'],
   scopeRoot: string,
 ): string[] {
-  const paths = result.removedAssets
+  const paths = plannedAssets
     .filter((asset) => asset.scope === scope)
     .map((asset) => relative(scopeRoot, asset.path).replaceAll('\\', '/'))
     .filter((path) =>
       /^\.agents\/(?:skills\/[^/]+|agents\/[^/]+\.md)$/.test(path),
     );
   paths.push(
-    ...result.removed
+    ...removedTools
       .filter((tool) => tool.scope === scope)
-      .map((tool) =>
-        tool.type === 'skill'
-          ? `.agents/skills/${tool.name}`
-          : `.agents/agents/${tool.name}.md`,
-      ),
+      .map(canonicalToolPath),
   );
   return [...new Set(paths)];
 }

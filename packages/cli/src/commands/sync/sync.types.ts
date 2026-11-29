@@ -8,7 +8,10 @@ import type {
   CollectionProjectionPlan,
   SyncOperationResult,
 } from '@engine/engine.types';
-import type { CollectionOperationResult } from '@engine/execute-plan';
+import type {
+  CollectionOperationResult,
+  CollectionSyncResult,
+} from '@engine/execute-plan';
 import type {
   CanonicalEntry,
   ScanBundledManagedAgentsOptions,
@@ -208,7 +211,10 @@ export interface SyncCommandDependencies {
     manifest: Manifest,
     manifestPath: string,
   ) => Promise<
-    SyncResult & { collectionResults?: CollectionOperationResult[] }
+    SyncResult &
+      Partial<
+        Pick<CollectionSyncResult, 'collectionResults' | 'manifestWritten'>
+      >
   >;
   getMaterializationExtensions: () => SyncMaterializationExtension[];
   applyMaterializationExtensionPlan: (

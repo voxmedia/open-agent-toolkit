@@ -50,7 +50,7 @@ ready.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260830-clarify-quick-mode-resume — Clarify quick-mode resume routing from oat-project-plan](../../pjm/backlog/items/BL-260830-clarify-quick-mode-resume.md)
+  [BL-260830-clarify-quick-mode-resume — Clarify quick-mode resume routing from oat-project-plan](../../pjm/backlog/archived/BL-260830-clarify-quick-mode-resume.md)
 - Planned at: `origin/main` commit
   `49aeb5075971180b48c131bbd2b21b82d455bfc9` on `2026-09-02`.
 - Verified evidence:

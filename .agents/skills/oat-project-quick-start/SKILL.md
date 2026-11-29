@@ -1,18 +1,38 @@
 ---
 name: oat-project-quick-start
-description: Use when a task is small enough for quick mode or rapid iteration is preferred. Scaffolds a lightweight OAT project from discovery directly to a runnable plan, with optional brainstorming and lightweight design.
+description: Use when the user explicitly asks to start a quick OAT project or accepts a previously offered handoff, including the workflow router's. Do NOT auto-invoke just because a task is small enough for quick mode or rapid iteration is preferred. Scaffolds a lightweight OAT project from discovery directly to a runnable plan, with optional brainstorming and lightweight design.
 argument-hint: '<project-name> ["project description"]'
 oat_gateable: true
-disable-model-invocation: true
+disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion, Task
 metadata:
-  version: 2.3.18
+  version: 2.3.32
 ---
 
 # Quick Start Project
 
 Create or resume a project in **quick mode** and produce a runnable `plan.md` with minimal ceremony.
+
+## Model Invocation Gate
+
+This skill is model-invokable only when the user explicitly asks for a
+quick project or accepts an offered handoff, including a selection in
+`oat-project-new`.
+Handoffs from `oat-project-next` or `oat-project-progress` also qualify
+after an explicit user request for that source skill.
+The router's announced handoff to this skill also permits entry when no
+user-response channel is available. The documented non-interactive fallbacks apply
+during that handoff. Implementation still stops for plan approval if no
+approval is recorded.
+
+Every interactive decision this skill puts to the user still requires their explicit
+answer. A model-invoked run never sets or assumes `OAT_AUTONOMOUS`.
+A handoff from `oat-project-autonomous` keeps its existing behavior.
+
+## Hook-safe exact-path commits
+
+Before a parent-branch commit, verify `oat internal commit-paths --help` succeeds. If unavailable, stop and update the OAT CLI; never fall back to a staged-index or pathspec-only commit. Set `COMMIT_IDENTITY` to a unique operation/artifact identity before the first attempt and retain it for every retry; use a new identity for a new operation. Pass only the exact produced file list, including tracked removals and both names of a rename. A blocked/failed result stops the workflow; retain its receipt and follow its diagnostics. Hooks remain enabled. Synced project artifacts continue through `oat project push`.
 
 ## Prerequisites
 
@@ -93,12 +113,56 @@ writing lifecycle artifacts does not imply unrelated full test suites.
 
 ## Process
 
+### Freestyle Projects
+
+Before Step 0, read the mode of the project this run would write into: the
+active project when its `state.md` exists, otherwise the existing project that
+`{project-name}` names when its `state.md` exists. `NAMED_PATH` is the path
+`oat project new` scaffolds that name at: the CLI's effective
+`projects.defaultScope` and `projects.root`, where `shared` is the root itself
+and `local` or `synced` is the sibling directory of that name. The root is
+normalized against the repository root before its parent is taken, as the CLI
+does.
+
+Resolve the name first when it is missing. With no active project `state.md`
+and no `{project-name}` in the arguments, get the name and short description
+from the user now, under Step 0.5's startup-input rules, so this check runs
+before Step 0's first commit-capable step. Step 0.5 then reuses that name and
+description instead of requesting them again.
+
+```bash
+# Project paths are repo-relative: check them from the repository root.
+cd "$(git rev-parse --show-toplevel)" || { echo "oat: cannot resolve the repository root; stopping before Step 0" >&2; exit 1; }
+PROJECTS_ROOT=$(oat config get projects.root 2>/dev/null || echo ".oat/projects/shared")
+NEW_SCOPE=$(oat config get projects.defaultScope 2>/dev/null || echo synced)
+NAMED_PATH=$(node -e 'const p=require("path"),fs=require("fs");const [top,root,scope,name]=process.argv.slice(1);const canon=(x)=>{x=p.resolve(x);try{return fs.realpathSync(x)}catch{const d=p.dirname(x);return d===x?x:p.join(canon(d),p.basename(x))}};const base=p.isAbsolute(root)?canon(root):p.resolve(top,root);const dir=canon(p.join(scope==="shared"?base:p.join(p.dirname(base),scope),name));const rel=p.relative(canon(top),dir);console.log(rel===""||rel.startsWith("..")||p.isAbsolute(rel)?dir:rel)' "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" "$PROJECTS_ROOT" "$NEW_SCOPE" "{project-name}")
+TARGET_PATH=$(oat config get activeProject 2>/dev/null || true)
+if [ -z "$TARGET_PATH" ] || [ ! -f "$TARGET_PATH/state.md" ]; then TARGET_PATH="$NAMED_PATH"; fi
+TARGET_MODE=$(oat project status --project-path "$TARGET_PATH" --field project.workflowMode 2>/dev/null || echo null)
+```
+
+When `TARGET_MODE` is `freestyle`, stop before any write, including Step 0's
+sync-manifest commit, Step 0.5's scaffold and Step 1's mode write. OAT has no
+promotion from freestyle, so this skill never starts a quick workflow in a
+freestyle project or changes its mode; Step 0.5 repeats this check for a name
+the user gives when it asks for one. Tell the user: "`{project-name}` is a
+freestyle project, and promotion from freestyle is not supported: this skill
+will not start a quick workflow in it." Then give the next step that fits what
+triggered the stop:
+
+- The active project: "To start a new quick project, clear the active project
+  with `oat-project-clear-active`, then run `oat-project-quick-start` again
+  with a new project name."
+- The name from the arguments, or the name the user gave when Step 0.5 asked:
+  "Pick a new project name for the quick project; an existing freestyle
+  project cannot take it."
+
 ### Step 0 (Preflight): Inherited Git State
 
 Before scaffolding, surface the working tree state so unrelated changes don't get carried into the project workflow's bookkeeping commits.
 
 1. Run `git status --porcelain`. If empty, continue silently to the next step.
-2. If `.oat/sync/manifest.json` is the only entry **and** its two-character status code is either `??` or made up solely of the letter `M` and blanks — a plain modification, staged, unstaged, or both — commit it without asking: `git add -- .oat/sync/manifest.json` then `git commit -m "chore: run sync"`. Report the commit in one line and continue to the next step. That file is `oat sync` output and carries no user content, so the prompt below was always answered "commit now" for it. Every other code falls through to the prompt below, including any code that pairs `M` with something else: `MD` (deleted in the worktree), `MT` (type change), `AM`, `RM`, `CM`, and every unmerged state. Auto-staging one of those would commit a deletion, a retyped file, or a half-resolved merge. Any other dirty path, in any combination, also falls through.
+2. If `.oat/sync/manifest.json` is the only entry **and** its two-character status code is either `??` or made up solely of the letter `M` and blanks — a plain modification, staged, unstaged, or both — commit it without asking: `oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-quick-start:1" --message "chore: run sync" -- .oat/sync/manifest.json`. Report the commit in one line and continue to the next step. That file is `oat sync` output and carries no user content, so the prompt below was always answered "commit now" for it. Every other code falls through to the prompt below, including any code that pairs `M` with something else: `MD` (deleted in the worktree), `MT` (type change), `AM`, `RM`, `CM`, and every unmerged state. Auto-staging one of those would commit a deletion, a retyped file, or a half-resolved merge. Any other dirty path, in any combination, also falls through.
 3. Otherwise, present the dirty list to the user.
 4. If `.oat/sync/manifest.json` or paths under `.claude/`, `.cursor/`, `.codex/` appear in the list, note: "These are generated by `oat sync` (often by `pnpm run worktree:init` or `oat-worktree-bootstrap-auto`) and are typically safe to commit as `chore: run sync`."
 5. Offer three choices via `AskUserQuestion`:
@@ -147,14 +211,60 @@ Step 3.7 — against `"$PROJECT_PATH/plan.md"`:
 - Ready → there is nothing left to author here; load
   `oat-project-implement/SKILL.md` and follow it to begin execution.
 
+**Promoted-brief resume.** When the resumed `plan.md` frontmatter records
+`oat_promoted_from: brief` or `oat_promoted_from: goal`, the project came from
+`oat project promote --to quick` (brief contract section 11; a goal promotes
+only at a settled delivery boundary), and quick plan readiness stays false
+while `oat_promotion_pending_phases` lists any phase (condition 6). The same
+resume serves both origins; there is no second readiness predicate.
+`discovery.md` was rendered from the brief and counts as existing output, so
+re-enter at Step 2.9 and then:
+
+1. Author executable `### Task pNN-tNN:` tasks, under Step 3's plan
+   requirements, for every phase in `oat_promotion_pending_phases`, in document
+   order. A phase that carries an `**Unfinished records:**` line keeps those
+   record IDs as its first authored tasks; every new task takes the next free
+   ordinal after all existing plan tasks and journal records in its phase, so no
+   ID is reused.
+2. In the same plan write that adds a phase's tasks, remove that phase from
+   `oat_promotion_pending_phases`; when the last one is authored, write
+   `oat_promotion_pending_phases: []`. Keep `oat_promoted_from` unchanged
+   (`brief` or `goal`).
+3. Present historical tasks (those copied from completed execution records and
+   any synthesized `Accepted via phase evidence` task) as already accepted:
+   their journal markers already satisfy quick progress, and they and the
+   `**Historical records:**` lines are never re-authored, renumbered, or
+   reordered.
+4. Run Steps 3.5 through 3.7 on the whole plan. The plan artifact review and the
+   configured gate see every task, with the historical ones labeled as accepted
+   context, and the disposition Step 3.7 records is the sign-off for the newly
+   authored tasks only. Existing `## Reviews` rows and the promotion provenance
+   line stay untouched. A promoted goal also keeps its `oat_deliveries`,
+   `oat_milestone_gates` and `oat_goal_outcome_audit` in `state.md` as
+   history; quick never edits them.
+
 If no valid active project exists:
 
 - Resolve startup input from `$ARGUMENTS` before doing any discovery work:
   - Accept `{project-name}` plus an optional `{project-description}`.
+  - Reuse a name and description gathered before Step 0 by
+    `### Freestyle Projects`; they are already the startup input.
   - If `$ARGUMENTS` contains only a bare `{project-name}` (for example a slug or short title) without a substantive description, ask the user for a short project description before scanning the repo or drafting discovery.
   - Do not infer requirements from the project name alone or go exploring the codebase to guess what the project means.
   - If neither field is available, ask for both the project name and a short project description. One or two sentences is enough for the description.
-- Create project via the same scaffolding path used by `oat-project-new`, then
+- Read the mode of an existing project at `NAMED_PATH` first, resolved as in
+  `### Freestyle Projects`:
+  ```bash
+  cd "$(git rev-parse --show-toplevel)" || { echo "oat: cannot resolve the repository root; stopping before the scaffold" >&2; exit 1; }
+  PROJECTS_ROOT=$(oat config get projects.root 2>/dev/null || echo ".oat/projects/shared")
+  NEW_SCOPE=$(oat config get projects.defaultScope 2>/dev/null || echo synced)
+  NAMED_PATH=$(node -e 'const p=require("path"),fs=require("fs");const [top,root,scope,name]=process.argv.slice(1);const canon=(x)=>{x=p.resolve(x);try{return fs.realpathSync(x)}catch{const d=p.dirname(x);return d===x?x:p.join(canon(d),p.basename(x))}};const base=p.isAbsolute(root)?canon(root):p.resolve(top,root);const dir=canon(p.join(scope==="shared"?base:p.join(p.dirname(base),scope),name));const rel=p.relative(canon(top),dir);console.log(rel===""||rel.startsWith("..")||p.isAbsolute(rel)?dir:rel)' "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" "$PROJECTS_ROOT" "$NEW_SCOPE" "{project-name}")
+  TARGET_MODE=null
+  if [ -f "$NAMED_PATH/state.md" ]; then TARGET_MODE=$(oat project status --project-path "$NAMED_PATH" --field project.workflowMode 2>/dev/null || echo null); fi
+  ```
+  If `TARGET_MODE` is `freestyle`, stop here, before the scaffold below, with
+  the freestyle stop above and its new-name next step.
+- Create project via the same scaffolding path used by `oat-project-spec-driven`, then
   re-resolve `PROJECT_PATH` from the path the scaffold reports:
 
 ```bash
@@ -232,6 +342,9 @@ validated for a new one:
 - `oat_phase_status: in_progress`
 - `oat_project_state_updated: "{ISO 8601 UTC timestamp}"`
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 ### Step 2: Capture Discovery (Adaptive Depth)
 
 If `"$PROJECT_PATH/discovery.md"` is missing, create it first with `oat template resolve discovery --output "$PROJECT_PATH/discovery.md"`.
@@ -290,8 +403,8 @@ PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat
 if [ "$PROJECT_SCOPE" = "synced" ]; then
   oat project push "$PROJECT_PATH" --message "chore(oat): capture quick-start discovery for {project-name}" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
-  git add "$PROJECT_PATH/discovery.md" "$PROJECT_PATH/state.md"
-  git diff --cached --quiet || git commit -m "chore(oat): capture quick-start discovery for {project-name}"
+  OWNED_COMMIT_PATHS=("$PROJECT_PATH/discovery.md" "$PROJECT_PATH/state.md")
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-quick-start:2" --message "chore(oat): capture quick-start discovery for {project-name}" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```
 
@@ -339,6 +452,10 @@ oat project complete-discovery "$PROJECT_PATH" --ready-for oat-project-design
   - `oat_phase: discovery`
   - `oat_phase_status: complete`
   - `oat_project_state_updated: "{ISO 8601 UTC timestamp}"`
+
+  After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+  On nonzero, stop; repair and recheck before committing or continuing.
+
 - Refresh repo dashboard: `oat state refresh`
 - Commit the promoted discovery/state artifacts before stopping:
 
@@ -348,8 +465,8 @@ PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat
 if [ "$PROJECT_SCOPE" = "synced" ]; then
   oat project push "$PROJECT_PATH" --message "chore(oat): promote quick-start discovery for {project-name}" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
-  git add "$PROJECT_PATH/discovery.md" "$PROJECT_PATH/state.md"
-  git diff --cached --quiet || git commit -m "chore(oat): promote quick-start discovery for {project-name}"
+  OWNED_COMMIT_PATHS=("$PROJECT_PATH/discovery.md" "$PROJECT_PATH/state.md")
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-quick-start:3" --message "chore(oat): promote quick-start discovery for {project-name}" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```
 
@@ -547,6 +664,9 @@ Update `"$PROJECT_PATH/state.md"` to reflect the design phase:
 - `oat_phase_status: complete`
 - `oat_project_state_updated: "{ISO 8601 UTC timestamp}"`
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 Before proceeding to plan generation or pausing for validation, persist the design bookkeeping:
 
 ```bash
@@ -555,8 +675,8 @@ PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat
 if [ "$PROJECT_SCOPE" = "synced" ]; then
   oat project push "$PROJECT_PATH" --message "chore(oat): capture quick-start design for {project-name}" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
-  git add "$PROJECT_PATH/design.md" "$PROJECT_PATH/state.md"
-  git diff --cached --quiet || git commit -m "chore(oat): capture quick-start design for {project-name}"
+  OWNED_COMMIT_PATHS=("$PROJECT_PATH/design.md" "$PROJECT_PATH/state.md")
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-quick-start:4" --message "chore(oat): capture quick-start design for {project-name}" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```
 
@@ -569,8 +689,8 @@ PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat
 if [ "$PROJECT_SCOPE" = "synced" ]; then
   oat project push "$PROJECT_PATH" --message "chore(oat): complete quick-start discovery for {project-name}" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
-  git add "$PROJECT_PATH/discovery.md" "$PROJECT_PATH/state.md"
-  git diff --cached --quiet || git commit -m "chore(oat): complete quick-start discovery for {project-name}"
+  OWNED_COMMIT_PATHS=("$PROJECT_PATH/discovery.md" "$PROJECT_PATH/state.md")
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-quick-start:5" --message "chore(oat): complete quick-start discovery for {project-name}" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```
 
@@ -624,6 +744,12 @@ Required frontmatter updates:
 - `oat_import_source_path: null`
 - `oat_import_provider: null`
 - `oat_template: true`
+
+**Promoted-brief provenance.** Promotion already wrote `oat_plan_source: quick`,
+and this step leaves it unchanged; the origin lives in `oat_promoted_from:
+brief` or `oat_promoted_from: goal`. Re-asserting the values above never removes `oat_promoted_from` or
+`oat_promotion_pending_phases`; only the Step 0.5 promoted-brief resume shrinks
+that list as it authors each phase.
 
 These values are the interruption-safe pre-review state. Here,
 `oat_template: true` marks the generated plan as still owned by the current
@@ -718,6 +844,9 @@ copy compiled provider targets into this shape or user config. `Uncapped` and
 `Inherit Host Defaults` remain explicit modes; `Leave Unresolved` and
 non-interactive unresolved state are not implementation-ready.
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 ### Step 3.55: Configure Optional Phase Gate Review
 
 After the generated quick plan has stable phase IDs and before Step 3.6 starts
@@ -761,6 +890,9 @@ Persist only disabled choices, and only in `"$PROJECT_PATH/state.md"`. Keeping
 every gate leaves the map absent. Never modify the shared, local, or user
 configuration layers, and never prompt or write a new map in non-interactive
 mode.
+
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
 
 ### Step 3.6: Run Plan Artifact Review Loop
 
@@ -813,7 +945,7 @@ Apply the shared loop exactly:
   neither route applies, fail closed before artifact review.
 - Apply Critical and High artifact-local fixes when unambiguous; offer Medium and Low fixes instead of silently applying them.
 - Re-dispatch after rewrites until clean or the retry bound is exhausted.
-- Update the `plan` artifact row in the `## Reviews` table to `passed` when clean. If residual findings remain, preserve the row and surface the residual findings before downstream handoff.
+- Update the `plan` artifact row in the `## Reviews` table to `passed` when clean. If residual findings remain, preserve the row and surface the residual findings before downstream handoff. The row is this review's own event row under the plan-writing one-writer rule; never append a second row for it.
 
 ### Gate Execution
 
@@ -885,11 +1017,30 @@ as the last check before plan and project completion:
    - `receiveEligible: false` is a hard stop even when `artifactPath` is present. Never receive `targeting_correlation_failed`; correct the project/run routing and run a new gate.
    - Keep `artifact_validation_failed` outside receive until the artifact is corrected and the gate successfully revalidates it. Treat `review_failed`, unknown statuses, null handoffs, and contradictory eligibility fields as operational failures.
    - `blocked` exits nonzero but is receive-eligible; `ok` exits zero and still requires durable receive disposition. Route by structured status and eligibility, not by exit code.
+   - Pass review-receive the gate result's event (`artifactPath`, `scope`, `reviewType`, `runId` and `reviewedHead`) as its Step 1 gate event, so receive consumes exactly that artifact through `oat review resolve` and stops on a mismatch instead of selecting the newest review.
 
 6. If the command exits nonzero, use `description` to orient the next steps and handle `onFailure`:
    - `block`: read gate feedback, remediate, and re-run the gate up to `maxAttempts` attempts (default `2`). If attempts are exhausted, escalate to the human with accumulated feedback and append that feedback to `implementation.md`. Treat a launch failure, missing CLI, or no eligible runtime as escalation-biased and do not spend it as a remediation attempt.
    - `prompt`: surface the gate failure and ask the human how to proceed.
    - `warn`: record the gate failure and continue.
+
+   A receive-eligible `blocked` result that review-receive settled in its
+   bookkeeping-only mode (every finding bookkeeping under
+   `references/docs/bookkeeping-findings.md`, fixed in one tracking-file commit,
+   receipt Outcome `passed — bookkeeping-only fixes applied at receive`) has
+   satisfied the gate: skip `onFailure`, count no attempt toward `maxAttempts`,
+   and do not re-run the gate. Persist it as `allowed/passed` below. A result
+   with any finding that is not bookkeeping follows the policies above
+   unchanged.
+
+   Review-receive records one class per finding of the gate result, in its
+   Step 2.6 under `references/docs/bookkeeping-findings.md`. A finding it
+   routes to the operator (`new-hardening`, or an `accepted-requirement` that
+   cites no source) gets no remediation edit until the operator decides it;
+   under `OAT_AUTONOMOUS=1` receive stops at `REVIEWRECEIVE-10` for a Critical
+   or High one and records a Medium or Low one `awaiting operator` without
+   stopping. The `onFailure` policy and the attempt count apply to the result
+   unchanged, whatever the operator decides.
 
    **Complexity review at `maxAttempts`.** When `block` attempts are exhausted,
    dispatch the complexity review that
@@ -923,6 +1074,8 @@ gate reaches its outcome, and commit it with the next quick-start bookkeeping
 commit or before stopping:
 
 - passed: `allowed/passed`;
+- `blocked` only by bookkeeping findings settled at receive: `allowed/passed`,
+  with no attempt counted and no relaunch;
 - `warn` failure: `allowed/warned`;
 - a `prompt` failure the operator explicitly continues past: `allowed/prompt_approved`;
 - a `prompt` failure declined or deferred (every `prompt` failure under
@@ -941,7 +1094,10 @@ according to its `onFailure` policy.
 Before changing readiness, durably record the review outcome in `plan.md`:
 
 - When review ran, update the `plan` review row in the `## Reviews` section to
-  the outcome reached by Step 3.6. Use `passed` only for a clean result. If
+  the outcome reached by Step 3.6. That row is the structured review's own
+  event row under the one-writer rule in `oat-project-plan-writing` (the
+  claimed `plan` placeholder), never a row the gate child wrote and never a
+  second row. Use `passed` only for a clean result. If
   residual findings remain, retain their actual non-passed status and add a
   concise residual-finding disposition in the same section.
 - When `workflow.autoArtifactReview.plan` is explicitly `false`, record the
@@ -992,6 +1148,12 @@ A quick `plan.md` is implementation-ready only when all of the following hold:
 5. At least one phase carries a substantive task — a `### Task pNN-tNN:`
    heading under a `## Phase` heading, outside any fenced example, whose title
    still reads as text once every `{placeholder}` is removed.
+6. Frontmatter `oat_promotion_pending_phases` is absent or empty, so a brief
+   promoted to quick stays not ready while any of its phases still lacks
+   executable tasks. Empty means declared exactly once as `[]`, `null`, `~`, or
+   a bare key whose next frontmatter line, after any blank or `#` comment lines,
+   is not a block-list item; a duplicated key is contradictory. The control
+   plane's `quick-plan-readiness.ts` mirrors this condition.
 
 Substantive tasks alone never make a plan ready. The plan that Step 3 writes
 already has concrete tasks, yet it carries the Step 3 pre-review frontmatter, so
@@ -1136,6 +1298,26 @@ quick_plan_ready() {
     }
   ' "$PLAN_FILE" | sed -E 's/\{[^}]*\}//g' | grep -qE '[[:alnum:]]' || return 1
 
+  # Condition 6: a brief promoted to quick lists the phases that still need
+  # executable tasks in `oat_promotion_pending_phases`. Absent is ready; a
+  # duplicated key is contradictory; `[]` is empty; `null`, `~`, or a bare key
+  # is empty only when no block-list item follows it, skipping blank and `#`
+  # comment lines, which do not end a block list. Anything else is not ready.
+  PENDING_KEY=$(quick_plan_key oat_promotion_pending_phases)
+  PENDING_COUNT=$(printf '%s\n' "$FRONTMATTER" | grep -cE "^$PENDING_KEY")
+  [ "$PENDING_COUNT" -le 1 ] || return 1
+  if [ "$PENDING_COUNT" = "1" ] &&
+    ! printf '%s\n' "$FRONTMATTER" |
+      grep -qE "^$PENDING_KEY[[:space:]]*\[[[:space:]]*\][[:space:]]*(#.*)?$"; then
+    printf '%s\n' "$FRONTMATTER" |
+      grep -qE "^$PENDING_KEY[[:space:]]*(null|~)?[[:space:]]*(#.*)?$" || return 1
+    printf '%s\n' "$FRONTMATTER" | awk -v key="^$PENDING_KEY" '
+      found && /^[[:space:]]*(#.*)?$/ { next }
+      found { exit ($0 ~ /^[[:space:]]*-([[:space:]]|$)/) ? 1 : 0 }
+      $0 ~ key { found = 1 }
+    ' || return 1
+  fi
+
   return 0
 }
 ```
@@ -1149,6 +1331,9 @@ Update `"$PROJECT_PATH/state.md"`:
 - `oat_current_task: null`
 - `oat_project_state_updated: "{ISO 8601 UTC timestamp, e.g. 2026-03-10T14:30:00Z}"`
 - set `oat_hill_checkpoints: []` for quick mode to avoid spec/design gate confusion
+
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
 
 Recommended quick-mode gate defaults:
 
@@ -1181,15 +1366,16 @@ PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat
 if [ "$PROJECT_SCOPE" = "synced" ]; then
   oat project push "$PROJECT_PATH" --message "chore(oat): update quick-start artifacts for {project-name}" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
+  OWNED_COMMIT_PATHS=()
   for path in \
     "$PROJECT_PATH/discovery.md" \
     "$PROJECT_PATH/design.md" \
     "$PROJECT_PATH/plan.md" \
     "$PROJECT_PATH/implementation.md" \
     "$PROJECT_PATH/state.md"; do
-    [ -e "$path" ] && git add "$path"
+    [ -e "$path" ] && OWNED_COMMIT_PATHS+=("$path")
   done
-  git diff --cached --quiet || git commit -m "chore(oat): update quick-start artifacts for {project-name}"
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-quick-start:6" --message "chore(oat): update quick-start artifacts for {project-name}" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```
 
@@ -1201,8 +1387,9 @@ Report:
 - total phases/tasks generated
 - first task ID
 - execution shape summary (sequential or declared parallel groups)
+- the recorded plan artifact review outcome, reporting an explicit skip as skipped
 - next options:
-  - `oat-project-implement`
+  - `oat-project-implement` asks for plan approval before phase work if no approval is recorded
 - dashboard location: `.oat/state.md` (confirm it was regenerated locally)
 
 ## Success Criteria

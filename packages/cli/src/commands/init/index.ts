@@ -15,6 +15,7 @@ import {
 import {
   type ApplyOatCoreResult,
   applyOatCoreGitignore,
+  projectReviewsLocalPath,
 } from '@commands/init/gitignore';
 import { applyGitignore } from '@commands/local/apply';
 import { addLocalPaths } from '@commands/local/manage';
@@ -35,6 +36,7 @@ import {
   isNativeSkillCandidate,
   type NativeSkillDisposition,
 } from '@commands/shared/native-skill-disposition';
+import { resolveProjectsRoot } from '@commands/shared/oat-paths';
 import { withScopeOption } from '@commands/shared/scope-option';
 import {
   confirmAction,
@@ -636,6 +638,7 @@ const DOCS_TOOLING_CHOICES: SelectChoice<string>[] = [
   { label: 'Docusaurus', value: 'docusaurus' },
   { label: 'VitePress', value: 'vitepress' },
   { label: 'Nextra', value: 'nextra' },
+  { label: 'Plain Markdown', value: 'markdown' },
 ];
 
 function trimDocsRoot(pathValue: string): string {
@@ -759,13 +762,18 @@ async function runGuidedSetupImpl(
     : resolution!.activeAdapters.map((adapter) => adapter.displayName);
 
   context.logger.info('[1/5] Tool packs…');
-  // Defer the per-pack scope gate to the tools flow: `gate` asks the customize
-  // prompt after pack selection (and only when a user-eligible pack is
-  // selected). Non-interactive setup applies additive defaults with no prompt.
+  // An explicit --scope project|user reaches the tools flow as an explicit
+  // selection: packs install at that scope only. Otherwise defer the per-pack
+  // scope gate to the tools flow: `gate` asks the customize prompt after pack
+  // selection (and only when a user-eligible pack is selected).
+  // Non-interactive setup applies additive defaults with no prompt.
+  const explicitScope = context.scope === 'project' || context.scope === 'user';
   const scopeSelection: ScopeSelectionMode = context.interactive
     ? 'gate'
     : 'defaults';
-  const guidedContext: CommandContext = { ...context, scopeSelection };
+  const guidedContext: CommandContext = explicitScope
+    ? context
+    : { ...context, scopeSelection };
   const installedPacks =
     explicitProjectGuidance === undefined
       ? await dependencies.runToolPacks(guidedContext)
@@ -779,6 +787,19 @@ async function runGuidedSetupImpl(
   const applicableChoices = LOCAL_PATH_CHOICES.filter(
     (c) => c.value !== '.oat/ideas' || installedPackSet.has('ideas'),
   );
+  const projectsRoot = await resolveProjectsRoot(
+    projectRoot,
+    process.env,
+    async () => config,
+  );
+  const reviews = projectReviewsLocalPath(projectRoot, projectsRoot);
+  if (reviews) {
+    applicableChoices.push({
+      label: `${reviews} — Project review artifacts`,
+      value: reviews,
+      checked: true,
+    });
+  }
 
   const choices = applicableChoices.map((c) => ({
     ...c,
@@ -1389,7 +1410,10 @@ export function createInitCommand(
   return withProjectGuidanceOptions(withScopeOption(new Command('init')))
     .description('Initialize canonical directories, manifest, and tool packs')
     .option('--hook', 'Install optional pre-commit hook')
-    .option('--no-hook', 'Skip optional pre-commit hook install')
+    .option(
+      '--no-hook',
+      'Remove an installed optional pre-commit hook and skip installing one',
+    )
     .option('--setup', 'Run guided setup after initialization')
     .addCommand(createInitToolsCommand())
     .action(async (_options, command: Command) => {

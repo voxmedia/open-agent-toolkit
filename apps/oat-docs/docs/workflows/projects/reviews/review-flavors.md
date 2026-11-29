@@ -36,6 +36,14 @@ for the deep review request/receive mechanics.
   `oat-project-dispatch-subagents` lifecycle-role table, and the OAT design
   decision that defined these four flavors.
 
+Reviews of changed trust or input-limit boundaries require focused probes for
+credible failure modes. Record the failure and accepted controls, their source,
+and any concrete execution limitations. Independently verified implementer
+evidence can satisfy the obligation when the reviewer cannot run the probe;
+unsupported consequential guarantees remain blocking findings. Keep probes
+proportional to the changed boundary and preserve review independence and
+containment.
+
 ## Flow map
 
 === "Diagram"
@@ -111,7 +119,8 @@ different things can happen, and only two of them stop the workflow:
 - **Operational failures stay blocked.** The reviewer could not start, timed
   out without writing a review, or wrote a review OAT could not validate or
   match to this run. Nothing was reviewed. `oat-project-implement` and
-  `oat-project-lite` keep these failures blocked whatever `onFailure` says.
+  `oat-project-lite` keep these failures blocked whatever `onFailure` says,
+  and so do `oat-project-brief` and `oat-project-goal`.
   The planning skills handle them differently; see
   [When the gate finds blocking problems](../../advanced/workflow-gates.md#when-the-gate-finds-blocking-problems).
 - **Reviewer selection falls back.** By default (`--avoid same-family`) the gate
@@ -325,8 +334,8 @@ the tracked `.oat/repo/reviews/`, commit the move yourself.
 
 **Example scenario:** The callback review has one High finding and a Low
 cleanup note. Receive shows both before asking for dispositions. You convert
-the missing input check into a task and either convert the cleanup or explain
-why it should be deferred. Use this local ad-hoc variant because the input is
+the missing input check into a task and either convert the cleanup or dismiss it
+with a reason. Use this local ad-hoc variant because the input is
 a Markdown artifact and the output should remain outside project tracking.
 
 **Expected output:** Severity counts, converted/deferred/dismissed decisions
@@ -449,8 +458,13 @@ request.
 **Prerequisites:** An initialized project must resolve from the active pointer
 or an explicitly supplied project/review target. Its core artifacts must be
 committed before review. Code review needs completed implementation work and
-the mode-appropriate requirements sources; lite review does not require absent
-discovery, spec or design artifacts. Code reviews and plan artifact reviews
+the mode-appropriate requirements sources; lite, brief, and goal reviews do not
+require absent discovery, spec or design artifacts. A freestyle project is not
+reviewed through this skill: it stops before writing and points to
+`oat-review-provide`. A brief code review takes
+its range from the journal's phase anchors. A goal integrated review names its
+milestone or delivery and its exact ordered phase set; see
+[Phase and final review](index.md#phase-and-final-review). Code reviews and plan artifact reviews
 also need a resolved dispatch policy (`oat_dispatch_policy` in `state.md` or
 `workflow.dispatchPolicy.*` in config); without one the review stops before
 launching a reviewer. Discovery, spec and design artifact reviews run without
@@ -460,9 +474,12 @@ a policy by using the current session's model.
 it dispatches an `oat-reviewer` subagent when the host supports one (on Codex
 it may first ask you to authorize that). It writes the review artifact to
 `reviews/`, adds a `received` row to the Reviews table in `plan.md`, and
-commits both as `chore(oat): record {scope} review artifact`; a synced project
-pushes its project ref instead. It skips that commit only if you explicitly
-ask to defer it and confirm. If the project's branch is checked out in another
+commits the changed tracking files for a shared project as
+`chore(oat): record {scope} review artifact`. A synced project pushes both the
+review and the bookkeeping to its project ref. Before planning, a shared
+project may have no tracking files to commit. It skips a needed bookkeeping
+commit only if you explicitly ask to defer it and confirm. If the project's
+branch is checked out in another
 worktree, the artifact and commit land there; if the branch differs from
 yours and has no worktree, the skill stops and offers to `git checkout` that
 branch, review inline only, or cancel. A review started by a gate runs with no
@@ -510,16 +527,19 @@ discovery of an ad-hoc review routes to the ad-hoc receive skill instead.
 decide each finding, then applies your decisions without further prompts: it
 adds
 fix tasks to `plan.md`, updates `implementation.md` and `state.md`, moves the
-review artifact to `reviews/archived/`, and commits all of that together as
+review artifact to `reviews/archived/`, and commits the shared project’s tracking files as
 `chore(oat): record review findings and add fix tasks ({scope})`. A synced
-project pushes its project ref instead. The commit is required; it is
+project pushes its project ref including the review file. The commit is required; it is
 deferred only if you explicitly approve. Reviews started by checkpoint
 auto-review or by a gate are dispositioned with no prompts at all, and after a
 passing gate it may apply small, contained fixes directly and commit them with
 the bookkeeping. When the same scope has had 3 review cycles (not counting
 gate reviews), further automated cycles are blocked and the skill asks
 whether to review the findings manually, proceed to the PR, or explicitly
-override the limit.
+override the limit. When every finding is bookkeeping, receive fixes them in
+one commit, records the review `passed` with the note
+`bookkeeping-only fixes applied at receive`, and counts no review cycle (see
+[Bookkeeping-only findings](index.md#bookkeeping-only-findings)).
 
 **Example scenario:** The p02 reviewer found a missed caller and a stale plan
 statement. Project receive explains the findings before disposition. For a
@@ -533,8 +553,9 @@ dispositions belong in the project ledger.
 tracking and the review artifact moved to `reviews/archived/` under a name that
 does not overwrite earlier reviews. For a code review, the skill then commits
 `plan.md`,
-`implementation.md`, `state.md` and the archive move together (synced projects
-push the project ref instead). The outcome reports added tasks or artifact
+`implementation.md`, and `state.md` together for a shared project. It also
+commits the removal of a legacy tracked source when moving that review. Synced
+projects push the tracking updates and archive move to the project ref. The outcome reports added tasks or artifact
 dispositions, the review cycle count out of 3, and the next route. Reviews
 started automatically or by a gate have their own disposition rules; findings
 below a passing gate's threshold are still recorded, not silently erased, and
@@ -638,8 +659,8 @@ implementation and re-review connected to the same event.
 **Expected output:** Findings and dispositions, created `pNN-tNN` task IDs when
 needed, a review artifact for this receive (each receive gets its own
 timestamped file), and `plan.md`, `implementation.md` and `state.md` updated
-and committed together with that artifact (synced projects push the project
-ref). A PR with no unresolved comments is still recorded and committed as a
+and committed for a shared project. Its review stays local. Synced projects
+publish the updates and review file together to the project ref. A PR with no unresolved comments is still recorded and committed as a
 passed review. After 3 receive cycles on the same scope, the skill stops and
 asks how to proceed rather than silently repeating ingestion. Optional GitHub
 replies require explicit approval and describe the actual disposition.

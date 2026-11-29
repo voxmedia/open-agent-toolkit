@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { defaultGitRunner } from '@commands/project/sync/git';
+import { runOat } from '@test-support/run-oat';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
@@ -27,6 +28,26 @@ describe('applyOatCoreGitignore', () => {
       tempDirs.map((dir) => rm(dir, { recursive: true, force: true })),
     );
     tempDirs.length = 0;
+  });
+
+  it('non-interactive project init ignores lane notes and no other analysis folder', async () => {
+    const root = await makeTempDir();
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    const result = await runOat(root, ['init', '--scope', 'project']);
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(
+      execFileSync(
+        'git',
+        ['check-ignore', '.oat/analysis/lane-notes/l01-d01.md'],
+        { cwd: root, encoding: 'utf8' },
+      ).trim(),
+    ).toBe('.oat/analysis/lane-notes/l01-d01.md');
+    expect(() =>
+      execFileSync('git', ['check-ignore', '.oat/repo/analysis/notes.md'], {
+        cwd: root,
+        stdio: 'pipe',
+      }),
+    ).toThrow();
   });
 
   it('creates .gitignore with core section when none exists', async () => {
@@ -54,6 +75,37 @@ describe('applyOatCoreGitignore', () => {
     expect(content).toContain('node_modules');
     expect(content).toContain('# OAT core');
     expect(content).toContain('.oat/state.md');
+  });
+
+  it('puts the shared review ignore rule in the oat init core block', async () => {
+    const root = await makeTempDir();
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    const result = await runOat(root, ['init', '--scope', 'project']);
+    expect(result.exitCode, result.stderr).toBe(0);
+    const content = await readFile(join(root, '.gitignore'), 'utf8');
+    const core = content.split('# OAT core\n')[1]?.split('# END OAT core')[0];
+    expect(core?.split('\n')).toContain('/.oat/projects/shared/*/reviews/');
+  });
+
+  it('ignores gate receipts in a custom project root after oat init', async () => {
+    const root = await makeTempDir();
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    const config = await runOat(root, [
+      'config',
+      'set',
+      'projects.root',
+      'delivery/projects',
+      '--shared',
+    ]);
+    expect(config.exitCode, config.stderr).toBe(0);
+    const result = await runOat(root, ['init', '--scope', 'project']);
+    expect(result.exitCode, result.stderr).toBe(0);
+    const receipt = 'delivery/projects/sample/gate-receipts/run.json';
+    const match = execFileSync('git', ['check-ignore', '-v', receipt], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+    expect(match).toMatch(/^\.gitignore:\d+:\*\*\/gate-receipts\/\t/);
   });
 
   it('returns no-change on idempotent re-run', async () => {

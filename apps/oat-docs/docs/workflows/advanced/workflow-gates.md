@@ -30,6 +30,45 @@ exit status.
   and [How independent the reviewer must be](#how-independent-the-reviewer-must-be).
   The sections between here and there are the detailed contract.
 
+A gate runs as the last step of the skill it is configured for, and only when
+one is configured. `ok` lets the skill continue after receive. `blocked` goes
+to the configured `onFailure` policy after receive, unless receive settles every
+finding as bookkeeping-only. When the gate command itself fails without a
+usable review, implement, lite, brief and goal stay blocked; discover, design,
+plan, quick-start and import-plan apply `onFailure` to that nonzero result
+instead. A failed gate resolution or a failed receive is never part of that
+exception. [Failure behavior](#failure-behavior) has the full contract. For where
+the gate lane sits among dispatched agents, see
+[Orchestration Model](orchestration-model.md).
+
+=== "Diagram"
+
+    ![Gate flow: resolve, review; ok continues; blocked goes via receive to onFailure unless bookkeeping-only; a failed command: blocked or onFailure by skill](/diagrams/workflow-gates-light.svg)
+    ![Gate flow: resolve, review; ok continues; blocked goes via receive to onFailure unless bookkeeping-only; a failed command: blocked or onFailure by skill](/diagrams/workflow-gates-dark.svg)
+
+=== "Mermaid source"
+
+    ```mermaid
+    flowchart TD
+      accTitle: Where a gate runs and what it decides
+      accDescr: A gate configured under workflow.gates.skills runs as the last step of discovery or design, a planning skill, or implementation. oat gate resolve finds it; with none configured or the project disabling it, no gate runs, and an unresolved or malformed resolution fails closed. A configured command, usually oat gate review, returns ok, blocked (findings at or above the threshold, default high) or an operational failure. Blocked goes to receive, and a failed receive stops. A bookkeeping-only receive satisfies the gate with no attempt counted; otherwise onFailure applies: block fixes and reruns up to maxAttempts, warn records and continues, and prompt or an exhausted block goes to the operator. When the gate command fails without a usable review, implement, lite, brief and goal stay blocked under any onFailure; discover, design, plan, quick-start and import-plan apply onFailure to that nonzero result.
+      DD["Discovery, design\noat-project-discover\noat-project-design"] --> RES
+      PL["Planning skills\nplan, quick-start, lite,\nbrief, goal, import-plan"] --> RES
+      IMP["Implementation\noat-project-implement\nexit gate, after final review"] --> RES
+      RES["oat gate resolve\nworkflow.gates.skills.#lt;skill#gt;\nunresolved: fails closed"]
+      RES -.->|"none or disabled"| NONE["No gate runs\nskill continues"]
+      RES -->|"configured"| REV["oat gate review\nthe usual configured command\nanother model family if available"]
+      REV --> OK["ok\nreceive, then continue"]
+      REV --> BL["blocked\nfindings at or above threshold\ndefault high"]
+      REV --> OPF["Operational failure\ngate command fails\nimplement, lite, brief, goal:\nblocked under any onFailure"]
+      BL --> RCV["Receive\noat-project-review-receive\nfailed receive: stops"]
+      RCV -.->|"bookkeeping-only,\nsettled at receive"| SAT["Gate satisfied\npassed, no attempt counted"]
+      RCV -->|"otherwise"| ONF["onFailure\nwarn: record and continue"]
+      OPF -.->|"discover, design,\nplan, quick-start,\nimport-plan"| ONF
+      ONF -.->|"block: fix and rerun,\nup to maxAttempts, default 2"| REV
+      ONF -.->|"prompt, or block exhausted"| OP["Operator decides\nsees accumulated feedback"]
+    ```
+
 The shortest way to add an independent review to the implement step, shared
 with your team through the committed `.oat/config.json`, is the same command as
 in
@@ -98,10 +137,48 @@ string, and the lifecycle executes it unchanged; OAT does not inject, reorder,
 or rewrite its shell arguments.
 
 `oat-project-plan`, `oat-project-implement`, `oat-project-quick-start`,
-`oat-project-lite`, and `oat-project-import-plan` are currently gate-aware. Gate awareness is declared
+`oat-project-lite`, `oat-project-brief`, `oat-project-goal`, and `oat-project-import-plan` are currently gate-aware. `oat-project-freestyle` is not, and a freestyle project runs no gate. Gate awareness is declared
 in skill frontmatter with `oat_gateable: true`, and
 `oat internal validate-oat-skills` warns when config targets a missing or
 non-gateable skill.
+
+### Goal milestone exit scope
+
+In a goal milestone closeout, the configured implement exit gate runs
+unchanged with `--review-scope final`. When its prompt explicitly asks to
+select review scope from project state, the goal is still `active` and no
+recovery is pending, the reviewer resolves the `final` hint to the active
+milestone's ordered accepted phases (a single phase or the matching contiguous
+phase range) instead of the whole project, so an earlier milestone that was
+squash-merged does not make the gate refuse on its phase anchors. The artifact
+records the original `final` hint, the selected scope and the exact phase set.
+An explicit whole-project `code final` request, and a state-selected `final`
+after the goal is declared met, keep the whole-project meaning.
+
+### Goal recovery scope
+
+For a goal project's recovery exit, a gate prompt that explicitly asks to
+select review scope from project state can resolve the `final` hint to the
+committed recovery's exact phase or matching contiguous phase range. The
+recovery must be at `exit_gate` and its phases accepted. The command still
+runs unchanged; normal anchor validation, target selection and thresholds
+apply. The artifact records the original `final` hint, actual selected scope
+and exact phase set. This exit review precedes the separate integrated review.
+
+Before registration, validate a phase-only recovery carrier with
+`oat project delivery check --project <path> --subject mNN --recovery --json`.
+The opt-in requires a matching committed recovery record with an exact,
+ordered set of accepted phases. It does not narrow ordinary milestone checks
+or change registered delivery scopes.
+
+A prompt that explicitly requests a whole-project final review retains that
+meaning. It cannot satisfy a phase-only recovery's exact exit subject unless
+its configured scope resolves to that same phase set. Scoped closeout reports
+this configuration mismatch before launch and stops for reconciliation; it
+never rewrites the command or relabels the wider review. A `subject-changed`
+result likewise stops closeout rather than retrying the unchanged command.
+Missing or invalid recovery state does not authorize narrowing, and an
+unsupported noncontiguous set is refused. Historical anchors are preserved.
 
 ### Per-project gate overrides
 
@@ -180,6 +257,15 @@ This mechanism covers configured lifecycle skill gates only. It does not affect
 the optional `oat_phase_review_gate`, HiLL policy, or autonomous design-gate
 behavior, and it cannot disable every gate with one project-wide boolean.
 
+### Gate lines in the journal
+
+`state.md` owns every gate transition (`pending`, `allowed`, `blocked`,
+`stale`, waivers). `implementation.md` keeps one terminal line per gate run
+under `## Reviews and Gates`, updated in place for that run:
+`**Gate:** <gate> · **Scope:** <scope> · **Outcome:** <outcome> · <attempt, waiver or operator choice>`.
+The journal line is evidence for readers; routing reads `state.md`. See
+[Project Artifacts](../../reference/project-artifacts.md#the-implementation-journal).
+
 ### Implementation exit-gate closeout
 
 For `oat-project-implement`, the configured skill gate is a final, resumable
@@ -249,7 +335,7 @@ for it.
 
 ### Gate approval records
 
-Two lifecycle gates persist their outcome in project `state.md` with a shared
+Three lifecycle gates persist their outcome in project `state.md` with a shared
 five-field core:
 
 | Field                | Meaning                                                                                        |
@@ -277,8 +363,35 @@ carries exactly the core:
 - a gate that is not configured writes no record (implement writes
   `allowed/no_gate` instead).
 
-`oat-project-next` and `oat-project-progress` report the quick-start record as
-recorded: status, disposition, `decided_at`, and `config_fingerprint` as
+`oat_brief_gate`, written by `oat-project-brief` for its configured gate on the
+committed brief, carries exactly the same core with the same outcome rules. It
+is provenance only: no route reads it back, and the brief's single approval
+still follows the gate.
+
+A goal project records its gate outcomes per milestone instead, in
+`oat_milestone_gates`, and never in `oat_brief_gate`. The configured
+`oat-project-goal` gate on the brief or a milestone amendment becomes that
+milestone's `plan` carrier, `oat_milestone_gates[mNN].plan`, written with
+`status: allowed` only after the artifact review, the gate, and your approval;
+for a re-alignment amendment it is the only approval evidence. The implement
+exit gate at milestone closeout writes `oat_milestone_gates[mNN].exit` (never
+`oat_implement_exit_gate`, which goal uses only at terminal closeout). It runs
+the configured command verbatim with `--review-scope final`, before the
+milestone's integrated review, and runs again after queued fixes. Its artifact
+commit is bookkeeping by path, like any single file directly under the
+project's `reviews/` or `reviews/archived/`. Its Type `code`, Invocation `gate`
+Reviews row and artifact join the carrier's evidence scope as shared evidence
+only when the row's non-placeholder Reviewed Head equals the carrier's
+`reviewed_head` and the artifact's project-relative path is under `reviews/`
+(including `reviews/archived/`). That row never serves as the integrated review
+or unlocks delivery fields, and no placeholder row is required before the gate runs.
+`oat project delivery check` reports the exit carrier's freshness, and
+`oat project delivery refresh` marks it stale when delivery evidence no longer
+holds. `oat project delivery waive` sets it fresh again, for the milestone's
+latest delivery, only when head movement alone staled it.
+
+`oat-project-next` and `oat-project-progress` report the quick-start record
+(and `oat-project-progress` the brief record) as recorded: status, disposition, `decided_at`, and `config_fingerprint` as
 provenance, or `malformed` when the fields do not form a valid record. They do
 not recompute the fingerprint, because no CLI emits a canonical one for the
 quick-start gate, and they never route on the record: quick plan readiness
@@ -328,7 +441,7 @@ line. The reviewer's resolver stamp describes the project reviewer policy, so
 gate-originated artifacts label it as the policy view:
 
 ```markdown
-**Dispatch audit (policy view):** `Dispatch: scope=p01 action=review role=reviewer ... target=oat-reviewer-gpt-6-1-sol-high`
+**Dispatch audit (policy view):** `Dispatch: scope=p01 action=review role=reviewer ... target=oat-reviewer-gpt-6-2-sol-high`
 ```
 
 The gate reads reviewer stamps (`action=review role=reviewer`) from audit lines
@@ -570,6 +683,19 @@ diagnostics include the declared project, containing project, artifact
 invocation. Treat any status other than `ok`/`blocked` as an operational failure,
 not a passing gate.
 
+`ok` and `blocked` also carry `reviewedHead`: the artifact's full-SHA
+`oat_review_head_sha` when present, otherwise the full SHA of the `HEAD` the
+gate captured at dispatch, or `null` when neither is available.
+`corroboration.reviewedHead` compares the artifact head with the dispatch
+`HEAD` and reports `match`, `ancestor` (the reviewed range ends at a commit the
+dispatch head contains, the usual case for an anchored review followed by
+bookkeeping commits), `mismatch`, or `unavailable` when either head is absent.
+It is reporting only and never changes `receiveEligible`. Hand
+review-receive the result's event (`artifactPath`, `scope`, `reviewType`,
+`runId` and `reviewedHead`): it consumes exactly that artifact through
+`oat review resolve` and stops on a mismatch instead of selecting the newest
+review.
+
 `targeting_correlation_failed` is non-remediable by review-fix retries. Its JSON
 sets `receiveEligible: false`, `remediable: false`, and `handoff: null`; do not
 run review-receive for that artifact even when `artifactPath` is present.
@@ -600,6 +726,119 @@ oat --json gate review \
 Read the resulting envelope and exit code; that is the whole completion
 contract.
 
+### Convergence across a gate sequence
+
+A gate sequence is the successive runs of one configured gate on one subject,
+reruns after fixes included. For every `ok` or `blocked` run after the first in
+its sequence, the result carries an additive `convergence` object that marks
+each of this run's findings `new` or `carried_over` relative to the previous
+run, and counts the previous run's findings that no longer appear as resolved.
+The first run of a sequence carries no `convergence` field. The gate never
+rewrites the reviewer's artifact.
+
+The subject depends on the run:
+
+| Run                                                                                                                                                                                                            | Subject                                                             |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Goal project, `code` review whose scope or requested scope (`oat_review_requested_scope`) is `final` or whose artifact names more than one phase, all of them in one milestone of `plan.md`'s Milestones table | That milestone (`milestone:m02`), whatever scope token the run used |
+| Goal project, `artifact` review on scope `plan`                                                                                                                                                                | The plan amendment: the plan approvals recorded before this run     |
+| Every other run, and every run outside goal mode                                                                                                                                                               | The review scope (`scope:p03`)                                      |
+
+A plan run's approvals come from records that survive a re-approval of the same
+milestone. Each `**Brief approved:**` or `**Milestone mNN approved:**` line under
+the brief's `## Delivery endpoint and authority` is one approval. It is timed by
+the `oat_milestone_gates.<m>.plan` carrier's `decided_at` while that carrier
+still names the approved commit. Otherwise only the line's date is known, and it
+is read as that whole day in any time zone. A run that falls inside such a day
+cannot be placed in an amendment: it reports as a first run, and no later run
+links to it. A carrier that no approval line names also counts as an approval.
+Only an approved carrier (`status: allowed`) counts; a blocked carrier is never
+an approval.
+
+Runs are linked through records that already exist; no new store is written.
+The earlier runs are the project's gate-run review artifacts, in `reviews/` and
+`reviews/archived/`, that carry `oat_review_invocation: gate`, a gate run ID and
+a valid `oat_generated_at`, were written before this run, and have the same
+review type and subject. The latest of them is the previous run and the only
+run compared. The gate target is not part of the identity. Review artifacts are
+local-only, so a checkout that lacks the earlier artifacts reports a first run.
+
+Findings are matched by the stable finding key,
+`<location>::<title>`. The location is the reviewer's location without a
+trailing line reference (`:430`, `:534-544`, `#L10-L20`), lower-cased. The title
+drops the advisory `(bookkeeping)` mark and is lower-cased with every run of
+characters other than letters and digits collapsed to one space. Reviewer IDs
+and severity are not part of the key. Matching runs in two passes and never
+merges findings:
+
+1. A current and a previous finding with the same key match when that key
+   occurs once among each run's unmatched findings.
+2. A reworded finding matches a remaining previous finding with the same
+   location and severity, when that pair occurs once on each side and the
+   rewording is corroborated. The two titles must share at least two words of
+   three or more characters. Common words such as `the` or `with` do not count,
+   and neither does any word containing a digit, such as a phase or task ID
+   (`p08`, `t04`) or a number.
+   When both locations give a line, the lines must be at most 20 apart. Sharing
+   a file is never enough on its own. A finding without a location never
+   matches in this pass.
+
+Everything left over is `new` (current) or resolved (previous).
+
+```json
+"convergence": {
+  "sequence": {
+    "reviewType": "code",
+    "subject": { "kind": "milestone", "value": "m02" },
+    "run": 2,
+    "previousRun": {
+      "runId": "93e1b0a1-…",
+      "artifactPath": "….md",
+      "generatedAt": "2026-11-03T21:56:01Z"
+    }
+  },
+  "status": "compared",
+  "counts": { "new": 1, "carriedOver": 0, "resolved": 2 },
+  "findings": [
+    {
+      "id": "M1",
+      "severity": "medium",
+      "title": "…",
+      "location": "…",
+      "key": "…",
+      "mark": "new"
+    }
+  ],
+  "resolved": [{ "id": "M1", "severity": "medium", "title": "…", "location": "…", "key": "…" }]
+}
+```
+
+A carried-over finding also carries `previous: { runId, id, severity }`.
+`subject.kind` is `milestone`, `plan-amendment` (with `amendmentAfter`, the
+commit the latest earlier plan approval approved, or `null`), or `scope`.
+
+When the previous run's artifact no longer parses, `status` is `unavailable`
+with `reason: previous_artifact_unparsable` and no counts. The gate parses
+earlier runs the way it validates its own, so an earlier run whose finding
+records do not cover its counts (a count-line-only artifact, for example) is
+also reported as `previous_artifact_unparsable`. A current run like that fails
+validation before convergence runs. The reasons `previous_findings_incomplete`
+and `findings_incomplete` come only from callers of the convergence API that
+supply a more lenient parser; `oat gate review` does not emit them. When the
+earlier runs cannot be read at all, the gate emits a
+`gate-convergence-unavailable` diagnostic and returns the result without
+`convergence`. Convergence never changes `status`, `blocking`,
+`receiveEligible`, or `handoff`.
+
+When a gate loop exhausts its attempts, the exhaustion stop and the
+[complexity review](../projects/reviews/index.md#complexity-review-at-budget-exhaustion)
+read these marks for each run of the loop, from the result or from the run's
+project-log entry. A run without marks is reported as such, never as zero
+counts.
+
+The gate's project-log record of the run carries the same counts. See
+[Project Log](../projects/execution/project-log.md).
+
 ### Project log finalization
 
 After the envelope is written, the gate appends one structural entry to the
@@ -608,6 +847,12 @@ worktree for whatever executes next. The entry body ends with
 `run=<runId>` — the same run id the envelope carries. That token is the entry's
 stable identity: a retry or a later recovery recognizes the entry it already
 wrote instead of appending a second one.
+For a run after the first in its
+[gate sequence](#convergence-across-a-gate-sequence), the body adds
+`convergence=new:N,carried:N,resolved:N sequence=<kind>:<value> sequence_run=N previous_run=<prefix>`
+before `run=`, or `convergence=unavailable:<reason>` when the runs cannot be
+compared. The previous run is named by the first eight characters of its run
+ID, never the whole ID, so the entry never reads as that run's own entry.
 
 Staging and committing the log retries **three attempts** separated by two
 waits (250 ms, then 500 ms) when, and only when, git itself reports index-lock
@@ -630,13 +875,15 @@ the gate writes a durable receipt to
 printing its recovery command verbatim. The gate result is unchanged: a passing
 review still exits `ok`.
 
-The receipt must not dirty the worktree, so this repository ignores
-`**/gate-receipts/` repository-wide rather than under `.oat/projects` alone:
-`projects.root` is settable, and the receipt follows the resolved project. A
+The receipt must not dirty the worktree.
+`oat init` adds `**/gate-receipts/` to the repository-wide `.gitignore`
+block. The rule also covers a custom `projects.root`, because the receipt
+follows the resolved project. A
 repository whose ignore rules do not cover the receipt still gets the receipt —
 losing the finalization would be worse than a tracked file — plus a
 `gate-project-log-receipt-warning` diagnostic naming the path, so the gap
-surfaces before the next repository-wide `git add`.
+surfaces before the next repository-wide `git add`. Synced project refs include
+their project-local receipts when published.
 
 The receipt completes the finalization from a later process, with no reviewer
 and no second gate run:
@@ -840,7 +1087,7 @@ oat gate set oat-project-implement \
 ```
 
 Apply the same command shape to `oat-project-plan`,
-`oat-project-quick-start`, `oat-project-lite`, and `oat-project-import-plan` when those lifecycle
+`oat-project-quick-start`, `oat-project-lite`, `oat-project-brief`, `oat-project-goal`, and `oat-project-import-plan` when those lifecycle
 skills have configured review gates. Do not add `--target`; explicit targets
 remain manual/debug or deliberate local/user-specific overrides.
 
@@ -976,8 +1223,8 @@ contributor fields are absent. The achieved level is one of:
 
 ## Failure behavior
 
-Gate failure behavior is owned by the gate-aware skill. The configured policy
-applies only to a validated, receive-eligible `blocked` result after its
+Gate failure behavior is owned by the gate-aware skill. For a validated,
+receive-eligible `blocked` result, the configured policy applies after its
 eligible receive completes durably:
 
 | `onFailure` | Meaning                                                                              |
@@ -989,13 +1236,39 @@ eligible receive completes durably:
 `review_failed`, `artifact_validation_failed`,
 `targeting_correlation_failed`, unknown or contradictory envelopes, launch
 failures, and receive failures are operational failures rather than validated
-blocking findings. They remain blocked regardless of `onFailure`; even `warn`
-cannot turn them into an allowed disposition.
+blocking findings. `oat-project-implement`, `oat-project-lite`,
+`oat-project-brief`, and `oat-project-goal` keep them blocked regardless of
+`onFailure`; even `warn` cannot turn them into an allowed disposition. The
+other gate-running skills (`oat-project-discover`, `oat-project-design`,
+`oat-project-plan`, `oat-project-quick-start`, and `oat-project-import-plan`)
+apply `onFailure` instead when the configured gate command itself exits
+nonzero; see [When the gate finds blocking problems](#when-the-gate-finds-blocking-problems).
+That exception covers only the command's result. In every gate-running skill,
+a missing, malformed, or unrecognized gate resolution fails closed as
+unresolved, and a failed receive stops the skill; neither reaches `onFailure`.
+
+A validated `blocked` result whose every finding is bookkeeping (a stale
+ledger cell, an archived-path reference, a progress counter; see
+[Bookkeeping-only findings](../projects/reviews/index.md#bookkeeping-only-findings))
+never reaches `onFailure`. Receive fixes the findings in one commit confined to
+the project's tracking files and records the review `passed` with a note. The
+gate counts as satisfied (`allowed`/`passed`), no attempt is counted, and the
+gate is not relaunched. The receipt keeps the raw verdict and counts.
+
+Receive also records one [class](../projects/reviews/index.md#finding-classes-at-receive)
+per finding. A finding no contract source requires reaches the operator before
+any remediation work exists for it; under `OAT_AUTONOMOUS=1` a Critical or High
+one stops the run and a Medium or Low one is recorded `awaiting operator`
+without a stop. The gate's status, `onFailure` policy and attempt count are
+unchanged by that routing and by the operator's decision: a rejected or
+deferred blocking finding leaves the gate blocked until `maxAttempts`.
 
 When `block` still fails after `maxAttempts`, the implementation exit gate and
 the quick-start plan gate run a
 [complexity review](../projects/reviews/index.md#complexity-review-at-budget-exhaustion)
-before escalating, and show it with the accumulated feedback. The operator
+before escalating, and show it with the accumulated feedback. The stop reasons
+include each run's new, carried-over and resolved counts from its
+[convergence](#convergence-across-a-gate-sequence) marks. The operator
 chooses how to proceed, including **simplify**; agents never choose for them.
 
 `cross-provider-exec` does fallback only before dispatch, while selecting an
@@ -1230,18 +1503,20 @@ Every gate needs an explicit `onFailure`; there is no default.
 `maxAttempts` defaults to two runs in total: the first run plus one
 fix-and-rerun. A reviewer that fails to start, times out without producing a
 review, or produces an invalid result has not reviewed anything, so treat that
-as a failed gate, never as a pass.
+as a failed gate, never as a pass. A result settled as bookkeeping-only spends
+none of the attempts.
 
 How the skills handle that case differs:
 
-- `oat-project-implement` and `oat-project-lite` keep it blocked whatever
-  `onFailure` says, so even a `warn` gate does not let them continue.
-- `oat-project-plan`, `oat-project-quick-start`, and `oat-project-import-plan`
-  apply your `onFailure` setting to any failed gate run, including one where no
-  review happened. With `block`, they retry and then hand the problem to you,
-  as for findings. With `prompt`, they ask you. With `warn`, they record the
-  failure and finish planning, so the plan can be marked ready although no
-  reviewer looked at it.
+- `oat-project-implement`, `oat-project-lite`, `oat-project-brief`, and
+  `oat-project-goal` keep it blocked whatever `onFailure` says, so even a `warn` gate does not let them continue.
+- `oat-project-discover`, `oat-project-design`, `oat-project-plan`,
+  `oat-project-quick-start`, and `oat-project-import-plan` apply your
+  `onFailure` setting when the gate command exits nonzero, including a run
+  where no review happened. With `block`, they retry and then hand the problem
+  to you, as for findings. With `prompt`, they ask you. With `warn`, they
+  record the failure and finish the skill, so a plan can be marked ready
+  although no reviewer looked at it.
 
 So if you put a `warn` gate on a planning skill, check the outcome before you
 run `/oat-project-implement`. The gate's JSON result has a `status` field, and

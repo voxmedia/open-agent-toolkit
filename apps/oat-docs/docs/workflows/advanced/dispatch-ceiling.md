@@ -22,9 +22,10 @@ constraints:
   agents to implement and review each phase, or no cap, or leaving model choice
   to the provider; and deciding where the list of candidate models (the
   _ladder_) is stored.
-- **Who needs it:** anyone starting a quick, spec-driven, lite, or imported
-  project, because planning asks you to choose a policy; and team leads who
-  manage model cost.
+- **Who needs it:** anyone starting a quick, spec-driven, lite, brief, goal,
+  or imported project, because planning asks you to choose a policy; and team leads who
+  manage model cost. A freestyle project has no planning step and OAT
+  dispatches nothing for it, so it never asks.
 - **Know first:** there is no default policy, and a policy set in any config
   file overrides the one each project chose. A tier is a cap: phase agents may
   run below it, but per-phase and final code reviews run on the last model
@@ -34,6 +35,34 @@ constraints:
   [How each provider applies the cap](#how-each-provider-applies-the-cap), and
   [Where the ladder lives](#where-the-ladder-lives). Most other sections are
   the detailed resolution contract.
+
+The diagram shows how OAT settles on one policy and how a capped phase
+launches at or below it. A policy in any config file wins over the one the
+project chose in `state.md`. For what each dispatch records as evidence, see
+[Evidence Layers](evidence-layers.md).
+
+=== "Diagram"
+
+    ![Dispatch policy: config wins over state.md; a capped tier sets each phase maximum, an exact candidate at or below it launches, above it is rejected](/diagrams/dispatch-ceiling-light.svg)
+    ![Dispatch policy: config wins over state.md; a capped tier sets each phase maximum, an exact candidate at or below it launches, above it is rejected](/diagrams/dispatch-ceiling-dark.svg)
+
+=== "Mermaid source"
+
+    ```mermaid
+    flowchart TD
+      accTitle: How a dispatch ceiling is resolved and applied
+      accDescr: A config dispatch policy wins over the project policy in state.md, which applies only when no config policy is set. With neither, an interactive run asks and a non-interactive run stops. A capped tier gives each phase a maximum, the project cap or a narrower Dispatch Profile row, passed as --ceiling-tier. Under it the root requests one exact candidate with --candidate-model and, where the provider takes it, --candidate-effort (required for Codex, optional for Claude, omitted for Cursor and others); at or below the cap the phase launches, above it the request is rejected. Uncapped allows any configured candidate; Inherit Host Defaults passes no model or effort.
+      CFG["Config policy\nworkflow.dispatchPolicy\nlocal #gt; shared #gt; user"] --> RES["Policy resolution\nconfig wins over state.md"]
+      PRJ["Project policy\noat_dispatch_policy\nstate.md, chosen at planning"] -.->|"if no config policy"| RES
+      RES -.->|"neither set"| NONE["No policy\ninteractive: asks\nnon-interactive: stops"]
+      RES --> CAP["Capped tier\nEconomy to Frontier"]
+      RES --> UNC["Uncapped\nany configured candidate"]
+      RES --> INH["Inherit Host Defaults\nOAT passes no model or effort"]
+      CAP -->|"each phase"| PM["Phase maximum\nproject cap, or narrower\nplan Dispatch Profile row\npassed as --ceiling-tier"]
+      PM --> EX["Exact candidate\n--candidate-model\n--candidate-effort:\nrequired for Codex,\noptional for Claude,\nomitted for Cursor, others"]
+      EX -->|"≤ cap"| LA["Launch the phase\nCodex, Claude: enforced\nCursor: pinned, not verified\nothers: advisory"]
+      EX -.->|"above the cap"| REJ["Rejected\nabove-cap candidate"]
+    ```
 
 The CLI command remains `oat project dispatch-ceiling resolve` for compatibility.
 Legacy `workflow.dispatchCeiling.*` and `oat_dispatch_ceiling` values remain
@@ -150,25 +179,21 @@ Run the same command without `--dry-run` to replace bundled cells. Use
 `--shared` or `--local` instead when that scope owns the ladder. Add
 `--keep-existing` to fill only missing cells and preserve existing choices.
 
-Version `2026-10-01.1` is the current bundled recommendation. It prefers
-GPT-6 Luna and GPT-6.1 Sol in Codex, then Sol 6.1 xhigh, Astra high, and Astra xhigh in
-Codex Frontier. OAT's maintainers added the Astra entries as a preference:
-public benchmarks show task-dependent gains for Astra over GPT-6 Sol, but OAT
-has not tested Astra on its own workloads, and the maintainers' separate
-model-selection review has not yet confirmed the choice. Sonnet 5.5 medium replaces Sonnet 5 medium
+Version `2026-11-21.3` is the current bundled recommendation. Codex Economy and
+Balanced include GPT-6.1 Terra and GPT-6 Luna. High uses GPT-6.2 Sol, and
+Frontier orders Sol 6.2 xhigh, Astra 6.2 high, and Astra 6.2 xhigh. The
+maintainers carried forward the prior Sol and Astra placements at the same
+effort levels. Cursor uses separately verified GPT-5.6 selectors. Sonnet 5.5 medium replaces Sonnet 5 medium
 in Claude Economy; the older generation stays supported for explicit cells.
 Opus 5.5 low/medium/high remains in Claude High.
 The Claude low option suits bounded intelligent recon in Balanced or High;
-medium remains the implementation starting point under High. GPT-6 Sol and GPT-5.6 targets remain
-supported for explicit Codex and Cursor configurations. Cursor's preferred
-ladder interleaves verified GPT-5.6 and Opus 5.5 mappings: Balanced adds
-Opus 5.5 low above Terra high, High orders Sol medium, Opus low, Sol high,
-Opus medium, then Opus high, and Frontier places Opus high and xhigh between
-Sol max and Fable 5.1. Grok 4.6 medium replaces Grok 4.5 high at the bottom of
-Balanced, and Fable 5.1 thinking high replaces Fable 5 as Frontier's terminal
-target. OAT's maintainers chose this ordering using vendor benchmarks and their
-model-selection guidance; it is not the result of comparing models on OAT's own
-workloads. Grok 4.5 and Fable 5 stay supported for explicit configurations.
+medium remains the implementation starting point under High. The older Codex
+models remain available for explicit configuration. Cursor Economy orders
+Composer 2.5, Luna high, Hydrogen medium, then Luna xhigh. Balanced orders
+Grok 4.6 medium, Terra high, Neon medium, then Opus 5.5 low. High orders Opus
+low, Opus medium, Neon high, then Opus high. Frontier orders Opus high, Opus
+xhigh, then Fable 5.2 high. Explicit configurations can still select the
+GPT-5.6 Sol pins, earlier Fable and Grok pins, and other verified Gemini 4 efforts.
 Rerunning adoption replaces the bundled cells in the chosen scope; use
 `--keep-existing` to preserve explicit older cells. For the complete
 maintenance procedure, see
@@ -316,24 +341,24 @@ oat_dispatch_policy:
 
 The bundled ladder is a curated subset of the supported targets:
 
-- **Codex:** GPT-6 Luna at `low` through `max` across Economy and Balanced;
-  GPT-6.1 Sol at `low` through `high` in High and `xhigh` in Frontier; then
-  GPT-6 Astra at `high` and `xhigh` in Frontier. Astra and Sol remain supported
-  at `low`, `medium`, `high`, `xhigh`, and `max`, while GPT-6 Sol and GPT-5.6 variants remain
-  available outside this preferred ladder.
+- **Codex:** Economy and Balanced start with GPT-6.1 Terra at `low` and
+  `medium`, respectively, followed by GPT-6 Luna at `low` through `max`
+  across those tiers. High uses GPT-6.2 Sol at `low`, `medium`, and `high`.
+  Frontier orders GPT-6.2 Sol at `xhigh`, then GPT-6.2 Astra at `high` and
+  `xhigh`. Explicit configurations support both GPT-6.2 models at `low`
+  through `max`.
 - **Claude:** `haiku` and Sonnet 5.5 medium at Economy; Opus 5.5 low at
-  Balanced, low/medium/high at High, and xhigh/max at Frontier; Fable 5.1
-  high ends Frontier. Sonnet 5 remains supported for explicit configurations.
-- **Cursor:** the preferred ladder uses approved Composer 2.5, GPT-5.6, Grok
-  4.6, Opus 5.5, and Fable 5.1 targets. The catalogue maps each flat ladder ID
-  to its separately verified frontmatter model. Sonnet 5.5 exact-ID pins
-  remain supported outside the ladder; existing families keep their bracket
-  selectors. Grok 4.6 (`low`
-  through `xhigh`) and Fable 5.1 (`low` through `max`, thinking variants) were
-  approved from a 2026-09-25 [native desktop probe](../../contributing/verifying-cursor-pins.md);
-  targets outside the ladder remain available for explicit selection. Grok
-  4.7 stays outside the shipped catalogue pending its own approved mapping
-  and per-pin evidence; exact-ID support does not admit arbitrary CLI IDs.
+  Balanced, low/medium/high at High, and xhigh/max at Frontier. Fable 5.2
+  high ends Frontier. Fable 5.1 and Sonnet 5 remain supported for explicit
+  configurations.
+- **Cursor:** Economy includes Gemini 4 Hydrogen `medium`. Balanced offers
+  Neon `medium` before Opus `low`. High offers Neon `high` before Opus `high`.
+  Fable 5.2 high ends Frontier. Explicit configurations can also select the
+  GPT-5.6 Sol pins, Fable 5.2 medium, Neon `low` and `xhigh`, and Gemini 4
+  Carbon `high`. The Fable 5.2 and Gemini 4 pins use exact IDs verified in the
+  [native desktop probe](../../contributing/verifying-cursor-pins.md).
+  Fable 5.1 and the other approved bracket mappings remain available for
+  explicit selection. Grok 4.7 requires its own mapping and per-pin evidence.
 
 The final candidate in a named tier defines that tier's reviewer ceiling. Lower
 reviewer selection requires a separate reviewed contract; a normal reviewer
@@ -386,7 +411,7 @@ oat project dispatch-ceiling resolve \
   --provider cursor \
   --role implementer \
   --ceiling-tier high \
-  --candidate-model gpt-5.6-sol-high \
+  --candidate-model gemini-4-neon-high \
   --task-class default-implementation \
   --report-scope p02 \
   --report-action implementation \
@@ -435,7 +460,7 @@ branch replaces, rather than supplements, preferred selection.
 
 An effort-pinned Claude candidate must establish the exact generation and that
 generation's supported effort. Current directly recognized generations include
-`claude-fable-5-1`, `claude-fable-5`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-sonnet-5`,
+`claude-fable-5-2`, `claude-fable-5-1`, `claude-fable-5`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-sonnet-5`,
 `claude-opus-4-7`, `claude-opus-4-6`, and `claude-sonnet-4-6`.
 Opus 5.5 and Sonnet 5.5 support `low`, `medium`, `high`, `xhigh`, and `max`; consult the
 [updating guide](../../contributing/updating-model-guidance.md) before adding
@@ -487,7 +512,8 @@ separate evidence layers:
 - The candidate ladder and resolver use an opaque flat ID.
 - The materialized definition uses the mapping's explicit frontmatter model,
   either a verified bracket selector or a separately verified exact ID.
-  Sonnet 5.5 uses exact IDs; existing families keep their bracket mappings.
+  Sonnet 5.5, Fable 5.2, and Gemini 4 use exact IDs. Other verified families
+  keep their bracket mappings.
 - Mapping-specific native-launch evidence authorizes the shipped mapping data.
   An approved mapping may carry a probe record whose `submittedSelector` must
   equal the mapping's `frontmatterModel` and whose `resolvedModel` must equal
@@ -516,13 +542,12 @@ resolve, with no error or warning:
 - An unknown effort falls back to that family's default rung. Probing
   `claude-opus-5[effort=ultra]` resolved to `claude-opus-5-thinking-high`.
 
-The default rung is family-specific and is not always `high` — Opus 4.7
-defaults to `xhigh`. A typo in a pinned selector therefore ships a
-working-but-wrong model that silently tracks a vendor-controlled default, so
-capability can change with no corresponding change in the repository.
-
-OAT does not currently validate effort rungs at sync time; that check is
-planned but not yet built. Until it is, the probe runbook is the only guard.
+The default rung varies by family. Opus 4.7, for example, defaults to `xhigh`.
+During `oat sync`, OAT rejects bracket pins with a family or rung outside the
+family-specific set in its catalog. The error identifies the selector and
+the reason. Exact-ID pins follow their mapping-specific probe evidence check.
+Use [native probe evidence](../../contributing/verifying-cursor-pins.md) to
+verify which model Cursor runs.
 
 ## Phase and Optional-Worker Layers
 

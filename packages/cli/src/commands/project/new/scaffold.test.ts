@@ -1,9 +1,12 @@
 import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import {
   access,
+  copyFile,
   mkdir,
   mkdtemp,
   readFile,
+  readdir,
   rm,
   stat,
   symlink,
@@ -14,16 +17,26 @@ import { join } from 'node:path';
 
 import type { CommandContext, GlobalOptions } from '@app/command-context';
 import { createLoggerCapture } from '@commands/__tests__/helpers';
+import { evaluateJournal } from '@commands/project/journal-check/index';
 import { instantiateProjectLogTemplate } from '@commands/project/log/append';
 import { createProjectOpenCommand } from '@commands/project/open/index';
 import { defaultGitRunner } from '@commands/project/sync/git';
-import { createSyncedProject } from '@commands/project/sync/ref-sync';
+import {
+  commitRecordChange,
+  createSyncedProject,
+} from '@commands/project/sync/ref-sync';
+import {
+  getProjectState,
+  MILESTONES_TABLE_HEADER,
+  readMilestoneMembership,
+} from '@open-agent-toolkit/control-plane';
 import { createSyncedFixture } from '@test-support/synced-fixture';
 import { Command } from 'commander';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import YAML from 'yaml';
 
 import {
+  omitUnusedArtifactReviewRows,
   scaffoldProject as scaffoldProjectImpl,
   type ScaffoldProjectOptions,
   type ScaffoldProjectResult,
@@ -32,14 +45,29 @@ import {
 const REPO_ROOT = join(process.cwd(), '..', '..');
 const PROJECT_TEMPLATE_NAMES = [
   'state.md',
+  'state-freestyle.md',
+  'project-agents.md',
+  'shape.md',
+  'decisions.md',
+  'memories.md',
   'discovery.md',
   'spec.md',
   'design.md',
   'plan.md',
   'plan-lite.md',
+  'plan-brief.md',
   'implementation.md',
+  'implementation-brief.md',
   'project-log.md',
 ] as const;
+/** What a freestyle scaffold writes, in order. */
+const FREESTYLE_SCAFFOLD_FILES = [
+  'state.md',
+  'AGENTS.md',
+  'shape.md',
+  'decisions.md',
+  'memories.md',
+];
 const SINGLE_BRACE_OAT_PLACEHOLDER = /(?<!\{)\{\s*OAT_[A-Z0-9_]+\s*\}(?!\})/g;
 
 function scaffoldProject(
@@ -50,7 +78,9 @@ function scaffoldProject(
       home: join(options.repoRoot, '.test-home'),
       ...options,
     },
-    { resolveDefaultScope: async () => 'shared' },
+    {
+      resolveDefaultScope: async () => ({ scope: 'shared', source: 'shared' }),
+    },
   );
 }
 
@@ -441,6 +471,7 @@ describe('scaffoldProject', () => {
     expect(result.scope).toBe('local');
     expect(result.projectPath).toBe('.oat/projects/local/local-project');
     expect(result.committed).toBe(false);
+    expect(result.commitStatus).toBe('skipped_local_scope');
     expect(
       execFileSync('git', ['rev-parse', 'HEAD'], {
         cwd: repoRoot,
@@ -500,7 +531,7 @@ describe('scaffoldProject', () => {
         ['show', 'refs/oat/projects/synced-project:state.md'],
         { cwd: fixture.originDir, encoding: 'utf8' },
       ),
-    ).toContain('oat_workflow_mode: spec-driven');
+    ).toContain('oat_workflow_mode: quick');
   });
 
   it('adds exactly one synced checkout ignore rule when repairing gitignore', async () => {
@@ -638,7 +669,7 @@ describe('scaffoldProject', () => {
     ]) {
       await expect(
         readFile(join(fixture.cloneA, path, 'state.md'), 'utf8'),
-      ).resolves.toContain('oat_workflow_mode: spec-driven');
+      ).resolves.toContain('oat_workflow_mode: quick');
       expect(
         (await stat(join(fixture.cloneA, path, 'reviews'))).isDirectory(),
       ).toBe(true);
@@ -992,6 +1023,126 @@ describe('scaffoldProject', () => {
     ).not.toContain('record-commit-failure');
   });
 
+  it.each(['resumable', 'inspect-and-repair'] as const)(
+    'reports truthful %s guidance after a published parent record commit fails',
+    async (kind) => {
+      const fixture = await createSyncedFixture();
+      tempDirs.push(fixture.rootDir);
+      const root = fixture.cloneA;
+      const projectName = `record-guidance-${kind}`;
+      const projectPath = join(root, '.oat/projects/synced', projectName);
+      const recordPath = `${projectPath}.json`;
+      const git = (args: string[]) =>
+        execFileSync('git', args, {
+          cwd: root,
+          encoding: 'utf8',
+          stdio: 'pipe',
+        }).trimEnd();
+      await writeFile(join(root, 'README.md'), 'STAGED unrelated\n');
+      git(['add', 'README.md']);
+      await writeFile(join(root, 'README.md'), 'UNSTAGED unrelated\n');
+      const parent = git(['rev-parse', 'HEAD']);
+      let recordBefore: string | undefined;
+      let remoteBefore: string | undefined;
+      let stateBefore: string | undefined;
+      let failure: unknown;
+      try {
+        await scaffoldProjectImpl(
+          {
+            repoRoot: root,
+            projectName,
+            scope: 'synced',
+            commit: true,
+            refreshDashboard: false,
+            setActive: false,
+            home: join(fixture.rootDir, 'home'),
+          },
+          {
+            commitRecordChange: async (...args) => {
+              recordBefore = await readFile(recordPath, 'utf8');
+              stateBefore = await readFile(
+                join(projectPath, 'state.md'),
+                'utf8',
+              );
+              remoteBefore = execFileSync(
+                'git',
+                ['rev-parse', `refs/oat/projects/${projectName}`],
+                {
+                  cwd: fixture.originDir,
+                  encoding: 'utf8',
+                },
+              ).trimEnd();
+              let body: string;
+              if (kind === 'resumable') {
+                const alternate = join(root, '.git/guidance-index');
+                await copyFile(join(root, '.git/index'), alternate);
+                await writeFile(
+                  join(root, 'concurrent.txt'),
+                  'CONCURRENT staged\n',
+                );
+                execFileSync('git', ['add', 'concurrent.txt'], {
+                  cwd: root,
+                  env: { ...process.env, GIT_INDEX_FILE: alternate },
+                });
+                body = `cp '${alternate}' '${join(root, '.git/index')}'`;
+              } else {
+                // A valid commit can precede a pending-marker settlement failure;
+                // this real producer error supplies no same-identity command.
+                body =
+                  'for marker in .git/oat-record-commit-pending/*.json; do printf "\\n" >> "$marker"; done';
+              }
+              await writeFile(
+                join(root, '.git/hooks/post-commit'),
+                `#!/bin/sh\nset -eu\n${body}\n`,
+                { mode: 0o755 },
+              );
+              return commitRecordChange(...args);
+            },
+          },
+        );
+      } catch (error) {
+        failure = error;
+      }
+      expect(failure).toBeInstanceOf(Error);
+      const message = (failure as Error).message;
+      expect(message).toContain('parent commit failed');
+      expect(message).toContain('do not rerun project creation');
+      if (kind === 'resumable') {
+        expect(message).toContain('oat internal commit-paths --identity');
+        expect(message).toContain('reported recovery command');
+        expect(git(['show', ':concurrent.txt'])).toBe('CONCURRENT staged');
+      } else {
+        expect(message).toContain('pending marker');
+        expect(message).toContain('replaced');
+        expect(message).not.toContain('oat internal commit-paths');
+        expect(message).not.toContain('reported recovery command');
+        expect(message).toMatch(/inspect|repair/i);
+        const pending = await readdir(
+          join(root, '.git/oat-record-commit-pending'),
+        );
+        expect(pending.filter((name) => name.endsWith('.json'))).toHaveLength(
+          1,
+        );
+      }
+      expect(git(['rev-parse', 'HEAD'])).not.toBe(parent);
+      expect(await readFile(recordPath, 'utf8')).toBe(recordBefore);
+      expect(await readFile(join(projectPath, 'state.md'), 'utf8')).toBe(
+        stateBefore,
+      );
+      expect(
+        execFileSync('git', ['rev-parse', `refs/oat/projects/${projectName}`], {
+          cwd: fixture.originDir,
+          encoding: 'utf8',
+        }).trimEnd(),
+      ).toBe(remoteBefore);
+      expect(git(['worktree', 'list', '--porcelain'])).toContain(projectName);
+      expect(git(['show', ':README.md'])).toBe('STAGED unrelated');
+      expect(await readFile(join(root, 'README.md'), 'utf8')).toBe(
+        'UNSTAGED unrelated\n',
+      );
+    },
+  );
+
   it('preserves published state and recovers an active-pointer failure through project open', async () => {
     const fixture = await createSyncedFixture();
     tempDirs.push(fixture.rootDir);
@@ -1222,6 +1373,204 @@ describe('scaffoldProject', () => {
     expectSingleLiteCodeReviewPhase(plan);
   });
 
+  it('uses the bundled brief templates when neither installed tier exists', async () => {
+    const repoRoot = await createRepoRoot();
+    const home = await mkdtemp(join(tmpdir(), 'oat-scaffold-home-'));
+    tempDirs.push(repoRoot, home);
+    await rm(join(repoRoot, '.oat', 'templates'), {
+      recursive: true,
+      force: true,
+    });
+
+    const result = await scaffoldProject({
+      repoRoot,
+      projectName: 'bundled-brief-floor',
+      mode: 'brief',
+      home,
+      refreshDashboard: false,
+      setActive: false,
+      today: '2026-07-13',
+    });
+
+    const projectRoot = join(repoRoot, result.projectPath);
+    const plan = await readFile(join(projectRoot, 'plan.md'), 'utf8');
+    expect(plan).toContain('# Project Brief: bundled-brief-floor');
+    expect(plan).toContain('**Exit evidence:**');
+    const implementation = await readFile(
+      join(projectRoot, 'implementation.md'),
+      'utf8',
+    );
+    expect(implementation).toContain('# Implementation: bundled-brief-floor');
+    expect(implementation).toContain('<!-- orchestration-runs-start -->');
+  });
+
+  it('uses the bundled freestyle state template when neither installed tier exists', async () => {
+    const repoRoot = await createRepoRoot();
+    const home = await mkdtemp(join(tmpdir(), 'oat-scaffold-home-'));
+    tempDirs.push(repoRoot, home);
+    await rm(join(repoRoot, '.oat', 'templates'), {
+      recursive: true,
+      force: true,
+    });
+
+    const result = await scaffoldProject({
+      repoRoot,
+      projectName: 'bundled-freestyle-floor',
+      mode: 'freestyle',
+      home,
+      refreshDashboard: false,
+      setActive: false,
+      today: '2026-11-21',
+    });
+
+    expect(result.createdFiles).toEqual(FREESTYLE_SCAFFOLD_FILES);
+    const state = await readFile(
+      join(repoRoot, result.projectPath, 'state.md'),
+      'utf8',
+    );
+    expect(parseFrontmatter(state).oat_workflow_mode).toBe('freestyle');
+    expect(state).toContain('# Project State: bundled-freestyle-floor');
+  });
+
+  it('refuses a same-scope rerun that would mix freestyle and lifecycle files, before any write', async () => {
+    const repoRoot = await createRepoRoot();
+    const home = await mkdtemp(join(tmpdir(), 'oat-scaffold-home-'));
+    tempDirs.push(repoRoot, home);
+    const base = {
+      repoRoot,
+      home,
+      refreshDashboard: false,
+      setActive: false,
+      today: '2026-11-21',
+    };
+    await scaffoldProject({ ...base, projectName: 'free', mode: 'freestyle' });
+    await scaffoldProject({ ...base, projectName: 'quick', mode: 'quick' });
+    const listing = async (name: string): Promise<string[]> =>
+      (
+        await readdir(join(repoRoot, '.oat', 'projects', 'shared', name))
+      ).sort();
+    const freeBefore = await listing('free');
+    const quickBefore = await listing('quick');
+
+    await expect(
+      scaffoldProject({ ...base, projectName: 'free', mode: 'quick' }),
+    ).rejects.toThrow(
+      'Project free already exists as a freestyle project; scaffolding it as quick would mix freestyle and lifecycle files',
+    );
+    await expect(
+      scaffoldProject({ ...base, projectName: 'quick', mode: 'freestyle' }),
+    ).rejects.toThrow(
+      'Project quick already exists as a quick project; scaffolding it as freestyle',
+    );
+    expect(await listing('free')).toEqual(freeBefore);
+    expect(await listing('quick')).toEqual(quickBefore);
+
+    // Same-mode reruns and a change between two lifecycle modes behave as
+    // before: existing files are skipped and missing ones are written.
+    const freeRerun = await scaffoldProject({
+      ...base,
+      projectName: 'free',
+      mode: 'freestyle',
+    });
+    expect(freeRerun.createdFiles).toEqual([]);
+    expect(freeRerun.skippedFiles).toEqual(FREESTYLE_SCAFFOLD_FILES);
+    const lifecycleChange = await scaffoldProject({
+      ...base,
+      projectName: 'quick',
+      mode: 'spec-driven',
+    });
+    expect(lifecycleChange.skippedFiles).toContain('state.md');
+    expect(lifecycleChange.createdFiles).toContain('spec.md');
+  });
+
+  it('reads a CRLF freestyle state.md as freestyle for the same-mode rerun and the mixed-mode refusal', async () => {
+    const repoRoot = await createRepoRoot();
+    const home = await mkdtemp(join(tmpdir(), 'oat-scaffold-home-'));
+    tempDirs.push(repoRoot, home);
+    const base = {
+      repoRoot,
+      home,
+      refreshDashboard: false,
+      setActive: false,
+      today: '2026-11-21',
+    };
+    await scaffoldProject({ ...base, projectName: 'crlf', mode: 'freestyle' });
+    const projectDir = join(repoRoot, '.oat', 'projects', 'shared', 'crlf');
+    const statePath = join(projectDir, 'state.md');
+    const crlfState = (await readFile(statePath, 'utf8'))
+      .replaceAll('\r\n', '\n')
+      .replaceAll('\n', '\r\n');
+    await writeFile(statePath, crlfState, 'utf8');
+    const before = (await readdir(projectDir)).sort();
+
+    await expect(
+      scaffoldProject({ ...base, projectName: 'crlf', mode: 'quick' }),
+    ).rejects.toThrow(
+      'Project crlf already exists as a freestyle project; scaffolding it as quick',
+    );
+    expect((await readdir(projectDir)).sort()).toEqual(before);
+
+    const rerun = await scaffoldProject({
+      ...base,
+      projectName: 'crlf',
+      mode: 'freestyle',
+    });
+    expect(rerun.createdFiles).toEqual([]);
+    expect(await readFile(statePath, 'utf8')).toBe(crlfState);
+  });
+
+  // m01 R3-1: a CRLF block whose last field is quoted used to fail YAML
+  // parsing (a trailing `\r` stuck to the closing quote) and read as
+  // spec-driven, so `project new --mode quick` added lifecycle files.
+  it.each([
+    ['a quoted mode', ['oat_workflow_mode: "freestyle"']],
+    [
+      'a quoted timestamp after the mode',
+      [
+        'oat_workflow_mode: freestyle',
+        'oat_project_state_updated: "2026-11-22T00:00:00Z"',
+      ],
+    ],
+  ])(
+    'reads a CRLF freestyle state.md whose last field is %s',
+    async (_label, fields) => {
+      const repoRoot = await createRepoRoot();
+      const home = await mkdtemp(join(tmpdir(), 'oat-scaffold-home-'));
+      tempDirs.push(repoRoot, home);
+      const base = {
+        repoRoot,
+        home,
+        refreshDashboard: false,
+        setActive: false,
+        today: '2026-11-22',
+      };
+      await scaffoldProject({
+        ...base,
+        projectName: 'crlf',
+        mode: 'freestyle',
+      });
+      const projectDir = join(repoRoot, '.oat', 'projects', 'shared', 'crlf');
+      const statePath = join(projectDir, 'state.md');
+      const crlfState = ['---', ...fields, '---', '', '# State', ''].join(
+        '\r\n',
+      );
+      await writeFile(statePath, crlfState, 'utf8');
+      const before = (await readdir(projectDir)).sort();
+
+      await expect(
+        scaffoldProject({ ...base, projectName: 'crlf', mode: 'quick' }),
+      ).rejects.toThrow('already exists as a freestyle project');
+      expect((await readdir(projectDir)).sort()).toEqual(before);
+      const rerun = await scaffoldProject({
+        ...base,
+        projectName: 'crlf',
+        mode: 'freestyle',
+      });
+      expect(rerun.createdFiles).toEqual([]);
+      expect(await readFile(statePath, 'utf8')).toBe(crlfState);
+    },
+  );
+
   it('resolves partial template tiers independently for every file', async () => {
     const repoRoot = await createRepoRoot();
     const home = await mkdtemp(join(tmpdir(), 'oat-scaffold-home-'));
@@ -1299,6 +1648,8 @@ describe('scaffoldProject', () => {
     { mode: 'quick' as const, hillCheckpoints: [], phase: 'discovery' },
     { mode: 'import' as const, hillCheckpoints: [], phase: 'plan' },
     { mode: 'lite' as const, hillCheckpoints: [], phase: 'plan' },
+    { mode: 'brief' as const, hillCheckpoints: [], phase: 'plan' },
+    { mode: 'goal' as const, hillCheckpoints: [], phase: 'plan' },
   ])(
     'renders every real $mode scaffold artifact without unresolved OAT placeholders',
     async ({ mode, hillCheckpoints, phase }) => {
@@ -1332,6 +1683,207 @@ describe('scaffoldProject', () => {
         );
         expect(rendered.match(SINGLE_BRACE_OAT_PLACEHOLDER)).toBeNull();
       }
+    },
+  );
+
+  it.each([
+    {
+      mode: 'spec-driven' as const,
+      artifactScopes: ['spec', 'design', 'plan'],
+    },
+    { mode: 'quick' as const, artifactScopes: ['plan'] },
+    { mode: 'import' as const, artifactScopes: ['plan'] },
+    { mode: 'lite' as const, artifactScopes: ['plan'] },
+    { mode: 'brief' as const, artifactScopes: ['plan'] },
+    { mode: 'goal' as const, artifactScopes: ['plan'] },
+  ])(
+    'seeds exactly the $mode artifact review placeholders the mode reviews',
+    async ({ mode, artifactScopes }) => {
+      // One row per review event: every mode carries a `plan` placeholder the
+      // plan review claims, and only spec-driven seeds `spec`/`design` rows;
+      // in the other modes a review of those artifacts appends its own row.
+      const repoRoot = await createRepoRootWithRealTemplates();
+      tempDirs.push(repoRoot);
+
+      const result = await scaffoldProject({
+        repoRoot,
+        projectName: `review-rows-${mode}`,
+        mode,
+        refreshDashboard: false,
+        setActive: false,
+        today: '2026-02-16',
+      });
+
+      const plan = await readFile(
+        join(repoRoot, result.projectPath, 'plan.md'),
+        'utf8',
+      );
+      const artifactRows = [
+        ...plan.matchAll(
+          /^\|\s*([a-z0-9-]+)\s*\|\s*artifact\s*\|\s*pending\s*\|\s*-\s*\|\s*-\s*\|/gm,
+        ),
+      ].map((match) => match[1]);
+      expect(artifactRows.sort()).toEqual([...artifactScopes].sort());
+    },
+  );
+
+  it('drops only unclaimed spec/design placeholders, never a bound row', () => {
+    const table = [
+      '## Reviews',
+      '',
+      '| Scope  | Type     | Status   | Date       | Artifact             |',
+      '| ------ | -------- | -------- | ---------- | -------------------- |',
+      '| spec   | artifact | pending  | -          | -                    |',
+      '| design | artifact | received | 2026-02-16 | reviews/design-r.md  |',
+      '| design | artifact | pending  | -          | -                    |',
+      '| plan   | artifact | pending  | -          | -                    |',
+      '',
+      '## Implementation Complete',
+      '',
+      '| spec   | artifact | pending  | -          | -                    |',
+    ].join('\n');
+
+    const quick = omitUnusedArtifactReviewRows(table, 'quick');
+    const [reviews, after] = quick.split('## Implementation Complete');
+    expect(reviews).not.toContain('| spec ');
+    expect(quick).toContain('| design | artifact | received |');
+    expect(quick).toContain('| plan   | artifact | pending  |');
+    expect(quick.match(/\| design \| artifact \| pending/g)).toBeNull();
+    // Rows outside the Reviews section are not touched.
+    expect(after).toContain('| spec   | artifact | pending');
+    expect(omitUnusedArtifactReviewRows(table, 'spec-driven')).toBe(table);
+  });
+
+  it.each(['spec-driven', 'quick', 'import', 'lite', 'brief', 'goal'] as const)(
+    'creates no oat-execution-learnings.md when scaffolding a %s project',
+    async (mode) => {
+      // D14: learnings live in project-log.md; no producer, the scaffolder
+      // included, creates the legacy learnings file for a new project.
+      const repoRoot = await createRepoRootWithRealTemplates();
+      tempDirs.push(repoRoot);
+
+      const result = await scaffoldProject({
+        repoRoot,
+        projectName: `no-learnings-${mode}`,
+        mode,
+        refreshDashboard: false,
+        setActive: false,
+        today: '2026-02-16',
+        nowUtc: '2026-02-16T12:00:00.000Z',
+      });
+
+      expect(result.createdFiles).not.toContain('oat-execution-learnings.md');
+      expect(
+        existsSync(
+          join(repoRoot, result.projectPath, 'oat-execution-learnings.md'),
+        ),
+      ).toBe(false);
+    },
+  );
+
+  it.each([
+    {
+      mode: 'quick' as const,
+      plan: '# Plan\n\n## Phase 1: Foundation\n\n### Task p01-t01: Add reader\n',
+      filled: [
+        '## Progress Overview',
+        '',
+        '| Phase   | Status   | Tasks | Completed |',
+        '| ------- | -------- | ----- | --------- |',
+        '| Phase 1 | complete | 1     | 1/1       |',
+        '',
+        '**Total:** 1/1 tasks completed',
+        '',
+        '## Phase 1: Foundation',
+        '',
+        '**Status:** complete',
+        '',
+        '### Task p01-t01: Add reader',
+        '',
+        '**Status:** completed',
+        '**Commit:** 1111111',
+        '',
+      ].join('\n'),
+    },
+    {
+      mode: 'brief' as const,
+      plan: '# Project Brief\n\n## Phase p01: Foundation\n\n**Intent:** Build.\n',
+      filled: [
+        '## Progress Overview',
+        '',
+        '| Phase | Status    | Units | Accepted |',
+        '| ----- | --------- | ----- | -------- |',
+        '| p01   | completed | 1     | 1/1      |',
+        '',
+        '**Total:** 1/1 phases accepted',
+        '',
+        '## Phase p01: Foundation',
+        '',
+        '**Status:** completed',
+        `**Base:** ${'a'.repeat(40)}`,
+        `**Head:** ${'b'.repeat(40)}`,
+        '**Executor:** root',
+        '',
+        'Verified with the reader tests.',
+        '',
+      ].join('\n'),
+    },
+  ])(
+    'scaffolds a $mode journal with fixed slots that passes implement-preflight once filled',
+    async ({ mode, plan, filled }) => {
+      const repoRoot = await createRepoRootWithRealTemplates();
+      tempDirs.push(repoRoot);
+      const result = await scaffoldProject({
+        repoRoot,
+        projectName: `slots-${mode}`,
+        mode,
+        refreshDashboard: false,
+        setActive: false,
+        today: '2026-10-12',
+        nowUtc: '2026-10-12T12:00:00.000Z',
+      });
+      const projectRoot = join(repoRoot, result.projectPath);
+      const scaffolded = await readFile(
+        join(projectRoot, 'implementation.md'),
+        'utf8',
+      );
+
+      const order = [
+        '## Orchestration Runs',
+        '<!-- orchestration-runs-start -->',
+        '<!-- orchestration-runs-end -->',
+        '## Reviews and Gates',
+        '## Deferred Findings',
+        '## Deviations from Plan / Design',
+        '## Final Summary (for PR/docs)',
+        '## References',
+      ].map((marker) => scaffolded.indexOf(marker));
+      expect(order.every((index) => index >= 0)).toBe(true);
+      expect([...order].sort((left, right) => left - right)).toEqual(order);
+      expect(scaffolded).not.toContain('## Implementation Log');
+      expect(scaffolded).not.toContain('## Test Results');
+      expect(scaffolded).not.toContain('Outstanding Items');
+
+      // Implement fills the phase sections (and Step 11 the Final Summary);
+      // nothing else in the template may survive as residue.
+      const journal = scaffolded
+        .replace(
+          /## Progress Overview[\s\S]*?(?=## Orchestration Runs)/,
+          `${filled}\n`,
+        )
+        .replace(
+          /## Final Summary \(for PR\/docs\)[\s\S]*?(?=## References)/,
+          '## Final Summary (for PR/docs)\n\n**What shipped:**\n\n- A reader.\n\n',
+        );
+      const state = await readFile(join(projectRoot, 'state.md'), 'utf8');
+      const checked = evaluateJournal({
+        boundary: 'implement-preflight',
+        planContent: plan,
+        journalContent: journal,
+        stateContent: state,
+      });
+      expect(checked.reasons).toEqual([]);
+      expect(checked.status).toBe('ok');
     },
   );
 
@@ -1591,14 +2143,13 @@ describe('scaffoldProject', () => {
     );
   });
 
-  it('creates quick mode artifacts only', async () => {
+  it('defaults to quick mode artifacts only', async () => {
     const repoRoot = await createRepoRoot();
     tempDirs.push(repoRoot);
 
     await scaffoldProject({
       repoRoot,
       projectName: 'quick-mode',
-      mode: 'quick',
       refreshDashboard: false,
       setActive: false,
       today: '2026-02-16',
@@ -1641,6 +2192,115 @@ describe('scaffoldProject', () => {
     expect(state).toContain(
       'Complete discovery and generate a quick implementation plan',
     );
+  });
+
+  it('reuses a quick project’s recorded mode when the flag is omitted', async () => {
+    const repoRoot = await createRepoRoot();
+    tempDirs.push(repoRoot);
+    const options = {
+      repoRoot,
+      projectName: 'quick-rerun',
+      setActive: false,
+      refreshDashboard: false,
+    };
+
+    await scaffoldProject({ ...options, mode: 'quick' });
+
+    await expect(scaffoldProject(options)).resolves.toMatchObject({
+      mode: 'quick',
+      createdFiles: [],
+    });
+  });
+
+  it('repairs a spec-driven project when the flag is omitted', async () => {
+    const repoRoot = await createRepoRoot();
+    tempDirs.push(repoRoot);
+    const options = {
+      repoRoot,
+      projectName: 'spec-driven-rerun',
+      setActive: false,
+      refreshDashboard: false,
+    };
+    const { projectPath } = await scaffoldProject({
+      ...options,
+      mode: 'spec-driven',
+    });
+    await rm(join(repoRoot, projectPath, 'spec.md'));
+
+    await expect(scaffoldProject(options)).resolves.toMatchObject({
+      mode: 'spec-driven',
+      createdFiles: ['spec.md'],
+    });
+  });
+
+  it('repairs an existing project with an unrecognized mode as spec-driven', async () => {
+    const repoRoot = await createRepoRoot();
+    tempDirs.push(repoRoot);
+    const options = {
+      repoRoot,
+      projectName: 'legacy-rerun',
+      setActive: false,
+      refreshDashboard: false,
+    };
+    const { projectPath } = await scaffoldProject({
+      ...options,
+      mode: 'spec-driven',
+    });
+    const statePath = join(repoRoot, projectPath, 'state.md');
+    const state = await readFile(statePath, 'utf8');
+    await writeFile(
+      statePath,
+      state.replace(/^oat_workflow_mode: .+$/m, 'oat_workflow_mode: legacy'),
+    );
+    const specPath = join(repoRoot, projectPath, 'spec.md');
+    await rm(specPath);
+
+    await expect(scaffoldProject(options)).resolves.toMatchObject({
+      mode: 'spec-driven',
+      createdFiles: ['spec.md'],
+    });
+    await expect(stat(specPath)).resolves.toBeDefined();
+  });
+
+  it('recommends quick-start first for a freshly scaffolded default project', async () => {
+    const repoRoot = await createRepoRootWithRealTemplates();
+    tempDirs.push(repoRoot);
+    const { projectPath } = await scaffoldProject({
+      repoRoot,
+      projectName: 'first-step',
+      setActive: false,
+      refreshDashboard: false,
+    });
+
+    await expect(
+      getProjectState(join(repoRoot, projectPath)),
+    ).resolves.toMatchObject({
+      workflowMode: 'quick',
+      phase: 'discovery',
+      recommendation: { skill: 'oat-project-quick-start' },
+    });
+  });
+
+  it('rejects a mismatched rendered state and identifies the override', async () => {
+    const repoRoot = await createRepoRoot();
+    tempDirs.push(repoRoot);
+    const template = join(repoRoot, '.oat', 'templates', 'state.md');
+    const content = await readFile(template, 'utf8');
+    await writeFile(
+      template,
+      content.replace('{ OAT_WORKFLOW_MODE }', 'spec-driven'),
+    );
+
+    await expect(
+      scaffoldProject({ repoRoot, projectName: 'mismatch', mode: 'quick' }),
+    ).rejects.toThrow(
+      `State template ${template} records spec-driven; expected quick.`,
+    );
+    await expect(
+      stat(
+        join(repoRoot, '.oat', 'projects', 'shared', 'mismatch', 'state.md'),
+      ),
+    ).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('creates project-log.md from the real repo template when forced on', async () => {
@@ -1867,6 +2527,224 @@ describe('scaffoldProject', () => {
     expect(state).toContain('Run `oat-project-lite`');
   });
 
+  it('creates brief mode artifacts from the brief templates with research references', async () => {
+    const repoRoot = await createRepoRootWithRealTemplates();
+    tempDirs.push(repoRoot);
+
+    const result = await scaffoldProject({
+      repoRoot,
+      projectName: 'brief-mode',
+      mode: 'brief',
+      refreshDashboard: false,
+      setActive: false,
+      today: '2026-02-16',
+    });
+
+    expect(result.createdFiles).toEqual([
+      'state.md',
+      'plan.md',
+      'implementation.md',
+    ]);
+    const projectRoot = join(repoRoot, result.projectPath);
+    for (const file of ['discovery.md', 'spec.md', 'design.md']) {
+      await expect(readFile(join(projectRoot, file), 'utf8')).rejects.toThrow();
+    }
+    await expect(
+      readFile(join(projectRoot, 'references', 'research', '.gitkeep'), 'utf8'),
+    ).resolves.toBe('');
+    for (const dir of ['reviews', 'pr']) {
+      expect((await stat(join(projectRoot, dir))).isDirectory()).toBe(true);
+    }
+
+    const state = await readFile(join(projectRoot, 'state.md'), 'utf8');
+    const stateFrontmatter = parseFrontmatter(state);
+    expect(stateFrontmatter.oat_workflow_mode).toBe('brief');
+    expect(stateFrontmatter.oat_phase).toBe('plan');
+    expect(stateFrontmatter.oat_phase_status).toBe('in_progress');
+    expect(stateFrontmatter.oat_hill_checkpoints).toEqual([]);
+    expect(stateFrontmatter.oat_template).toBeUndefined();
+    expect(state).toContain('- **Plan:** `plan.md`');
+    expect(state).toContain('- **Research:** `references/research/`');
+    expect(state).not.toContain('- **Discovery:**');
+    expect(state).toContain('Run `oat-project-brief`');
+
+    const plan = await readFile(join(projectRoot, 'plan.md'), 'utf8');
+    const planFrontmatter = parseFrontmatter(plan);
+    expect(planFrontmatter.oat_template).toBe(true);
+    expect(planFrontmatter.oat_template_name).toBeUndefined();
+    expect(planFrontmatter.oat_plan_source).toBe('brief');
+    expect(planFrontmatter.oat_plan_hill_phases).toEqual([]);
+    expect(plan).toContain('# Project Brief: brief-mode');
+    expect(plan).toMatch(
+      /^## Phase p01: .+\n\n\*\*Intent:\*\* .+\n\*\*Exit evidence:\*\* .+\n\*\*Provisional:\*\* no$/m,
+    );
+
+    const implementation = await readFile(
+      join(projectRoot, 'implementation.md'),
+      'utf8',
+    );
+    const implementationFrontmatter = parseFrontmatter(implementation);
+    expect(implementationFrontmatter.oat_current_task_id).toBe('p01');
+    expect(implementationFrontmatter.oat_template).toBeUndefined();
+    expect(implementation).toContain('# Implementation: brief-mode');
+    expect(implementation).toMatch(
+      /^## Phase p01: .+\n\n\*\*Status:\*\* pending$/m,
+    );
+  });
+
+  it('creates a freestyle scaffold: a minimal state.md with no lifecycle fields, AGENTS.md, shape.md and no documents', async () => {
+    const repoRoot = await createRepoRootWithRealTemplates();
+    tempDirs.push(repoRoot);
+
+    const result = await scaffoldProject({
+      repoRoot,
+      projectName: 'freestyle-mode',
+      mode: 'freestyle',
+      refreshDashboard: false,
+      setActive: false,
+      today: '2026-11-21',
+      nowUtc: '2026-11-21T12:00:00.000Z',
+    });
+
+    expect(result.mode).toBe('freestyle');
+    expect(result.createdFiles).toEqual(FREESTYLE_SCAFFOLD_FILES);
+    const projectRoot = join(repoRoot, result.projectPath);
+    for (const file of [
+      'discovery.md',
+      'spec.md',
+      'design.md',
+      'plan.md',
+      'implementation.md',
+    ]) {
+      await expect(readFile(join(projectRoot, file), 'utf8')).rejects.toThrow();
+    }
+    await expect(stat(join(projectRoot, 'references'))).rejects.toThrow();
+
+    const state = await readFile(join(projectRoot, 'state.md'), 'utf8');
+    // Not a git work tree, so there is no current branch: the project starts
+    // unclaimed.
+    expect(parseFrontmatter(state)).toEqual({
+      oat_workflow_mode: 'freestyle',
+      oat_orchestrator_branch: '',
+      oat_project_created: '2026-11-21T12:00:00.000Z',
+      oat_project_state_updated: '2026-11-21T12:00:00.000Z',
+      oat_generated: false,
+    });
+    expect(state).toContain('# Project State: freestyle-mode');
+    expect(state).toContain('**Started:** 2026-11-21');
+    expect(state).not.toMatch(/\{\s*OAT_[A-Z0-9_]+\s*\}/);
+
+    const projectState = await getProjectState(projectRoot);
+    expect(projectState).toMatchObject({
+      workflowMode: 'freestyle',
+      phase: null,
+      phaseStatus: null,
+      recommendation: { skill: 'none' },
+    });
+  });
+
+  it('refuses to render the lifecycle state template for freestyle', async () => {
+    const repoRoot = await createRepoRootWithRealTemplates();
+    tempDirs.push(repoRoot);
+    // A repository override that is the lifecycle state template, not a
+    // freestyle one, leaves lifecycle placeholders unresolved.
+    await copyFile(
+      join(repoRoot, '.oat', 'templates', 'state.md'),
+      join(repoRoot, '.oat', 'templates', 'state-freestyle.md'),
+    );
+
+    await expect(
+      scaffoldProject({
+        repoRoot,
+        projectName: 'freestyle-lifecycle-template',
+        mode: 'freestyle',
+        refreshDashboard: false,
+        setActive: false,
+      }),
+    ).rejects.toThrow(
+      /unresolved OAT placeholder\(s\): \{ OAT_HILL_CHECKPOINTS \}/,
+    );
+  });
+
+  it('creates goal mode artifacts with the goal plan source and the canonical Milestones header', async () => {
+    const repoRoot = await createRepoRootWithRealTemplates();
+    tempDirs.push(repoRoot);
+
+    const result = await scaffoldProject({
+      repoRoot,
+      projectName: 'goal-mode',
+      mode: 'goal',
+      refreshDashboard: false,
+      setActive: false,
+      today: '2026-02-16',
+    });
+
+    expect(result.createdFiles).toEqual([
+      'state.md',
+      'plan.md',
+      'implementation.md',
+    ]);
+    const projectRoot = join(repoRoot, result.projectPath);
+    await expect(
+      readFile(join(projectRoot, 'references', 'research', '.gitkeep'), 'utf8'),
+    ).resolves.toBe('');
+
+    const state = await readFile(join(projectRoot, 'state.md'), 'utf8');
+    const stateFrontmatter = parseFrontmatter(state);
+    expect(stateFrontmatter.oat_workflow_mode).toBe('goal');
+    expect(stateFrontmatter.oat_phase).toBe('plan');
+    expect(stateFrontmatter.oat_hill_checkpoints).toEqual([]);
+    expect(state).toContain('Run `oat-project-goal`');
+
+    const plan = await readFile(join(projectRoot, 'plan.md'), 'utf8');
+    const planFrontmatter = parseFrontmatter(plan);
+    expect(planFrontmatter.oat_plan_source).toBe('goal');
+    expect(planFrontmatter.oat_template).toBe(true);
+    expect(plan).toContain('# Project Brief: goal-mode');
+    expect(plan).not.toContain('Reserved for goal mode');
+    expect(plan).toContain(`## Milestones\n\n<!-- One row per milestone`);
+    expect(plan).toContain(
+      `-->\n\n${MILESTONES_TABLE_HEADER}\n\n## Phase p01:`,
+    );
+
+    // The shared Milestones reader reads the scaffolded header back as a
+    // present, empty table whose phases are not yet owned by a milestone.
+    expect(readMilestoneMembership(plan)).toEqual({
+      present: true,
+      milestones: [],
+      errors: [
+        expect.objectContaining({
+          code: 'phase-without-milestone',
+          phaseId: 'p01',
+        }),
+        expect.objectContaining({
+          code: 'phase-without-milestone',
+          phaseId: 'p02',
+        }),
+      ],
+    });
+    const projectState = await getProjectState(projectRoot);
+    expect(projectState.workflowMode).toBe('goal');
+    expect(projectState.milestoneMembership?.present).toBe(true);
+
+    // The brief scaffold is unchanged: brief source and reserved placeholder.
+    const brief = await scaffoldProject({
+      repoRoot,
+      projectName: 'brief-beside-goal',
+      mode: 'brief',
+      refreshDashboard: false,
+      setActive: false,
+      today: '2026-02-16',
+    });
+    const briefPlan = await readFile(
+      join(repoRoot, brief.projectPath, 'plan.md'),
+      'utf8',
+    );
+    expect(parseFrontmatter(briefPlan).oat_plan_source).toBe('brief');
+    expect(briefPlan).toContain('Reserved for goal mode');
+    expect(briefPlan).not.toContain(MILESTONES_TABLE_HEADER);
+  });
+
   it.each([
     {
       mode: 'spec-driven' as const,
@@ -1952,6 +2830,7 @@ describe('scaffoldProject', () => {
         '---',
         'oat_template: true',
         'oat_template_name: state',
+        'oat_workflow_mode: { OAT_WORKFLOW_MODE }',
         'oat_project_created: null',
         'oat_project_completed: null',
         'oat_project_state_updated: null',
@@ -1999,23 +2878,75 @@ describe('scaffoldProject', () => {
     );
   });
 
-  it('permits non-TDD task bodies while preserving plan invariants', async () => {
+  it('preserves shared plan invariants across task-body shapes', async () => {
     const planTemplate = await readFile(
       join(REPO_ROOT, '.oat', 'templates', 'plan.md'),
       'utf8',
     );
 
-    expect(planTemplate).toMatch(
-      /RED\/GREEN\/Refactor[\s\S]*recommended default[\s\S]*not a validator requirement/i,
-    );
-    expect(planTemplate).toMatch(
-      /other task-body shapes[\s\S]*allowed when appropriate/i,
-    );
-    expect(planTemplate).toMatch(/non-TDD shapes/i);
     expect(planTemplate).toContain('stable `pNN-tNN` IDs');
     expect(planTemplate).toContain('per-task verification');
     expect(planTemplate).toContain('atomic commits');
   });
+
+  it.each([
+    [
+      'the rule and where to state proof',
+      'Choose proof proportionate to the observable risk of each task. In Verify, name the strategy and why it fits on one line, followed by the exact command or `manual:` proof.',
+    ],
+    [
+      'the five strategies',
+      'Strategies include test-first development, characterization-first work, implementation followed by a focused regression, static or build checks, and manual or computer-use visual proof.',
+    ],
+    [
+      'a fail-capable behavior example',
+      '**Step 2: Verify**\n\nTest-first development fits because whitespace in saved labels changes behavior.\n\nRun: `pnpm exec vitest run src/labels.test.ts -t "trims surrounding whitespace"`\n\nExpected: The check fails with the original label behavior and passes after trimming.',
+    ],
+    [
+      'a static proof example',
+      '**Step 2: Verify**\n\nA static check fits because changing the heading level affects only Markdown structure.\n\nRun: `pnpm exec markdownlint-cli2 docs/configuration.md`\n\nExpected: The file passes the heading-increment rule (MD001).',
+    ],
+  ])('guides shared plans with %s', async (_label, contract) => {
+    const planTemplate = await readFile(
+      join(REPO_ROOT, '.oat', 'templates', 'plan.md'),
+      'utf8',
+    );
+
+    expect(planTemplate).toContain(contract);
+  });
+
+  it.each([
+    [
+      'behavior change',
+      '### Task p01-t01: {Task Name}\n\nReplace this example of a behavior change proved by a test that fails without it.',
+    ],
+    [
+      'prose-only change',
+      '### Task p01-t02: {Task Name}\n\nReplace this example of a prose-only change proved by a static check.',
+    ],
+  ])(
+    'introduces the shared plan %s as a replaceable example',
+    async (_label, intro) => {
+      const planTemplate = await readFile(
+        join(REPO_ROOT, '.oat', 'templates', 'plan.md'),
+        'utf8',
+      );
+
+      expect(planTemplate).toContain(intro);
+    },
+  );
+
+  it.each(['recommended default', 'RED/GREEN/Refactor'])(
+    'keeps the retired shared plan default out of the template: %s',
+    async (wording) => {
+      const planTemplate = await readFile(
+        join(REPO_ROOT, '.oat', 'templates', 'plan.md'),
+        'utf8',
+      );
+
+      expect(planTemplate.toLowerCase()).not.toContain(wording.toLowerCase());
+    },
+  );
 
   it('keeps the repo state template ready for explicit PR tracking', async () => {
     const stateTemplate = await readFile(
@@ -2060,6 +2991,30 @@ describe('scaffoldProject', () => {
     tempDirs.push(repoRoot);
     initGitRepo(repoRoot);
 
+    await writeFile(join(repoRoot, 'partial.md'), 'BASE unrelated literal\n');
+    execFileSync('git', ['add', 'partial.md'], { cwd: repoRoot });
+    execFileSync('git', ['commit', '-qm', 'base'], { cwd: repoRoot });
+    await writeFile(join(repoRoot, 'partial.md'), 'STAGED unrelated literal\n');
+    execFileSync('git', ['add', 'partial.md'], { cwd: repoRoot });
+    await writeFile(
+      join(repoRoot, 'partial.md'),
+      'UNSTAGED unrelated literal\n',
+    );
+    const formatter = join(repoRoot, '.git/format.cjs');
+    await writeFile(
+      formatter,
+      "const fs=require('node:fs');for(const p of process.argv.slice(2))fs.writeFileSync(p,fs.readFileSync(p,'utf8').trim()+'\\n<!-- hook-final -->\\n');",
+    );
+    const config = join(repoRoot, '.git/lint-staged.json');
+    await writeFile(
+      config,
+      JSON.stringify({ '*.md': `${process.execPath} ${formatter}` }),
+    );
+    await writeFile(
+      join(repoRoot, '.git/hooks/pre-commit'),
+      `#!/bin/sh\nset -eu\n"${process.execPath}" "${join(REPO_ROOT, 'node_modules/lint-staged/bin/lint-staged.js')}" --config "${config}" --quiet\n`,
+      { mode: 0o755 },
+    );
     // An unrelated untracked file elsewhere in the repo must remain untracked.
     await writeFile(join(repoRoot, 'unrelated.txt'), 'do not stage me', 'utf8');
 
@@ -2094,6 +3049,34 @@ describe('scaffoldProject', () => {
       { cwd: repoRoot, encoding: 'utf8' },
     );
     expect(status).toContain('?? unrelated.txt');
+    expect(
+      execFileSync('git', ['show', ':partial.md'], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+      }),
+    ).toBe('STAGED unrelated literal\n');
+    expect(await readFile(join(repoRoot, 'partial.md'), 'utf8')).toBe(
+      'UNSTAGED unrelated literal\n',
+    );
+    const paths = result.createdFiles.map(
+      (file) => `.oat/projects/shared/commit-demo/${file}`,
+    );
+    expect(
+      execFileSync('git', ['status', '--porcelain', '--', ...paths], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+      }).trim(),
+    ).toBe('');
+    expect(
+      execFileSync(
+        'git',
+        ['diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD'],
+        { cwd: repoRoot, encoding: 'utf8' },
+      )
+        .trim()
+        .split('\n')
+        .sort(),
+    ).toEqual(paths.sort());
   }, 15_000);
 
   it('skips commit safely when not inside a git work tree', async () => {
@@ -2277,4 +3260,295 @@ describe('scaffoldProject', () => {
     );
     expect(headPlan).not.toContain('manual unrelated edit to plan');
   });
+});
+
+/** The shaping topics, in order: one `shape.md` section each. */
+const FREESTYLE_SHAPING_TOPICS = [
+  'Goal',
+  'Brainstorm or discovery',
+  'Documents',
+  'Execution',
+  'Reviews',
+  'Commits, PRs and merges',
+  'User involvement',
+  'Reshape checkpoints',
+] as const;
+
+function markdownSection(content: string, heading: string): string {
+  const start = content.indexOf(`\n## ${heading}\n`);
+  expect(start, `section ## ${heading}`).toBeGreaterThanOrEqual(0);
+  const bodyStart = start + heading.length + 5;
+  const next = content.indexOf('\n## ', bodyStart);
+  return content.slice(bodyStart, next === -1 ? undefined : next);
+}
+
+/**
+ * The freestyle guidance a scaffold must carry in every scope: the OAT-owned
+ * AGENTS.md records rule for every scope, resolved with `oat project scope`,
+ * and a shape.md whose every topic is not yet shaped.
+ */
+function expectFreestyleGuidance(
+  agents: string,
+  shape: string,
+  projectName: string,
+): void {
+  expect(agents.split('\n')[0]).toBe(
+    'Read `shape.md`, then the `## Live` section of `decisions.md`, then `memories.md` in this folder before acting: they hold how this project runs, what it has decided and what to keep in mind.',
+  );
+  expect(agents).toContain(`# Freestyle project: ${projectName}`);
+  expect(agents).not.toMatch(/^---$/m);
+  expect(agents).not.toContain('oat_template');
+  expect(agents).not.toContain('CLAUDE.md');
+  const records = markdownSection(agents, 'Where records live');
+  expect(records).toContain('oat project scope <project-path> --format value');
+  for (const scope of ['shared', 'synced', 'local']) {
+    expect(records, `records rule for ${scope}`).toMatch(
+      new RegExp(`^- \`${scope}\`: `, 'm'),
+    );
+  }
+  expect(records).toContain('`oat project push`');
+  expect(records).toContain('`oat internal commit-paths`');
+  expect(markdownSection(agents, 'Shaping and reshaping')).toContain(
+    "the `oat-project-freestyle` skill's own `references/reshape.md`",
+  );
+
+  expect(shape).toContain(`# Shape: ${projectName}`);
+  expect(shape).not.toMatch(/^---$/m);
+  expect(shape).not.toContain('oat_template');
+  expect(shape).toMatch(/^\*\*Last shaped:\*\* not yet shaped$/m);
+  const headings = [...shape.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
+  expect(headings).toEqual([
+    ...FREESTYLE_SHAPING_TOPICS,
+    'Project log',
+    'Undecided',
+  ]);
+  for (const topic of FREESTYLE_SHAPING_TOPICS) {
+    expect(markdownSection(shape, topic).trim(), topic).toMatch(
+      /_Not yet shaped\._$/,
+    );
+  }
+  expect(markdownSection(shape, 'Project log')).toContain(
+    '`oat project log append`',
+  );
+  expect(markdownSection(shape, 'Project log')).not.toContain(
+    '_Not yet shaped._',
+  );
+  expect(markdownSection(shape, 'Undecided').trim()).toMatch(/_None yet\._$/);
+}
+
+/**
+ * The decisions and memories files a freestyle scaffold carries in every scope:
+ * empty sections, no template frontmatter, and the bundled template byte for
+ * byte, so `oat template resolve <name> --output <path>` creates the same file
+ * in a project scaffolded before they existed.
+ */
+function expectFreestyleDecisionsAndMemories(
+  decisions: string,
+  memories: string,
+): void {
+  const sections = (content: string): string[] =>
+    [...content.matchAll(/^## (.+)$/gm)].map((match) => match[1] as string);
+  expect(sections(decisions)).toEqual(['Live', 'Superseded']);
+  expect(sections(memories)).toEqual([
+    'User preferences',
+    'Gotchas',
+    'Context',
+  ]);
+  for (const [content, headings] of [
+    [decisions, ['Live', 'Superseded']],
+    [memories, ['User preferences', 'Gotchas', 'Context']],
+  ] as const) {
+    for (const heading of headings) {
+      expect(markdownSection(content, heading).trim(), heading).toMatch(
+        /_None yet\._$/,
+      );
+    }
+  }
+  expect(decisions).toContain('`### drNN · <decision statement>`');
+  expect(decisions).toContain('`Supersedes: drNN`');
+  expect(decisions).toContain('`Superseded by drNN, <date>`');
+  for (const [content, name] of [
+    [decisions, 'decisions.md'],
+    [memories, 'memories.md'],
+  ] as const) {
+    expect(content).not.toMatch(/^---$/m);
+    expect(content).toBe(
+      readFileSync(join(REPO_ROOT, '.oat', 'templates', name), 'utf8'),
+    );
+  }
+}
+
+describe('freestyle guidance files at the bundle tier', () => {
+  const tempDirs: string[] = [];
+
+  afterEach(async () => {
+    await Promise.all(
+      tempDirs.map((dir) => rm(dir, { recursive: true, force: true })),
+    );
+    tempDirs.length = 0;
+  });
+
+  async function bundleOnlyRepo(): Promise<{ repoRoot: string; home: string }> {
+    const repoRoot = await mkdtemp(join(tmpdir(), 'oat-scaffold-freestyle-'));
+    const home = await mkdtemp(join(tmpdir(), 'oat-scaffold-freestyle-home-'));
+    tempDirs.push(repoRoot, home);
+    return { repoRoot, home };
+  }
+
+  it('commits AGENTS.md and shape.md with the shared scaffold', async () => {
+    const { repoRoot, home } = await bundleOnlyRepo();
+    initGitRepo(repoRoot);
+    await writeFile(join(repoRoot, 'README.md'), '# fixture\n', 'utf8');
+    execFileSync('git', ['add', 'README.md'], { cwd: repoRoot });
+    execFileSync('git', ['commit', '-q', '-m', 'initial'], { cwd: repoRoot });
+
+    const result = await scaffoldProjectImpl(
+      {
+        repoRoot,
+        projectName: 'freestyle-shared',
+        mode: 'freestyle',
+        scope: 'shared',
+        home,
+        commit: true,
+        refreshDashboard: false,
+        setActive: false,
+      },
+      {
+        resolveDefaultScope: async () => ({
+          scope: 'shared',
+          source: 'shared',
+        }),
+      },
+    );
+
+    expect(result.createdFiles).toEqual(FREESTYLE_SCAFFOLD_FILES);
+    expect(result.commitStatus).toBe('committed');
+    const projectRoot = join(repoRoot, result.projectPath);
+    expectFreestyleGuidance(
+      await readFile(join(projectRoot, 'AGENTS.md'), 'utf8'),
+      await readFile(join(projectRoot, 'shape.md'), 'utf8'),
+      'freestyle-shared',
+    );
+    expectFreestyleDecisionsAndMemories(
+      await readFile(join(projectRoot, 'decisions.md'), 'utf8'),
+      await readFile(join(projectRoot, 'memories.md'), 'utf8'),
+    );
+    expect(
+      execFileSync(
+        'git',
+        ['show', '--name-only', '--format=', 'HEAD', '--', result.projectPath],
+        { cwd: repoRoot, encoding: 'utf8' },
+      )
+        .trim()
+        .split('\n')
+        .sort(),
+    ).toEqual(
+      [...FREESTYLE_SCAFFOLD_FILES]
+        .sort()
+        .map((file) => `${result.projectPath}/${file}`),
+    );
+  });
+
+  it('writes AGENTS.md and shape.md uncommitted for a local project', async () => {
+    const { repoRoot, home } = await bundleOnlyRepo();
+    initGitRepo(repoRoot);
+    await writeFile(join(repoRoot, 'README.md'), '# fixture\n', 'utf8');
+    execFileSync('git', ['add', 'README.md'], { cwd: repoRoot });
+    execFileSync('git', ['commit', '-q', '-m', 'initial'], { cwd: repoRoot });
+
+    const result = await scaffoldProjectImpl({
+      repoRoot,
+      projectName: 'freestyle-local',
+      mode: 'freestyle',
+      scope: 'local',
+      home,
+      commit: true,
+      refreshDashboard: false,
+      setActive: false,
+    });
+
+    expect(result.createdFiles).toEqual(FREESTYLE_SCAFFOLD_FILES);
+    expect(result.commitStatus).toBe('skipped_local_scope');
+    const projectRoot = join(repoRoot, result.projectPath);
+    expectFreestyleGuidance(
+      await readFile(join(projectRoot, 'AGENTS.md'), 'utf8'),
+      await readFile(join(projectRoot, 'shape.md'), 'utf8'),
+      'freestyle-local',
+    );
+    expectFreestyleDecisionsAndMemories(
+      await readFile(join(projectRoot, 'decisions.md'), 'utf8'),
+      await readFile(join(projectRoot, 'memories.md'), 'utf8'),
+    );
+  });
+
+  it('publishes AGENTS.md and shape.md in the synced project ref', async () => {
+    const fixture = await createSyncedFixture();
+    const home = await mkdtemp(join(tmpdir(), 'oat-scaffold-freestyle-home-'));
+    tempDirs.push(fixture.rootDir, home);
+
+    const result = await scaffoldProjectImpl({
+      repoRoot: fixture.cloneA,
+      projectName: 'freestyle-synced',
+      mode: 'freestyle',
+      scope: 'synced',
+      home,
+      commit: true,
+      refreshDashboard: false,
+      setActive: false,
+    });
+
+    expect(result.createdFiles).toEqual(FREESTYLE_SCAFFOLD_FILES);
+    const published = (file: string): string =>
+      execFileSync(
+        'git',
+        ['show', `refs/oat/projects/freestyle-synced:${file}`],
+        { cwd: fixture.originDir, encoding: 'utf8' },
+      );
+    expect(published('state.md')).toContain('oat_workflow_mode: freestyle');
+    expectFreestyleGuidance(
+      published('AGENTS.md'),
+      published('shape.md'),
+      'freestyle-synced',
+    );
+    expectFreestyleDecisionsAndMemories(
+      published('decisions.md'),
+      published('memories.md'),
+    );
+  });
+
+  it.each(['spec-driven', 'quick', 'import', 'lite', 'brief', 'goal'] as const)(
+    'keeps a %s scaffold free of the freestyle files',
+    async (mode) => {
+      const { repoRoot, home } = await bundleOnlyRepo();
+
+      const result = await scaffoldProjectImpl(
+        {
+          repoRoot,
+          projectName: `${mode}-control`,
+          mode,
+          home,
+          refreshDashboard: false,
+          setActive: false,
+        },
+        {
+          resolveDefaultScope: async () => ({
+            scope: 'shared',
+            source: 'shared',
+          }),
+        },
+      );
+
+      const projectRoot = join(repoRoot, result.projectPath);
+      expect(result.createdFiles).toContain('state.md');
+      for (const file of [
+        'AGENTS.md',
+        'shape.md',
+        'decisions.md',
+        'memories.md',
+      ]) {
+        expect(result.createdFiles, file).not.toContain(file);
+        expect(existsSync(join(projectRoot, file)), file).toBe(false);
+      }
+    },
+  );
 });

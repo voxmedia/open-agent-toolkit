@@ -19,7 +19,9 @@ Install the workflow skills with `oat tools install docs` (preferred) or
 - `oat docs migrate` converts MkDocs admonitions to GFM callouts and injects frontmatter
 - `oat docs generate-index` generates a Fumadocs app-root docs index manifest from the Markdown file tree
 - `oat docs nav sync` regenerates MkDocs `mkdocs.yml` nav, or strict Fumadocs `meta.json` files, from `index.md` `## Contents` sections
-- `oat docs analyze` and `oat docs apply` expose the workflow surface in CLI help
+- [`oat docs check`](check.md) checks reader pages, navigation, contributor commands, diagrams and figure fence names without building a site
+- [`oat docs literals`](commands.md#oat-docs-literals) supplies bounded inline-code occurrence evidence for analyze
+- `oat docs analyze` and `oat docs apply` expose guidance pointers in CLI help; the skills perform analysis and apply
 
 ### Skills
 
@@ -31,7 +33,7 @@ Install the workflow skills with `oat tools install docs` (preferred) or
   local navigation maintenance inside an existing OAT documentation surface
 - `oat-docs-bootstrap` is the guided onramp for Markdown setup/adoption or adding a docs app —
   wraps `oat docs init` with preflight detection, richer input gathering (site
-  name distinct from package name), labeled post-patches for open CLI gaps,
+  name distinct from package name), capability probing and CLI-owned scaffold inspection,
   file-level verification for Markdown or framework build verification, config
   inspection, and an educational walkthrough
 - `oat-docs-analyze` evaluates a docs surface for structure, drift, coverage,
@@ -93,11 +95,12 @@ Diagram: bootstrap once, then analyze, approve and apply only agreed improvement
       Q -->|"all skipped"| STOP
     ```
 
-- **Setup, once.** `oat-docs-bootstrap` checks the repo without writing, asks
-  you to confirm its inputs, then runs `oat docs init`. Plain Markdown setup validates authored files,
+- **Fresh setup or explicit adoption.** `oat-docs-bootstrap` checks the repo without writing, asks
+  you to confirm its inputs, then runs `oat docs init`. Existing docs default to
+  [analyze then approved apply](#ia-selection-and-guidance) and exit before scaffolding. Plain Markdown setup validates authored files,
   configuration and guidance without installing app dependencies or building a
-  site. Fumadocs and MkDocs setup adds the relevant post-patches, installation,
-  build verification and walkthrough.
+  site. Fumadocs and MkDocs setup inspects CLI-owned scaffold output, installs
+  dependencies, verifies the build and provides a walkthrough.
 - **Analyze.** `oat-docs-analyze` never edits docs. It writes an analysis
   artifact under `.oat/repo/analysis/` (and updates OAT tracking).
 - **Approve.** `oat-docs-apply` builds a plan from the newest artifact and
@@ -109,7 +112,7 @@ Diagram: bootstrap once, then analyze, approve and apply only agreed improvement
   marked as needing confirmation are confirmed again before they are written.
 - **Repeat.** Re-run analyze afterwards to confirm the result.
 
-1. Bootstrap or explicitly adopt a documentation surface with `oat-docs-bootstrap` (preferred — guided, includes post-scaffold patches and walkthrough) or `oat docs init` directly (CLI-only / non-interactive workflows)
+1. Bootstrap or explicitly adopt a documentation surface with `oat-docs-bootstrap` (preferred — guided, includes capability probing, scaffold verification and walkthrough) or `oat docs init` directly (CLI-only / non-interactive workflows)
 2. (Optional) If migrating from MkDocs, handle that as a separate migration workstream; `oat docs migrate --docs-dir docs --config mkdocs.yml --apply` is only the syntax/frontmatter helper
 3. Use `oat-docs-authoring` for targeted OAT Markdown/Fumadocs authoring work, with `authoring-docs` as the universal documentation-quality baseline
 4. Keep authored context and title/description metadata, with an `index.md` and useful `## Contents` in each non-excluded Markdown-bearing directory; preserve asset-only exceptions and local instructions
@@ -277,16 +280,17 @@ with a docs app simply because one can be scaffolded.
 
 Preflight only reads. It checks declared documentation configuration before
 discovery and checks framework evidence before assuming a populated
-directory is plain Markdown. The skill then summarizes your choices and asks
-you to confirm them before it runs `oat docs init`. The two setup paths
-differ from that point on.
+directory is plain Markdown. Existing docs default to analyze then approved
+apply and exit before scaffolding. For fresh setup or explicit adoption, the
+skill summarizes your choices and asks you to confirm them before it runs
+`oat docs init`. The two setup paths differ from that point on.
 
 **Plain Markdown path:** Use this when you want plain Markdown files and no
 site runtime. The skill collects a title, a dedicated repository-relative
 root, and an optional description. It asks no app or package questions and
 never installs dependencies, patches packages, starts a preview server, or
-builds a site. An existing plain tree needs an explicit choice: adopt and
-audit, audit only, or abort. A non-interactive `--yes` alone is not
+builds a site. An existing plain tree defaults to analyze then apply, with no
+scaffold. Explicit adoption offers adopt and audit, audit only, or abort. A non-interactive `--yes` alone is not
 permission to adopt. Adoption keeps existing files byte for byte and adds
 only missing baseline files; a fresh setup creates an authored `index.md`
 and `contributing.md` in the root you chose. Missing content conformity
@@ -296,20 +300,24 @@ configuration, and links.
 **Fumadocs or MkDocs path:** Use this when you want a built documentation
 site. The skill gathers app inputs (the visible site title and the package
 name are different inputs), probes which capabilities the installed CLI
-supports, runs the scaffold, and applies only the relevant post-patches (the
-skill's labeled fixes for known gaps in the CLI's scaffold output).
+supports, runs the CLI scaffold, and inspects the output. Current CLI templates
+own the app-root `AGENTS.md` and framework content. Missing `--site-name` support
+stops bootstrap before scaffolding with CLI update advice. Missing app guidance
+or older scaffold gaps become analyze findings with manual CLI/template upgrade
+recommendations; bootstrap preserves existing files and supplies no replacement
+AGENTS template.
 Verification installs dependencies and runs a build. If a docs app already
-exists, you choose how to resolve the conflict, and one of the choices,
-`replace`, deletes the existing app.
+exists, the default repair route runs analyze then apply and exits. An explicit
+`replace` choice deletes the existing app; a second app remains unsupported.
 
 **What it does without asking:** After you confirm your inputs, bootstrap
 runs `oat docs init`, which writes the `documentation` section of
 `.oat/config.json` and adds or updates a managed `## Documentation` section
 in the root `AGENTS.md`. This happens on both paths. On the Fumadocs or
-MkDocs path it also scaffolds the app, applies post-patches, installs
-dependencies, runs a build, and may patch the root `package.json` so the
-default build leaves the docs app out. It may also write an `AGENTS.md`
-inside the new app when the CLI did not create one. Only after you confirm:
+MkDocs path the CLI also scaffolds the app, including its app-root `AGENTS.md`,
+and may patch the root `package.json` so the default build leaves the docs app
+out. Bootstrap inspects that output, installs dependencies and runs a build.
+Only after you confirm:
 the `replace` choice deletes the existing docs app directory and clears its
 `documentation` config and root `AGENTS.md` section (it refuses only when
 that directory has uncommitted changes); answering yes to the
@@ -335,9 +343,54 @@ needs this audit. Use `oat-project-document` for updates derived from an OAT
 project. For later one-off pages, use
 [oat-docs-authoring](#oat-docs-authoring).
 
+## IA selection and guidance
+
+Bootstrap Step 2.5, `oat-docs-analyze --ia`, and authoring IA work share
+`authoring-docs`. Start with five axes: readers/work contexts, the entry key
+within each track, each page's one job, independent verification needs, and
+size. Page count controls depth; a UI alone does not justify a triad. Then name
+the nearest preset: Product/Engineering/QA, Consumer and Maintainer, Domain
+Engineering, Task Type, Toolkit and CLI, or Flat Small. Under about 15 reader
+pages, grouped headings in one flat index often suffice.
+
+For fresh Markdown/framework setup and explicit adoption, bootstrap proposes
+two plausible two-level trees with 5–8 representative page placements each,
+page jobs, nearest presets and tradeoffs. Analyze's `--ia` does the same in its
+existing analysis artifact and review loop. `--ia` and `--ia-guidance` are
+**skill arguments**, not `oat docs init` flags. The CLI accepts the approved
+selection through the paired [`--ia-preset` and `--planned-pages` flags](commands.md#approved-preset-readers).
+
+Resolve advisory sources in this order: explicit `--ia-guidance <path|url>` or
+conversation, repo `documentation.guidance`, user config, then the installed
+built-in IA reference. Config accepts a scalar or ordered string array through
+[the real config interface](../reference/configuration.md). Keep the winning
+layer's order and cite locators/provenance in the analysis, apply plan and
+bootstrap summary. External packs have a Markdown `index.md` with `## Contents`;
+keep non-repo inputs read-only and store only locators. Local AGENTS and
+contributing rules stay authoritative; conflicts become `ask_user`. The built-in
+method works without private guidance or copied exemplars.
+
+Existing docs default to analyze → apply of approved recommendations and exit
+before scaffolding. Replacement requires an explicit choice. A second app also
+requires an explicit choice and remains unsupported by the current CLI. This
+proposal becomes durable only after approval: bootstrap/apply use `oat decision new`
+and an Information architecture section in the framework docs-app `AGENTS.md`
+or Markdown contributing page, plus the shared `documentation.ia` mirror.
+Authored records stay authoritative; missing/conflicting records become `ask_user`.
+Fresh empty targets can now materialize all six presets and their relevant
+page-template subsets, including Feature and QA validation templates, through
+that opt-in flag pair. Counts below 15 collapse reader tracks into grouped root
+headings; 15 or more creates tracks, while `flat-small` always stays flat.
+`contributing/templates/**` is excluded from reader navigation, checks and
+manifests. See [preset mappings and template subsets](commands.md#approved-preset-readers),
+including the MkDocs rendered-route limitation. Selection does not create the
+separate approved IA decision; the IA Proposal template remains the selection
+artifact.
+
 ## oat-docs-analyze
 
-**Invocation:** `/oat-docs-analyze` (no arguments). The skill resolves the
+**Invocation:** `/oat-docs-analyze`, optionally `--ia` and repeated
+`--ia-guidance <path|url>` skill arguments. The skill resolves the
 docs surface itself: the configured `documentation.root` and `tooling` in
 `.oat/config.json` first, then framework evidence, then a generic `docs/`
 tree or root Markdown files. It does not rely on a guessed root when the
@@ -387,15 +440,16 @@ repair the analysis contract rather than asking apply to fill it in.
 ## oat-docs-apply
 
 **Invocation:** `/oat-docs-apply` after reviewing a docs analysis report.
-The skill loads the newest `.oat/repo/analysis/docs-*.md` report. You cannot
-select an older one, so rerun analysis if the newest report is not the one
-you reviewed. It then builds a recommendation plan and asks you to choose
+Supply the analysis artifact path and approved recommendation IDs. If no path
+is supplied, the skill offers the newest report for confirmation; it never
+silently changes the reviewed input. It builds a recommendation plan and asks you to choose
 `apply all`, `apply interactively` (approve, modify, or skip each item), or
 `discuss` before changing anything.
 
 **Prerequisites:** A recent, complete docs analysis artifact and an unchanged
 compatible target. Recommendations need evidence, confidence, disclosure,
-and concrete link targets where applicable. Apply also needs `jq` for
+stable unique IDs, `approval: explicit | default`, and concrete link targets
+where applicable. Apply also needs `jq` for
 tracking updates, and `gh` only if you want it to open the pull request. No
 active OAT project is required. Missing analysis or a changed target requires a fresh analysis,
 not conventions invented during apply.
@@ -408,9 +462,14 @@ execute those selected actions without broadening the work to every finding.
 
 **Expected output:** Approved changes committed on a new
 `oat/docs-<timestamp>` branch, relevant source/link checks, and declared
-navigation or generated-artifact refreshes. Markdown retains its authored
+navigation or generated-artifact refreshes, plus a structured result listing
+applied, skipped (ID/reason), and failed IDs. Markdown retains its authored
 index and needs no framework build or nav sync; Fumadocs sidebar metadata is
-regenerated from approved Contents changes, never hand-edited. The summary
+regenerated only with recorded `navOwner: nav-sync`. Hand-authored navigation
+gets approved edits and read-only Contents membership/order comparison.
+[Absent optional metadata/pages/nav skips comparison](check.md); implicit
+Fumadocs order is not checked. Explicit lists remain checked and nav-sync
+freshness stays strict. Undeclared ownership becomes `ask_user`. The summary
 reports the applied plan and checks.
 
 **What it does without asking:** Nothing changes until you approve the plan.
@@ -433,6 +492,73 @@ pull request. Rerun analysis if you need a post-apply assessment, and treat
 unapproved recommendations as remaining decisions rather than completed
 work.
 
+## Approval, IA records and restructuring
+
+Every analyze recommendation has a stable ID and `approval: explicit | default`.
+`apply all` covers only non-blocked default content repairs. Docs tooling updates,
+restructure blocks and work outside Markdown scope require individual approval
+by ID; unattended runs skip explicit items even when their IDs were supplied,
+with reason `explicit_requires_interactive_approval`. Kickoff consent is not
+approval of every finding. Bootstrap Step 7b uses this same artifact-plus-ID
+handoff, and apply reports unsupported scaffold work as `manual`.
+
+An approved IA record first checks target-repo PJM adoption with `oat pjm doctor
+--json`; absent/partial adoption needs initialization before `oat decision new`.
+The decision and authored section capture tracks, per-track organizing
+principles, placement and verification overlay. Config mirrors the accepted
+record without replacing it. Framework sidebar ownership is independent; Markdown
+creates no docs-root AGENTS file and runs no nav sync.
+
+A `restructure` block records source→destination mappings, both parent Contents
+changes, grep-derived inbound-link rewrites, and old-URL recovery, then lands as
+one exact-path commit per approved block. Retired pages retain a stub/archive
+pointer and parent map update. Next static export cannot use Next config
+redirects; choose an authored stub or verified host recovery, keeping unsupported
+app/host changes manual. Check rewritten relative links/anchors and the old route
+under the real base path; verify according to sidebar ownership and rerun analyze.
+
+Analyze also audits Information Architecture Fit and declared Product, QA,
+consumer and agent coverage. A top-level misroute is High when it blocks normal
+first success/verification, Medium when it causes material detours; cosmetic
+organization stays Low. Missing IA/owner raises `ask_user`.
+
+When the authored accepted IA and its mirror agree on triad verification,
+analyze also checks six source-related concerns: mapped feature slug parity,
+real peer links/anchors (including QA Scope pairing), quoted literals versus
+explained concepts, exact membership in the repository's own test-ID registry,
+scoped duplicate/contradictory scenarios, and raw Contents links to templates
+even when nav excludes them. Roles come from the decision/local guidance,
+including renamed tracks and hybrid Engineering; flat layouts may be not
+applicable. Missing mapping/registry stays unverified / `ask_user`. Other
+overlays continue ordinary analysis unchanged.
+
+The [literal occurrence helper](commands.md#oat-docs-literals) supplies bounded
+text candidates for selected Product/QA pages. A found substring requires
+canonical-source judgment; not-found is initially unverified. It cannot prove
+runtime behavior, registry membership or scenario correctness. Accepted IA,
+source citations and existing recommendation approval classes still govern.
+
+For framework apps, offline drift compares installed `@open-agent-toolkit/docs-*` packages, and
+the app's own `@open-agent-toolkit/cli` when the app declares it, to the
+running CLI's bundled `public-package-versions.json`, never registry latest.
+The app-local CLI matters because its `oat docs generate-index` runs in
+`predev`/`prebuild`: a stale local CLI writes a different manifest than yours, so
+its drift joins the docs-package drift in the same tooling update.
+Older installed packages produce an explicit drift recommendation with the
+exact upgrade command. Equal versions are current. Newer packages are `ahead`: select
+or update the intended CLI installation before re-analysis, without a package
+downgrade command. Missing installations or bundle metadata and non-orderable
+versions are `unverified` and require manual verification; hoisted-only packages
+also remain unverified. Neither ahead nor unverified supplies a package-update
+command or authorizes an upgrade. Individual tooling approval permits only
+docs-app `@open-agent-toolkit/docs-*` dependency bumps, a bump of the app's own
+`@open-agent-toolkit/cli` in the dependency section it already uses (with the
+resulting lockfile), regenerating the app's generated manifest with that upgraded
+CLI, the admonition/frontmatter conversions already supported by
+`oat docs migrate`, and build verification. Other application dependencies,
+framework upgrades, app config, routes and package scripts remain manual
+required changes.
+
 ## Related docs
 
 - [`commands.md`](commands.md)
@@ -440,3 +566,7 @@ work.
 - [Improve Agent Instructions](agent-instructions.md)
 - [`../reference/docs-index-contract.md`](../reference/docs-index-contract.md)
 - [`../contributing/skills.md`](../contributing/skills.md)
+
+## Portable checks and PR CI
+
+Run `oat docs check` before proposing repairs. Its findings feed analysis and approved apply work; it does not rewrite sources or grant navigation ownership. Bootstrap uses its concrete PR CI recipe to propose checker, real framework build and configured generated-manifest freshness steps while preserving existing workflows. Approve the exact workflow diff before writes. Markdown has no build or default manifest step. Full Git history/fetch enables the diagram base comparison. See [Check Documentation](check.md).

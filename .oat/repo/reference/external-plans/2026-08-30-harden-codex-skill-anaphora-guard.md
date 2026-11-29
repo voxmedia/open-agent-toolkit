@@ -40,7 +40,7 @@ independently classifies the selected model as a direct-API specialist route.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260827-harden-the-codex-skill-below — Harden below-floor guard against paraphrase and anaphora](../../pjm/backlog/items/BL-260827-harden-the-codex-skill-below.md)
+  [BL-260827-harden-the-codex-skill-below — Harden below-floor guard against paraphrase and anaphora](../../pjm/backlog/archived/BL-260827-harden-the-codex-skill-below.md)
 - Planned at: `origin/main` commit
   `49aeb5075971180b48c131bbd2b21b82d455bfc9` on `2026-09-02`.
 - Verified evidence:
@@ -65,9 +65,9 @@ independently classifies the selected model as a direct-API specialist route.
 
 ## Dependencies
 
-| Type                  | Dependency                                                                                        | Required state                                                                           | Current state            |
-| --------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------ |
-| Related, not blocking | [BL-260827-span-based-prose-guards](../../pjm/backlog/items/BL-260827-span-based-prose-guards.md) | Keep separate until its shared runner, anchor format, and migration roster are designed. | Open and not plan-ready. |
+| Type                  | Dependency                                                                                           | Required state                                                                           | Current state            |
+| --------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------ |
+| Related, not blocking | [BL-260827-span-based-prose-guards](../../pjm/backlog/archived/BL-260827-span-based-prose-guards.md) | Keep separate until its shared runner, anchor format, and migration roster are designed. | Open and not plan-ready. |
 
 There are no unsatisfied hard dependencies.
 
