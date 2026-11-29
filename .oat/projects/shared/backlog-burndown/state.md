@@ -2,8 +2,10 @@
 oat_workflow_mode: freestyle # OAT structure and records only: no lifecycle phase, gates, checkpoints or routing
 oat_orchestrator_branch: 'feat/backlog-burndown' # the orchestrator's branch: set by oat project new; empty (unclaimed) until claimed with oat project orchestrator set
 oat_project_created: '2026-11-28T23:05:36.566Z' # ISO 8601 UTC timestamp — set once at project creation
-oat_project_state_updated: '2026-11-28T23:05:36.566Z' # ISO 8601 UTC timestamp — updated on every state.md mutation
+oat_project_state_updated: '2026-11-29T15:50:45.272Z' # ISO 8601 UTC timestamp — updated on every state.md mutation
 oat_generated: false
+oat_lifecycle: complete
+oat_project_completed: '2026-11-29T15:50:45.272Z'
 ---
 
 # Project State: backlog-burndown
