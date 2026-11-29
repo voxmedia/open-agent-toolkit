@@ -119,9 +119,7 @@ If `{PROJECT_PATH}/implementation.md` already contains run lines under `## Orche
     that completed phase handle is unavailable, at most one fresh same-target
     implementer may receive the bounded fix scope, linked to the original
     `request_id` through `continuation_events`.
-- If there are un-cleaned worktrees from a prior parallel group, list them and
-  ask the user whether to resume or clean up. Clean up only after their
-  outcomes are committed in the root ledger.
+- If there are un-cleaned worktrees from a prior parallel group, list them and ask the user whether to resume or clean up:
 
   ```
   Found un-cleaned worktrees from a prior run:
@@ -131,6 +129,8 @@ If `{PROJECT_PATH}/implementation.md` already contains run lines under `## Orche
   Resume (merge pending verdicts into orchestration branch) or clean up
   worktrees whose outcomes are committed in the root ledger?
   ```
+
+  Clean up only after their outcomes are committed in the root ledger.
 
 6. Once resume target is identified, continue from that phase with the normal per-phase flow.
 

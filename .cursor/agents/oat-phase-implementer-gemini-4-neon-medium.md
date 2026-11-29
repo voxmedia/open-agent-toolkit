@@ -462,14 +462,16 @@ section restates it.
 
 ### 1. Verify Phase Base
 
-Confirm the current worktree is clean. For an initial dispatch, its HEAD must
-exactly equal `phase_base_head`. For an interrupted planned-task continuation,
-require a clean worktree whose HEAD exactly equals `current_head`. Use
-`phase_base_head` as the original base for the full report range. When `expected_base_sha` is
-supplied, separately confirm that `phase_base_head` equals it or is an
-explicitly allowed descendant. Never use ancestry from `expected_base_sha`
-as a substitute for the exact HEAD check. For a plan-declared parallel group,
-verify this before any task edit.
+Confirm the current worktree is clean. For an initial dispatch, confirm that
+HEAD exactly equals `phase_base_head`. When `expected_base_sha` is supplied,
+separately confirm that `phase_base_head` equals it or is an explicitly allowed
+descendant. Never use ancestry from `expected_base_sha` as a substitute for the
+exact HEAD check. For a plan-declared parallel group, verify this before any
+task edit.
+
+For an interrupted planned-task continuation, require a clean worktree whose
+HEAD exactly equals `current_head`. Use `phase_base_head` as the original base
+for the full report range.
 
 A fresh child never starts on a dirty tree. The one exception is a supplied
 `recovered_patch`, which carries work a lost child left behind: verify it,

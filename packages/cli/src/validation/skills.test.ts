@@ -3710,7 +3710,7 @@ describe('validateOatSkills', () => {
       '.agents/skills/oat-project-implement/SKILL.md',
     );
 
-    expect(readDeclaredVersion(agent)).toBe('1.1.11');
+    expect(readDeclaredVersion(agent)).toBe('1.1.12');
     expect(agent.match(/^description:\s*(.+)$/m)?.[1]).toMatch(
       /implements one plan phase end-to-end/i,
     );
@@ -9018,7 +9018,7 @@ describe('lite mode skill contracts', () => {
     expect(proofDisposition(false, false)).toBe('NEEDS_CONTEXT');
     expect(proofDisposition(true, true)).toBe('performed');
     expect(readDeclaredVersion(implementWorkflow)).toBe('2.3.34');
-    expect(readDeclaredVersion(implementer)).toBe('1.1.11');
+    expect(readDeclaredVersion(implementer)).toBe('1.1.12');
   });
 
   it('keeps lite review and PR prerequisites reduced but explicit', async () => {
