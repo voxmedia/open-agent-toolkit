@@ -6933,7 +6933,7 @@ describe('validateOatSkills', () => {
   it('pins portable utility-pack callers to installed-root sibling reads', async () => {
     const callers = [
       ['.agents/skills/oat-dispatch-subagents/SKILL.md', '1.2.14'],
-      ['.agents/skills/oat-repo-improve/SKILL.md', '2.1.6'],
+      ['.agents/skills/oat-repo-improve/SKILL.md', '2.1.7'],
       ['.agents/skills/oat-review-provide-remote/SKILL.md', '1.1.4'],
     ] as const;
 
@@ -8797,6 +8797,11 @@ describe('lite mode skill contracts', () => {
       /Every behavioral change has at least one proof that fails without the change/i,
     ],
     [
+      'ordinary wording and stricter tiebreakers',
+      planWritingProofContract,
+      /That assertion suffices for ordinary wording changes,\s+subject to the stricter tiebreakers below/i,
+    ],
+    [
       'limits on static proof',
       planWritingProofContract,
       /Static or build checks alone are sufficient only when the change cannot alter\s+runtime behavior/i,
@@ -8856,8 +8861,47 @@ describe('lite mode skill contracts', () => {
       '.agents/agents/oat-reviewer.md',
       /If Verify or Exit evidence gives only a command, review that command and\s+its results without making the missing strategy line a finding/i,
     ],
+    [
+      'review of manual plan proof',
+      '.agents/agents/oat-reviewer.md',
+      /For plan: tasks have an exact verification command or `manual:` proof with an expected observation/i,
+    ],
+    [
+      'the applicable Lite strategy block',
+      '.agents/agents/oat-reviewer.md',
+      /An\s+applicable Lite strategy block must state the strategy and justify it\./i,
+    ],
   ])('pins proportionate proof guidance for %s', async (_label, path, rule) => {
     expect(await readRepoFile(path)).toMatch(rule);
+  });
+
+  it.each([
+    [
+      '.agents/skills/oat-repo-improve/SKILL.md',
+      'ordered steps, tests, machine-checkable verification',
+      'proof proportionate to each task’s risk as defined in `oat-project-plan-writing`',
+    ],
+    [
+      '.agents/skills/oat-repo-improve/references/plan-template.md',
+      '- Tests to add or change, with exact paths and named cases.',
+      'When the chosen strategy uses tests, give exact test paths and case names. Otherwise name the static, build, or `manual:` proof.',
+    ],
+  ])(
+    'uses proportionate proof for external plans in %s',
+    async (path, retired, guidance) => {
+      const content = await readRepoFile(path);
+
+      expect(content).not.toContain(retired);
+      expect(content).toContain(guidance);
+    },
+  );
+
+  it('keeps the retired TDD default out of the plan skill description', async () => {
+    const content = await readRepoFile(
+      '.agents/skills/oat-project-plan/SKILL.md',
+    );
+
+    expect(content).not.toMatch(/^description:.*\bTDD tasks\b/im);
   });
 
   it.each([

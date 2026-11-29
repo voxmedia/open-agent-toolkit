@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -50,6 +52,24 @@ describe('evaluateQuickPlanReadiness', () => {
     expect(evaluateQuickPlanReadiness(READY_PLAN)).toEqual({
       ready: true,
       failure: null,
+    });
+  });
+
+  it('does not count the shared plan template examples as authored tasks', async () => {
+    const template = await readFile(
+      new URL('../../../../.oat/templates/plan.md', import.meta.url),
+      'utf8',
+    );
+    const content = template
+      .replace(/^---\n[\s\S]*?\n---\n/, READY_FRONTMATTER)
+      .replace(
+        '## Reviews\n',
+        '## Reviews\n\nPlan artifact review: skipped (workflow.autoArtifactReview.plan=false)\n',
+      );
+
+    expect(evaluateQuickPlanReadiness(content)).toEqual({
+      ready: false,
+      failure: 'substantive-task-missing',
     });
   });
 

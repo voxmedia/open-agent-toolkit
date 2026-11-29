@@ -284,7 +284,7 @@ Treat the artifact as a product deliverable. Verify it is:
    - Clear next steps and readiness signals
    - For spec: Verification entries are meaningful (`method: pointer`)
    - For design: requirement-to-test mapping exists and includes concrete scenarios
-   - For plan: tasks have clear verification commands and commit messages (for a brief, each phase has concrete Intent and Exit evidence instead; tasks are not required)
+   - For plan: tasks have an exact verification command or `manual:` proof with an expected observation, and a commit message (for a brief, each phase has concrete Intent and Exit evidence instead; tasks are not required)
 
 5. **Plan-specific checklist**
    - Canonical-format conformance: required frontmatter and sections are present, the Reviews table exists, and artifact/code rows are shaped consistently.

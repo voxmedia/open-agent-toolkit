@@ -2806,6 +2806,39 @@ describe('scaffoldProject', () => {
     expect(planTemplate).toContain(contract);
   });
 
+  it.each([
+    [
+      'behavior change',
+      '### Task p01-t01: {Task Name}\n\nReplace this example of a behavior change proved by a test that fails without it.',
+    ],
+    [
+      'prose-only change',
+      '### Task p01-t02: {Task Name}\n\nReplace this example of a prose-only change proved by a static check.',
+    ],
+  ])(
+    'introduces the shared plan %s as a replaceable example',
+    async (_label, intro) => {
+      const planTemplate = await readFile(
+        join(REPO_ROOT, '.oat', 'templates', 'plan.md'),
+        'utf8',
+      );
+
+      expect(planTemplate).toContain(intro);
+    },
+  );
+
+  it.each(['recommended default', 'RED/GREEN/Refactor'])(
+    'keeps the retired shared plan default out of the template: %s',
+    async (wording) => {
+      const planTemplate = await readFile(
+        join(REPO_ROOT, '.oat', 'templates', 'plan.md'),
+        'utf8',
+      );
+
+      expect(planTemplate.toLowerCase()).not.toContain(wording.toLowerCase());
+    },
+  );
+
   it('keeps the repo state template ready for explicit PR tracking', async () => {
     const stateTemplate = await readFile(
       join(REPO_ROOT, '.oat', 'templates', 'state.md'),

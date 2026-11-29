@@ -679,7 +679,8 @@ manual or computer-use visual proof. Apply these tiebreakers:
 - Every behavioral change has at least one proof that fails without the change.
   For reusable skill, template, or agent wording, a lightweight assertion in
   the existing `skills.test.ts` suite is proportionate when removing the
-  contract makes it fail. Keep prose proof to that assertion.
+  contract makes it fail. That assertion suffices for ordinary wording changes,
+  subject to the stricter tiebreakers below.
 - A bug fix preserves a pre-fix reproduction. Waive this only after a bounded
   attempt proves the original environment or state unavailable. Record that
   evidence, use the strongest alternate regression control, and require

@@ -73,7 +73,9 @@ Task bodies can take the shape that suits the work. Preserve stable `pNN-tNN` ID
 
 ## Phase 1: {Phase Name}
 
-### Task p01-t01: Trim surrounding whitespace before saving a label
+### Task p01-t01: {Task Name}
+
+Replace this example of a behavior change proved by a test that fails without it.
 
 **Files:**
 
@@ -104,7 +106,9 @@ git commit -m "fix(p01-t01): trim labels before saving"
 
 ---
 
-### Task p01-t02: Fix the skipped heading level in the configuration guide
+### Task p01-t02: {Task Name}
+
+Replace this example of a prose-only change proved by a static check.
 
 **Files:**
 

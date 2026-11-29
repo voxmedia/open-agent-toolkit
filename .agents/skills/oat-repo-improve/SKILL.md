@@ -8,7 +8,7 @@ allowed-tools: Read, Write, Glob, Grep, Bash, AskUserQuestion
 license: MIT
 metadata:
   author: shadcn
-  version: 2.1.6
+  version: 2.1.7
 ---
 
 # OAT Repo Improve
@@ -226,7 +226,7 @@ Each plan must:
 - include a typed `## Dependencies` table whose rows are `Hard`, `Soft`, or `Satisfied` and whose `Hard` rows name an unblock state, a `## Landing-event impact` table, and a `## Revalidation Before Execution` section;
 - link back to its source backlog item or artifact from the plan body, so the link runs in both directions;
 - state explicitly that it is not a canonical OAT `plan.md`;
-- include exact paths, live-state evidence, relevant conventions, hard scope boundaries, ordered steps, tests, machine-checkable verification, done criteria, and specific STOP conditions;
+- include exact paths, live-state evidence, relevant conventions, hard scope boundaries, ordered steps, proof proportionate to each task’s risk as defined in `oat-project-plan-writing`, done criteria, and specific STOP conditions;
 - avoid canonical OAT phase/task IDs and lifecycle bookkeeping, while carrying the external execution-readiness metadata above;
 - preserve source intent without copying unverified claims;
 - never contain secret values.
