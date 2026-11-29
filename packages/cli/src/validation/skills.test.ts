@@ -1727,7 +1727,7 @@ describe('validateOatSkills', () => {
     const content = await readRepoFile('.agents/agents/oat-reviewer.md');
     const tools = content.match(/^tools:\s*(.+)$/m)?.[1] ?? '';
 
-    expect(readDeclaredVersion(content)).toBe('1.2.16');
+    expect(readDeclaredVersion(content)).toBe('1.2.17');
     expect(tools).toContain('Task');
     for (const broadReview of [
       'final code reviews',
@@ -2253,7 +2253,7 @@ describe('validateOatSkills', () => {
       },
       {
         skillName: 'oat-project-lite',
-        version: '1.1.18',
+        version: '1.1.19',
         finalizedHeading: '### Step 6: Run Plan Artifact Review Loop',
         gateHeading: '### Gate Execution',
         completionHeading: '### Step 7: Mark Plan Complete and Hand Off',
@@ -2261,7 +2261,7 @@ describe('validateOatSkills', () => {
       },
       {
         skillName: 'oat-project-implement',
-        version: '2.3.33',
+        version: '2.3.34',
         finalizedHeading: '### Step 13: Trigger Final Review',
         gateHeading: '### Step 14: Gate Execution',
         completionHeading: '### Step 16: Mark Implementation Complete',
@@ -2762,7 +2762,7 @@ describe('validateOatSkills', () => {
       '.agents/skills/oat-project-implement/SKILL.md',
     );
 
-    expect(readDeclaredVersion(content)).toBe('2.3.33');
+    expect(readDeclaredVersion(content)).toBe('2.3.34');
   });
 
   it('allows model invocation of oat-project-implement only when the user asked', async () => {
@@ -3114,7 +3114,7 @@ describe('validateOatSkills', () => {
     );
     const combined = `${content}\n${dispatchReference}`;
 
-    expect(readDeclaredVersion(content)).toBe('2.3.33');
+    expect(readDeclaredVersion(content)).toBe('2.3.34');
     expect(dispatchReference).toContain(
       '${IMPLEMENTER_AGENT_PROVIDER_ROOT}/agents/oat-phase-implementer.md',
     );
@@ -3212,7 +3212,7 @@ describe('validateOatSkills', () => {
       '.agents/skills/oat-project-implement/SKILL.md',
     );
 
-    expect(readDeclaredVersion(content)).toBe('2.3.33');
+    expect(readDeclaredVersion(content)).toBe('2.3.34');
     expect(content).toMatch(
       /accepted native reviewer[\s\S]{0,260}(?:poll|nudge|continue)[\s\S]{0,180}existing handle/i,
     );
@@ -3318,7 +3318,7 @@ describe('validateOatSkills', () => {
       '.agents/skills/oat-project-plan-writing/SKILL.md',
     );
 
-    expect(readDeclaredVersion(shared)).toBe('1.2.45');
+    expect(readDeclaredVersion(shared)).toBe('1.2.46');
     expect(shared).toContain(
       '${WORKFLOWS_AGENT_PROVIDER_ROOT}/agents/oat-reviewer.md',
     );
@@ -3363,7 +3363,7 @@ describe('validateOatSkills', () => {
       '.agents/skills/oat-project-plan-writing/SKILL.md',
     );
 
-    expect(readDeclaredVersion(shared)).toBe('1.2.45');
+    expect(readDeclaredVersion(shared)).toBe('1.2.46');
     expect(shared).toMatch(/Planning-Time Artifact Formatting Contract/);
     expect(shared).toMatch(
       /applicable[\s\S]{0,120}`AGENTS\.md`[\s\S]{0,40}`CLAUDE\.md`[\s\S]{0,160}relevant package\s+manifests/i,
@@ -3392,7 +3392,7 @@ describe('validateOatSkills', () => {
   it('keeps the complete artifact hygiene block equivalent at every runtime boundary', async () => {
     const runtimeSurfaces = [
       ['.agents/agents/oat-phase-implementer.md', '1.1.11'],
-      ['.agents/agents/oat-reviewer.md', '1.2.16'],
+      ['.agents/agents/oat-reviewer.md', '1.2.17'],
       ['.agents/skills/oat-project-review-provide/SKILL.md', '1.5.22'],
       ['.agents/skills/oat-project-review-receive/SKILL.md', '1.6.20'],
       ['.agents/skills/oat-project-summary/SKILL.md', '1.5.12'],
@@ -3508,7 +3508,7 @@ describe('validateOatSkills', () => {
     expect(adoptionContract).toMatch(
       /when adoption is required[\s\S]{0,200}bundled recommendation/i,
     );
-    expect(readDeclaredVersion(shared)).toBe('1.2.45');
+    expect(readDeclaredVersion(shared)).toBe('1.2.46');
   });
 
   it('auto-selects an existing dispatch-ladder scope only under explicit autonomy', async () => {
@@ -3715,7 +3715,7 @@ describe('validateOatSkills', () => {
       /implements one plan phase end-to-end/i,
     );
     expect(agent.match(/^tools:\s*(.+)$/m)?.[1]).toContain('Task');
-    expect(readDeclaredVersion(implement)).toBe('2.3.33');
+    expect(readDeclaredVersion(implement)).toBe('2.3.34');
     expect(agent).toMatch(
       /directly execute(?:s)? every task in dependency order/i,
     );
@@ -5202,11 +5202,11 @@ describe('validateOatSkills', () => {
 
   it('defines append-ordered monotonic review events across lifecycle skills', async () => {
     const expectedVersions = [
-      ['oat-project-plan-writing', '1.2.45'],
+      ['oat-project-plan-writing', '1.2.46'],
       ['oat-project-review-provide', '1.5.22'],
       ['oat-project-review-receive', '1.6.20'],
       ['oat-project-review-receive-remote', '1.5.8'],
-      ['oat-project-implement', '2.3.33'],
+      ['oat-project-implement', '2.3.34'],
       ['oat-project-pr-final', '1.6.22'],
       ['oat-project-pr-progress', '1.3.12'],
       ['oat-project-complete', '1.7.23'],
@@ -6622,11 +6622,11 @@ describe('validateOatSkills', () => {
 
   it('tracks the p04 planning skill contract versions', async () => {
     const expectedVersions = [
-      ['oat-project-plan-writing', '1.2.45'],
+      ['oat-project-plan-writing', '1.2.46'],
       ['oat-project-plan', '1.4.25'],
       ['oat-project-quick-start', '2.3.30'],
-      ['oat-project-import-plan', '1.4.26'],
-      ['oat-project-lite', '1.1.18'],
+      ['oat-project-import-plan', '1.4.27'],
+      ['oat-project-lite', '1.1.19'],
       ['oat-project-review-provide', '1.5.22'],
     ] as const;
 
@@ -6696,7 +6696,7 @@ describe('validateOatSkills', () => {
 
   it('tracks Dispatch Report V1 workflow contract versions and provenance boundaries', async () => {
     const expectedVersions = [
-      ['oat-project-implement', '2.3.33'],
+      ['oat-project-implement', '2.3.34'],
       ['oat-project-review-provide', '1.5.22'],
       ['oat-project-review-provide-remote', '1.1.12'],
     ] as const;
@@ -6844,7 +6844,7 @@ describe('validateOatSkills', () => {
   it('pins portable user-default agents to installed-root sibling reads', async () => {
     const agents = [
       ['.agents/agents/oat-phase-implementer.md', '1.1.11'],
-      ['.agents/agents/oat-reviewer.md', '1.2.16'],
+      ['.agents/agents/oat-reviewer.md', '1.2.17'],
       ['.agents/agents/oat-codebase-mapper.md', '1.0.2'],
     ] as const;
 
@@ -8418,7 +8418,7 @@ describe('lite mode skill contracts', () => {
     expect(stateWrite).toContain('oat_workflow_origin: imported');
     expect(stateWrite).toMatch(/oat_import_reference|oat_import_\*/);
     expect(stateWrite).toContain('oat_plan_source: imported');
-    expect(readDeclaredVersion(content)).toBe('1.4.26');
+    expect(readDeclaredVersion(content)).toBe('1.4.27');
   });
 
   it('lite bypasses implementation checkpoints', async () => {
@@ -8778,9 +8778,104 @@ describe('lite mode skill contracts', () => {
     );
   });
 
-  it('makes Lite proof strategy proportionate to observable risk', async () => {
+  const planWritingProofContract =
+    '.agents/skills/oat-project-plan-writing/SKILL.md';
+  it.each([
+    [
+      'the shared rule',
+      planWritingProofContract,
+      /Choose proof proportionate to the observable risk of each task or phase/i,
+    ],
+    [
+      'the available strategies',
+      planWritingProofContract,
+      /Supported\s+strategies include test-first development, characterization-first work,\s+implementation followed by a focused regression, static or build checks, and\s+manual or computer-use visual proof/i,
+    ],
+    [
+      'fail-capable behavioral evidence',
+      planWritingProofContract,
+      /Every behavioral change has at least one proof that fails without the change/i,
+    ],
+    [
+      'limits on static proof',
+      planWritingProofContract,
+      /Static or build checks alone are sufficient only when the change cannot alter\s+runtime behavior/i,
+    ],
+    [
+      'a pre-fix reproduction',
+      planWritingProofContract,
+      /bug fix preserves a pre-fix reproduction/i,
+    ],
+    [
+      'visual proof',
+      planWritingProofContract,
+      /user-interface change requires visual proof/i,
+    ],
+    [
+      'assurance controls',
+      planWritingProofContract,
+      /assurance-sensitive contracts require reproduction-grade negative and valid\s+controls/i,
+    ],
+    [
+      'characterization-first refactoring',
+      planWritingProofContract,
+      /Refactors default to characterization-first unless existing tests already\s+cover the preserved behavior/i,
+    ],
+    [
+      'negative search for deletions',
+      planWritingProofContract,
+      /Deletions require a negative search/i,
+    ],
+    [
+      'Lite loading the rule before writing',
+      '.agents/skills/oat-project-lite/SKILL.md',
+      /### Step 3: Author the Single-Phase Plan\s+Load `oat-project-plan-writing\/SKILL\.md` before writing the plan/i,
+    ],
+    [
+      'brief and goal exit evidence',
+      '.agents/skills/oat-project-brief/references/brief-contract.md',
+      /In `\*\*Exit evidence:\*\*`, apply the proportionate proof rule in\s+`oat-project-plan-writing\/SKILL\.md`/i,
+    ],
+    [
+      'conditional test cases in the spec-driven plan',
+      '.agents/skills/oat-project-plan/SKILL.md',
+      /Test cases \(when the chosen strategy uses tests\)/i,
+    ],
+    [
+      'preserving the imported proof',
+      '.agents/skills/oat-project-import-plan/SKILL.md',
+      /Keep the source plan's proof and name its strategy and rationale in Verify/i,
+    ],
+    [
+      'the review locations',
+      '.agents/agents/oat-reviewer.md',
+      /Look for the strategy in the task's Verify step, the brief or goal phase's\s+Exit evidence, or Lite's `Implementation and Proof Strategy` block/i,
+    ],
+    [
+      'review on existing verification commands',
+      '.agents/agents/oat-reviewer.md',
+      /If Verify or Exit evidence gives only a command, review that command and\s+its results without making the missing strategy line a finding/i,
+    ],
+  ])('pins proportionate proof guidance for %s', async (_label, path, rule) => {
+    expect(await readRepoFile(path)).toMatch(rule);
+  });
+
+  it.each([
+    ['plan', 'TDD discipline'],
+    ['implement', 'TDD discipline'],
+    ['import-plan', 'Step structure (RED/GREEN/Refactor/Verify/Commit)'],
+  ])(
+    'removes the former test-first prescription from %s',
+    async (skill, wording) => {
+      const content = await readRepoFile(
+        `.agents/skills/oat-project-${skill}/SKILL.md`,
+      );
+      expect(content.toLowerCase()).not.toContain(wording.toLowerCase());
+    },
+  );
+
+  it('preserves Lite proof and legacy command-only review contracts', async () => {
     const [
-      lite,
       reviewer,
       implementer,
       implementWorkflow,
@@ -8788,7 +8883,6 @@ describe('lite mode skill contracts', () => {
       autonomy,
       template,
     ] = await Promise.all([
-      readRepoFile('.agents/skills/oat-project-lite/SKILL.md'),
       readRepoFile('.agents/agents/oat-reviewer.md'),
       readRepoFile('.agents/agents/oat-phase-implementer.md'),
       readRepoFile('.agents/skills/oat-project-implement/SKILL.md'),
@@ -8804,23 +8898,8 @@ describe('lite mode skill contracts', () => {
       /Strategy:[\s\S]{0,180}Observable risk:[\s\S]{0,180}Why proportionate:/i,
     );
     expect(template).not.toMatch(/Write test \(RED\)|Implement \(GREEN\)/i);
-    expect(lite).toMatch(
-      /Every behavioral change has at least one proof that fails without the change/i,
-    );
-    expect(lite).toMatch(
-      /Static or build checks alone are sufficient only when the change cannot alter\s+runtime behavior/i,
-    );
-    expect(lite).toMatch(/bug fix preserves a pre-fix reproduction/i);
-    expect(lite).toMatch(/user-interface change requires visual proof/i);
-    expect(lite).toMatch(/Deletions require a negative search/i);
     expect(reviewer).toMatch(
       /evidence matches the declared strategy[\s\S]{0,160}capable of failing when the claim is false/i,
-    );
-    expect(reviewer).toMatch(
-      /missing or unjustified proof strategy[\s\S]{0,120}only when[\s\S]{0,160}workflow artifact declares that strategy/i,
-    );
-    expect(reviewer).toMatch(
-      /does not,[\s\S]{0,120}existing verification commands[\s\S]{0,100}without inventing a missing strategy field/i,
     );
     expect(reviewer).toMatch(/absence of an automated\s+test alone is not/i);
 
@@ -8894,7 +8973,7 @@ describe('lite mode skill contracts', () => {
     expect(proofDisposition(true, false)).toBe('BLOCKED');
     expect(proofDisposition(false, false)).toBe('NEEDS_CONTEXT');
     expect(proofDisposition(true, true)).toBe('performed');
-    expect(readDeclaredVersion(implementWorkflow)).toBe('2.3.33');
+    expect(readDeclaredVersion(implementWorkflow)).toBe('2.3.34');
     expect(readDeclaredVersion(implementer)).toBe('1.1.11');
   });
 

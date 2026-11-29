@@ -1,6 +1,6 @@
 ---
 name: oat-project-plan
-description: Use when design.md is complete and executable implementation tasks are needed. Breaks design into bite-sized TDD tasks in canonical plan.md format.
+description: Use when design.md is complete and executable implementation tasks are needed. Breaks design into bite-sized tasks with proportionate proof in canonical plan.md format.
 oat_gateable: true
 disable-model-invocation: true
 user-invocable: true
@@ -73,8 +73,8 @@ When executing this skill, provide lightweight progress feedback so the user can
 - Breaking design into phases
 - Creating bite-sized tasks (2-5 minutes each)
 - Specifying exact files and interface signatures
-- Defining test cases and verification commands
-- Planning test-first approach
+- Defining verification commands or manual proof
+- Choosing a proof strategy for each task
 
 **Self-Correction Protocol:**
 If you catch yourself:
@@ -333,20 +333,15 @@ Before the first edit, initialize `TASK_OWNED_FILES=()` and append each exact
 created, modified or removed file at its producer, including both rename sides.
 Retain the task list and its unique task identity for commit/retry.
 
-**Step 1: Write test (RED)**
-{Test code or test case description}
+**Step 1: Implement**
+{Interface signatures or implementation outline, ordered to fit the chosen proof strategy}
 
-**Step 2: Implement (GREEN)**
-{Interface signatures or implementation outline}
-
-**Step 3: Refactor**
-{Optional cleanup}
-
-**Step 4: Verify**
-Run: `{command}`
+**Step 2: Verify**
+{Strategy and why it fits the observable risk}
+Run: `{command}` or `manual:` {procedure}
 Expected: {output}
 
-**Step 5: Commit**
+**Step 3: Commit**
 
 ```bash
 OWNED_COMMIT_PATHS=("${TASK_OWNED_FILES[@]}")
@@ -354,22 +349,11 @@ oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for
 ```
 ````
 
-### Step 8: Apply TDD Discipline
+### Step 8: Choose Proof Per Task
 
-For each task that involves code:
-
-1. **Test first:** Write test before implementation
-2. **Red:** Verify test fails
-3. **Green:** Implement minimal code to pass
-4. **Refactor:** Clean up while tests pass
-
-**Task order for features:**
-
-1. Write test file
-2. Run tests (red)
-3. Write implementation
-4. Run tests (green)
-5. Commit
+Apply the proportionate proof rule in `oat-project-plan-writing/SKILL.md`.
+Put the strategy and why it fits in Verify with the command or manual proof.
+Order the steps to suit the chosen strategy.
 
 ### Step 9: Specify Exact Details
 
@@ -377,8 +361,8 @@ For each task, include:
 
 - **Files:** Exact paths for create/modify/delete
 - **Signatures:** Interface definitions, function signatures, type declarations
-- **Test cases:** Test file paths and test descriptions (pseudocode OK for test bodies)
-- **Commands:** Exact verification commands that match the claimed scope. If the task says "run this file" or "run this test target," use the real runner invocation that actually scopes to that target rather than a shortcut that may execute the full package suite.
+- **Test cases (when the chosen strategy uses tests):** Test file paths and test descriptions (pseudocode OK for test bodies)
+- **Verification:** The exact command or `manual:` proof that matches the claimed scope. If the task says "run this file" or "run this test target," use the runner invocation that scopes to that target.
 - **Commit:** Conventional commit message with task ID (e.g., `feat(p01-t03): ...`)
 
 **Avoid:**
@@ -850,7 +834,7 @@ Next: Run oat-project-implement to begin execution.
 
 - All design components covered by tasks
 - Tasks are bite-sized (2-5 minutes)
-- TDD discipline applied to code tasks
+- Each task names proof proportionate to its observable risk
 - Each task has clear verification
 - Requirement Index updated with task mappings
 - User confirmed plan is complete

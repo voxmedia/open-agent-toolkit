@@ -5,7 +5,7 @@ disable-model-invocation: true
 user-invocable: false
 allowed-tools: Read, Write, Bash(oat project check-state:*), Glob, Grep
 metadata:
-  version: 1.2.45
+  version: 1.2.46
 ---
 
 # Plan Writing Contract
@@ -660,6 +660,40 @@ Validation rules for explicit rows:
 - IDs are monotonically increasing within a phase and never reused.
 - Review-generated fix tasks continue the sequence (e.g., after `p03-t08`, fixes start at `p03-t09`).
 - Heading format: `### Task pNN-tNN: {Task Name}`.
+
+### Proportionate Proof
+
+Choose proof proportionate to the observable risk of each task or phase.
+For each task, name the strategy, the observable risk it covers, and why the
+evidence is proportionate on one line in Verify, followed by the exact command
+or `manual:` proof. Brief and goal do this in the phase's Exit evidence. Lite
+uses its existing Implementation and Proof Strategy block and verification.
+Freestyle leaves proof to the owner.
+
+Supported strategies include test-first development, characterization-first work,
+implementation followed by a focused regression, static or build checks, and
+manual or computer-use visual proof. Apply these tiebreakers:
+
+- Static or build checks alone are sufficient only when the change cannot alter
+  runtime behavior.
+- Every behavioral change has at least one proof that fails without the change.
+  For reusable skill, template, or agent wording, a lightweight assertion in
+  the existing `skills.test.ts` suite is proportionate when removing the
+  contract makes it fail. Keep prose proof to that assertion.
+- A bug fix preserves a pre-fix reproduction. Waive this only after a bounded
+  attempt proves the original environment or state unavailable. Record that
+  evidence, use the strongest alternate regression control, and require
+  reviewer acceptance.
+- A user-interface change requires visual proof. Under autonomy, use available
+  computer-use capability or stop at the `IMPLEMENT-20` proof boundary.
+- Security, provenance, approval, receipt, publication, and other
+  assurance-sensitive contracts require reproduction-grade negative and valid
+  controls.
+- Refactors default to characterization-first unless existing tests already
+  cover the preserved behavior. Documentation-only work may use link, spelling,
+  formatting, or build proof. Behavior-changing configuration requires
+  behavioral proof. Deletions require a negative search plus the relevant build
+  or composition check.
 
 ### Required Sections
 

@@ -7,7 +7,7 @@ disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Bash(git:*), Bash(oat:*), Bash(oat project log:*), Glob, Grep, AskUserQuestion, Task
 metadata:
-  version: 2.3.33
+  version: 2.3.34
 ---
 
 # Implementation Phase
@@ -101,7 +101,7 @@ record only the gate decision and its review/dispatch provenance.
 
 **OAT MODE: Implementation**
 
-**Purpose:** Execute plan tasks with TDD discipline, track progress, handle blockers.
+**Purpose:** Execute plan tasks with their declared proof, track progress, handle blockers.
 
 **CRITICAL — Bookkeeping commits are mandatory, not optional.**
 After every code commit and after every phase/review-fix completion, you MUST commit the OAT tracking files (project: `implementation.md`, `state.md`, `plan.md`) as a separate bookkeeping commit. Refresh the repo dashboard with `oat state refresh` before staging when available, but do not stage `.oat/state.md`; it is generated dashboard state and is normally gitignored. Do not defer, batch, or skip these commits under the reasoning that they "aren't related to the implementation." Skipping a bookkeeping commit is the primary cause of cross-session state drift and will cause the next implementation run to fail bookkeeping cross-checks. If bookkeeping commits feel frequent, that is the intended design — they are cheap and they prevent drift.
@@ -285,7 +285,7 @@ Rules:
 - Blocking findings returned to the original phase handle when resumable
 - Optional nested dispatch was absent by default and fully evidenced when used
 - Only plan-declared phase worktrees ran in parallel
-- TDD discipline followed
+- Each task's declared proof verified
 - Each task result and commit was verified against HEAD and its file boundary
 - Implementation.md tracks all progress
 - Final verification passes

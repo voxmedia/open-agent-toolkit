@@ -292,6 +292,21 @@ Probe failure, no qualifying target, non-interactive execution, or user decline
 leaves phase review disabled. Provider native plan mode inherits this behavior
 through the import-plan lane.
 
+## Proof across workflows
+
+Every managed workflow chooses proof proportionate to the risk of the task or
+phase. Test-first is one available strategy. Use characterization-first for a
+refactor unless existing tests already cover the behavior. Prose-only changes
+can use static or build checks. Behavioral changes need proof that fails
+without the change. Keep a pre-fix reproduction for bugs and negative and
+valid controls for assurance-sensitive changes. User-interface changes need
+visual proof. In autonomous runs, use available computer-use capability or
+stop at the required proof boundary.
+
+See [Project artifacts](../../reference/project-artifacts.md#core-artifacts) for where
+each mode records its strategy and evidence. Freestyle leaves proof to the
+owner.
+
 ## Implementation modes
 
 `oat-project-implement` v2.0 dispatches one subagent per phase (not per task). Capability detection at skill start selects a tier, locked for the run:
@@ -497,14 +512,6 @@ changes. It has no separate discovery, spec, or design artifact, skips
 implementation HiLL prompts, and routes a passed final review directly to PR
 creation. Summary and documentation run only when enabled through the
 lite-specific post-implementation sequence.
-
-Each task chooses evidence proportionate to its risk instead of requiring one
-test-first recipe. Behavioral changes need a proof that fails without the
-change; refactors default to characterization-first when existing coverage is
-insufficient; documentation-only work may use formatting, link, spelling, or
-build checks. UI changes require visual proof. In autonomous runs, available
-computer-use capability performs that proof; otherwise execution stops at an
-explicit proof boundary.
 
 ### Promoting a lite project to quick
 

@@ -43,6 +43,9 @@ lines:
 ```
 
 - `**Intent:**` and `**Exit evidence:**` are required and non-empty.
+- In `**Exit evidence:**`, apply the proportionate proof rule in
+  `oat-project-plan-writing/SKILL.md`. Name the strategy and why it fits,
+  followed by the exact command or `manual:` proof.
 - `**Provisional:**` takes `yes` or `no`; absent means `no`. The first phase is
   never provisional. Only the next phase must be concrete.
 - Phase IDs are stable and never reused. Document order, not numeric order,

@@ -2769,22 +2769,41 @@ describe('scaffoldProject', () => {
     );
   });
 
-  it('permits non-TDD task bodies while preserving plan invariants', async () => {
+  it('preserves shared plan invariants across task-body shapes', async () => {
     const planTemplate = await readFile(
       join(REPO_ROOT, '.oat', 'templates', 'plan.md'),
       'utf8',
     );
 
-    expect(planTemplate).toMatch(
-      /RED\/GREEN\/Refactor[\s\S]*recommended default[\s\S]*not a validator requirement/i,
-    );
-    expect(planTemplate).toMatch(
-      /other task-body shapes[\s\S]*allowed when appropriate/i,
-    );
-    expect(planTemplate).toMatch(/non-TDD shapes/i);
     expect(planTemplate).toContain('stable `pNN-tNN` IDs');
     expect(planTemplate).toContain('per-task verification');
     expect(planTemplate).toContain('atomic commits');
+  });
+
+  it.each([
+    [
+      'the rule and where to state proof',
+      'Choose proof proportionate to the observable risk of each task. In Verify, name the strategy and why it fits on one line, followed by the exact command or `manual:` proof.',
+    ],
+    [
+      'the five strategies',
+      'Strategies include test-first development, characterization-first work, implementation followed by a focused regression, static or build checks, and manual or computer-use visual proof.',
+    ],
+    [
+      'a fail-capable behavior example',
+      '**Step 2: Verify**\n\nTest-first development fits because whitespace in saved labels changes behavior.\n\nRun: `pnpm exec vitest run src/labels.test.ts -t "trims surrounding whitespace"`\n\nExpected: The check fails with the original label behavior and passes after trimming.',
+    ],
+    [
+      'a static proof example',
+      '**Step 2: Verify**\n\nA static check fits because changing the heading level affects only Markdown structure.\n\nRun: `pnpm exec markdownlint-cli2 docs/configuration.md`\n\nExpected: The file passes the heading-increment rule (MD001).',
+    ],
+  ])('guides shared plans with %s', async (_label, contract) => {
+    const planTemplate = await readFile(
+      join(REPO_ROOT, '.oat', 'templates', 'plan.md'),
+      'utf8',
+    );
+
+    expect(planTemplate).toContain(contract);
   });
 
   it('keeps the repo state template ready for explicit PR tracking', async () => {
