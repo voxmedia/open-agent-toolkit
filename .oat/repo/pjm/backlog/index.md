@@ -481,7 +481,6 @@
 | ID                                       | Title                                                                                            | Status | Priority | Scope   | Estimate |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------ | ------ | -------- | ------- | -------- |
 | BL-260711-add-activity-aware-gate        | Add activity-aware gate timeouts                                                                 | open   | high     | feature | M        |
-| BL-261002-add-an-explicit-plan-approval  | Add an explicit plan-approval step to quick and spec-driven projects                             | open   | high     | feature | M        |
 | BL-261103-codex-gate-target-loses        | Codex gate target loses the branch-local route receipt                                           | open   | high     | task    | S        |
 | BL-260820-emit-source-qualified          | Emit source-qualified provenance envelopes for review and gate receipts                          | open   | high     | feature | M        |
 | BL-261002-enforce-remote-planning        | Enforce remote planning approval caps, storage scope, and binding locations                      | open   | high     | task    | M        |

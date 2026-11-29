@@ -1,7 +1,7 @@
 ---
 id: BL-261002-add-an-explicit-plan-approval
 title: Add an explicit plan-approval step to quick and spec-driven projects
-status: open
+status: closed
 priority: high
 scope: feature
 scope_estimate: M
@@ -13,7 +13,7 @@ labels:
   - docs-overhaul-followup
 assignee: null
 created: 2026-10-02T18:40:57.426Z
-updated: 2026-11-28T23:08:16Z
+updated: '2026-11-29T02:12:17Z'
 associated_issues: []
 external_plans: []
 ---
