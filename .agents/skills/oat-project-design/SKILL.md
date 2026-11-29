@@ -391,7 +391,7 @@ Record confirmed approach in design.md §Overview before Step 4 (section iterato
 
 ### Step 3: Read Knowledge Base for Design Context
 
-Read for architectural context and conventions:
+Read the generated knowledge below when present, and otherwise report its absence and work from applicable instruction files, any authored docs, and source.
 
 - `.oat/repo/knowledge/project-index.md` - Overview
 - `.oat/repo/knowledge/architecture.md` - Existing patterns

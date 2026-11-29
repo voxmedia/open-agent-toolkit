@@ -128,6 +128,7 @@ const DEFAULT_WORKFLOW_CONFIG = {
     reviewExecutionModel: null,
     autoReviewAtHillCheckpoints: null,
     autoNarrowReReviewScope: true,
+    requireKnowledgeIndex: false,
     autoArtifactReview: {
       plan: true,
       analysis: true,

@@ -1,4 +1,4 @@
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 
@@ -14,6 +14,7 @@ import { probeSyncedTerminalRefs } from '@commands/project/sync/resolve-target';
 import { resolveUnpulledSyncedProject } from '@commands/project/unpulled-synced';
 import {
   getFrontmatterBlock,
+  getFrontmatterField,
   parseFrontmatterField,
   readStateWorkflowModeFile,
 } from '@commands/shared/frontmatter';
@@ -79,13 +80,13 @@ interface ActiveProject {
 
 interface KnowledgeStatus {
   generatedAt: string;
-  mergeBaseSha: string;
-  status: string;
+  sourceSha: string;
+  exists: boolean;
 }
 
 interface StalenessInfo {
-  filesChanged: number;
-  ageDays: number;
+  filesChanged: number | null;
+  ageDays: number | null;
   status: string;
 }
 
@@ -97,7 +98,7 @@ interface ProjectListSections {
 const defaultGit: GitOperations = {
   isGitRepo(root: string): boolean {
     try {
-      execSync('git rev-parse --git-dir', {
+      execFileSync('git', ['rev-parse', '--git-dir'], {
         cwd: root,
         stdio: 'pipe',
       });
@@ -107,17 +108,12 @@ const defaultGit: GitOperations = {
     }
   },
   diffFileCount(root: string, sha: string): number {
-    try {
-      const output = execSync(`git diff --name-only ${sha} HEAD`, {
-        cwd: root,
-        stdio: 'pipe',
-        encoding: 'utf8',
-      });
-      if (!output.trim()) return 0;
-      return output.trim().split('\n').length;
-    } catch {
-      return 0;
-    }
+    const output = execFileSync(
+      'git',
+      ['diff', '--name-only', '--end-of-options', `${sha}..HEAD`, '--'],
+      { cwd: root, stdio: 'pipe', encoding: 'utf8' },
+    ).trimEnd();
+    return output ? output.split('\n').length : 0;
   },
 };
 
@@ -325,28 +321,22 @@ async function readKnowledgeStatus(repoRoot: string): Promise<KnowledgeStatus> {
     'knowledge',
     'project-index.md',
   );
-  const result: KnowledgeStatus = {
-    generatedAt: '',
-    mergeBaseSha: '',
-    status: 'not generated',
-  };
-
-  if (!(await fileExists(indexFile))) return result;
-
-  result.generatedAt = await parseFrontmatterField(
-    indexFile,
-    'oat_generated_at',
-  );
-  result.mergeBaseSha = await parseFrontmatterField(
-    indexFile,
-    'oat_source_main_merge_base_sha',
-  );
-
-  if (result.generatedAt) {
-    result.status = 'generated';
+  let content: string | null;
+  try {
+    content = await readOptionalFile(indexFile);
+  } catch {
+    return { generatedAt: '', sourceSha: '', exists: true };
+  }
+  const frontmatter = content === null ? null : getFrontmatterBlock(content);
+  if (!frontmatter) {
+    return { generatedAt: '', sourceSha: '', exists: content !== null };
   }
 
-  return result;
+  return {
+    generatedAt: getFrontmatterField(frontmatter, 'oat_generated_at') ?? '',
+    sourceSha: getFrontmatterField(frontmatter, 'oat_source_head_sha') ?? '',
+    exists: true,
+  };
 }
 
 function calculateStaleness(
@@ -355,43 +345,32 @@ function calculateStaleness(
   repoRoot: string,
   today: string,
 ): StalenessInfo {
-  const result: StalenessInfo = {
-    filesChanged: 0,
-    ageDays: 0,
-    status: 'fresh',
-  };
-
-  if (!knowledge.mergeBaseSha) {
-    result.status = 'unknown';
-    return result;
+  if (!knowledge.exists) {
+    return { filesChanged: null, ageDays: null, status: 'missing' };
   }
 
-  try {
-    result.filesChanged = git.diffFileCount(repoRoot, knowledge.mergeBaseSha);
-  } catch {
-    result.filesChanged = 0;
-  }
-
-  if (knowledge.generatedAt) {
-    const genDate = new Date(knowledge.generatedAt);
-    const todayDate = new Date(today);
-    if (
-      !Number.isNaN(genDate.getTime()) &&
-      !Number.isNaN(todayDate.getTime())
-    ) {
-      result.ageDays = Math.floor(
-        (todayDate.getTime() - genDate.getTime()) / 86400000,
-      );
+  const ageMs = Date.parse(today) - Date.parse(knowledge.generatedAt);
+  const ageDays = Number.isFinite(ageMs) ? Math.floor(ageMs / 86400000) : null;
+  let filesChanged: number | null = null;
+  if (knowledge.sourceSha) {
+    try {
+      filesChanged = git.diffFileCount(repoRoot, knowledge.sourceSha);
+    } catch {
+      // An unavailable comparison provides no evidence about changes.
     }
   }
 
-  if (result.filesChanged > 20 || result.ageDays > 7) {
-    result.status = 'stale';
-  } else if (result.filesChanged > 5 || result.ageDays > 3) {
-    result.status = 'aging';
+  if (ageDays === null || filesChanged === null) {
+    return { filesChanged, ageDays, status: 'unverifiable' };
   }
 
-  return result;
+  const status =
+    filesChanged > 20 || ageDays > 7
+      ? 'stale'
+      : filesChanged > 5 || ageDays > 3
+        ? 'aging'
+        : 'fresh';
+  return { filesChanged, ageDays, status };
 }
 
 /**
@@ -875,8 +854,10 @@ function buildDashboardMarkdown(
   lines.push('| Field | Value |');
   lines.push('|-------|-------|');
   lines.push(`| Generated | ${knowledge.generatedAt || 'N/A'} |`);
-  lines.push(`| Age | ${staleness.ageDays} days |`);
-  lines.push(`| Files Changed | ${staleness.filesChanged} |`);
+  const age =
+    staleness.ageDays === null ? 'unknown' : `${staleness.ageDays} days`;
+  lines.push(`| Age | ${age} |`);
+  lines.push(`| Files Changed | ${staleness.filesChanged ?? 'unknown'} |`);
   lines.push(`| Status | ${staleness.status} |`);
   lines.push('');
 

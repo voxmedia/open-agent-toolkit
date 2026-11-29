@@ -7,7 +7,7 @@ disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion, Task
 metadata:
-  version: 1.0.13
+  version: 1.0.14
 ---
 
 # Brief Project
@@ -224,6 +224,11 @@ exists, follow its routing into current state, decisions, and references.
 Settle facts from code, docs, and research before asking about them.
 
 ### Step 2: Alignment Interview
+
+On entry to this planning interview, apply `references/docs/knowledge-index-policy.md`
+(BRIEF-12). On a direct resume into this step, read the repository instructions
+in Step 1 before applying the policy. Use the existing planning record in
+`plan.md` for any unattended note.
 
 Follow the readiness and design-strand rules in `references/brief-contract.md`
 (`BRIEF-03`). In summary:

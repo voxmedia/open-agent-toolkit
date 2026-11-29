@@ -1565,6 +1565,76 @@ describe('oat config', () => {
       return home;
     }
 
+    it('defaults workflow.requireKnowledgeIndex to false', async () => {
+      const root = await createRepoRoot();
+      const home = await createHome();
+      const { command, capture } = createHarness({ cwd: root, home });
+
+      await runCommand(
+        command,
+        ['get', 'workflow.requireKnowledgeIndex'],
+        ['--json'],
+      );
+
+      expect(capture.jsonPayloads[0]).toMatchObject({
+        key: 'workflow.requireKnowledgeIndex',
+        value: 'false',
+        source: 'default',
+      });
+    });
+
+    it('sets and reads workflow.requireKnowledgeIndex in shared repo config', async () => {
+      const root = await createRepoRoot();
+      const home = await createHome();
+      const setter = createHarness({ cwd: root, home });
+      const key = 'workflow.requireKnowledgeIndex';
+
+      await runCommand(
+        setter.command,
+        ['set', key, 'true', '--shared'],
+        ['--json'],
+      );
+      expect(setter.capture.jsonPayloads[0]).toMatchObject({
+        key,
+        value: 'true',
+        source: 'shared',
+      });
+      const raw = await readFile(join(root, '.oat', 'config.json'), 'utf8');
+      expect(JSON.parse(raw)).toMatchObject({
+        workflow: { requireKnowledgeIndex: true },
+      });
+
+      const getter = createHarness({ cwd: root, home });
+      await runCommand(getter.command, ['get', key], ['--json']);
+      expect(getter.capture.jsonPayloads[0]).toMatchObject({
+        key,
+        value: 'true',
+        source: 'shared',
+      });
+    });
+
+    it('describes workflow.requireKnowledgeIndex as a shared Boolean', async () => {
+      const root = await createRepoRoot();
+      const home = await createHome();
+      const { command, capture } = createHarness({ cwd: root, home });
+      const key = 'workflow.requireKnowledgeIndex';
+
+      await runCommand(command, ['describe', key], ['--json']);
+
+      expect(capture.jsonPayloads[0]).toMatchObject({
+        key,
+        entries: [
+          {
+            key,
+            file: '.oat/config.json',
+            scope: 'shared repo',
+            type: 'boolean',
+            defaultValue: 'false',
+          },
+        ],
+      });
+    });
+
     it('set workflow.archiveOnComplete without flag writes to config.local.json', async () => {
       const root = await createRepoRoot();
       const home = await createHome();
