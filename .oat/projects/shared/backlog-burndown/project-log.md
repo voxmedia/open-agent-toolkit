@@ -131,6 +131,20 @@ l10 round 1: both reviewers returned fix first, and every defect was in the resu
 
 Merged lane l10 (tracking commit cadence) at 25dd50cf3 after three review rounds: round 1 fix first from both reviewers (ten accepted items, all in the resume rule), a confirmation that found three wording errors in the fix, corrected by the orchestrator after a complexity pass, and a narrow check. Recorded, not built: stale base ref in the resume search; leftover worktrees offered one resume later. Focused suites (3,560 tests), tsc, docs index, format, markdownlint, skill validation and skill bumps pass at the merge. key:log-ac24663f1eb8
 
+### 2026-11-29 · structural · orchestrator · 97aecdafa
+
+**Subject:** l12
+
+Lane l12 merged after one fix round and one confirmation. Decision dr10 left synced projects unchanged; shared projects ignore and stop committing review files. Orchestrator fix at merge: 48a8ea273. key:log-88ddb4e77b48
+
+### 2026-11-29 · project · friction · design-review
+
+**Category:** gotcha
+**Source:** l12
+**Recorded:** 2026-11-29T04:04:36Z
+
+A design-review point (exclude review files from the synced push) cost a full implementation round before round 1 showed it was unneeded: synced records never reach a pull request. Check a blocking design-review point against the operator's stated problem before accepting it, not only against consistency. key:log-72b7bc95fae5
+
 ## End-of-run synthesis (pending — do not skip at project completion)
 
 Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.
