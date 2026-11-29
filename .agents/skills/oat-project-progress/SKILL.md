@@ -96,7 +96,7 @@ Active Project: (not set)
 No active projects.
 
 Start a new project:
-  oat-project-new - Create a spec-driven project scaffold
+  oat-project-new - Choose a workflow and start a project
   oat-project-quick-start - Start a quick workflow project
   oat-project-lite - Start a lite workflow (interview -> plan -> implement)
   oat-project-brief - Start a brief workflow (interview -> brief -> implement)
@@ -265,7 +265,7 @@ Routing matrix by mode:
 
 | oat_phase | oat_phase_status | Next Skill                                                                                                                          |
 | --------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| discovery | in_progress      | Continue `oat-project-discover`                                                                                                     |
+| discovery | in_progress      | Continue `oat-project-quick-start`                                                                                                  |
 | discovery | complete         | `oat-project-quick-start`                                                                                                           |
 | plan      | in_progress      | Continue `oat-project-quick-start` when the plan is not implementation-ready; otherwise `oat-project-implement`                     |
 | plan      | complete         | `oat-project-implement` when the plan is implementation-ready; otherwise `oat-project-quick-start`                                  |

@@ -5210,7 +5210,7 @@ describe('validateOatSkills', () => {
       ['oat-project-pr-final', '1.6.23'],
       ['oat-project-pr-progress', '1.3.12'],
       ['oat-project-complete', '1.7.23'],
-      ['oat-project-next', '1.1.10'],
+      ['oat-project-next', '1.1.11'],
     ] as const;
 
     for (const [skillName, expectedVersion] of expectedVersions) {
@@ -6331,7 +6331,7 @@ describe('validateOatSkills', () => {
     expect(planTier3Row(specTable)).toContain('`oat-project-plan`');
     expect(planTier3Row(importTable)).toContain('`oat-project-import-plan`');
     expect(planTier3Row(liteTable)).toContain('`oat-project-lite`');
-    expect(readDeclaredVersion(next)).toBe('1.1.10');
+    expect(readDeclaredVersion(next)).toBe('1.1.11');
   });
 
   it('reports both lifecycle gate records in next and progress without routing on them', async () => {
@@ -9249,7 +9249,7 @@ describe('lite mode skill contracts', () => {
       /quick\s+(?:or|vs\.?|versus|compared (?:with|to))\s+spec-driven/i,
       /spec-driven\s+(?:or|vs\.?|versus|compared (?:with|to))\s+quick/i,
       /quick\/import/i,
-      /oat-project-quick-start.*oat-project-new|oat-project-new.*oat-project-quick-start/i,
+      /oat-project-quick-start.*oat-project-spec-driven|oat-project-spec-driven.*oat-project-quick-start/i,
     ];
     for (const survivor of [
       'quick vs spec-driven',
@@ -9312,7 +9312,7 @@ describe('brief mode skill contracts', () => {
         /projects` array is empty[\s\S]{0,500}oat-project-brief/,
       ],
       [
-        '.agents/skills/oat-project-new/SKILL.md',
+        '.agents/skills/oat-project-spec-driven/SKILL.md',
         /Quick, lite, brief, goal, and freestyle projects[\s\S]{0,120}start from their entry skills[\s\S]{0,120}`oat-project-brief`/,
       ],
       [
@@ -9365,7 +9365,7 @@ describe('brief mode skill contracts', () => {
     // skill routes a brief project to `oat-project-brief` instead.
     const allowlist = [
       'Do NOT auto-invoke for new ideas or quick/lite-mode projects.',
-      'If no active project exists, route to `oat-project-new` for spec-driven setup',
+      'If no active project exists, route to `oat-project-spec-driven` for spec-driven setup',
       'asks for a quick or lite workflow, or has an active quick/import/lite project',
     ];
     const isInventory = (line: string): boolean =>
@@ -9461,7 +9461,7 @@ describe('goal mode skill contracts', () => {
         /projects` array is empty[\s\S]{0,600}oat-project-goal/,
       ],
       [
-        '.agents/skills/oat-project-new/SKILL.md',
+        '.agents/skills/oat-project-spec-driven/SKILL.md',
         /Quick, lite, brief, goal, and freestyle projects[\s\S]{0,120}start from their entry skills[\s\S]{0,160}`oat-project-goal`/,
       ],
       [
@@ -9514,7 +9514,7 @@ describe('goal mode skill contracts', () => {
     // wraps, and `goal` opens the following line.
     const allowlist = [
       '- Selecting lite, brief, quick, or spec-driven mode from the review-density rule.',
-      'Invoke `oat-project-new` for spec-driven mode, `oat-project-quick-start` for quick, `oat-project-lite` for lite, or `oat-project-brief` for brief;',
+      'Invoke `oat-project-spec-driven` for spec-driven mode, `oat-project-quick-start` for quick, `oat-project-lite` for lite, or `oat-project-brief` for brief;',
       'Workflow mode: {lite | brief | quick | spec-driven}',
       '- ✅ Lite/brief/quick/spec-driven selection, when needed, recorded a review-density',
       'applies identically to `spec-driven`, `quick`, `import`, `lite`, `brief`, and',
@@ -9617,7 +9617,7 @@ describe('freestyle mode skill contracts', () => {
         /projects` array is empty[\s\S]{0,700}oat-project-freestyle/,
       ],
       [
-        '.agents/skills/oat-project-new/SKILL.md',
+        '.agents/skills/oat-project-spec-driven/SKILL.md',
         /Quick, lite, brief, goal, and freestyle projects[\s\S]{0,120}start from their entry skills[\s\S]{0,200}`oat-project-freestyle`/,
       ],
       [
@@ -9801,7 +9801,7 @@ describe('freestyle mode skill contracts', () => {
 
   it('takes project paths and the scaffold scope from the CLI', async () => {
     const scaffold = await readRepoFile(
-      '.agents/skills/oat-project-new/SKILL.md',
+      '.agents/skills/oat-project-spec-driven/SKILL.md',
     );
     expect(scaffold).toContain(
       "Use the CLI's reported `Project path` and `Scope` in the summary.",

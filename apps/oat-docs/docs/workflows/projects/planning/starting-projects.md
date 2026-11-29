@@ -13,7 +13,7 @@ active unless it is a freestyle project.
 
 | Your situation                                                             | Entry skill               | Result                                                                                |
 | -------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------- |
-| Requirements need discovery and a full technical design.                   | `oat-project-new`         | A spec-driven scaffold, ready to begin discovery.                                     |
+| Requirements need discovery and a full technical design.                   | `oat-project-spec-driven` | A spec-driven scaffold, ready to begin discovery.                                     |
 | The outcome is bounded, with optional design decisions to resolve.         | `oat-project-quick-start` | Discovery and an executable plan, with lightweight design when needed.                |
 | The change fits one implementation sitting.                                | `oat-project-lite`        | One approved plan with requirements and validation criteria.                          |
 | One delivery whose outcome and design you can agree in conversation.       | `oat-project-brief`       | One reviewed, approved Project Brief whose phases carry intent and exit evidence.     |
@@ -71,7 +71,7 @@ in a fresh repository.
    `.oat/config.json`. The `OAT_PROJECTS_DEFAULT_SCOPE` environment variable
    overrides the setting for one shell.
 
-3. **Only `oat-project-new` and `oat-project-freestyle` take a scope.** Both
+3. **Only `oat-project-spec-driven` and `oat-project-freestyle` take a scope.** Both
    accept `--scope shared|local|synced`; freestyle asks you to choose one,
    recommending the default.
    Quick-start, lite, brief, goal, import, capture, and split have no scope argument.
@@ -89,7 +89,7 @@ in a fresh repository.
 
 5. **Know what happens when a project is already active.** Check with
    `oat config get activeProject` before you start:
-   - `oat-project-new` and `oat-project-capture` create a new project and make
+   - `oat-project-spec-driven` and `oat-project-capture` create a new project and make
      it active instead.
    - `oat-project-quick-start` resumes an active quick project and ignores the
      name and description you pass. If that plan is already
@@ -145,7 +145,7 @@ deliberately. The plan stays not ready until this resolves. See
 
 **Approval checkpoints.** A _HiLL (human-in-the-loop lifecycle) checkpoint_ is
 a point where a skill stops and waits for your explicit approval before it marks
-a phase complete. Projects created by `oat-project-new` have checkpoints on
+a phase complete. Projects created by `oat-project-spec-driven` have checkpoints on
 discovery and design by default. Quick, lite, brief, goal, import, and
 captured projects have no workflow-phase checkpoints before implementation,
 and a freestyle project has no checkpoints at all.
@@ -161,6 +161,18 @@ a gate produces a review the skill can accept, the skill hands it to
 
 ## oat-project-new
 
+Invoke `oat-project-new` to choose how to start a project. It recommends a
+workflow based on your request, preselects Quick, and asks which workflow
+you want. The selected entry skill handles setup and any further decisions.
+If there is no user-response channel, the router announces the Quick handoff
+and loads `oat-project-quick-start`.
+
+**Example scenario:** You want to track webhook delivery and are deciding
+whether it needs a full design. Run `/oat-project-new webhook-delivery`
+to see the workflow options and choose one.
+
+## oat-project-spec-driven
+
 Use this entry when you need the spec-driven lifecycle but have not yet explored
 the requirements. This skill creates the project structure. It does not conduct
 discovery or draft the design.
@@ -169,7 +181,7 @@ discovery or draft the design.
 project's storage scope must differ from the resolved default.
 
 ```text
-/oat-project-new webhook-delivery --scope shared
+/oat-project-spec-driven webhook-delivery --scope shared
 ```
 
 **Prerequisites:** No active project is needed; this skill creates one. You
@@ -250,7 +262,7 @@ design handoff instead of generating a quick plan.
 
 **What it does without asking:** It creates the project through
 `oat project new` in the default scope (commit or push as described under
-oat-project-new) and makes it active. It commits the changed artifacts
+oat-project-spec-driven) and makes it active. It commits the changed artifacts
 (`discovery.md`, `design.md`, `plan.md`, `implementation.md`, `state.md`) before
 every pause and again before handoff; in synced scope each commit is an
 `oat project push` to `origin`. It runs the plan artifact review automatically,
@@ -630,7 +642,7 @@ whether the work is ready for review or still in progress. The scaffold's
 spec, design, or new implementation.
 
 **What it does without asking:** It runs `oat project new --mode quick` in the
-default scope (commit or push as described under oat-project-new), which makes
+default scope (commit or push as described under oat-project-spec-driven), which makes
 the new project active and replaces any active project. It writes `state.md`,
 `discovery.md`, and `implementation.md`, commits them (an `oat project push` in
 synced scope), and refreshes `.oat/state.md`. It asks before: using the proposed

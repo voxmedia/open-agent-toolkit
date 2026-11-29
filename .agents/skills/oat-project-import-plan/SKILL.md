@@ -3,7 +3,7 @@ name: oat-project-import-plan
 description: Use when you have an external markdown plan to execute with OAT. Preserves the source plan and normalizes it into canonical plan.md format.
 argument-hint: '<path-to-plan.md> [--provider codex|cursor|claude] [--project <name>]'
 oat_gateable: true
-disable-model-invocation: true
+disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
 metadata:
@@ -20,6 +20,16 @@ inherits the same import workflow contract below, including complete ladder
 adoption, the project named ceiling, the `Shared Phase Gate Review Setup Contract`,
 and the rule that readiness and completion follow only after a durable review
 disposition. It does not add a separate provider-plan prompt.
+
+## Model Invocation Gate
+
+This skill is model-invokable only when the user explicitly asks for a
+plan import or accepts an offered handoff, including a selection in
+`oat-project-new`.
+
+Every decision this skill puts to the user still requires their explicit
+answer. A model-invoked run never sets or assumes `OAT_AUTONOMOUS`.
+A handoff from `oat-project-autonomous` keeps its existing behavior.
 
 ## Hook-safe exact-path commits
 

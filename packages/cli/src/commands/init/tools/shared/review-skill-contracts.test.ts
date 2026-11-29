@@ -104,7 +104,7 @@ function expectValidReportContext(command: string): void {
 }
 
 const QUICK_SCAFFOLD_ANCHOR =
-  '- Create project via the same scaffolding path used by `oat-project-new`';
+  '- Create project via the same scaffolding path used by `oat-project-spec-driven`';
 
 /**
  * The scaffold branch is prose plus one executable block, so the consolidation
@@ -482,7 +482,7 @@ describe('review skill contracts', () => {
         bodyContracts: [
           '## Model Invocation Gate',
           'active spec-driven OAT project',
-          '`oat-project-new` for a new spec-driven project',
+          '`oat-project-spec-driven` for a new spec-driven project',
           '`oat-project-quick-start` for a quick project',
         ],
       },
@@ -533,6 +533,38 @@ describe('review skill contracts', () => {
       for (const contract of skill.bodyContracts) {
         expect(prose).toContain(contract);
       }
+    }
+  });
+
+  it.each([
+    'oat-project-quick-start',
+    'oat-project-lite',
+    'oat-project-brief',
+    'oat-project-freestyle',
+    'oat-project-import-plan',
+    'oat-project-spec-driven',
+  ])('gates model invocation of %s at entry', (skill) => {
+    const content = readRepoFile(`.agents/skills/${skill}/SKILL.md`);
+    expect(content).toContain('disable-model-invocation: false');
+    const gate = content
+      .split('## Model Invocation Gate\n')[1]
+      ?.split('\n## ')[0];
+    expect(gate).toBeDefined();
+    const prose = gate?.replace(/\s+/g, ' ');
+    for (const clause of [
+      'the user explicitly asks',
+      'accepts an offered handoff',
+      'including a selection in `oat-project-new`',
+      'still requires their explicit answer',
+      'never sets or assumes `OAT_AUTONOMOUS`',
+      'A handoff from `oat-project-autonomous` keeps its existing behavior.',
+    ]) {
+      expect(prose).toContain(clause);
+    }
+    if (skill === 'oat-project-quick-start') {
+      expect(prose).toContain(
+        "The router's announced Quick handoff when no user-response channel is available also permits entry.",
+      );
     }
   });
 

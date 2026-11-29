@@ -18,7 +18,7 @@ Before a parent-branch commit, verify `oat internal commit-paths --help` succeed
 
 ## Prerequisites
 
-**Required for model invocation:** An active spec-driven OAT project must already exist. If no active project exists, route to `oat-project-new` for spec-driven setup, `oat-project-quick-start` for quick workflow, or `oat-project-lite` for single-sitting lite work. If the active project is quick, import, or lite mode, decline this skill and route to the current mode's next step instead. A freestyle project has no lifecycle next step: decline and point to its `shape.md`.
+**Required for model invocation:** An active spec-driven OAT project must already exist. If no active project exists, route to `oat-project-spec-driven` for spec-driven setup, `oat-project-quick-start` for quick workflow, or `oat-project-lite` for single-sitting lite work. If the active project is quick, import, or lite mode, decline this skill and route to the current mode's next step instead. A freestyle project has no lifecycle next step: decline and point to its `shape.md`.
 
 ## Model Invocation Gate
 
@@ -30,7 +30,7 @@ Before acting:
 2. Confirm `{PROJECT_PATH}/state.md` exists.
 3. Confirm `oat_workflow_mode` is `spec-driven` or absent only in a legacy spec-driven project.
 
-If any check fails, decline this skill. Offer `oat-project-new` for a new spec-driven project, `oat-project-quick-start` for a quick project, `oat-project-lite` for single-sitting work, `oat-project-brief` for one delivery planned as a Project Brief, `oat-project-goal` for an outcome delivered over several milestones, `oat-project-freestyle` for a project with OAT's records and no lifecycle workflow, or `oat-project-open` for switching to an existing project. When the gate passes, summarize the active project and ask before continuing discovery.
+If any check fails, decline this skill. Offer `oat-project-spec-driven` for a new spec-driven project, `oat-project-quick-start` for a quick project, `oat-project-lite` for single-sitting work, `oat-project-brief` for one delivery planned as a Project Brief, `oat-project-goal` for an outcome delivered over several milestones, `oat-project-freestyle` for a project with OAT's records and no lifecycle workflow, or `oat-project-open` for switching to an existing project. When the gate passes, summarize the active project and ask before continuing discovery.
 
 ## Mode Assertion
 
@@ -89,7 +89,7 @@ If you catch yourself:
 
 OAT stores active project context in `.oat/config.local.json` (`activeProject`, local-only).
 
-**Recommendation:** Prefer creating projects via the `oat-project-new` skill (scaffolds all artifacts up front). `oat-project-new` is the canonical "create project" step; this discovery skill should not be responsible for directory/template scaffolding.
+**Recommendation:** Prefer creating projects via the `oat-project-spec-driven` skill (scaffolds all artifacts up front). `oat-project-spec-driven` is the canonical "create project" step; this discovery skill should not be responsible for directory/template scaffolding.
 
 ```bash
 PROJECT_PATH=$(oat config get activeProject 2>/dev/null || true)
@@ -115,14 +115,14 @@ PROJECTS_ROOT="${PROJECTS_ROOT%/}"
   - **Continue** with active project, or
   - **Switch projects**:
     - Existing project: run the `oat-project-open` skill
-    - New project: run the `oat-project-new` skill
+    - New project: run the `oat-project-spec-driven` skill
   - Stop here until the user has selected/created the intended project.
 
 **If `PROJECT_PATH` is missing/invalid:**
 
 - Tell the user an active project is required for discovery.
 - Offer:
-  - New project: run the `oat-project-new` skill with `{project-name}`
+  - New project: run the `oat-project-spec-driven` skill with `{project-name}`
   - Existing project: run the `oat-project-open` skill
 - Stop here until `activeProject` in `.oat/config.local.json` is set to a valid project directory.
 

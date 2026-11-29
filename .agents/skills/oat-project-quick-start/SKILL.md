@@ -3,7 +3,7 @@ name: oat-project-quick-start
 description: Use when a task is small enough for quick mode or rapid iteration is preferred. Scaffolds a lightweight OAT project from discovery directly to a runnable plan, with optional brainstorming and lightweight design.
 argument-hint: '<project-name> ["project description"]'
 oat_gateable: true
-disable-model-invocation: true
+disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion, Task
 metadata:
@@ -13,6 +13,18 @@ metadata:
 # Quick Start Project
 
 Create or resume a project in **quick mode** and produce a runnable `plan.md` with minimal ceremony.
+
+## Model Invocation Gate
+
+This skill is model-invokable only when the user explicitly asks for a
+quick project or accepts an offered handoff, including a selection in
+`oat-project-new`.
+The router's announced Quick handoff when no user-response channel is
+available also permits entry.
+
+Every decision this skill puts to the user still requires their explicit
+answer. A model-invoked run never sets or assumes `OAT_AUTONOMOUS`.
+A handoff from `oat-project-autonomous` keeps its existing behavior.
 
 ## Hook-safe exact-path commits
 
@@ -248,7 +260,7 @@ If no valid active project exists:
   ```
   If `TARGET_MODE` is `freestyle`, stop here, before the scaffold below, with
   the freestyle stop above and its new-name next step.
-- Create project via the same scaffolding path used by `oat-project-new`, then
+- Create project via the same scaffolding path used by `oat-project-spec-driven`, then
   re-resolve `PROJECT_PATH` from the path the scaffold reports:
 
 ```bash

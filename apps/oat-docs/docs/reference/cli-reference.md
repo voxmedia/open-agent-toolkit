@@ -109,8 +109,10 @@ Notable commands introduced in the current CLI surface:
 
 - `oat project new <slug> [--mode spec-driven|quick|import|lite|brief|goal|freestyle] --scope shared|local|synced [--force]` - create a
   project in an explicit scope. `--mode` selects the workflow mode and therefore
-  which artifacts are scaffolded; it defaults to `spec-driven`. Use `quick` for a
-  bounded feature with clear requirements, `import` to normalize an externally
+  which artifacts are scaffolded. With no flag, a new project uses `quick`
+  and an existing project keeps its recorded mode. Quick scaffolds `state.md`,
+  `discovery.md`, `plan.md`, and `implementation.md`. Use `spec-driven` for the
+  full discovery and design workflow, `import` to normalize an externally
   authored plan, `lite` for a single-sitting change that scaffolds only
   `plan.md`, `state.md`, and `implementation.md`, and `brief` for one delivery
   planned as a Project Brief, which scaffolds the `plan-brief` and

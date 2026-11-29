@@ -53,7 +53,7 @@ the product. For synced-scope projects, each commit is pushed to `origin` with
 
 A _HiLL (human-in-the-loop lifecycle) checkpoint_ is a point where a skill stops
 and waits for your explicit approval before marking a phase complete. Projects
-created with `oat-project-new` have HiLL approvals on discovery and design **by
+created with `oat-project-spec-driven` have HiLL approvals on discovery and design **by
 default**: each skill stops after writing its artifact and waits for your
 explicit approval before marking it complete. Quick, lite, brief, goal, and import
 projects have no workflow-phase HiLL checkpoints. Configured exit gates (optional reviews
@@ -76,7 +76,7 @@ Continue discovery for webhook-delivery. Clarify delivery guarantees and which f
 ```
 
 **Prerequisites:** Needs an active OAT project: yes, a spec-driven one. If none
-is active, discovery stops and points you to `oat-project-new` or
+is active, discovery stops and points you to `oat-project-spec-driven` or
 `oat-project-open`. A missing workflow-mode field is accepted only for a legacy
 spec-driven project. Discovery reads the applicable repository instructions
 before checking the generated knowledge index at
@@ -225,7 +225,7 @@ scenarios, and implementation phases give planning a starting point.
 In collaborative mode, approved sections are assembled into the file after the
 section pass. Draft mode writes the full file first. The skill self-reviews and
 commits the design before its user-review prompt. By default, design is a HiLL
-checkpoint on projects created with `oat-project-new`: after the commit, the
+checkpoint on projects created with `oat-project-spec-driven`: after the commit, the
 skill shows you where `design.md` and `spec.md` are and waits for your approval
 or change requests. It marks design complete only after you approve and any
 configured exit gate resolves. Committing the draft alone does not mean it is

@@ -2,11 +2,11 @@
 name: oat-project-freestyle
 description: Use when creating or resuming a freestyle OAT project (OAT structure and records, no lifecycle workflow), or when shaping or reshaping how one runs in its shape.md. Not for spec-driven, quick, lite, brief, goal or import projects.
 argument-hint: '<project-name> ["project description"] [--scope shared|local|synced]'
-disable-model-invocation: true
+disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.3.0
+  version: 1.3.1
 ---
 
 # Freestyle Project
@@ -18,6 +18,16 @@ creation. How it runs is agreed with the user in a shaping conversation and writ
 project's `shape.md`. This skill owns that conversation and every later
 reshape. It does not run the project's work: once the shape is agreed, the
 orchestrator works as `shape.md` says.
+
+## Model Invocation Gate
+
+This skill is model-invokable only when the user explicitly asks for a
+freestyle project or accepts an offered handoff, including a selection
+in `oat-project-new`.
+
+Every decision this skill puts to the user still requires their explicit
+answer. A model-invoked run never sets or assumes `OAT_AUTONOMOUS`.
+A handoff from `oat-project-autonomous` keeps its existing behavior.
 
 ## Prerequisites
 

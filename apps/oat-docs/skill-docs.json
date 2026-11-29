@@ -319,7 +319,7 @@
       "page": "workflows/projects/planning/starting-projects.md",
       "anchor": "oat-project-new",
       "applicability": "none",
-      "applicabilityNotes": "Scaffolds and activates a new project; requires repository tooling/templates, not an existing project."
+      "applicabilityNotes": "Helps choose a workflow and loads the selected entry skill."
     },
     {
       "name": "oat-project-next",
@@ -456,6 +456,14 @@
       "anchor": "oat-project-spec",
       "applicability": "required",
       "applicabilityNotes": "Requires an existing project and the lifecycle artifacts/readiness appropriate to this action; resolve the configured active project or the supported explicit project target."
+    },
+    {
+      "name": "oat-project-spec-driven",
+      "family": "Project entry",
+      "page": "workflows/projects/planning/starting-projects.md",
+      "anchor": "oat-project-spec-driven",
+      "applicability": "none",
+      "applicabilityNotes": "Scaffolds and activates a new project; requires repository tooling/templates, not an existing project."
     },
     {
       "name": "oat-project-split",

@@ -259,8 +259,7 @@ describe('recommendSkill', () => {
   });
 
   // The quick routes agree with the oat-project-next and oat-project-progress
-  // skill tables: discovery tier 3 continues discovery, tiers 2 and 1 go to
-  // quick-start, never through the spec-driven planning skill.
+  // skill tables: quick-start owns all discovery tiers.
   it('routes quick discovery complete to quick-start', () => {
     const state = makeState({
       phaseStatus: 'complete',
@@ -288,7 +287,7 @@ describe('recommendSkill', () => {
     expect(recommendSkill(state).skill).toBe('oat-project-quick-start');
   });
 
-  it('keeps quick discovery tier 3 in discovery', () => {
+  it('routes quick discovery tier 3 to quick-start', () => {
     const state = makeState({
       workflowMode: 'quick',
       artifacts: makeArtifacts({
@@ -297,7 +296,7 @@ describe('recommendSkill', () => {
       }),
     });
 
-    expect(recommendSkill(state).skill).toBe('oat-project-discover');
+    expect(recommendSkill(state).skill).toBe('oat-project-quick-start');
   });
 
   it('routes a promoted quick project artifact to quick-start', async () => {

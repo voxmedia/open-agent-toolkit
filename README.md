@@ -64,7 +64,7 @@ Next, preview the sync or add a pack:
 ```bash
 oat sync --scope project --dry-run
 oat tools install utility --scope project     # needed by workflows
-oat tools install workflows --scope project   # then run /oat-project-quick-start
+oat tools install workflows --scope project   # then run /oat-project-new to choose a workflow
 oat tools install docs --scope project        # then run /oat-docs-bootstrap
 ```
 

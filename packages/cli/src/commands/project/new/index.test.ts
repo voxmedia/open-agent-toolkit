@@ -250,6 +250,14 @@ describe('createProjectNewCommand', () => {
     );
   });
 
+  it('leaves an omitted mode for the scaffold to resolve', async () => {
+    const { command, scaffoldProject } = createHarness();
+
+    await runCommand(command, ['demo']);
+
+    expect(scaffoldProject.mock.calls[0]?.[0].mode).toBeUndefined();
+  });
+
   it('forwards lite mode and derives choices from WORKFLOW_MODES', async () => {
     const { command, scaffoldProject } = createHarness();
 

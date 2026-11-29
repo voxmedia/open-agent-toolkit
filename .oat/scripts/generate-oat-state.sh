@@ -275,7 +275,7 @@ compute_next_step() {
     "full:design:complete") RECOMMENDED_STEP="oat-project-plan"; RECOMMENDED_REASON="Create implementation plan from design" ;;
 
     # quick mode
-    "quick:discovery:in_progress") RECOMMENDED_STEP="oat-project-discover"; RECOMMENDED_REASON="Continue quick discovery phase" ;;
+    "quick:discovery:in_progress") RECOMMENDED_STEP="oat-project-quick-start"; RECOMMENDED_REASON="Continue quick discovery phase" ;;
     "quick:discovery:complete") RECOMMENDED_STEP="oat-project-plan"; RECOMMENDED_REASON="Generate plan directly for quick workflow" ;;
 
     # import mode
@@ -392,7 +392,7 @@ EOF
 
 - \`oat-project-progress\` - Check current status
 - \`oat-repo-knowledge-index\` - Refresh knowledge base
-- \`oat-project-new\` - Create a full-lifecycle project
+- \`oat-project-new\` - Choose a workflow and start a project
 - \`oat-project-quick-start\` - Create a quick workflow project
 - \`oat-project-import-plan\` - Import an external provider plan
 - \`oat-project-open\` - Switch active project
