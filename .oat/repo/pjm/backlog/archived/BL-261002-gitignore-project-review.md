@@ -1,7 +1,7 @@
 ---
 id: BL-261002-gitignore-project-review
 title: Gitignore project review artifacts instead of committing them
-status: open
+status: closed
 priority: high
 scope: task
 scope_estimate: M
@@ -11,7 +11,7 @@ labels:
   - cli
 assignee: null
 created: 2026-10-02T13:01:17.422Z
-updated: 2026-10-02T13:01:17.422Z
+updated: '2026-11-29T04:04:17Z'
 associated_issues: []
 external_plans: []
 ---
