@@ -24,14 +24,6 @@ adversarial challenge by a second model. Work the review removed (listed under
 each item's Out of Scope) stays out unless the owner reopens it.
 Source: the user.
 
-### dr02 · The router uses quick when nobody can answer
-
-2026-11-28. `oat-project-new` always asks the user to choose a workflow. An
-unattended run has nobody to ask and would hang, so it takes quick, the
-default, and says so. A configuration key for a personal default was
-considered and dropped by the owner the same day.
-Source: the orchestrator's recommendation; not yet confirmed by the owner.
-
 ### dr03 · Only the entry skills become model-invocable
 
 2026-11-28. The router must be able to hand off, so the six entry skills it
@@ -66,9 +58,9 @@ item's wording ("only then mark the plan complete and ready").
 so the machine paths inside them no longer leak. Relative paths would also
 weaken the different-worktree refusal that DR-260907 requires. Reintroduce if
 receipts need to move between checkouts.
-Source: `designs/l13-final-pr-checks.md`; the orchestrator's choice, not yet
-confirmed by the owner. It narrows a criterion the owner kept at triage of
-issue 312.
+Source: `designs/l13-final-pr-checks.md`; the orchestrator's choice, confirmed
+by the owner on 2026-11-29. It narrows a criterion the owner kept at triage
+of issue 312.
 
 ### dr07 · The gate convergence cleanup leaves the amendment inference alone
 
@@ -117,9 +109,35 @@ fetch them. One addition: migrating a shared project to synced refuses up
 front while the project holds ignored review files, because a failed
 migration cannot recover them.
 Source: `designs/l12-reviews-local-only.md`, Review round 1, and an Astra
-consult; the orchestrator's choice after a complexity pass, not yet confirmed
-by the owner. It narrows the request as recorded in the backlog item.
+consult; the orchestrator's choice after a complexity pass, confirmed by the
+owner on 2026-11-29: the request was about pull request noise. It narrows
+the request as recorded in the backlog item.
+
+### dr11 · An unattended router picks the workflow that fits the request
+
+2026-11-29. Replaces dr02. When nobody can answer, `oat-project-new` applies
+its own recommendation heuristic, takes the option it recommends, and says
+which one and why. Sometimes that is quick, sometimes spec-driven, sometimes
+lite. Quick remains the fallback when the heuristic does not single out one
+option, and goal stays unavailable to autonomous runs.
+Source: the user. Built in lane l17 (`designs/l17-owner-review-followups.md`).
+
+### dr12 · Two criteria ship narrower than written
+
+2026-11-29. Placeholder detection covers only the stale status label
+(BL-260927-detect-unfilled-placeholders), because a general label comparison
+raised false findings. Review files a repository already tracks are untracked
+by a documented one-time command (BL-261002-gitignore-project-review), not
+automatically.
+Source: the orchestrator's choices during lanes l13 and l12; confirmed by the
+owner on 2026-11-29.
 
 ## Superseded
 
-_None yet._
+### dr02 · The router uses quick when nobody can answer
+
+2026-11-28. `oat-project-new` always asks the user to choose a workflow. An
+unattended run has nobody to ask and would hang, so it takes quick, the
+default, and says so. A configuration key for a personal default was
+considered and dropped by the owner the same day.
+Source: the orchestrator's recommendation. Superseded by dr11 on 2026-11-29.
