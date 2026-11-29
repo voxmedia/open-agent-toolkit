@@ -236,9 +236,12 @@ The skill uses the configured `git.defaultBranch`, then `origin/HEAD`, then
 `main`. The resolved base applies to both the diff and the PR. It never
 merges the PR.
 
-**Checks before opening:** The skill reports journal findings and asks whether
-to proceed before writing the body. It runs `oat project journal check` at
-`implement-preflight` before the terminal headers are written and at
+**Checks before opening:** The skill reports all journal findings and, in an
+attended run, asks whether to proceed if the check reports findings or exits
+nonzero. An unattended run proceeds to drafting on exit `0`, including when
+there are warnings, and stops before drafting on a nonzero exit. It runs
+`oat project journal check` at `implement-preflight` before the terminal
+headers are written and at
 `completion` once they exist or `state.md` records the project as complete. For a PR targeting a branch other than the
 resolved default, it also runs the skill-version validator against the PR
 base. A failed version check stops creation.
