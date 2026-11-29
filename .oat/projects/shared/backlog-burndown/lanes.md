@@ -10,15 +10,32 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ### l11
 
-- state: dispatched
+- state: turn-finished
 - dispatch: d01 open
-- next: d01 running; merges feat/backlog-burndown before final gates; then Opus review and Astra advisory review
+- next: d01 reported (60 files, lane-reported gates green); round 1 running: Opus review and Astra advisory review; open: live PJM mirrors .oat/repo/pjm/AGENTS.md and handoffs/README.md still name the old entry (orchestrator edits at merge)
 - task: node:delegated-task:command%3Amcp%3Ac7bfbe50-d44e-419f-9e1c-22072ee3013f%3Adelegate-task%3A2820a651-8763-4f0d-9730-28909e83b570
+- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-4e815c7b-000274a01bf53124
+- placement: own-worktree
 - branch: feat/quick-default-router
+- head: fa9b57311ff61dff284dd6b9f58f16807356fcbd
+- review_round: 1
 - provider: codex
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T03:42:52Z
+- last_observed: 2026-11-29T04:13:18Z
+
+### l13
+
+- state: dispatched
+- dispatch: d01 open
+- next: d01 running; then Opus review and Astra advisory review
+- task: node:delegated-task:command%3Amcp%3Af5571b2c-12c2-4503-aeea-a872f809a541%3Adelegate-task%3A84a65bdb-2adb-414f-8f12-54e37b81b00f
+- branch: feat/final-pr-checks
+- base: dfb88784c
+- provider: codex
+- model: gpt-6.2-sol
+- effort: high
+- last_observed: 2026-11-29T04:05:19Z
 
 ## Closed
 
@@ -109,3 +126,5 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u070 · 2026-11-29T03:42:52Z · l11 d01 · created; d01 opened; next: d01 running; merges feat/backlog-burndown before final gates; then Opus review and Astra advisory review; branch: feat/quick-default-router; provider: codex; model: gpt-6.2-sol; effort: high; state dispatched
 - u071 · 2026-11-29T03:50:09Z · l12 d02 · next: d02 reported; one Opus confirmation running (agent a7ec6741da3c03454); then merge and archive; head: e137fd141a6de5a6336f2b54748f6c62f1c6aeba; review_round: 2; state dispatched → turn-finished
 - u072 · 2026-11-29T04:04:28Z · l12 d02 · next: merged; BL-261002-gitignore-project-review archived; head: 97aecdafa; state turn-finished → merged; closed
+- u073 · 2026-11-29T04:05:19Z · l13 d01 · created; d01 opened; next: d01 running; then Opus review and Astra advisory review; branch: feat/final-pr-checks; base: dfb88784c; provider: codex; model: gpt-6.2-sol; effort: high; state dispatched
+- u074 · 2026-11-29T04:13:18Z · l11 d01 · next: d01 reported (60 files, lane-reported gates green); round 1 running: Opus review and Astra advisory review; open: live PJM mirrors .oat/repo/pjm/AGENTS.md and handoffs/README.md still name the old entry (orchestrator edits at merge); worktree: ~/.t3/worktrees/open-agent-toolkit/t3-4e815c7b-000274a01bf53124; head: fa9b57311ff61dff284dd6b9f58f16807356fcbd; review_round: 1; placement: own-worktree; state dispatched → turn-finished
