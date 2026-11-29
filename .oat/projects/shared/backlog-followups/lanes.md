@@ -8,28 +8,12 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ## Active
 
-### l03
-
-- state: review-accepted
-- dispatch: d01 reported
-- next: d01 running; then Opus review and Astra advisory review
-- thread: delegate-task:9098e114-051c-4904-a289-a54ce9df66a9
-- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-b0809a0b-8065ebf1fbd0cc42
-- placement: own-worktree
-- branch: fix/final-pr-warnings
-- base: 7308014d233422e689c303898860fa7113d9f38a
-- head: 3a86991021b5ae4c67f0d9f8b666e89deb9e64ad
-- review_round: 1
-- report: lane-reports/l03-d01.md
-- wake: task completion
-- provider: codex
-- model: gpt-6.2-sol
-- effort: high
-- last_observed: 2026-11-29T16:26:25Z
+_None._
 
 ## Closed
 
 - l01 · merged · 2026-11-29T16:20:31Z · branch fix/agents-md-lock-race · head 8bb6263a3d9bce5a855b68cb16d3722f8cb5308c · report lane-reports/l01-d01.md
+- l03 · merged · 2026-11-29T16:28:54Z · branch fix/final-pr-warnings · head 3a86991021b5ae4c67f0d9f8b666e89deb9e64ad · report lane-reports/l03-d01.md
 
 ## History
 
@@ -40,3 +24,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u005 · 2026-11-29T16:20:31Z · l01 d01 · state review-accepted → merged; closed
 - u006 · 2026-11-29T16:21:53Z · l03 d01 · d01 reported (lane-reports/l03-d01.md); worktree: ~/.t3/worktrees/open-agent-toolkit/t3-b0809a0b-8065ebf1fbd0cc42; head: 3a86991021b5ae4c67f0d9f8b666e89deb9e64ad; review_round: 1; placement: own-worktree; state dispatched → turn-finished
 - u007 · 2026-11-29T16:26:25Z · l03 d01 · state turn-finished → review-accepted
+- u008 · 2026-11-29T16:28:54Z · l03 d01 · state review-accepted → merged; closed
