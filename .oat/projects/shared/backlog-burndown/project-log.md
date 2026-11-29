@@ -89,6 +89,14 @@ merged lane l14 (Cursor effort validation) after a clean confirmation review; ar
 
 Merged l07 (optional knowledge index) after two review rounds. Round 1: Opus found no defects; the advisory review found the dashboard's merge-base fallback could report fresh with no recorded source head, an undocumented comparison-basis change, and two stale docs passages. All three fixed in d02 and confirmed clean. Restored one dropped docs sentence at merge. Focused suites (42 files, 1,838 tests), tsc, docs index, format and skill validation pass at the merge. Recorded, not built: the standalone .oat/scripts/generate-oat-state.sh and oat-agent-instructions-analyze keep merge-base comparisons; oat-project-design subagent briefs still say 'read knowledge base' without the fallback wording. Owner to confirm: the dashboard now compares from the recorded source head and shows 'missing' for an absent index. key:log-0b6166a530be
 
+### 2026-11-29 · project · bug · lane-review
+
+**Category:** gotcha
+**Source:** l08
+**Recorded:** 2026-11-29T01:49:16Z
+
+l08 round 1: the approval guard admitted every project made by oat project new, because the scaffolder dates the tracker's Started line and the guard read that as started. The lane's 19-mutation proof passed on a hand-written fixture with the undated placeholder. Both reviewers reproduced the bypass with real scaffolder output. Lesson for briefs: an assurance control's fixture must come from the real producer, and the brief should say so. key:log-e687df2aafb6
+
 ## End-of-run synthesis (pending — do not skip at project completion)
 
 Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.
