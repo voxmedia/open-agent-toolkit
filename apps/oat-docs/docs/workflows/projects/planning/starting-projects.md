@@ -165,8 +165,10 @@ Invoke `oat-project-new` to choose how to start a project. It recommends a
 workflow based on your request, preselects Quick, and asks which workflow
 you want. The selected entry skill handles setup and any further decisions.
 If there is no user-response channel, the router uses the same recommendation
-heuristic with Goal excluded. It falls back to Quick when no single option
-fits best. It announces its choice and reason, then hands off for entry only.
+heuristic with Goal and provider plan mode excluded. It falls back to Quick
+when no single option fits best or when import is recommended and the request
+names no readable plan. It announces its choice and reason, then hands off
+for entry only.
 
 **Example scenario:** You want to track webhook delivery and are deciding
 whether it needs a full design. Run `/oat-project-new webhook-delivery`

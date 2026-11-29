@@ -3919,13 +3919,10 @@ describe('named-skill execution contract', () => {
       ),
     );
     expect(router).toContain(
-      'If no user-response channel is available, assess the request using the Recommendation Heuristic below, excluding Goal.',
+      'If no user-response channel is available, use the Recommendation Heuristic below with Goal and provider plan mode excluded, falling back to Quick when the heuristic does not single out one option or recommends import and the request names no plan the run can read.',
     );
     expect(router).toContain(
-      'If the heuristic does not single out one option, use Quick.',
-    );
-    expect(router).toContain(
-      'Announce the selected option and a one-line reason, then use the handoff below to invoke the selected entry skill. This handoff authorizes entry only.',
+      'Announce the selected option and a one-line reason, then invoke the selected entry skill through the entry-only handoff below.',
     );
   });
 
