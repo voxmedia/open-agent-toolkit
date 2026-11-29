@@ -8,6 +8,7 @@
 
 ## Completed Items
 
+- 2026-11-29 — BL-260726-validate-cursor-pin-effort — Validate Cursor pin effort rungs at sync time — PR #439 (backlog-burndown l14) makes Cursor sync reject a bracket selector with an unknown model family, an effort rung the family lacks, or a parameter the family does not allow.
 - 2026-11-29 — BL-261002-decide-first-run-defaults — Decide first-run defaults for project scope without origin and non-interactive pack install — PR #439 (backlog-burndown l03) falls back from the synced default to local scope with a notice when a repository has no origin.
 - 2026-11-29 — BL-261002-provide-a-complete-oat — Fix oat tools remove --all at project scope and drop stale requiredBy entries — PR #439 (backlog-burndown l03) made oat tools remove work at project and default scope, report what it found, and leave hand-authored tools alone.
 - 2026-11-29 — BL-261002-fix-project-planning-skill — Fix project planning skill handoffs and inputs across discover, spec, promote, split, and plan — PR #439 (backlog-burndown l06) fixed five planning skill handoff mismatches: spec accepts discovery's handoff, split normalizes conversation input, skills use CLI-resolved project paths, and the plan commit includes spec.md when changed.

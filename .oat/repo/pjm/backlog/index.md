@@ -515,7 +515,6 @@
 | BL-261108-simplify-m03-gate-convergence  | Simplify m03 gate convergence and finding-class machinery                                        | open   | medium   | task    | M        |
 | BL-261025-tighten-oat-docs-check-rules   | Tighten oat docs check rules and diagnostics                                                     | open   | medium   | feature | M        |
 | BL-260907-type-check-cli-test-files      | Type-check CLI test files with a test-scoped tsconfig gate                                       | open   | medium   | task    | M        |
-| BL-260726-validate-cursor-pin-effort     | Validate Cursor pin effort rungs at sync time                                                    | open   | medium   | task    | S        |
 | BL-261011-validate-skill-bumps-against   | Validate skill bumps against a stacked PR's base branch, not only origin/main                    | open   | medium   | task    | S        |
 | BL-261012-archive-metadata-reads-map     | Archive metadata reads map EACCES to a missing file                                              | open   | low      | task    | XS       |
 | BL-261128-close-the-remaining-docs-skill | Close the remaining docs skill workflow gaps from the rollout                                    | open   | low      | feature |          |

@@ -1,7 +1,7 @@
 ---
 id: BL-260726-validate-cursor-pin-effort
 title: Validate Cursor pin effort rungs at sync time
-status: open
+status: closed
 priority: medium
 scope: task
 scope_estimate: S
@@ -11,7 +11,7 @@ labels:
   - validation
 assignee: null
 created: 2026-07-26T00:23:22.505Z
-updated: 2026-10-31T21:08:00Z
+updated: '2026-11-29T00:49:40Z'
 associated_issues: []
 external_plans: []
 ---
