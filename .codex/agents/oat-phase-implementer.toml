@@ -456,12 +456,12 @@ section restates it.
 
 ### 1. Verify Phase Base
 
-Confirm the current worktree is clean. For an initial dispatch, confirm that
-HEAD exactly equals `phase_base_head`. When `expected_base_sha` is supplied,
-separately confirm that `phase_base_head` equals it or is an explicitly allowed
-descendant. Never use ancestry from `expected_base_sha` as a substitute for the
-exact HEAD check. For a plan-declared parallel group, verify this before any
-task edit.
+Confirm the current worktree is clean. When the scope omits `current_head`,
+confirm that HEAD exactly equals `phase_base_head`. When `expected_base_sha`
+is supplied, separately confirm that `phase_base_head` equals it or is an
+explicitly allowed descendant. Never use ancestry from `expected_base_sha` as
+a substitute for the exact HEAD check. For a plan-declared parallel group,
+verify this before any task edit.
 
 For an interrupted planned-task continuation, require a clean worktree whose
 HEAD exactly equals `current_head`. Use `phase_base_head` as the original base
