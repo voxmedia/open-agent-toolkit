@@ -10,18 +10,22 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ### l09
 
-- state: dispatched
-- dispatch: d01 open
-- next: await report, then Opus and Astra review
+- state: turn-finished
+- dispatch: d01 reported
+- next: d02: take the integration branch, retire the stale Lite autonomy mapping; then Opus and Astra review
 - owner: orchestrator
 - task: 356665ae-1099-41b4-9d25-bf88bb85703c
+- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-b2243c9a-2be3c00728b6892d
+- placement: own-worktree
 - branch: feat/proportionate-proof-all-modes
-- base: 8d0db59da
+- base: 079aedd4b
+- head: 50acaa958
+- report: lane-reports/l09-d01.md
 - wake: delegate completion
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T01:00:28Z
+- last_observed: 2026-11-29T01:19:44Z
 
 ### l08
 
@@ -99,3 +103,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u046 · 2026-11-29T01:09:12Z · l07 d02 · d02 reported (lane-reports/l07-d02.md); next: Opus confirmation of d02 delta, then merge; head: d84df4431; review_round: 2; state dispatched → turn-finished
 - u047 · 2026-11-29T01:11:59Z · l07 d02 · next: none; head: 6331a1d46; state turn-finished → merged; closed
 - u048 · 2026-11-29T01:12:46Z · l08 d01 · created; d01 opened; next: await report, then Opus and Astra review; owner: orchestrator; branch: feat/plan-approval-guard; base: 231d063a3; wake: delegate completion; provider: codex_codex_proxy; model: gpt-6.2-sol; effort: high; state dispatched
+- u049 · 2026-11-29T01:19:44Z · l09 d01 · d01 reported (lane-reports/l09-d01.md); next: d02: take the integration branch, retire the stale Lite autonomy mapping; then Opus and Astra review; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-b2243c9a-2be3c00728b6892d; base: 079aedd4b; head: 50acaa958; placement: own-worktree; state dispatched → turn-finished
