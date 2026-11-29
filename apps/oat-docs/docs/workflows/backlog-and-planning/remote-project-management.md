@@ -221,22 +221,64 @@ freshness or success.
 
 A **binding** links one local backlog item or project to one GitHub, Linear, or
 Jira issue. You create a binding in one of two ways: **intake** imports an
-existing tracker issue as a local backlog item, and **publish** creates a
+existing tracker issue into a selected local backlog item, and **publish** creates a
 tracker issue from a local item. Both commands need capability evidence from
 the host agent (see [Live host capability boundary](#live-host-capability-boundary)),
 so in practice you ask your agent to run them through the `oat-pjm-remote`
 skill. OAT creates no binding unless you ask, so local work stays complete
 offline.
 
-| Choice     | Choose it when                          | What you give up                                                                                                              |
-| ---------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| No binding | The item matters only in the repository | Visibility in the tracker                                                                                                     |
-| Intake     | The tracker owns the issue              | Title, description, and priority flow only into the repository; local edits never flow back                                   |
-| Publish    | The work starts locally                 | You need write authority (below). Title, priority, and, if the description policy allows, the description then flow both ways |
+| Choice     | Choose it when             | What you give up                                                                                                              |
+| ---------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| No binding | The work has one tracker   | Reconciliation between local and remote records                                                                               |
+| Intake     | The tracker owns the issue | Title, description, and priority flow only into the repository; local edits never flow back                                   |
+| Publish    | The work starts locally    | You need write authority (below). Title, priority, and, if the description policy allows, the description then flow both ways |
 
-- If you maintain an open-source project on GitHub, intake reported issues and
-  publish only the work that maintainers start.
+- If you maintain an open-source project on GitHub, intake issues that need a
+  local backlog record. You can also start a project from a selected issue.
 - If your team plans in Linear or Jira, intake the tickets that agents work on.
+
+### Start a project from a GitHub issue
+
+Keep accepted work in GitHub Issues and create an OAT project when you select
+an issue for delivery. A repository board can show planning status. Use the
+issue's accepted scope and criteria to decide when to start.
+
+1. **Read the issue.** Give the agent its URL and ask it to consider the
+   current issue, discussion, and related PRs. Confirm the issue is open and
+   the scope and acceptance criteria are clear. Resolve any material change
+   before starting.
+2. **Check for existing work.** Look for a backlog item, a PR that already
+   implements the scope, or a project associated with the issue. Use
+   `oat project list --remote` to include synced projects on `origin`. Agree on a
+   recognizable project name, such as `issue-123` for issue #123 in the same
+   repository, so another authorized checkout can find it. If a project exists,
+   report it and confirm before resuming. If shared ownership is unknown,
+   resolve it with the user before creating another project.
+3. **Start the project.** Verify the effective project target and who can read
+   its records before copying the issue URL, title, criteria, or evidence.
+   Quick Start can resume an unrelated active project, so check
+   `oat config get activeProject` and select the intended context first. If the
+   user chooses to pause the active project, use `oat-project-clear-active`
+   before starting. Quick Start can push synced discovery while planning.
+   If the issue contains restricted information, use a summary appropriate for
+   the remote audience or set `OAT_PROJECTS_DEFAULT_SCOPE=local` in the agent's
+   environment before Quick Start reads `projects.defaultScope`. Ask the agent
+   to use [Quick Start or the project mode that fits
+   the work](../choose-workflow.md), with the issue reference and criteria in
+   the project records.
+4. **Close with delivery evidence.** For partial delivery or work awaiting
+   verification, use a plain issue reference and check that the PR and commits
+   have no closing keyword or Development link to the issue. For complete
+   delivery, verify the acceptance criteria before linking the fixing PR.
+   Check the repository's auto-close setting and read back the issue state
+   after the PR merges into the default branch. If the issue remains open,
+   close it only with authorization and cite the merged fixing PR. See
+   [GitHub PR linking](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
+   and [auto-close settings](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/managing-auto-closing-issues).
+
+This workflow takes the issue reference into the project plan. Use intake
+when you also need a local backlog record and a remote binding.
 
 ### How much of the description is sent
 
