@@ -68,6 +68,14 @@ merged lane l02 (config describe, unset, layered archive settings) after a clean
 
 merged lanes l06 (edd07ade3) and l03 (bae2f32c9) after clean confirmation reviews; wave 1 (l01 to l05) and l06 are merged and their backlog items archived. Owner to be told: oat tools remove --all no longer deletes hand-authored tools at user scope. key:log-3cce9862aa06
 
+### 2026-11-29 · project · worked-well · process
+
+**Category:** decision
+**Source:** wave-1
+**Recorded:** 2026-11-29T00:46:50Z
+
+Reshape checkpoint after wave 1 (l01 to l06 merged): the shape still fits and stays unchanged. Every lane's reviews found at least one real defect, so both reviewers stay on round 1; confirmation rounds stay with one reviewer. Local full-suite gates are not usable under lane load, so merges are checked with focused suites and CI on the draft pull request is the full-suite result (green through the l02 merge; one failure was the known flaky agents-md test). Record commits are now pushed with merges, not one by one, because each push starts a full CI run. key:log-9a1c3978866f
+
 ## End-of-run synthesis (pending — do not skip at project completion)
 
 Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.

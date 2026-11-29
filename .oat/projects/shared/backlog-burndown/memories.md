@@ -33,6 +33,8 @@ One bullet per item, each with its date and source (a dispatch ID such as
 
 - Local gate runs are not evidence while lanes are running: with four lanes and their reviewers each running test suites, the load average passed 40 and the integration gate run failed on eleven timeouts and nothing else. Use CI on pull request 439 as the clean result, and rerun a timed-out file alone before treating it as a failure. (2026-11-29, gate run after the l01 merge)
 - Two tests fail by timing in CI as well and are not caused by this branch: `agents-md.test.ts` "serializes two real processes after the same first-read observation" and `skills.test.ts` "runs the published quick-start freestyle blocks" (120-second limit). Rerun before investigating. (2026-11-29, pull request 438 CI)
+- 2026-11-28 (wave 1): every push to the integration branch starts a full CI run of about ten minutes, and runs are not cancelled by later pushes. Push at merges, not after each record commit.
+- 2026-11-28 (wave 1): the advisory reviewer found the blocking defect the first reviewer missed in l02, l06 and l14, and the first reviewer was enough for every confirmation round. Keep both on round 1 and one on confirmation.
 
 ## Context
 
