@@ -27,10 +27,10 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ### l13
 
-- state: turn-finished
-- dispatch: d01 reported
-- next: d01 reported (20 files, lane-reported gates green); round 1 running: Opus review (agent ace59cf978e3f01dc) and Astra advisory review; adds autonomy row PRFINAL-07, reconcile with l11 at merge
-- task: node:delegated-task:command%3Amcp%3Af5571b2c-12c2-4503-aeea-a872f809a541%3Adelegate-task%3A84a65bdb-2adb-414f-8f12-54e37b81b00f
+- state: dispatched
+- dispatch: d02 open
+- next: d02 running (round 1 fixes: completion keeps observed base, progress handoff, bump check guard and fetch, journal boundary, unset-setting test, PRFINAL-07 wording); then one Opus confirmation (agent ace59cf978e3f01dc)
+- task: node:delegated-task:command%3Amcp%3A6db13c47-baa7-4d09-aef5-cf84ed99d082%3Athread-send%3A3c14758a-01ec-4a70-b02a-6fea04d8d0aa
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-afc119ef-a30eb82565161a4d
 - placement: own-worktree
 - branch: feat/final-pr-checks
@@ -41,7 +41,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - provider: codex
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T04:42:40Z
+- last_observed: 2026-11-29T04:42:43Z
 
 ## Closed
 
@@ -138,3 +138,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u076 · 2026-11-29T04:31:54Z · l11 d01 · d01 reported (lane-reports/l11-d01.md)
 - u077 · 2026-11-29T04:31:58Z · l11 d02 · d02 opened; next: d02 running (round 1 fixes: six descriptions, gate wording, router handoff, reference misses, two tests); then one Opus confirmation (agent a86ec0f9cfee893dd); orchestrator edits the two live PJM pages at merge; state turn-finished → dispatched
 - u078 · 2026-11-29T04:42:40Z · l13 d01 · d01 reported (lane-reports/l13-d01.md)
+- u079 · 2026-11-29T04:42:43Z · l13 d02 · d02 opened; next: d02 running (round 1 fixes: completion keeps observed base, progress handoff, bump check guard and fetch, journal boundary, unset-setting test, PRFINAL-07 wording); then one Opus confirmation (agent ace59cf978e3f01dc); state turn-finished → dispatched
