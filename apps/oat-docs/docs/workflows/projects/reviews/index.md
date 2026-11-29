@@ -24,10 +24,22 @@ guards moves on.
 
 ## Storage contract
 
-- New project review artifacts are written to tracked `reviews/` directories.
+- Shared project review files stay in the producing checkout under the project’s ignored `reviews/` directory. Synced projects publish their review files in the project ref.
 - `oat-project-review-receive` consumes the active top-level review artifact, updates project bookkeeping, then archives that artifact to `reviews/archived/`.
-- `reviews/archived/` is the local-only historical surface. Active `reviews/` content is not gitignored by default.
+- `reviews/archived/` holds the processed review history. Project archive snapshots omit review files. A synced project retains the published review files in its project ref. The review event in `plan.md` and the per-finding receipt in `implementation.md` remain available through the project's tracking workflow.
 - Ad-hoc review artifacts still default to local-only orphan storage under `.oat/projects/local/orphan-reviews/`.
+
+Receive a shared project review in the checkout that produced it. If the file
+is unavailable, rerun the review. Gate convergence can recover prior marks while the prior
+review file is available in that checkout.
+
+If a shared project already has review files in Git, run this once from the repository
+root with the path to that project, then commit the staged removals. Git leaves
+the review files on disk.
+
+```bash
+git rm -r --cached -- "<project-path>/reviews"
+```
 
 ## Latest review resolver
 
@@ -147,9 +159,9 @@ row, then re-run the listing; a waiver that names its row also applies, but a
 
 ## Bookkeeping commits (required)
 
-Both `oat-project-review-receive` and `oat-project-review-receive-remote` conclude with a required atomic commit of `plan.md`, `implementation.md`, `state.md`, and the archived review artifact (when tracked). This is the safety net that prevents cross-agent bookkeeping drift: when a subagent runs a receive skill in isolation, the commit ensures the original agent sees a clean checkout on return.
+Both `oat-project-review-receive` and `oat-project-review-receive-remote` use a required atomic bookkeeping commit of `plan.md`, `implementation.md`, and `state.md` when recording findings for a shared project. A clean remote receive updates only `plan.md`. A commit also records the removal of a legacy tracked review file when receive moves it. A synced project publishes the tracking updates and review file in the project ref. This is the safety net that prevents cross-agent bookkeeping drift when a subagent runs a receive skill in isolation.
 
-The commit is scoped and explicit — it stages only the project's tracking files and the project's `reviews/` directory. It never uses `git add -A` or repo-wide glob patterns. Deferring this commit requires explicit user approval and must be recorded in the receive skill's summary so the original agent knows state is uncommitted.
+The branch commit stages the modified paths explicitly. It never uses `git add -A` or repo-wide glob patterns. Shared project review files stay local. Deferring this commit requires explicit user approval and must be recorded in the receive skill's summary so the original agent knows state is uncommitted.
 
 ## Project vs ad-hoc
 
@@ -441,9 +453,10 @@ multi-phase, milestone or remote (PR) receipt under `## Reviews and Gates`,
 never after `## References`. Each receipt lists every finding's identity and
 substance, its disposition and rationale, the fix task or approved deferral it
 links to, and the final outcome; approved deferrals are also lines under
-`## Deferred Findings`. The review file path is a local-only citation: reviews
-are not archived, so the journal and plan must stand without it, and an
-unresolved review path is never a completion defect.
+`## Deferred Findings`. Shared project review paths are local citations. Synced projects retain review
+files in the project ref. Project archive snapshots omit the files, so the
+journal and plan must stand without them, and an unresolved review path is
+never a completion defect.
 
 Code reviews run `oat project journal check --at review --scope <phases>`
 first; its reasons reach the reviewer in the Review Scope. A finding that a
@@ -768,8 +781,8 @@ validation decisions, and output ownership.
 ## Reference artifacts
 
 - `.oat/projects/<scope>/<project>/plan.md` (`## Reviews`)
-- `.oat/projects/<scope>/<project>/reviews/` (active tracked review artifacts)
-- `.oat/projects/<scope>/<project>/reviews/archived/` (local-only historical review artifacts)
+- `.oat/projects/<scope>/<project>/reviews/` (active review artifacts)
+- `.oat/projects/<scope>/<project>/reviews/archived/` (processed review artifacts)
 - `.oat/projects/local/orphan-reviews/` (default local-only storage for ad-hoc review artifacts)
 - `.oat/repo/reviews/` (tracked storage convention when explicitly desired)
 - `.agents/skills/oat-review-provide/SKILL.md`

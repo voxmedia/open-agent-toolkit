@@ -20,9 +20,11 @@ Whether Git commits an OAT file depends on OAT's `.gitignore` blocks: the
 `# OAT core` block that `oat init` writes, and the `# OAT local paths` block,
 which holds paths picked in interactive `oat init` or added with
 `oat local add`. Installing every pack at project scope
-(`oat tools install --scope project`) also adds `projects/**/pr/` and
-`projects/**/reviews/archived/` there; naming the workflows pack does not.
-`oat init` always puts `.oat/analysis/lane-notes/` in the core block. It adds
+(`oat tools install --scope project`) also adds `projects/**/pr/` and the
+configured shared project root's `*/reviews/` there. Naming the workflows pack
+does not add these optional paths. The core block installed
+by `oat init` ignores the same project review directory and includes
+`.oat/analysis/lane-notes/`. It adds
 no other analysis folder there; broader analysis ignores remain an explicit
 local-path choice.
 User-scope files and the
@@ -40,11 +42,11 @@ trade-off.
     ```mermaid
     flowchart LR
       accTitle: Where OAT files live and what Git commits
-      accDescr: In the repository, not ignored and committed are .oat/config.json, sync/config.json, projects/shared/NAME/, projects/synced/NAME.json and .oat/repo/pjm/, pjm/remote/bindings/ and reference/. Not ignored and a team choice are sync/manifest.json, templates/, scripts/ and ideas/. The OAT core block ignores config.local.json, the state.md dashboard, projects/local/, projects/archived/ and projects/synced/NAME/. Paths in the # OAT local paths block, when added, are ignored: analysis/, pr/, reviews/archived/ and ideas/. The home directory ~/.oat/ and the Git directory's oat/pjm-remote/ are never committed.
+      accDescr: In the repository, not ignored and committed are .oat/config.json, sync/config.json, projects/shared/NAME/, projects/synced/NAME.json and .oat/repo/pjm/, pjm/remote/bindings/ and reference/. Not ignored and a team choice are sync/manifest.json, templates/, scripts/ and ideas/. The OAT core block ignores config.local.json, the state.md dashboard, projects/local/, projects/archived/, projects/synced/NAME/ and projects/shared/*/reviews/. Paths in the # OAT local paths block, when added, include analysis/, pr/, archived reviews and ideas/. The home directory ~/.oat/ and the Git directory's oat/pjm-remote/ are never committed.
       subgraph repo["Repository"]
         COMMIT["Not ignored: commit\n.oat/ config.json, sync/config.json,\nprojects/shared/NAME/, projects/synced/NAME.json\n.oat/repo/ pjm/, pjm/remote/bindings/, reference/"]
         TEAM["Not ignored: team choice\n.oat/ sync/manifest.json, templates/, scripts/, ideas/"]
-        CORE["Ignored by the # OAT core block\n.oat/ config.local.json, state.md (dashboard), projects/local/,\nprojects/archived/, projects/synced/NAME/"]
+        CORE["Ignored by the # OAT core block\n.oat/ config.local.json, state.md (dashboard), projects/local/,\nprojects/archived/, projects/synced/NAME/, projects/shared/*/reviews/"]
         LOCALP["In the # OAT local paths block, when added\n.oat/ **/analysis/, **/pr/, **/reviews/archived/, ideas/\n.oat/repo/ analysis/"]
       end
       subgraph home["Home directory"]
@@ -370,8 +372,8 @@ Linked worktrees share that location; independent clones do not.
 | `plan.md`               | Executable task/phase plan and review table                                                                                                                                                                                    |
 | `implementation.md`     | Execution log, progress table, outcomes, verification history                                                                                                                                                                  |
 | `summary.md`            | Institutional memory artifact — generated from project artifacts by `oat-project-summary`. Contains overview, key decisions, design deltas, challenges, follow-up items. Used as PR description source and archive cover page. |
-| `reviews/*.md`          | Active tracked review artifacts awaiting receive/closeout                                                                                                                                                                      |
-| `reviews/archived/*.md` | Local-only historical review artifacts after receive/closeout                                                                                                                                                                  |
+| `reviews/*.md`          | Active review artifacts awaiting receive/closeout. Shared projects keep them local, and synced projects publish them in their ref.                                                                                             |
+| `reviews/archived/*.md` | Historical review artifacts after receive/closeout, with the same scope rules as active reviews.                                                                                                                               |
 | `pr/*.md`               | PR description artifacts                                                                                                                                                                                                       |
 | `references/*`          | Imported or supporting source material                                                                                                                                                                                         |
 

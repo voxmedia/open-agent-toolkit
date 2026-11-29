@@ -305,8 +305,9 @@ The root, never the reviewer:
    carries no `oat_review_*` or `oat_generated_at` frontmatter, has no `plan.md`
    Reviews row, and stays out of the top-level `reviews/` directory, where
    routers would read it as an unprocessed review. Write it only while no
-   dispatched child owns the worktree; when `reviews/archived/` is tracked,
-   commit it with the decision bookkeeping.
+   dispatched child owns the worktree. Keep the report local for shared projects.
+   In other scopes, include the report with the decision bookkeeping when
+   `reviews/archived/` is tracked.
 2. Shows one decision message containing:
    - why the loop stopped: the budget, the count reached, and the findings still
      blocking with their recorded classes; for a gate loop, also each run's

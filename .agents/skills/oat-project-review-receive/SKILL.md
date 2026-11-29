@@ -5,7 +5,7 @@ disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Bash(git:*), Bash(oat:*), Glob, Grep, AskUserQuestion, Task
 metadata:
-  version: 1.6.20
+  version: 1.6.21
 ---
 
 # Receive Review
@@ -199,7 +199,7 @@ The fallback cannot apply supersession for you. Before processing a fallback can
 - Inform the user which artifact was selected and list any other active artifacts for awareness.
 - Do not prompt for selection; proceed immediately with the most recent.
 
-**Read the selected review file completely.**
+**Read the selected review file completely.** For a shared project, receive the review in the checkout that produced it, or rerun the review if the file is unavailable.
 
 For a code review, read `oat_review_head_sha`, `oat_review_invocation`, and
 `oat_gate_target` from frontmatter. Accept the reviewed head only when it is a
@@ -835,15 +835,16 @@ Write one receipt per received review. Placement is fixed:
   `## Reviews and Gates`;
 - never after `## References`, which stays the journal's last section.
 
-The receipt carries everything a reader needs without the review file, which
-is a local-only citation (reviews are not archived, so an unresolved review
-path is never a completion defect):
+The receipt carries everything a reader needs without the review file. The
+file is a local citation in a shared project and is published in a synced
+project ref. Project archive snapshots omit review files, so an unresolved
+review path is never a completion defect:
 
 ```markdown
 ### Review Received: {scope}
 
 **Date:** {today}
-**Review artifact (local-only):** reviews/archived/$REVIEW_FILENAME
+**Review artifact:** reviews/archived/$REVIEW_FILENAME
 
 **Findings:** Critical {N} · High {N} · Medium {N} · Low {N}
 **Finding classes:** {finding_id} {class} ({contract source | what broke}) · {finding_id} {class} · …
@@ -907,20 +908,16 @@ On nonzero, stop; repair and recheck before committing or continuing.
 
 ### Step 7.5: Archive the Consumed Review Artifact
 
-After plan/implementation/state updates reference the archived location, move the processed review artifact into the local-only history directory:
+After plan/implementation/state updates reference the archived location, move the processed review artifact into the history directory:
 
 ```bash
 REVIEW_ARCHIVE_PATHS=()
-# Record a tracked source deletion before the move; an untracked source has no
-# deletion to commit. The destination is included only when it is not ignored.
+# A tracked source deletion belongs to the bookkeeping commit.
 if git --literal-pathspecs ls-files --error-unmatch -- "$REVIEW_PATH" >/dev/null 2>&1; then
   REVIEW_ARCHIVE_PATHS+=("$REVIEW_PATH")
 fi
 mkdir -p "$ARCHIVED_REVIEW_DIR"
 mv "$REVIEW_PATH" "$ARCHIVED_REVIEW_PATH" || exit 1
-if ! git check-ignore -q -- "$ARCHIVED_REVIEW_PATH"; then
-  REVIEW_ARCHIVE_PATHS+=("$ARCHIVED_REVIEW_PATH")
-fi
 ```
 
 Rules:
@@ -931,7 +928,7 @@ Rules:
 
 ### Step 7.6: Commit Review Bookkeeping (Required)
 
-**CRITICAL — DO NOT SKIP.** When this skill runs in a separate agent session (subagent, fresh session, or different conversation), uncommitted bookkeeping updates cause state drift for the original agent. This skill modifies `plan.md`, `implementation.md`, `state.md`, and the contents of `reviews/` (via the Step 7.5 archive move) but does not commit them on its own — the commit below is the safety net.
+**CRITICAL — DO NOT SKIP.** When this skill runs in a separate agent session (subagent, fresh session, or different conversation), uncommitted bookkeeping updates cause state drift for the original agent. This skill updates `plan.md`, `implementation.md`, and `state.md` and moves the review file. The commit below saves the tracking-file updates.
 
 Commit all modified OAT tracking files atomically:
 
@@ -942,17 +939,18 @@ if [ "$PROJECT_SCOPE" = "synced" ]; then
   oat project push "$PROJECT_PATH" --message "chore(oat): record review findings and add fix tasks ({scope})" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
   OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md" "$PROJECT_PATH/implementation.md" "$PROJECT_PATH/state.md")
-  # Consume the exact producer list retained from the Step 7.5 archive move.
-  OWNED_COMMIT_PATHS+=("${REVIEW_ARCHIVE_PATHS[@]}")
+  if [ -n "${REVIEW_ARCHIVE_PATHS[0]+present}" ]; then
+    OWNED_COMMIT_PATHS+=("${REVIEW_ARCHIVE_PATHS[@]}")
+  fi
   oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-review-receive:2" --message "chore(oat): record review findings and add fix tasks ({scope})" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```
 
-Do not use `git add -A` or glob patterns that reach outside `"$PROJECT_PATH/reviews/"`. Do not include unrelated implementation or code files in this commit. Do not defer this commit without explicit user approval — if deferred, clearly state in the summary that bookkeeping is uncommitted so the original agent knows to commit on return.
+Keep the archive destination out of the branch commit. Do not use `git add -A` or glob patterns that reach outside `"$PROJECT_PATH/reviews/"`. Do not include unrelated implementation or code files in this commit. Do not defer this commit without explicit user approval — if deferred, clearly state in the summary that bookkeeping is uncommitted so the original agent knows to commit on return.
 
 If the project itself is still untracked because earlier lifecycle steps never committed the initial artifact set, widen this bookkeeping commit to include the untracked core project artifacts (`discovery.md`, `spec.md`, `design.md`, `plan.md`, `implementation.md`, `state.md`). Do not stage `.oat/state.md`; it is generated dashboard state and normally gitignored. Do not leave the project tree partially tracked after receive-review finishes.
 
-**Note on archived review paths:** Retain `REVIEW_ARCHIVE_PATHS` across a retry. When `reviews/archived/` matches a `localPaths` pattern, include the old tracked review path only; when the destination is tracked, include both rename sides. Do not pass the reviews directory or ignored destination to the helper. A resumed operation uses the retained producer list and identity so the helper can verify a previously committed removal.
+**Note on archived review paths:** Retain `REVIEW_ARCHIVE_PATHS` across a retry. Include only the old tracked review path, if any. Do not pass the reviews directory or ignored destination to the helper. A resumed operation uses the retained producer list and identity so the helper can verify a previously committed removal.
 
 **Worktree handling:** If the project was resolved via a worktree in Step 0, run the git commands scoped to the worktree (`git -C "$WORKTREE_PATH" ...`) so the commit lands on the worktree branch.
 
@@ -1012,7 +1010,7 @@ Choose an option:
 
 If `scope == final`, resurface previously deferred Medium findings from prior review cycles before marking final as `passed`.
 
-- Source of truth: the `## Deferred Findings` lines in `implementation.md` (older journals: review notes headed "Deferred Findings"), plus prior review artifacts in `reviews/archived/` when they are still on this machine (and any still-active top-level `reviews/` file for the current cycle). Review files are local-only: the journal line must stand without them.
+- Source of truth: the `## Deferred Findings` lines in `implementation.md` (older journals: review notes headed "Deferred Findings"), plus prior review artifacts in `reviews/archived/` when they are still on this machine (and any still-active top-level `reviews/` file for the current cycle). The journal line must stand without the review files.
 - Build a "Deferred Medium Ledger" with each item and current disposition state.
 
 Ask user to decide each deferred Medium:
@@ -1143,16 +1141,12 @@ For `artifact` reviews, do not route to implementation tasks. After user-approve
 
 ```bash
 REVIEW_ARCHIVE_PATHS=()
-# Record a tracked source deletion before the move; an untracked source has no
-# deletion to commit. The destination is included only when it is not ignored.
+# A tracked source deletion belongs to the bookkeeping commit.
 if git --literal-pathspecs ls-files --error-unmatch -- "$REVIEW_PATH" >/dev/null 2>&1; then
   REVIEW_ARCHIVE_PATHS+=("$REVIEW_PATH")
 fi
 mkdir -p "$ARCHIVED_REVIEW_DIR"
 mv "$REVIEW_PATH" "$ARCHIVED_REVIEW_PATH" || exit 1
-if ! git check-ignore -q -- "$ARCHIVED_REVIEW_PATH"; then
-  REVIEW_ARCHIVE_PATHS+=("$ARCHIVED_REVIEW_PATH")
-fi
 ```
 
 - Before the move, use the Step 1 `REVIEW_FILENAME` for every artifact-review reference or event identity written by the approved edits.

@@ -126,6 +126,64 @@ function extractQuickScaffoldBlock(content: string): string {
 
 const LEDGER_GUARD_ANCHOR = '**Ledger-path guard (both PR paths).**';
 
+describe('project review bookkeeping commits', () => {
+  it('provides a review with a commit list limited to the updated plan and state', () => {
+    const provide = readRepoFile(
+      '.agents/skills/oat-project-review-provide/SKILL.md',
+    );
+    const step = provide.split('### Step 9.5:')[1]?.split('### Step 10:')[0];
+    expect(step?.match(/^.*OWNED_COMMIT_PATHS(?:=|\+=).*$/gm)).toEqual([
+      '  OWNED_COMMIT_PATHS=()',
+      '  [ -f "$PROJECT_PATH/plan.md" ] && OWNED_COMMIT_PATHS+=("$PROJECT_PATH/plan.md")',
+      '  [ "${GOAL_RECOVERY_ADVANCED:-false}" = true ] && OWNED_COMMIT_PATHS+=("$PROJECT_PATH/state.md")',
+    ]);
+  });
+
+  it('always pushes synced reviews and skips empty branch bookkeeping commits', () => {
+    const provide = readRepoFile(
+      '.agents/skills/oat-project-review-provide/SKILL.md',
+    );
+    const step = provide.split('### Step 9.5:')[1]?.split('### Step 10:')[0];
+    expect(step).toMatch(
+      /if \[ "\$PROJECT_SCOPE" = "synced" \]; then\n  oat project push[^\n]*record \{scope\} review artifact[^\n]*\nelse\n[\s\S]*?if \[ "\$\{#OWNED_COMMIT_PATHS\[@\]\}" -gt 0 \]; then\n    oat internal commit-paths/,
+    );
+  });
+
+  it('receives a review with a commit list limited to tracking files and tracked removals', () => {
+    const receive = readRepoFile(
+      '.agents/skills/oat-project-review-receive/SKILL.md',
+    );
+    const step = receive.split('### Step 7.6:')[1]?.split('### Step 8:')[0];
+    expect(step?.match(/^.*OWNED_COMMIT_PATHS(?:=|\+=).*$/gm)).toEqual([
+      '  OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md" "$PROJECT_PATH/implementation.md" "$PROJECT_PATH/state.md")',
+      '    OWNED_COMMIT_PATHS+=("${REVIEW_ARCHIVE_PATHS[@]}")',
+    ]);
+  });
+
+  it('starts shared clean remote bookkeeping with the plan only', () => {
+    const receive = readRepoFile(
+      '.agents/skills/oat-project-review-receive-remote/SKILL.md',
+    );
+    const clean = receive
+      .split('If no unresolved comments:')[1]
+      ?.split('### Step 3:')[0];
+    expect(clean).toContain(
+      'start with `OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md")`',
+    );
+  });
+
+  it('records remote findings with tracking files and a tracked source removal if any', () => {
+    const receive = readRepoFile(
+      '.agents/skills/oat-project-review-receive-remote/SKILL.md',
+    );
+    const findings = receive.split('### Step 6.5:')[1]?.split('### Step 7:')[0];
+    expect(findings?.match(/^.*OWNED_COMMIT_PATHS(?:=|\+=).*$/gm)).toEqual([
+      '  OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md" "$PROJECT_PATH/implementation.md" "$PROJECT_PATH/state.md")',
+      '    OWNED_COMMIT_PATHS+=("$REMOTE_REVIEW_SOURCE")',
+    ]);
+  });
+});
+
 /**
  * The pr-final ledger-path guard, so the controls below run the skill's own
  * block instead of a second model of it living in this test.
@@ -1126,7 +1184,7 @@ printf 'artifact-read\\n'`,
       .slice(contractStart, cleanStart)
       .replace(/\s+/g, ' ');
 
-    expect(readDeclaredVersion(content)).toBe('1.5.8');
+    expect(readDeclaredVersion(content)).toBe('1.5.9');
     expect(contractStart).toBeGreaterThanOrEqual(0);
     expect(contractStart).toBeLessThan(cleanStart);
     expect(contractStart).toBeLessThan(findingsStart);
@@ -2725,7 +2783,7 @@ printf 'artifact-read\\n'`,
       // A row the parser cannot read is a stop, never a silent skip: skipping
       // it would let exactly the dangling path this guard exists for through.
       const unsupportedRow = runGuard([
-        'final | code | passed | 2026-07-15 | reviews/gone.md |',
+        'final | code | passed | 2026-07-15 | references/gone.md |',
       ]);
       expect(unsupportedRow.status).toBe(1);
       expect(unsupportedRow.stderr).toContain(
@@ -2780,11 +2838,11 @@ printf 'artifact-read\\n'`,
         '',
         '| Scope | Type | Status | Date | Artifact |',
         '| --- | --- | --- | --- | --- |',
-        '| final | code | passed | 2026-07-15 | reviews/gone.md |',
+        '| final | code | passed | 2026-07-15 | references/gone.md |',
       ]);
       expect(subsectionDangling.status).toBe(1);
       expect(subsectionDangling.stderr).toContain(
-        'scope=final type=code artifact=reviews/gone.md',
+        'scope=final type=code artifact=references/gone.md',
       );
 
       // A table inside `## Reviews` that is not the ledger — the
@@ -2824,11 +2882,11 @@ printf 'artifact-read\\n'`,
         '',
         '| Scope | Type | Artifact | Status | Date |',
         '| --- | --- | --- | --- | --- |',
-        '| p02 | code | reviews/gone.md | passed | 2026-07-15 |',
+        '| p02 | code | references/gone.md | passed | 2026-07-15 |',
       ]);
       expect(reorderedColumns.status).toBe(1);
       expect(reorderedColumns.stderr).toContain(
-        'scope=p02 type=code artifact=reviews/gone.md',
+        'scope=p02 type=code artifact=references/gone.md',
       );
 
       // A fence is closed only by a matching marker at least as long as its
@@ -2845,11 +2903,11 @@ printf 'artifact-read\\n'`,
         '',
         '| Scope | Type | Status | Date | Artifact |',
         '| --- | --- | --- | --- | --- |',
-        '| final | code | passed | 2026-07-15 | reviews/gone.md |',
+        '| final | code | passed | 2026-07-15 | references/gone.md |',
       ]);
       expect(nestedFence.status).toBe(1);
       expect(nestedFence.stderr).toContain(
-        'scope=final type=code artifact=reviews/gone.md',
+        'scope=final type=code artifact=references/gone.md',
       );
       expect(nestedFence.stderr).not.toContain('never-validated.md');
 
@@ -2857,7 +2915,7 @@ printf 'artifact-read\\n'`,
         '| p01 | code | passed | 2026-07-16 | reviews/p01-code.md |',
         '',
         '~~~text',
-        '| final | code | passed | 2026-07-15 | reviews/gone.md |',
+        '| final | code | passed | 2026-07-15 | references/gone.md |',
         '~~~',
       ]);
       expect(tildeFence.stderr).toBe('');
@@ -2867,11 +2925,11 @@ printf 'artifact-read\\n'`,
       // header detection on any `artifact` cell skipped it and mis-set the
       // artifact column for every row after it.
       const artifactTypeRow = runGuard([
-        '| plan | artifact | passed | 2026-07-16 | reviews/gone.md |',
+        '| plan | artifact | passed | 2026-07-16 | references/gone.md |',
       ]);
       expect(artifactTypeRow.status).toBe(1);
       expect(artifactTypeRow.stderr).toContain(
-        'scope=plan type=artifact artifact=reviews/gone.md',
+        'scope=plan type=artifact artifact=references/gone.md',
       );
 
       // Historical Stoa plan ledger annotations, captured from the real
@@ -2900,11 +2958,11 @@ printf 'artifact-read\\n'`,
       // Recognizing an annotation must not skip a later real missing path.
       const structuredAndMissing = runGuard([
         `| plan | artifact | passed | 2026-10-26 | ${structuredAnnotations[0]} |`,
-        '| plan | artifact | passed | 2026-10-26 | reviews/gone.md |',
+        '| plan | artifact | passed | 2026-10-26 | references/gone.md |',
       ]);
       expect(structuredAndMissing.status).toBe(1);
       expect(structuredAndMissing.stderr).toContain(
-        'PRFINAL-05: unresolved review-ledger artifact | scope=plan type=artifact artifact=reviews/gone.md',
+        'PRFINAL-05: unresolved review-ledger artifact | scope=plan type=artifact artifact=references/gone.md',
       );
       expect(structuredAndMissing.stdout).toContain(
         'structured planning review; no artifact file',
@@ -3067,12 +3125,13 @@ printf 'artifact-read\\n'`,
       expect(unmaterialized.stdout).toContain(
         'reviews/archived/ was never materialized in this checkout',
       );
-      const unmaterializedTracked = runGuard([
+      const unmaterializedActive = runGuard([
         '| final | code | passed | 2026-07-15 | reviews/final-code.md |',
       ]);
-      expect(unmaterializedTracked.status).toBe(1);
-      expect(unmaterializedTracked.stderr).toContain(
-        'artifact file does not exist',
+      expect(unmaterializedActive.status).toBe(0);
+      expect(unmaterializedActive.stderr).toBe('');
+      expect(unmaterializedActive.stdout).toContain(
+        'local-only active review artifact is absent',
       );
 
       // Fail closed rather than reporting a clean ledger when it cannot be
@@ -3182,6 +3241,20 @@ printf 'artifact-read\\n'`,
       };
 
       for (const projectPath of projectPaths) {
+        const absentActive = runGuard(
+          projectPath,
+          'reviews/final-review-2026-11-29T120000Z.md',
+        );
+        if (projectPath.includes('/shared/')) {
+          expect(absentActive.status, absentActive.stderr).toBe(0);
+          expect(absentActive.stdout).toContain(
+            'local-only active review artifact is absent',
+          );
+        } else {
+          expect(absentActive.status, projectPath).toBe(1);
+          expect(absentActive.stderr).toContain('artifact file does not exist');
+        }
+
         // `reviews/archived/` does not exist here at all — a fresh clone, a
         // remote workspace, or a lane worktree — so an absent path inside it
         // is local-only and accepted.
@@ -3232,7 +3305,7 @@ printf 'artifact-read\\n'`,
 
         // The regression this plan exists to stop: Step 0.5 archived the file
         // and left the row on the old top-level path.
-        const dangling = runGuard(projectPath, 'reviews/final-code.md');
+        const dangling = runGuard(projectPath, 'reviews/never-materialized.md');
         expect(dangling.status, projectPath).toBe(1);
         expect(dangling.stderr, projectPath).toContain(
           'artifact file does not exist',
@@ -3303,7 +3376,7 @@ printf 'artifact-read\\n'`,
       };
       const separator = '| --- | --- | --- | --- | --- |';
       const dangling =
-        '| final | code | passed | 2026-07-15 | reviews/gone.md |';
+        '| final | code | passed | 2026-07-15 | references/gone.md |';
 
       // Emphasis in a header cell is ordinary Markdown authoring, so the
       // ledger is still recognized and its rows are still validated.
@@ -3319,7 +3392,9 @@ printf 'artifact-read\\n'`,
           dangling,
         ]);
         expect(emphasised.status, header).toBe(1);
-        expect(emphasised.stderr, header).toContain('artifact=reviews/gone.md');
+        expect(emphasised.stderr, header).toContain(
+          'artifact=references/gone.md',
+        );
       }
 
       // Column order comes from the header, not from a fixed position.
@@ -3328,11 +3403,11 @@ printf 'artifact-read\\n'`,
         '',
         '| Artifact | Scope | Type | Status | Date |',
         separator,
-        '| reviews/gone.md | final | code | passed | 2026-07-15 |',
+        '| references/gone.md | final | code | passed | 2026-07-15 |',
       ]);
       expect(reordered.status).toBe(1);
       expect(reordered.stderr).toContain(
-        'scope=final type=code artifact=reviews/gone.md',
+        'scope=final type=code artifact=references/gone.md',
       );
 
       // A section with table rows but no recognizable ledger header must stop:
@@ -3385,14 +3460,14 @@ printf 'artifact-read\\n'`,
         '',
         '| Scope | Type | Status | Date | Artifact | Reviewed Head |',
         '| --- | --- | --- | --- | --- | --- |',
-        '| final | code | passed \\| superseded | - | reviews/gone.md | - |',
+        '| final | code | passed \\| superseded | - | references/gone.md | - |',
       ]);
       expect(escapedPipeInRow.status).toBe(1);
       expect(escapedPipeInRow.stderr).toContain(
         'PRFINAL-05: unsupported review-ledger row (an escaped | cannot be assigned to a column)',
       );
       expect(escapedPipeInRow.stderr).toContain(
-        '| final | code | passed \\| superseded | - | reviews/gone.md | - |',
+        '| final | code | passed \\| superseded | - | references/gone.md | - |',
       );
 
       // The row stops on the escape alone, before its artifact is read, so a
@@ -3404,7 +3479,7 @@ printf 'artifact-read\\n'`,
         '',
         '| Scope | Type | Artifact |',
         '| --- | --- | --- |',
-        '| final | code \\| reviews/gone.md | - |',
+        '| final | code \\| references/gone.md | - |',
       ]);
       expect(escapedPipeMergesOntoPlaceholder.status).toBe(1);
       expect(escapedPipeMergesOntoPlaceholder.stderr).toContain(
@@ -3424,7 +3499,7 @@ printf 'artifact-read\\n'`,
         '',
         '| Note \\| Scope | Type | Artifact |',
         '| --- | --- | --- | --- |',
-        '| note | final | code | reviews/gone.md |',
+        '| note | final | code | references/gone.md |',
       ]);
       expect(escapedPipeInHeader.status).toBe(1);
       expect(escapedPipeInHeader.stderr).toContain(
@@ -3458,14 +3533,14 @@ printf 'artifact-read\\n'`,
         separator,
         '| p01 | code | passed | 2026-07-16 | reviews/p01-code.md |',
         '',
-        'final \\| code \\| passed \\| reviews/gone.md',
+        'final \\| code \\| passed \\| references/gone.md',
       ]);
       expect(escapedPipeProse.status).toBe(1);
       expect(escapedPipeProse.stderr).toContain(
         'PRFINAL-05: unsupported review-ledger row (a row must start with |)',
       );
       expect(escapedPipeProse.stderr).toContain(
-        'final \\| code \\| passed \\| reviews/gone.md',
+        'final \\| code \\| passed \\| references/gone.md',
       );
 
       // A fence that never closes must not swallow the ledger.

@@ -44,11 +44,13 @@ function createGuidedSetupHarness(options: {
   addLocalPaths: ReturnType<typeof vi.fn>;
   applyGitignore: ReturnType<typeof vi.fn>;
   runProviderSync: ReturnType<typeof vi.fn>;
+  selectManyWithAbort: ReturnType<typeof vi.fn>;
   writeOatConfig: ReturnType<typeof vi.fn>;
 } {
   const capture = createLoggerCapture();
   const confirmResponses = [...(options.confirmResponses ?? [])];
   const selectResponses = [...(options.selectResponses ?? [])];
+  const selectManyWithAbort = vi.fn(async () => selectResponses.shift() ?? []);
   const selectWithAbortResponses = [
     ...(options.selectWithAbortResponses ?? []),
   ];
@@ -105,7 +107,7 @@ function createGuidedSetupHarness(options: {
     scanCanonical: vi.fn(async () => []),
     collectStrays: vi.fn(async () => []),
     confirmAction: vi.fn(async () => confirmResponses.shift() ?? false),
-    selectManyWithAbort: vi.fn(async () => selectResponses.shift() ?? []),
+    selectManyWithAbort,
     selectProvidersWithAbort: vi.fn(
       async () => providerSelectResponses.shift() ?? [],
     ),
@@ -194,6 +196,7 @@ function createGuidedSetupHarness(options: {
     addLocalPaths,
     applyGitignore,
     runProviderSync,
+    selectManyWithAbort,
     writeOatConfig,
   };
 }
@@ -221,28 +224,49 @@ async function runInit(
 
 describe('guided setup integration', () => {
   it('full happy path: fresh init → guided setup → tools → local paths → docs (no detect, decline) → sync → summary', async () => {
-    const { command, capture, runToolPacks, addLocalPaths, runProviderSync } =
-      createGuidedSetupHarness({
-        interactive: true,
-        hookInstalled: true,
-        oatDirExists: false,
-        providerSelectResponses: [['claude']],
-        confirmResponses: [
-          true, // guided setup prompt
-          false, // "Do you have documentation?" — no
-          true, // provider sync
+    const {
+      command,
+      capture,
+      runToolPacks,
+      addLocalPaths,
+      runProviderSync,
+      selectManyWithAbort,
+    } = createGuidedSetupHarness({
+      interactive: true,
+      hookInstalled: true,
+      oatDirExists: false,
+      providerSelectResponses: [['claude']],
+      confirmResponses: [
+        true, // guided setup prompt
+        false, // "Do you have documentation?" — no
+        true, // provider sync
+      ],
+      selectResponses: [
+        [
+          '.oat/**/analysis',
+          '.oat/**/pr',
+          '.oat/projects/shared/*/reviews',
+          '.oat/ideas',
         ],
-        selectResponses: [
-          [
-            '.oat/**/analysis',
-            '.oat/**/pr',
-            '.oat/**/reviews/archived',
-            '.oat/ideas',
-          ],
-        ],
-      });
+      ],
+    });
 
     await runInit(command, { globalArgs: ['--scope', 'project'] });
+
+    expect(selectManyWithAbort).toHaveBeenCalledWith(
+      'Select local paths to add',
+      expect.arrayContaining([
+        expect.objectContaining({
+          value: '.oat/**/reviews/archived',
+          checked: true,
+        }),
+        expect.objectContaining({
+          value: '.oat/projects/shared/*/reviews',
+          checked: true,
+        }),
+      ]),
+      expect.anything(),
+    );
 
     expect(runToolPacks).toHaveBeenCalledTimes(1);
     // An explicit --scope project reaches the tools flow as an explicit
@@ -254,7 +278,7 @@ describe('guided setup integration', () => {
     expect(addLocalPaths).toHaveBeenCalledWith('/tmp/workspace', [
       '.oat/**/analysis',
       '.oat/**/pr',
-      '.oat/**/reviews/archived',
+      '.oat/projects/shared/*/reviews',
       '.oat/ideas',
     ]);
     expect(runProviderSync).toHaveBeenCalledTimes(1);
@@ -347,7 +371,7 @@ describe('guided setup integration', () => {
           false, // "Do you have documentation?" — no
           false, // provider sync — skip
         ],
-        selectResponses: [['.oat/**/reviews/archived']],
+        selectResponses: [['.oat/projects/shared/*/reviews']],
       });
 
     await runInit(command, {
@@ -357,7 +381,7 @@ describe('guided setup integration', () => {
 
     expect(runToolPacks).toHaveBeenCalledTimes(1);
     expect(addLocalPaths).toHaveBeenCalledWith('/tmp/workspace', [
-      '.oat/**/reviews/archived',
+      '.oat/projects/shared/*/reviews',
     ]);
     expect(runProviderSync).not.toHaveBeenCalled();
     expect(
