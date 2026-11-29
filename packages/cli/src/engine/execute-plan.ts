@@ -13,7 +13,10 @@ import {
   writeFileNoClobber,
 } from '@fs/io';
 import { computeContentHash, computeStringHash } from '@manifest/hash';
-import { saveManifest as persistManifest } from '@manifest/manager';
+import {
+  isManifestContentUnchanged,
+  saveManifest as persistManifest,
+} from '@manifest/manager';
 import type {
   Manifest,
   ManifestEntry,
@@ -63,6 +66,7 @@ export interface CollectionOperationResult {
 }
 
 export type CollectionSyncResult = SyncResult & {
+  manifestWritten: boolean;
   collectionResults: CollectionOperationResult[];
 };
 
@@ -1015,10 +1019,10 @@ export async function executeSyncPlan(
   );
   const successfulNoOperationApply =
     operations.length === 0 && !collectionTransaction.attempted;
-  if (entryApplySucceeded || successfulNoOperationApply) {
-    // Sync-covered save site: see the collection save above. Sync owns the
-    // advisory because only the command layer knows the scope, the output
-    // ordering, and whether the run is in JSON mode.
+  const shouldSaveManifest =
+    (entryApplySucceeded || successfulNoOperationApply) &&
+    !(await isManifestContentUnchanged(manifestPath, nextManifest));
+  if (shouldSaveManifest) {
     await saveManifest(manifestPath, nextManifest);
   }
   const collectionApplied = collectionTransaction.results.filter(
@@ -1043,6 +1047,7 @@ export async function executeSyncPlan(
       operationResults.filter(({ status }) => status === 'current').length +
       collectionSkipped,
     operations: operationResults,
+    manifestWritten: shouldSaveManifest || collectionTransaction.persisted,
     collectionResults: collectionTransaction.results,
   };
 }
