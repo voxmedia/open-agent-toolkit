@@ -79,6 +79,7 @@ import {
 } from '@config/oat-config';
 import { getOwnKey, setOwnKey } from '@config/own-keys';
 import {
+  resolveConfigLayers,
   resolveEffectiveConfig,
   resolveEnvOverride,
   type ResolvedConfig,
@@ -751,7 +752,9 @@ const CONFIG_CATALOG: ConfigCatalogEntry[] = [
     mutability: 'read/write',
     owningCommand: `oat config set ${key} true --shared`,
     description:
-      'Recorded installation intent. Use oat tools install or oat tools update to manage pack files at the chosen scope.',
+      key === 'tools.core'
+        ? 'Core installs only at user scope. Use oat tools install core --scope user, which records intent in ~/.oat/config.json. The shared setter records intent in .oat/config.json without installing the pack.'
+        : 'Recorded installation intent. Use oat tools install or oat tools update to manage pack files at the chosen scope.',
   })),
   {
     key: 'explainers.defaults.style',
@@ -3139,13 +3142,8 @@ function configPathForKey(key: ConfigKey): string[] {
  *
  * - `activeProject` / `lastPausedProject` — DR-260222 keeps lifecycle state on
  *   `oat config set <key> ''`.
- * - `tools.*` — the only mutable `KEY_ORDER` family whose `CONFIG_CATALOG`
- *   `owningCommand` is not an `oat config set` invocation (it names
- *   `oat tools install / oat tools update`), and `setConfigValue` already
- *   refuses anything but `true` while pointing at `oat tools remove`, which
- *   also removes the installed pack files. Letting `unset` clear the intent
- *   alone would leave exactly the drift that message exists to prevent, so
- *   there is no `set` removal behavior here for `unset` to be at parity with.
+ * - `tools.*` — `setConfigValue` only declares intent. Tools removal clears
+ *   the intent and the installed files together, avoiding drift between them.
  */
 async function unsetConfigValue(
   repoRoot: string,
@@ -3287,18 +3285,22 @@ async function unsetConfigValue(
   }
 
   if (surface === 'auto' && !removed) {
-    const otherLayers = [
-      ['local', local],
-      ['shared', shared],
-      ['user', user],
-    ] as const;
-    const storedLayer = otherLayers.find(
-      ([, config]) =>
-        isRecord(config) && removeConfigPath(config, path).removed,
-    )?.[0];
-    if (storedLayer) {
+    // Only an exact resolved entry counts. Descendant entries can form a
+    // display aggregate in get without supplying this key's own value.
+    const resolved = resolveConfigLayers(
+      { shared, local, user },
+      dependencies.processEnv,
+    );
+    const source = resolved[key]?.source;
+    if (source === 'shared' || source === 'local' || source === 'user') {
+      const storedKey =
+        key === 'workflow.autoReviewAtHillCheckpoints' &&
+        source === 'shared' &&
+        shared?.workflow?.autoReviewAtHillCheckpoints === undefined
+          ? 'autoReviewAtCheckpoints'
+          : key;
       throw new Error(
-        `Cannot unset '${key}' from ${effectiveSurface} config. It is set in ${storedLayer} config. To remove it, run: oat config unset ${key} --${storedLayer}`,
+        `Cannot unset '${key}' from ${effectiveSurface} config. It is set in ${source} config. To remove it, run: oat config unset ${storedKey} --${source}`,
       );
     }
   }

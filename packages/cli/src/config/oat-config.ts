@@ -2550,7 +2550,6 @@ function getUserConfigPath(userConfigDir: string): string {
 
 const USER_CONFIG_OWNED_KEYS = new Set([
   'version',
-  'archive',
   'activeIdea',
   'updateNotifications',
   'tools',
@@ -2773,7 +2772,22 @@ export async function writeUserConfig(
     ...unrelatedDocumentation,
     ...normalized.documentation,
   };
+  // The five lifecycle keys are owned by the user writer. Preserve other
+  // archive fields on disk without exposing them through the user reader.
+  const {
+    s3Uri: _oldS3Uri,
+    s3SyncOnComplete: _oldS3SyncOnComplete,
+    summaryExportPath: _oldSummaryExportPath,
+    awsProfile: _oldAwsProfile,
+    awsRegion: _oldAwsRegion,
+    ...unrelatedArchive
+  } = isRecord(unknownFields.archive) && !Array.isArray(unknownFields.archive)
+    ? unknownFields.archive
+    : {};
+  const archive = { ...unrelatedArchive, ...normalized.archive };
   const output = { ...unknownFields, ...normalized };
+  if (Object.keys(archive).length > 0) output.archive = archive;
+  else delete output.archive;
   if (Object.keys(documentation).length > 0)
     output.documentation = documentation;
   else delete output.documentation;

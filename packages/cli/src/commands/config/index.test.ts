@@ -1477,6 +1477,14 @@ describe('oat config', () => {
       ],
     ],
     [
+      'tools.core',
+      [
+        'oat tools install core --scope user',
+        'records intent in ~/.oat/config.json',
+        'shared setter records intent in .oat/config.json',
+      ],
+    ],
+    [
       'tools.docs',
       ['File: .oat/config.json | ~/.oat/config.json', 'oat tools install'],
     ],
@@ -6668,6 +6676,153 @@ describe('oat config', () => {
       },
     );
 
+    async function runConfigJson(
+      cwd: string,
+      home: string,
+      ...args: string[]
+    ): Promise<unknown> {
+      const { command, capture } = createHarness({
+        cwd,
+        home,
+        validateMatrixCell: async () => 'valid',
+      });
+      await runCommand(command, args, ['--json']);
+      return capture.jsonPayloads[0];
+    }
+
+    it('bare unset names the user provider value when shared config holds only a tier', async () => {
+      const cwd = await createRepoRoot();
+      const home = await createHome();
+      const key = 'workflow.dispatchCeiling.providers.codex';
+      await runConfigJson(cwd, home, 'set', key, 'high', '--user');
+      expect(process.exitCode).toBe(0);
+      await runConfigJson(
+        cwd,
+        home,
+        'set',
+        `${key}.economy`,
+        'medium',
+        '--shared',
+      );
+      expect(process.exitCode).toBe(0);
+      expect(await runConfigJson(cwd, home, 'get', key)).toMatchObject({
+        source: 'user',
+        value: 'high',
+      });
+
+      expect(await runConfigJson(cwd, home, 'unset', key)).toMatchObject({
+        status: 'error',
+        message: expect.stringContaining(`oat config unset ${key} --user`),
+      });
+      expect(process.exitCode).toBe(1);
+
+      expect(
+        await runConfigJson(cwd, home, 'unset', key, '--user'),
+      ).toMatchObject({
+        removed: true,
+        source: 'user',
+      });
+      expect(
+        await runConfigJson(cwd, home, 'get', `${key}.economy`),
+      ).toMatchObject({
+        source: 'shared',
+        value: { candidates: ['medium'] },
+      });
+    });
+
+    it('bare unset names the legacy alias when it supplies the shared value', async () => {
+      const cwd = await createRepoRoot();
+      const home = await createHome();
+      const key = 'workflow.autoReviewAtHillCheckpoints';
+      await writeSharedConfig(cwd, { autoReviewAtCheckpoints: true });
+      expect(await runConfigJson(cwd, home, 'get', key)).toMatchObject({
+        source: 'shared',
+        value: 'true',
+      });
+
+      const result = await runConfigJson(cwd, home, 'unset', key);
+      expect({ exit: process.exitCode, result }).toMatchObject({
+        exit: 1,
+        result: {
+          status: 'error',
+          message: expect.stringContaining(
+            'oat config unset autoReviewAtCheckpoints --shared',
+          ),
+        },
+      });
+
+      expect(
+        await runConfigJson(
+          cwd,
+          home,
+          'unset',
+          'autoReviewAtCheckpoints',
+          '--shared',
+        ),
+      ).toMatchObject({
+        removed: true,
+        source: 'shared',
+      });
+      expect(await runConfigJson(cwd, home, 'get', key)).toMatchObject({
+        source: 'default',
+      });
+    });
+
+    it('preserves unsupported user archive fields across unrelated writes and supported-key removal', async () => {
+      const cwd = await createRepoRoot();
+      const home = await createHome();
+      const configPath = join(home, '.oat', 'config.json');
+      const archive = {
+        wrapUpExportPath: 'legacy-wrap-ups/',
+        future: { mode: 'keep', values: [false, 0, null] },
+      };
+      await mkdir(dirname(configPath), { recursive: true });
+      await writeFile(configPath, JSON.stringify({ version: 1, archive }));
+
+      expect(
+        await runConfigJson(
+          cwd,
+          home,
+          'set',
+          'updateNotifications',
+          'false',
+          '--user',
+        ),
+      ).toMatchObject({
+        status: 'ok',
+      });
+      expect(JSON.parse(await readFile(configPath, 'utf8'))).toEqual({
+        version: 1,
+        updateNotifications: false,
+        archive,
+      });
+      expect(
+        await runConfigJson(cwd, home, 'get', 'archive.wrapUpExportPath'),
+      ).toMatchObject({
+        source: 'default',
+        value: null,
+      });
+
+      await runConfigJson(
+        cwd,
+        home,
+        'set',
+        'archive.s3Uri',
+        's3://test/archive',
+        '--user',
+      );
+      expect(
+        await runConfigJson(cwd, home, 'unset', 'archive.s3Uri', '--user'),
+      ).toMatchObject({
+        removed: true,
+      });
+      expect(JSON.parse(await readFile(configPath, 'utf8'))).toEqual({
+        version: 1,
+        updateNotifications: false,
+        archive,
+      });
+    });
+
     it('removes the final archive key from user config without restoring it', async () => {
       const cwd = await createRepoRoot();
       const home = await createHome();
@@ -6718,18 +6873,37 @@ describe('oat config', () => {
       },
     );
 
-    it('unset of an absent key reports already-unset with exit 0', async () => {
-      const root = await createRepoRoot();
-      const { command, capture } = createHarness({ cwd: root });
+    it.each([
+      { key: 'git.defaultBranch', source: 'shared' },
+      { key: 'archive.s3Uri', source: 'shared' },
+      {
+        key: 'workflow.dispatchCeiling.providers.codex',
+        source: 'local',
+        child: 'workflow.dispatchCeiling.providers.codex.economy',
+      },
+    ])(
+      'unset of $key reports already-unset when only unrelated values may be stored',
+      async ({ key, source, child }) => {
+        const cwd = await createRepoRoot();
+        const home = await createHome();
+        if (child) {
+          await runConfigJson(cwd, home, 'set', child, 'medium', '--shared');
+          expect(process.exitCode).toBe(0);
+        }
 
-      await runCommand(command, ['unset', 'git.defaultBranch']);
-
-      expect(process.exitCode).toBe(0);
-      expect(capture.info[0]).toBe(
-        'git.defaultBranch is already unset in shared config',
-      );
-      expect(capture.error).toHaveLength(0);
-    });
+        const result = await runConfigJson(cwd, home, 'unset', key);
+        expect({ exit: process.exitCode, result }).toMatchObject({
+          exit: 0,
+          result: { status: 'ok', key, source, removed: false },
+        });
+        if (child) {
+          expect(await runConfigJson(cwd, home, 'get', child)).toMatchObject({
+            source: 'shared',
+            value: { candidates: ['medium'] },
+          });
+        }
+      },
+    );
 
     it('unset of an unknown key errors with exit 1', async () => {
       const root = await createRepoRoot();

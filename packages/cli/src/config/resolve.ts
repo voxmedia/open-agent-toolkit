@@ -188,6 +188,23 @@ export async function resolveEffectiveConfig(
     dependencies.readUserConfig(userConfigDir),
   ]);
 
+  return {
+    shared,
+    local,
+    user,
+    resolved: resolveConfigLayers({ shared, local, user }, env),
+  };
+}
+
+/** Resolve values from already-normalized layers. Omit any layer not in view. */
+export function resolveConfigLayers(
+  {
+    shared,
+    local,
+    user,
+  }: Partial<Pick<ResolvedConfig, 'shared' | 'local' | 'user'>>,
+  env: NodeJS.ProcessEnv,
+): ResolvedConfig['resolved'] {
   const sharedValues = flattenConfig(shared);
   const localValues = flattenConfig(local);
   const userValues = flattenConfig(user);
@@ -242,7 +259,7 @@ export async function resolveEffectiveConfig(
   const hillAutoReview = resolved['workflow.autoReviewAtHillCheckpoints'];
   if (
     hillAutoReview?.source === 'default' &&
-    shared.autoReviewAtCheckpoints !== undefined
+    shared?.autoReviewAtCheckpoints !== undefined
   ) {
     resolved['workflow.autoReviewAtHillCheckpoints'] = {
       value: shared.autoReviewAtCheckpoints,
@@ -250,12 +267,7 @@ export async function resolveEffectiveConfig(
     };
   }
 
-  return {
-    shared,
-    local,
-    user,
-    resolved,
-  };
+  return resolved;
 }
 
 /** Resolve each archive setting independently, so partial overrides inherit other fields. */
