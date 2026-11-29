@@ -60,3 +60,13 @@ Second design reviewed by GPT 6.2 Astra on 2026-11-28: sound with changes, and t
 6. **Proof.** An import-mode control was added.
 
 One consequence for the owner: wave runs will now stop at each wrapper plan for approval unless they run under `OAT_AUTONOMOUS=1`.
+
+## Review round 1
+
+2026-11-29, head `aadb1deb6`. Both reviewers said fix first. The guard admitted every project created by `oat project new`, because the scaffolder dates the tracker's `Started` line and the guard read a dated line as "implementation already started". The lane's fixture used the undated placeholder, so its tests could not see it.
+
+Complexity pass on the fix. Repairing the "started" test would need a definition of real execution evidence that planning-time dispatches and templates cannot satisfy. Approach item 4's exemption is removed instead (dr09): the guard asks whenever the line is missing. That deletes the evidence check and both bypasses it caused.
+
+Accepted: remove the exemption; build the negative control from real scaffolder output; refuse an unresolved mode instead of admitting it; remove the autonomy mappings that mark gated prompts as not a gate; undo the dry-run sync change and the explainer timing change, which the design did not ask for; correct the execution and wave docs and restore one dropped sentence.
+
+Recorded, not built (no contract source, or an edge case): an approval line inside a code fence or comment, an impossible date or a hash that names no commit; a plan commit made while the prompt is open; a synced approval publishing other pending project records (a synced push publishes the project's records as a unit); a dry run saving the active project pointer in Step 0; the smoke preset command pointed at a real project by mistake; `DRY_RUN` values other than `1`.

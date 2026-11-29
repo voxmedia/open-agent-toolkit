@@ -87,6 +87,20 @@ one behavior fix with a source (pull request 407: an operator's later decision
 on a finding must win on resume). The rest stays in the backlog item.
 Source: `designs/l15-gate-routing-cleanup.md`.
 
+### dr09 · The approval guard asks whenever the line is missing
+
+2026-11-29. The l08 design exempted a project whose implementation had
+already started. Both round 1 reviews showed that the guard's test for
+"started" was the bypass: `oat project new` dates the tracker's `Started`
+line, so every new project looked started and was never asked; a dispatch
+recorded during planning had the same effect. The exemption is removed
+instead of repaired. The guard is now a mode check and a line check. Cost: a
+quick or spec-driven project that was mid-implementation before this change
+is asked once on its next resume, and an unattended resume of such a project
+without `OAT_AUTONOMOUS=1` stops once.
+Source: `designs/l08-plan-approval.md`, Review round 1; the orchestrator's
+choice after a complexity pass, not yet confirmed by the owner.
+
 ## Superseded
 
 _None yet._
