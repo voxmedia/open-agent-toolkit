@@ -12,13 +12,19 @@ function createHarness(): {
   capture: LoggerCapture;
   command: Command;
   createDecisionRecord: ReturnType<typeof vi.fn>;
+  initializeDecisionAgentsGuidance: ReturnType<typeof vi.fn>;
   initializeDecisionRecords: ReturnType<typeof vi.fn>;
   migrateDecisionRecords: ReturnType<typeof vi.fn>;
   regenerateDecisionIndex: ReturnType<typeof vi.fn>;
   resolveAssetsRoot: ReturnType<typeof vi.fn>;
+  resolvePjmAdoption: ReturnType<typeof vi.fn>;
   resolveProjectRoot: ReturnType<typeof vi.fn>;
 } {
   const capture = createLoggerCapture();
+  const initializeDecisionAgentsGuidance = vi.fn(async () => ({
+    root: { action: 'created' as const },
+    scoped: { action: 'created' as const },
+  }));
   const initializeDecisionRecords = vi.fn(async (decisionsRoot: string) => ({
     decisionsRoot,
     created: ['index.md'],
@@ -51,6 +57,11 @@ function createHarness(): {
     async (_cwd: string) => '/tmp/workspace/repo',
   );
   const resolveAssetsRoot = vi.fn(async () => '/tmp/assets');
+  const resolvePjmAdoption = vi.fn(async () => ({
+    state: 'declared' as const,
+    repoRoot: '/tmp/workspace/repo/.oat/repo',
+    recovery: null,
+  }));
 
   const command = createDecisionCommand({
     buildCommandContext: (globalOptions: GlobalOptions): CommandContext => ({
@@ -64,10 +75,12 @@ function createHarness(): {
       logger: capture.logger,
     }),
     createDecisionRecord,
+    initializeDecisionAgentsGuidance,
     initializeDecisionRecords,
     migrateDecisionRecords,
     regenerateDecisionIndex,
     resolveAssetsRoot,
+    resolvePjmAdoption,
     resolveProjectRoot,
   });
 
@@ -75,10 +88,12 @@ function createHarness(): {
     capture,
     command,
     createDecisionRecord,
+    initializeDecisionAgentsGuidance,
     initializeDecisionRecords,
     migrateDecisionRecords,
     regenerateDecisionIndex,
     resolveAssetsRoot,
+    resolvePjmAdoption,
     resolveProjectRoot,
   };
 }
@@ -119,21 +134,148 @@ describe('createDecisionCommand', () => {
   });
 
   it('initializes the default decisions root resolved from the project root', async () => {
-    const { command, capture, initializeDecisionRecords } = createHarness();
+    const {
+      command,
+      capture,
+      initializeDecisionAgentsGuidance,
+      initializeDecisionRecords,
+    } = createHarness();
 
     await runCommand(command, 'init', ['--json']);
 
     expect(initializeDecisionRecords).toHaveBeenCalledWith(
       '/tmp/workspace/repo/.oat/repo/reference/decisions',
     );
+    expect(initializeDecisionAgentsGuidance).toHaveBeenCalledWith({
+      projectRoot: '/tmp/workspace/repo',
+      decisionsRoot: '/tmp/workspace/repo/.oat/repo/reference/decisions',
+    });
     expect(capture.jsonPayloads[0]).toEqual({
       status: 'ok',
       decisionsRoot: '/tmp/workspace/repo/.oat/repo/reference/decisions',
       created: ['index.md'],
       skipped: [],
+      guidance: {
+        root: { action: 'created' },
+        scoped: { action: 'created' },
+      },
     });
     expect(process.exitCode).toBe(0);
   });
+
+  it('fails before decision initialization when the repository has not adopted PJM', async () => {
+    const { command, capture, initializeDecisionRecords, resolvePjmAdoption } =
+      createHarness();
+    resolvePjmAdoption.mockResolvedValueOnce({
+      state: 'partial-initialization',
+      repoRoot: '/tmp/workspace/repo/.oat/repo',
+      recovery: 'oat pjm init',
+    });
+
+    await runCommand(command, 'init', ['--json']);
+
+    expect(initializeDecisionRecords).not.toHaveBeenCalled();
+    expect(capture.jsonPayloads[0]).toMatchObject({
+      status: 'error',
+      message: expect.stringContaining('oat pjm init'),
+    });
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('reports a decision init failure when AGENTS guidance cannot be written', async () => {
+    const {
+      command,
+      capture,
+      initializeDecisionAgentsGuidance,
+      initializeDecisionRecords,
+    } = createHarness();
+    initializeDecisionAgentsGuidance.mockRejectedValueOnce(
+      new Error('permission denied'),
+    );
+
+    await runCommand(command, 'init', ['--json']);
+
+    expect(initializeDecisionRecords).toHaveBeenCalledOnce();
+    expect(capture.jsonPayloads).toEqual([
+      {
+        status: 'error',
+        message: expect.stringMatching(/planned safely/),
+      },
+    ]);
+    expect(JSON.stringify(capture.jsonPayloads)).not.toContain(
+      '/tmp/workspace',
+    );
+    expect(process.exitCode).toBe(1);
+  });
+
+  it.each([false, true])(
+    'reports completed decision scaffold with manual-required guidance in json=%s mode',
+    async (json) => {
+      const { command, capture, initializeDecisionAgentsGuidance } =
+        createHarness();
+      initializeDecisionAgentsGuidance.mockResolvedValueOnce({
+        root: {
+          action: 'manual-required',
+          manualPatch: {
+            target: 'AGENTS.md',
+            managedBlock:
+              '<!-- OAT decisions -->\nDecisions\n<!-- END OAT decisions -->',
+            legacyBlockAction: 'preserve',
+            instructions: ['Open AGENTS.md.', 'Apply the block.'],
+          },
+        },
+        scoped: { action: 'no-change' },
+      });
+
+      await runCommand(command, 'init', json ? ['--json'] : []);
+
+      if (json) {
+        expect(capture.jsonPayloads).toHaveLength(1);
+        expect(capture.jsonPayloads[0]).toMatchObject({
+          status: 'partial',
+          scaffold: { status: 'complete' },
+          guidance: {
+            root: { action: 'manual-required' },
+            scoped: { action: 'no-change' },
+          },
+        });
+      } else {
+        expect(capture.warn.join('\n')).toMatch(/requires manual action/i);
+        expect(capture.info.join('\n')).toContain('Managed block:');
+      }
+      expect(process.exitCode).toBe(1);
+    },
+  );
+
+  it.each([false, true])(
+    'reports appended decision guidance as a successful outcome in json=%s mode',
+    async (json) => {
+      const { command, capture, initializeDecisionAgentsGuidance } =
+        createHarness();
+      initializeDecisionAgentsGuidance.mockResolvedValueOnce({
+        root: { action: 'appended' },
+        scoped: { action: 'created' },
+      });
+
+      await runCommand(command, 'init', json ? ['--json'] : []);
+
+      if (json) {
+        expect(capture.jsonPayloads[0]).toMatchObject({
+          status: 'ok',
+          guidance: {
+            root: { action: 'appended' },
+            scoped: { action: 'created' },
+          },
+        });
+      } else {
+        expect(capture.info.join('\n')).toContain(
+          'AGENTS.md guidance: root=appended, decisions=created',
+        );
+        expect(capture.warn.join('\n')).not.toMatch(/manual action/i);
+      }
+      expect(process.exitCode).toBe(0);
+    },
+  );
 
   it('regenerates the managed decision index', async () => {
     const { command, capture, regenerateDecisionIndex } = createHarness();
@@ -167,6 +309,10 @@ describe('createDecisionCommand', () => {
         'accepted',
         '--context',
         'Shared monoliths collide.',
+        '--decision',
+        'Split project management into file-backed records.',
+        '--consequences',
+        'Parallel worktrees can update independent records.',
         '--created-at',
         '2026-06-22T10:30:00Z',
       ],
@@ -176,9 +322,12 @@ describe('createDecisionCommand', () => {
       decisionsRoot: '/tmp/workspace/repo/.oat/repo/reference/decisions',
       assetsRoot: '/tmp/assets',
       templatesRoot: '/tmp/workspace/repo/.oat/templates',
+      home: '/tmp/home',
       title: 'Adopt PJM Split',
       status: 'accepted',
       context: 'Shared monoliths collide.',
+      decision: 'Split project management into file-backed records.',
+      consequences: 'Parallel worktrees can update independent records.',
       createdAt: '2026-06-22T10:30:00Z',
     });
     expect(capture.jsonPayloads[0]).toEqual({

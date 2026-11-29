@@ -1,145 +1,116 @@
 ---
 oat_generated: true
-oat_generated_at: 2026-05-17
-oat_source_head_sha: f3ea8f007f545638a6b9ad86712cf94df98e9758
-oat_source_main_merge_base_sha: f3ea8f007f545638a6b9ad86712cf94df98e9758
+oat_generated_at: 2026-08-30
+oat_source_head_sha: 5d684ba9746cd91006524eb5a82f18078a3196ef
+oat_source_main_merge_base_sha: 5d684ba9746cd91006524eb5a82f18078a3196ef
 oat_warning: 'GENERATED FILE - Do not edit manually. Regenerate with oat-repo-knowledge-index'
 ---
 
 # External Integrations
 
-**Analysis Date:** 2026-05-17
+**Analysis Date:** 2026-08-30
 
 ## APIs & External Services
 
-**Version Control & Repository Management:**
+**Agent-provider command-line clients:**
 
-- GitHub GraphQL API - Used for collecting PR review comments and repository metadata
-  - Client: `gh` CLI via `execFile` (Node.js child process)
-  - Auth: GitHub CLI authentication (configured in user's `.config/gh/` or similar; uses `gh api graphql`)
-  - Usage location: `packages/cli/src/commands/repo/pr-comments/collect/collect-comments.ts`
-  - Implementation: Uses `gh api graphql` command to query merged PRs and review comments, with support for pagination via GraphQL cursors
+- OpenAI Codex CLI — OAT selects `codex exec` as its built-in default execution target in `packages/cli/src/config/oat-config.ts` and probes `codex` availability/model support in `packages/cli/src/providers/identity/availability.ts`.
+  - SDK/Client: local `codex` executable; no OpenAI HTTP SDK appears in `packages/cli/package.json`.
+  - Auth: inherited Codex CLI session/environment identity (`CODEX_THREAD_ID` or `CODEX_SESSION_ID`) recognized in `packages/cli/src/commands/gate/route.ts`; credentials are not persisted by OAT in that source.
+- Anthropic Claude Code — OAT selects `claude -p` as a built-in execution target in `packages/cli/src/config/oat-config.ts` and detects the provider's project surface in `packages/cli/src/providers/claude/adapter.ts`.
+  - SDK/Client: local `claude` executable; no Anthropic HTTP SDK appears in `packages/cli/package.json`.
+  - Auth: runtime detection uses `CLAUDECODE` in `packages/cli/src/config/oat-config.ts` and `packages/cli/src/commands/gate/route.ts`; credentials are not persisted by OAT in that source.
+- Cursor Agent — OAT uses `cursor-agent -p` as a built-in target in `packages/cli/src/config/oat-config.ts`; model validation runs the executable in `packages/cli/src/providers/identity/availability.ts`.
+  - SDK/Client: local `cursor-agent` executable.
+  - Auth: optional `CURSOR_API_KEY` is passed as `--api-key` only for cursor-agent catalog/task probing in `packages/cli/src/providers/identity/availability.ts`; the smoke broker also requires its presence in `tools/smoke/runner/cursor-broker-launch.mjs`.
 
-**Agent/Provider Integrations:**
+**GitHub:**
 
-- Claude Code
-  - Configuration: `.claude/` directory marker for detection
-  - File mappings: `packages/cli/src/providers/claude/paths.ts`
-  - Implementation: Provider adapter at `packages/cli/src/providers/claude/adapter.ts`
+- GitHub CLI and GraphQL API — PR-comment collection invokes `gh api graphql` in `packages/cli/src/commands/repo/pr-comments/collect/collect-comments.ts`; project link refresh invokes `gh pr view` and `gh pr edit` in `packages/cli/src/commands/project/links/refresh.ts`.
+  - SDK/Client: local `gh` executable, with no GitHub SDK package listed in `packages/cli/package.json`.
+  - Auth: delegated to the installed/authenticated GitHub CLI; no repository `GITHUB_TOKEN` read is detected in `packages/cli/src/**`.
+- GitHub Actions and Pages — CI is defined in `.github/workflows/ci.yml`; the static docs site is uploaded and deployed through GitHub Pages in `.github/workflows/deploy-docs.yml`.
 
-- GitHub Copilot
-  - Configuration: `.copilot/`, `.github/copilot-instructions.md`, `.github/agents`, `.github/skills`, `.github/instructions` directory markers
-  - File mappings: `packages/cli/src/providers/copilot/paths.ts`
-  - Implementation: Provider adapter at `packages/cli/src/providers/copilot/adapter.ts`
-  - Rule format: Custom rule format in `.github/` that is normalized to canonical format via `packages/cli/src/providers/copilot/rule-transform.ts`
+**npm registry:**
 
-- Gemini CLI
-  - Configuration: `.gemini` directory marker for detection
-  - File mappings: `packages/cli/src/providers/gemini/paths.ts`
-  - Implementation: Provider adapter at `packages/cli/src/providers/gemini/adapter.ts`
+- npm registry — the CLI's interactive update notifier fetches `https://registry.npmjs.org/@open-agent-toolkit%2fcli/latest` with a 1.5-second timeout in `packages/cli/src/app/update-notifier.ts`.
+  - SDK/Client: Node built-in `fetch` in `packages/cli/src/app/update-notifier.ts`.
+  - Auth: none for the public latest-version lookup; update checks can be disabled by user configuration as evaluated in `packages/cli/src/app/update-notifier.ts`.
+- npm publishing — public package tarballs are published by `npm publish` in `.github/workflows/release.yml` using GitHub OIDC permissions (`id-token: write`), not a named repository token.
 
-- Cursor IDE
-  - Configuration: `.cursor` directory marker for detection
-  - File mappings: `packages/cli/src/providers/cursor/paths.ts`
-  - Implementation: Provider adapter at `packages/cli/src/providers/cursor/adapter.ts`
+**AWS archival storage:**
 
-- Codex CLI
-  - Configuration: `.codex` directory marker for detection
-  - File mappings: `packages/cli/src/providers/codex/paths.ts`
-  - Implementation: Provider adapter at `packages/cli/src/providers/codex/adapter.ts`
-
-**Linear (Planned Integration):**
-
-- Linear MCP Server
-  - Endpoint: `https://mcp.linear.app/mcp` (official MCP server)
-  - Auth: Linear API key or OAuth token configured in agent MCP settings
-  - Status: Design phase; handover document at `.oat/projects/shared/remote-project-management/linear-integration-discovery-handover.md`
-  - Use case: Bidirectional sync of backlog items ↔ Linear issues, status tracking via GitHub integration
+- Amazon S3 through the AWS CLI — project archive operations construct `aws s3 sync` calls in `packages/cli/src/commands/project/archive/archive-utils.ts`; explicit archive syncing runs AWS preflight and sync commands in `packages/cli/src/commands/project/archive/sync-runner.ts`.
+  - SDK/Client: local `aws` executable; no AWS SDK package is declared in `packages/cli/package.json`.
+  - Auth: AWS CLI credential resolution; `archive.awsProfile` and `archive.awsRegion` become `AWS_PROFILE` and `AWS_REGION` for archive subprocesses in `packages/cli/src/commands/project/archive/archive-utils.ts`.
 
 ## Data Storage
 
 **Databases:**
 
-- Not detected - OAT is a CLI-based toolkit without persistent data storage; state is stored in markdown files within project directories
+- Not detected. No database client/ORM dependency is declared in root `package.json` or any `packages/*/package.json`; runtime state is read and written as local files by modules such as `packages/cli/src/fs/io.ts` and `packages/cli/src/config/oat-config.ts`.
 
 **File Storage:**
 
-- Local filesystem only - All projects, state files, skills, and agents are stored in local `.oat/` and `.agents/` directories and version-controlled via git
+- Local filesystem — CLI configuration and update-check cache reside under the user's `.oat` directory; the cache path is built as `~/.oat/update-check.json` in `packages/cli/src/app/update-notifier.ts`.
+- Optional Amazon S3 archival storage — archive configuration and S3 URI construction are implemented in `packages/cli/src/commands/project/archive/archive-utils.ts`.
 
 **Caching:**
 
-- Not detected
+- Filesystem cache — update-notification metadata is stored in `~/.oat/update-check.json` with 24-hour check and 72-hour notification TTLs in `packages/cli/src/app/update-notifier.ts`.
+- Build cache — Turborepo task caching is configured in `turbo.json`; GitHub Actions caches the pnpm store in `.github/actions/setup-pnpm/action.yml`.
 
 ## Authentication & Identity
 
 **Auth Provider:**
 
-- Provider-based authentication
-  - Implementation: Per-provider configuration (e.g., `.claude/`, `.copilot/` directories managed by respective tools)
-  - GitHub: Uses user's configured `gh` CLI authentication for GraphQL queries
-  - Credentials: Managed by provider tools, not by OAT
-  - No centralized auth system; each provider handles its own credentials
+- Provider-native CLI authentication — Codex, Claude Code, Cursor Agent, GitHub CLI, and AWS CLI own their respective authentication flows. OAT invokes/probes their local executables in `packages/cli/src/providers/identity/availability.ts`, `packages/cli/src/commands/repo/pr-comments/collect/collect-comments.ts`, and `packages/cli/src/commands/project/archive/archive-utils.ts`.
+  - Implementation: OAT passes process environment to child processes and records provider runtime signals in `packages/cli/src/config/oat-config.ts` and `packages/cli/src/commands/gate/route.ts`; no OAT-hosted login service or custom user database is detected.
 
 ## Monitoring & Observability
 
 **Error Tracking:**
 
-- Not detected - No external error tracking service integration
+- Not detected. No error-tracking SDK is declared in `package.json`, `packages/*/package.json`, or `apps/oat-docs/package.json`.
 
 **Logs:**
 
-- CLI logger via `context.logger` in `packages/cli/src/app/command-context.ts`
-- All CLI output routed through logger utilities, no external logging service
+- CLI console/JSON logging is supplied through command context and logger types used by `packages/cli/src/commands/repo/pr-comments/collect/collect-comments.ts`; the repository does not declare an external log ingestion client in its package manifests.
+- GitHub Actions retains workflow execution output for CI, docs deployment, and release through `.github/workflows/ci.yml`, `.github/workflows/deploy-docs.yml`, and `.github/workflows/release.yml`.
 
 ## CI/CD & Deployment
 
 **Hosting:**
 
-- GitHub Pages - OAT docs site deployed to GitHub Pages
-  - Workflow: `.github/workflows/deploy-docs.yml`
-  - Build artifact: `apps/oat-docs/out/` (static build output)
-  - Trigger: Push to main on docs paths or manual workflow_dispatch
+- GitHub Pages — `apps/oat-docs` is a static export via `packages/docs-config/src/next-config.ts`, and `.github/workflows/deploy-docs.yml` uploads `apps/oat-docs/out` to the Pages deployment action.
 
 **CI Pipeline:**
 
-- GitHub Actions
-  - CI workflow: `.github/workflows/ci.yml` - Runs on push to main and all PRs
-    - Steps: checkout, setup pnpm, install, check (lint/format), type-check, test, build, skill validation, release validation
-  - Release workflow: `.github/workflows/release.yml` - Creates tags and publishes packages on push to main
-    - Uses npm trusted publishing via GitHub OIDC
-    - Supports manual reruns from existing release tags
-  - Release dry-run: `.github/workflows/release-dry-run.yml` - Validates package changes on PRs
-  - Docs deployment: `.github/workflows/deploy-docs.yml` - Builds and deploys docs to GitHub Pages
-
-**Package Registry:**
-
-- npm - Publishable packages under `packages/cli`, `packages/control-plane`, `packages/docs-config`, `packages/docs-theme`, `packages/docs-transforms`
-  - Lockstep versioning: All five public packages must share version bumps for released content
-  - Repository: GitHub (voxmedia/open-agent-toolkit)
+- GitHub Actions — `.github/workflows/ci.yml` runs install, check, type-check, test, build, release validation, and docs build on `main` pushes and pull requests.
+- npm release pipeline — `.github/workflows/release-dry-run.yml` verifies package tarballs and npm version availability; `.github/workflows/release.yml` tags, publishes lockstep packages, and creates a GitHub Release.
 
 ## Environment Configuration
 
 **Required env vars:**
 
-- Not detected - No environment variables required for core functionality
-- GitHub CLI (`gh`) uses standard authentication configured outside the toolkit
+- No universally required application environment variable is detected in `packages/cli/src/**` or `apps/oat-docs/**`; core configuration is file-backed by `packages/cli/src/config/oat-config.ts`.
+- Optional integration variables are `CURSOR_API_KEY` for Cursor agent probing (`packages/cli/src/providers/identity/availability.ts`), `AWS_PROFILE`/`AWS_REGION` for AWS archive subprocesses (`packages/cli/src/commands/project/archive/archive-utils.ts`), and `OAT_ASSETS_DIR` for a bundled-assets override (`packages/cli/src/fs/assets.ts`).
 
 **Secrets location:**
 
-- GitHub Actions secrets: Used in CI/CD workflows for npm publishing via OIDC
-- No local secrets files required or supported; credentials managed by provider tools
+- Not stored in tracked repository configuration. `.mcp.json` is ignored by `.gitignore`, and `.claude/settings.local.json` is ignored by the configured global Git excludes file in this checkout.
+- AWS raw credentials remain the responsibility of the AWS CLI environment, while OAT only forwards profile/region selection in `packages/cli/src/commands/project/archive/archive-utils.ts`.
 
 ## Webhooks & Callbacks
 
 **Incoming:**
 
-- Not detected
+- Not detected. The only application route found is the static Fumadocs search route in `apps/oat-docs/app/api/search/route.ts`; it exports a generated GET handler and does not process external webhook payloads.
 
 **Outgoing:**
 
-- GitHub GraphQL queries only (read-only) for PR comment collection
-- No webhook subscriptions or outgoing callbacks
+- Not detected for generic webhooks. Explicit outbound mechanisms are npm-registry `fetch` in `packages/cli/src/app/update-notifier.ts`, `gh`/GitHub API calls in `packages/cli/src/commands/repo/pr-comments/collect/collect-comments.ts`, and AWS CLI archive commands in `packages/cli/src/commands/project/archive/archive-utils.ts`.
 
 ---
 
-_Integration audit: 2026-05-17_
+_Integration audit: 2026-08-30_

@@ -17,9 +17,29 @@
   "sortPackageJson": {},
   "ignorePatterns": [
     "dist/",
+    ".oat/config.json",
     "packages/cli/assets/**",
+    // Transient staging siblings created by bundle-assets.sh. They are
+    // renamed away mid-build, so a concurrent check would otherwise race and
+    // fail with "Failed to read file".
+    "packages/cli/assets.staging.*/**",
+    "packages/cli/assets.previous.*/**",
     "packages/cli/assets/templates/**/*.yml",
     ".oat/templates/**/*.yml",
     "packages/cli/src/commands/docs/migrate/fixtures/**",
+    // Captured fixtures reproduce real artifacts byte for byte; reformatting
+    // one would silently break the provenance its header records.
+    "packages/cli/src/commands/init/tools/shared/__fixtures__/**",
+    "packages/cli/src/commands/project/log/__tests__/fixtures/**",
+    "packages/cli/src/commands/review/__tests__/fixtures/**",
+    "packages/cli/src/commands/gate/__fixtures__/convergence/**",
+    "packages/docs-theme/src/figures/__fixtures__/**",
+    // Explainer-kit run packages are immutable, hash-attested artifacts; a
+    // formatter rewrite on commit breaks their durability attestation.
+    ".oat/**/explainers/**",
+    // Filed lane reports are kept verbatim as the lane returned them; a
+    // formatter rewrite on commit (`*` list markers to `-`) edits the record.
+    ".oat/projects/**/lane-reports/**",
+    ".oat/repo/reference/project-recaps/**",
   ],
 }

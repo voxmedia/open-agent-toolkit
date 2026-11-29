@@ -2,7 +2,7 @@
 
 Quick reference for skills, subagents, hooks, and agent instructions across all major AI coding tools.
 
-_Last updated: February 2026_
+_Last updated: July 2026_
 
 ---
 
@@ -144,10 +144,16 @@ The package manager for the agent skills ecosystem. Installs skills across 27+ a
 
 **Skill locations:**
 
-- Project: `.cursor/skills/<skill-name>/SKILL.md`
-- Personal: `~/.cursor/skills/<skill-name>/SKILL.md`
+- **Portable project skills:** `.agents/skills/<skill-name>/SKILL.md`
+- **Portable personal skills:** `~/.agents/skills/<skill-name>/SKILL.md`
+- **Cursor-only project skills:** `.cursor/skills/<skill-name>/SKILL.md`
+- **Cursor-only personal skills:** `~/.cursor/skills/<skill-name>/SKILL.md`
 - **Claude compatibility:** `.claude/skills/` (project) and `~/.claude/skills/` (personal)
 - **Codex compatibility:** `.codex/skills/` (project) and `~/.codex/skills/` (personal)
+
+OAT keeps portable skills canonical under `.agents/skills`; it does not
+generate `.cursor/skills` mirrors. Cursor-specific skill directories remain
+supported as intentional local extensions and migration sources.
 
 ### Subagents
 
@@ -189,11 +195,11 @@ The package manager for the agent skills ecosystem. Installs skills across 27+ a
 
 ### Skills
 
-| Resource                     | URL                                                     |
-| ---------------------------- | ------------------------------------------------------- |
-| **Skills documentation**     | https://developers.openai.com/codex/skills              |
-| **Create a skill**           | https://developers.openai.com/codex/skills/create-skill |
-| **OpenAI skills collection** | https://github.com/openai/skills                        |
+| Resource                     | URL                                                                              |
+| ---------------------------- | -------------------------------------------------------------------------------- |
+| **Skills documentation**     | https://learn.chatgpt.com/docs/build-skills (verified 2026-11-28)                |
+| **Create a skill**           | https://learn.chatgpt.com/docs/build-skills#create-a-skill (verified 2026-11-28) |
+| **OpenAI skills collection** | https://github.com/openai/skills                                                 |
 
 **Skill locations (by precedence, high → low):**
 
@@ -204,22 +210,24 @@ The package manager for the agent skills ecosystem. Installs skills across 27+ a
 - `/etc/codex/skills` (admin)
 - Bundled system skills
 
-> **Note (Feb 2026):** Codex has migrated from `.codex/skills` to `.agents/skills` at all repo and user scopes. See [Codex skills docs](https://developers.openai.com/codex/skills) for current paths.
+> **Note (Feb 2026):** Codex has migrated from `.codex/skills` to `.agents/skills` at all repo and user scopes. See [Codex skills docs](https://learn.chatgpt.com/docs/build-skills) for current paths (verified 2026-11-28).
 >
 > If two skills share the same `name`, Codex does not merge them; both can appear in skill selectors.
 
 ### Subagents
 
-| Resource               | URL                                              |
-| ---------------------- | ------------------------------------------------ |
-| **Codex multi-agents** | https://developers.openai.com/codex/multi-agent  |
-| **Codex local config** | https://developers.openai.com/codex/local-config |
+| Resource               | URL                                                                                |
+| ---------------------- | ---------------------------------------------------------------------------------- |
+| **Codex multi-agents** | https://learn.chatgpt.com/docs/agent-configuration/subagents (verified 2026-11-28) |
+| **Codex local config** | https://learn.chatgpt.com/docs/config-file/config-basic (verified 2026-11-28)      |
 
 **Codex multi-agent requirements:**
 
 - Enable feature flag in config:
   - `[features]`
   - `multi_agent = true`
+- OAT's default topology is root → phase implementer and needs depth `1`.
+  Configure `[agents] max_depth = 2` or higher for optional nested work.
 - Define role(s) in config:
   - `[agents.oat-reviewer]` (or role names your workflow dispatches)
 - Dispatch by role name using `agent_type` (not `subagent_type`).
@@ -228,19 +236,24 @@ The package manager for the agent skills ecosystem. Installs skills across 27+ a
 **Note on OAT provider sync:**
 
 - Codex runtime dispatch is config-role based (`[agents.<name>]`) and TOML-backed.
-- OAT currently does not sync canonical markdown agents into `.codex/agents`.
-- Canonical markdown agent definitions require a markdown→TOML adapter to become Codex-executable role configs.
+- OAT sync exports canonical Markdown agents as `.codex/agents/*.toml` role
+  configs and registers them in `.codex/config.toml`.
+- Project-scoped output is repository-owned and version controlled. Explicit
+  user-scope materialization writes under `~/.codex` instead.
+- Sync and direct materialization merge an `agents.max_depth` floor of `2` as
+  optional nested-work capacity without lowering a higher project or inherited
+  user value. Default managed preflight accepts missing depth or depth `1`.
 
 ### Other Codex Resources
 
-| Resource                   | URL                                                  |
-| -------------------------- | ---------------------------------------------------- |
-| **Codex home**             | https://developers.openai.com/codex                  |
-| **AGENTS.md instructions** | https://developers.openai.com/codex/guides/agents-md |
-| **Config file**            | https://developers.openai.com/codex/local-config     |
-| **MCP**                    | https://developers.openai.com/codex/mcp              |
-| **SDK**                    | https://developers.openai.com/codex/sdk              |
-| **GitHub Action**          | https://developers.openai.com/codex/github-action    |
+| Resource                   | URL                                                                                |
+| -------------------------- | ---------------------------------------------------------------------------------- |
+| **Codex home**             | https://learn.chatgpt.com/docs (verified 2026-11-28)                               |
+| **AGENTS.md instructions** | https://learn.chatgpt.com/docs/agent-configuration/agents-md (verified 2026-11-28) |
+| **Config file**            | https://learn.chatgpt.com/docs/config-file/config-basic (verified 2026-11-28)      |
+| **MCP**                    | https://learn.chatgpt.com/docs/extend/mcp?surface=cli (verified 2026-11-28)        |
+| **SDK**                    | https://learn.chatgpt.com/docs/codex-sdk (verified 2026-11-28)                     |
+| **GitHub Action**          | https://learn.chatgpt.com/docs/github-action (verified 2026-11-28)                 |
 
 ---
 
@@ -295,10 +308,22 @@ The package manager for the agent skills ecosystem. Installs skills across 27+ a
 
 **Skill locations:**
 
-- Project: `.github/skills/<skill-name>/SKILL.md`
+- Project: `.agents/skills/<skill-name>/SKILL.md` (native-read canonical path)
+- Project legacy/adoption path: `.github/skills/<skill-name>/SKILL.md`
 - Project (cross-compat): `.claude/skills/<skill-name>/SKILL.md`
-- Personal: `~/.copilot/skills/<skill-name>/SKILL.md` (Copilot coding agent and GitHub Copilot CLI only)
+- Personal: `~/.agents/skills/<skill-name>/SKILL.md` (native-read canonical path)
+- Personal legacy/adoption path: `~/.copilot/skills/<skill-name>/SKILL.md`
 - Personal (cross-compat): `~/.claude/skills/<skill-name>/SKILL.md` (Copilot coding agent and GitHub Copilot CLI only)
+
+OAT does not generate Copilot skill views under `.github/skills` or
+`~/.copilot/skills`. Those directories remain migration inputs. Copilot custom
+agents still materialize under `.github/agents` and `~/.copilot/agents`, and
+project rules still render under `.github/instructions`.
+
+Interactive migration adopts each legacy skill into canonical storage or keeps
+it Copilot-only by recording the exact path in sync config. Upgrade cleanup
+removes only verified clean managed views; changed or unverifiable paths are
+preserved and detached from obsolete manifest ownership.
 
 ### Subagents (Custom Agents)
 
@@ -416,7 +441,7 @@ The package manager for the agent skills ecosystem. Installs skills across 27+ a
 | **Agent Skills as quality contracts (BEN ABT)**     | https://benjamin-abt.com/blog/2026/02/12/agent-skills-standard-github-copilot/         |
 | **Agent Skills + Mastra integration**               | https://vadim.blog/2026/02/08/agent-skills-spec                                        |
 | **Claude Code skills authoring best practices**     | https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices       |
-| **Codex advanced config (hierarchical scoping)**    | https://developers.openai.com/codex/config-advanced/                                   |
+| **Codex advanced config (hierarchical scoping)**    | https://learn.chatgpt.com/docs/config-file/config-advanced (verified 2026-11-28)       |
 
 ### Key GitHub Issues
 

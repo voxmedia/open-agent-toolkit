@@ -6,11 +6,20 @@ import {
   type CommandContext,
   type GlobalOptions,
 } from '@app/command-context';
+import { defaultGitRunner, type GitRunner } from '@commands/project/sync/git';
+import { pushSynced as defaultPushSynced } from '@commands/project/sync/ref-sync';
+import { isFreestyleState } from '@commands/shared/frontmatter';
 import { resolveProjectsRoot } from '@commands/shared/oat-paths';
+import {
+  resolveProjectScope,
+  resolveScopeRoot,
+  type ProjectScope,
+} from '@commands/shared/project-scope';
 import { confirmAction } from '@commands/shared/shared.prompts';
 import { readGlobalOptions } from '@commands/shared/shared.utils';
 import { generateStateDashboard } from '@commands/state/generate';
 import { readOatLocalConfig } from '@config/oat-config';
+import { CliError } from '@errors/cli-error';
 import { resolveProjectRoot } from '@fs/paths';
 import { Command } from 'commander';
 
@@ -47,6 +56,8 @@ interface RunSplitDependencies {
   refreshDashboard: (options: { repoRoot: string }) => Promise<void>;
   confirmAction: typeof confirmAction;
   processEnv: NodeJS.ProcessEnv;
+  gitRunner: GitRunner;
+  pushSynced: typeof defaultPushSynced;
 }
 
 const DEFAULT_DEPENDENCIES: RunSplitDependencies = {
@@ -62,6 +73,8 @@ const DEFAULT_DEPENDENCIES: RunSplitDependencies = {
   },
   confirmAction,
   processEnv: process.env,
+  gitRunner: defaultGitRunner,
+  pushSynced: defaultPushSynced,
 };
 
 async function exists(
@@ -99,8 +112,8 @@ async function existingProjectSlugs(
 async function recordDetectedRecommendation(
   repoRoot: string,
   document: SplitPlanDocument,
-  dependencies: Pick<RunSplitDependencies, 'appendFile'>,
-): Promise<void> {
+  dependencies: Pick<RunSplitDependencies, 'appendFile' | 'stat'>,
+): Promise<boolean> {
   const localConfig = await readOatLocalConfig(repoRoot);
   if (!localConfig.activeProject) {
     throw new Error(
@@ -112,6 +125,9 @@ async function recordDetectedRecommendation(
     localConfig.activeProject,
     'discovery.md',
   );
+  if (!(await exists(discoveryPath, dependencies))) {
+    return false;
+  }
   await dependencies.appendFile(
     discoveryPath,
     [
@@ -127,6 +143,7 @@ async function recordDetectedRecommendation(
     ].join('\n'),
     'utf8',
   );
+  return true;
 }
 
 function isEffectivelyNonInteractive(
@@ -201,11 +218,25 @@ async function isActiveDetectedParentProject(
   );
 }
 
+/** Whether the project at `projectPath` records `oat_workflow_mode: freestyle`. */
+async function isFreestyleProject(projectPath: string): Promise<boolean> {
+  let content: string;
+  try {
+    content = await readFile(join(projectPath, 'state.md'), 'utf8');
+  } catch {
+    return false;
+  }
+  return isFreestyleState(content);
+}
+
 async function runFreshSplit(
   document: SplitPlanDocument,
   repoRoot: string,
   projectsRoot: string,
-  dependencies: Pick<RunSplitDependencies, 'readdir'>,
+  dependencies: Pick<
+    RunSplitDependencies,
+    'readdir' | 'gitRunner' | 'pushSynced' | 'processEnv'
+  >,
   options: { allowExistingParent?: boolean } = {},
 ): Promise<void> {
   const slugs = await existingProjectSlugs(
@@ -218,15 +249,37 @@ async function runFreshSplit(
   }
   const validation = validateChildPlan(document.plan, slugs);
   if (!validation.ok) {
-    throw new Error(
+    throw new CliError(
       `Split plan validation failed: ${validation.errors
         .map((error) => error.message)
         .join('; ')}`,
+      1,
     );
   }
-  await writeCoordinationParent(document, { repoRoot, projectsRoot });
-  await seedChildren(document.plan, { repoRoot, projectsRoot });
-  await finalizeSplit(document.plan, { repoRoot, projectsRoot });
+  const localConfig = await readOatLocalConfig(repoRoot);
+  const scope = localConfig.activeProject
+    ? resolveProjectScope(localConfig.activeProject, projectsRoot, repoRoot)
+    : null;
+  const inheritedScope: ProjectScope = scope ?? 'shared';
+  const absoluteScopeRoot =
+    inheritedScope === 'shared'
+      ? isAbsolute(projectsRoot)
+        ? projectsRoot
+        : join(repoRoot, projectsRoot)
+      : resolveScopeRoot(repoRoot, projectsRoot, inheritedScope);
+  const scopeRoot = toRepoRelativeProjectPath(repoRoot, absoluteScopeRoot);
+  const splitContext = {
+    repoRoot,
+    projectsRoot,
+    scope: inheritedScope,
+    scopeRoot,
+    env: dependencies.processEnv,
+    gitRunner: dependencies.gitRunner,
+    pushSynced: dependencies.pushSynced,
+  };
+  await writeCoordinationParent(document, splitContext);
+  await seedChildren(document.plan, splitContext);
+  await finalizeSplit(document.plan, splitContext);
 }
 
 export function createProjectSplitRunCommand(
@@ -260,10 +313,11 @@ export function createProjectSplitRunCommand(
         const parsed: unknown = JSON.parse(raw);
         const documentShape = validateSplitPlanDocumentShape(parsed);
         if (!documentShape.ok) {
-          throw new Error(
+          throw new CliError(
             `Invalid SplitPlanDocument: ${documentShape.errors
               .map((error) => error.message)
               .join('; ')}`,
+            1,
           );
         }
         const document = documentShape.document;
@@ -277,7 +331,16 @@ export function createProjectSplitRunCommand(
           (document.origin === 'detected-mid-stream' ||
             document.origin === 'detected-convergence')
         ) {
-          await recordDetectedRecommendation(repoRoot, document, dependencies);
+          const recorded = await recordDetectedRecommendation(
+            repoRoot,
+            document,
+            dependencies,
+          );
+          if (!recorded) {
+            context.logger.info(
+              'skipped split recommendation: no discovery.md for this project',
+            );
+          }
           context.logger.error(
             'Detected split requires interactive confirmation; recommendation recorded.',
           );
@@ -285,7 +348,19 @@ export function createProjectSplitRunCommand(
           return;
         }
 
-        const parentPath = join(projectsRoot, document.plan.parentSlug)
+        const localConfig = await readOatLocalConfig(repoRoot);
+        const activeScope = localConfig.activeProject
+          ? resolveProjectScope(
+              localConfig.activeProject,
+              projectsRoot,
+              repoRoot,
+            )
+          : null;
+        const parentRoot =
+          activeScope && activeScope !== 'shared'
+            ? resolveScopeRoot(repoRoot, projectsRoot, activeScope)
+            : projectsRoot;
+        const parentPath = join(parentRoot, document.plan.parentSlug)
           .split('\\')
           .join('/');
         const absoluteParentPath = isAbsolute(parentPath)
@@ -313,6 +388,19 @@ export function createProjectSplitRunCommand(
             } else {
               throw error;
             }
+          }
+
+          if (
+            convertActiveDetectedParent &&
+            (await isFreestyleProject(absoluteParentPath))
+          ) {
+            // Converting rewrites the parent as a quick coordination project
+            // and removes its lifecycle files: a promotion from freestyle,
+            // which OAT does not offer. Refuse before any scaffold or removal.
+            throw new CliError(
+              `Project ${document.plan.parentSlug} is a freestyle project; split cannot convert it into a coordination parent (there is no promotion from freestyle). Name a new parent slug in the split plan instead.`,
+              1,
+            );
           }
 
           if (convertActiveDetectedParent) {
@@ -366,7 +454,12 @@ export function createProjectSplitRunCommand(
               throw new SplitResumeError('Split resume cancelled.');
             }
           }
-          await continueSplitResume(partial, { repoRoot, projectsRoot });
+          await continueSplitResume(partial, {
+            repoRoot,
+            projectsRoot,
+            gitRunner: dependencies.gitRunner,
+            pushSynced: dependencies.pushSynced,
+          });
         } else {
           await runFreshSplit(document, repoRoot, projectsRoot, dependencies);
         }
@@ -388,7 +481,7 @@ export function createProjectSplitRunCommand(
           process.exitCode = 1;
           return;
         }
-        process.exitCode = 1;
+        process.exitCode = error instanceof CliError ? error.exitCode : 2;
       }
     });
 }

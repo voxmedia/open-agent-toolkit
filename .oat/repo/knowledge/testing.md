@@ -1,85 +1,62 @@
 ---
 oat_generated: true
-oat_generated_at: 2026-05-17
-oat_source_head_sha: f3ea8f007f545638a6b9ad86712cf94df98e9758
-oat_source_main_merge_base_sha: f3ea8f007f545638a6b9ad86712cf94df98e9758
+oat_generated_at: 2026-08-30
+oat_source_head_sha: 5d684ba9746cd91006524eb5a82f18078a3196ef
+oat_source_main_merge_base_sha: 5d684ba9746cd91006524eb5a82f18078a3196ef
 oat_warning: 'GENERATED FILE - Do not edit manually. Regenerate with oat-repo-knowledge-index'
 ---
 
 # Testing Patterns
 
-**Analysis Date:** 2026-05-17
+**Analysis Date:** 2026-08-30
 
 ## Test Framework
 
 **Runner:**
 
-- Vitest (via `vitest run` for single pass, `vitest watch` for development)
-- Configuration files:
-  - `packages/cli/vitest.config.ts` (CLI package with path aliases)
-  - `packages/docs-config/vitest.config.ts` (simpler config)
-  - `packages/docs-transforms/vitest.config.ts` (simpler config)
-  - `packages/control-plane/` also uses vitest (inferred from test files)
-- Default behavior: `passWithNoTests: true` (tests are optional, not required)
+- Vitest `^4.0.18` runs TypeScript package tests in `packages/cli/package.json`, `packages/control-plane/package.json`, `packages/docs-config/package.json`, and `packages/docs-transforms/package.json`.
+- `packages/cli/vitest.config.ts`, `packages/docs-config/vitest.config.ts`, and `packages/docs-transforms/vitest.config.ts` include `src/**/*.test.ts` and set `passWithNoTests: true`; the CLI config also resolves its TypeScript aliases and clears `OAT_ASSETS_DIR` for the suite.
+- Node's built-in `node:test` runs the root smoke, skill, and release suites through `tools/smoke/**/*.test.mjs`, `.agents/skills/*/tests/*.test.mjs`, and the named release files in `package.json`; `tools/smoke/evidence/collect.test.mjs` is an example.
 
 **Assertion Library:**
 
-- Vitest built-in assertions: `expect()` API
-- No separate assertion library (vitest provides `expect` directly)
-- Examples: `expect(value).toBe(...)`, `expect(fn).toHaveBeenCalled()`, `expect(...).toThrow()`
+- Vitest assertions (`expect`) and mocking utilities (`vi`) are imported from `vitest`, for example `packages/cli/src/fs/io.test.ts`.
+- Node-run suites use `node:assert/strict`, as in `tools/smoke/evidence/collect.test.mjs`.
 
 **Run Commands:**
 
 ```bash
-pnpm --filter @open-agent-toolkit/cli test          # Run all CLI tests
-pnpm test                                           # Run all workspace tests
-pnpm --filter @open-agent-toolkit/cli test --watch  # Watch mode (not shown in standard config but supported by vitest)
+pnpm test                                      # Workspace Vitest, smoke, skill, and scripts suites
+pnpm --filter @open-agent-toolkit/cli test     # CLI package Vitest suite
+pnpm --filter @open-agent-toolkit/cli test:watch # CLI watch mode
+pnpm --filter @open-agent-toolkit/cli test:coverage # CLI coverage report
+pnpm test:smoke                                # Node built-in smoke suites
+pnpm test:skills                               # Node built-in skill suites
+pnpm test:scripts                              # Node built-in scripts suites (scripts/worktree)
 ```
 
 ## Test File Organization
 
 **Location:**
 
-- Colocated: test files live in the same directory as source files
-- Naming: `<module>.test.ts` (example: `logger.ts` → `logger.test.ts`)
-- Both in `src/` directory (not a separate `test/` or `__tests__/` folder for colocated tests)
-- Shared test helpers in `src/__tests__/` subdirectory:
-  - `packages/cli/src/commands/__tests__/helpers.ts` (shared test utilities)
-  - `packages/cli/src/engine/test-helpers.ts` (engine-specific test factories)
-
-Evidence:
-
-- `packages/cli/src/ui/logger.test.ts` colocated with `packages/cli/src/ui/logger.ts`
-- `packages/cli/src/ui/spinner.test.ts` colocated with `packages/cli/src/ui/spinner.ts`
-- `packages/cli/src/errors/cli-error.test.ts` colocated with `packages/cli/src/errors/cli-error.ts`
+- Most Vitest suites are co-located with implementation, such as `packages/cli/src/fs/io.ts` and `packages/cli/src/fs/io.test.ts`.
+- Cross-module groups use scoped directories: `packages/cli/src/__tests__/`, `packages/cli/src/commands/project/split/__tests__/`, `packages/cli/src/review-remote/__integration__/`, and `packages/cli/src/e2e/`.
+- Node smoke tests live under `tools/smoke/`; skill tests are located under their respective `.agents/skills/<skill>/tests/` directories when present, as targeted by root `package.json`.
 
 **Naming:**
 
-- Test files: `<module>.test.ts`
-- Test suites: `describe('ClassName or FunctionName', () => { ... })`
-- Test cases: `it('should do X', () => { ... })` (BDD-style)
-- Descriptive test names focusing on behavior: `'info() writes to stdout in human mode'`, `'json() outputs single JSON document to stdout'`
+- Unit tests use `*.test.ts`; tests that specify a broader behavior use suffixes such as `*.integration.test.ts` and `*.readdir-order.test.ts`, for example `packages/cli/src/commands/docs/init/integration.test.ts` and `packages/cli/src/commands/backlog/regenerate-index.readdir-order.test.ts`.
 
 **Structure:**
 
-```
+```text
 packages/cli/src/
-  ui/
-    logger.ts
-    logger.test.ts      ← colocated
-    spinner.ts
-    spinner.test.ts     ← colocated
-  commands/
-    __tests__/
-      helpers.ts        ← shared test utilities
-    config/
-      index.ts
-      index.test.ts     ← colocated
-    project/
-      archive/
-        index.ts
-        index.test.ts   ← colocated
-        archive-utils.test.ts
+  fs/io.ts
+  fs/io.test.ts
+  commands/<area>/<operation>.ts
+  commands/<area>/<operation>.integration.test.ts
+  e2e/workflow.test.ts
+tools/smoke/<area>/*.test.mjs
 ```
 
 ## Test Structure
@@ -87,327 +64,123 @@ packages/cli/src/
 **Suite Organization:**
 
 ```typescript
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+describe('fs/io', () => {
+  const tempDirs: string[] = [];
 
-describe('CliLogger', () => {
-  // Setup fixtures if needed
-  let testValue: string;
-
-  beforeEach(() => {
-    testValue = 'initial';
+  afterEach(async () => {
+    await Promise.all(
+      tempDirs.map((dir) => rm(dir, { recursive: true, force: true })),
+    );
+    tempDirs.length = 0;
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks(); // Clean up spies/mocks after each test
+  it('copyDirectory recursively copies all files', async () => {
+    // Arrange, execute, and assert filesystem behavior.
   });
-
-  it('info() writes to stdout in human mode', () => {
-    const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-    const logger = createLogger({ json: false, verbose: false });
-
-    logger.info('hello');
-
-    expect(stdout).toHaveBeenCalled();
-    expect(String(stdout.mock.calls[0]?.[0])).toContain('hello');
-  });
-
-  // Additional tests...
 });
 ```
 
-Source: `packages/cli/src/ui/logger.test.ts` (99 lines)
+The source pattern is `packages/cli/src/fs/io.test.ts`.
 
 **Patterns:**
 
-- Setup with `beforeEach()`: initialize mocks, spies, temporary directories
-- Teardown with `afterEach()`: clean up mocks, restore stubs, delete temp files
-- Assertion pattern: `expect(actualValue).toBe(expectedValue)` or `expect(mockFn).toHaveBeenCalled()`
-- Spy/mock creation with `vi.spyOn()` or `vi.fn()`
-- Cleanup: `vi.restoreAllMocks()` at end of test suite (see `packages/cli/src/ui/logger.test.ts:6-8`)
+- Suites use `describe` and behavior-oriented `it` labels; async behavior is awaited directly and checked with `await expect(...).resolves` or `.rejects`, as in `packages/cli/src/fs/io.test.ts`.
+- Temporary directories are created with `mkdtemp`, recorded in an array, then removed in `afterEach`; this occurs in `packages/cli/src/fs/io.test.ts`, `packages/cli/src/config/resolve.test.ts`, and `packages/cli/src/e2e/workflow.test.ts`.
+- Tests inject dependencies where supported instead of requiring global process state. `packages/cli/src/config/resolve.test.ts` passes fake `readOatConfig`, `readOatLocalConfig`, and `readUserConfig` implementations.
 
 ## Mocking
 
-**Framework:** Vitest's `vi` module
+**Framework:** Vitest `vi`.
 
 **Patterns:**
 
-Spying on existing functions:
-
 ```typescript
-const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-logger.info('hello');
-expect(stdout).toHaveBeenCalled();
-```
-
-(from `packages/cli/src/ui/logger.test.ts`)
-
-Mocking external modules:
-
-```typescript
-const { oraMock } = vi.hoisted(() => ({
-  oraMock: vi.fn(),
-}));
-
-vi.mock('ora', () => ({
-  default: oraMock,
-}));
-
-import { createSpinner } from './spinner';
-
-// Use oraMock in tests
-oraMock.mockReturnValue(oraInstance);
-```
-
-(from `packages/cli/src/ui/spinner.test.ts`)
-
-Function mocks with vi.fn():
-
-```typescript
-const resolveProjectRoot = vi.fn(async () => options.cwd);
-
-const command = createConfigCommand({
-  resolveProjectRoot,
-  // ...
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof fsp>();
+  return { ...actual, readdir: vi.fn().mockImplementation(actual.readdir) };
 });
+
+const mockedReaddir = vi.mocked(fsp.readdir);
+mockedReaddir.mockRejectedValueOnce(eaccesError);
 ```
 
-(from `packages/cli/src/commands/config/index.test.ts`)
+This partial-module mocking pattern is implemented in `packages/cli/src/engine/edge-cases.test.ts`.
 
 **What to Mock:**
 
-- External dependencies (modules, APIs): `vi.mock('ora')`
-- System calls: `vi.spyOn(process.stdout, 'write')`
-- File system operations when testing logic (use real temp dirs for integration tests)
-- Network calls
-- Clock/time-dependent code: `vi.useFakeTimers()` (not used in shown examples)
+- Mock narrow failure seams or observable collaborators, such as `node:fs/promises` failure behavior in `packages/cli/src/engine/edge-cases.test.ts` and dependency callbacks in `packages/cli/src/config/resolve.test.ts`.
+- Restore patched global/mock state in teardown; `packages/cli/src/app/command-context.test.ts` resets `process.stdin.isTTY` and calls `vi.restoreAllMocks()` in `afterEach`.
 
 **What NOT to Mock:**
 
-- Internal application logic under test
-- Helper functions in the same module (test them through public API)
-- Fixtures and test data (see Fixtures section)
-- Core Node.js APIs like path, fs (unless testing error paths)
+- Filesystem behavior is often exercised against real temporary directories rather than mocked. `packages/cli/src/fs/io.test.ts` creates files, directories, and symlinks to verify copy and write behavior.
+- Integration tests run real asset bundling and read scaffolded output, as in `packages/cli/src/commands/docs/init/integration.test.ts`.
 
 ## Fixtures and Factories
 
 **Test Data:**
 
 ```typescript
-function createTestAdapter(
-  overrides: Partial<ProviderAdapter> = {},
-): ProviderAdapter {
-  return {
-    name: 'claude',
-    displayName: 'Claude Code',
-    defaultStrategy: 'symlink',
-    projectMappings: [
-      {
-        contentType: 'skill',
-        canonicalDir: '.agents/skills',
-        providerDir: '.claude/skills',
-        nativeRead: false,
-      },
-      // ...
-    ],
-    ...overrides,
-  };
-}
+const root = await mkdtemp(join(tmpdir(), 'oat-config-resolve-'));
+tempDirs.push(root);
+await mkdir(join(root, '.oat'), { recursive: true });
 ```
 
-(from `packages/cli/src/engine/test-helpers.ts`)
-
-Logger capture fixture:
-
-```typescript
-export function createLoggerCapture(): LoggerCapture {
-  const info: string[] = [];
-  const warn: string[] = [];
-  const error: string[] = [];
-  const success: string[] = [];
-  const debug: string[] = [];
-  const jsonPayloads: unknown[] = [];
-
-  return {
-    info,
-    warn,
-    error,
-    success,
-    debug,
-    jsonPayloads,
-    logger: {
-      debug(message) {
-        debug.push(message);
-      },
-      info(message) {
-        info.push(message);
-      },
-      // ... other methods
-    },
-  };
-}
-```
-
-(from `packages/cli/src/commands/__tests__/helpers.ts`)
+`packages/cli/src/config/resolve.test.ts` builds isolated temporary repositories; it also uses a `createResolvedConfig` helper for typed defaults.
 
 **Location:**
 
-- Test helpers exported from `packages/cli/src/<domain>/__tests__/helpers.ts` or `packages/cli/src/<domain>/test-helpers.ts`
-- Factories return default instances with optional overrides
-- Captured loggers/spies collect output for assertions
+- Shared CLI helpers live in `packages/cli/src/__tests__/`; feature fixtures are co-located under `packages/cli/src/commands/cleanup/__fixtures__/`, `packages/cli/src/commands/gate/__fixtures__/`, and `packages/cli/src/commands/docs/migrate/fixtures/`.
+- Smoke fixtures and golden data are stored under `tools/smoke/fixture/` and `tools/smoke/evidence/golden/`, exercised by `tools/smoke/evidence/collect.test.mjs`.
 
 ## Coverage
 
-**Requirements:** None enforced
-
-- No coverage target mandated by tooling
-- Coverage is encouraged but not automated
-- Focus on meaningful tests rather than percentage targets
+**Requirements:** No repository coverage percentage or threshold configuration was detected. The root composite `pnpm test` command in `package.json` does not invoke coverage.
 
 **View Coverage:**
 
 ```bash
-pnpm --filter @open-agent-toolkit/cli test --coverage
+pnpm --filter @open-agent-toolkit/cli test:coverage
 ```
 
-(Note: vitest supports coverage with optional provider, no provider specified in shown configs)
+The CLI coverage command is defined in `packages/cli/package.json`; no matching coverage script was detected in the other package manifests.
 
 ## Test Types
 
 **Unit Tests:**
 
-- Scope: Single module or small function
-- Approach: Mock external dependencies, test pure logic
-- Examples:
-  - `packages/cli/src/ui/logger.test.ts` - Tests CliLogger in isolation, mocks stdout/stderr
-  - `packages/cli/src/ui/spinner.test.ts` - Tests spinner wrapper logic, mocks `ora` module
-  - `packages/cli/src/errors/cli-error.test.ts` - Tests CliError class properties
+- The dominant pattern is co-located Vitest unit tests for modules and command helpers, such as `packages/cli/src/fs/io.test.ts` and `packages/cli/src/config/resolve.test.ts`.
 
 **Integration Tests:**
 
-- Scope: Multiple modules working together; often includes real file I/O
-- Approach: Use temporary directories, real filesystem operations, minimal mocking
-- Examples:
-  - `packages/cli/src/commands/config/index.test.ts` - Tests config command with real temp dirs and JSON files
-  - `packages/control-plane/src/project.test.ts` - Tests project state assembly with real markdown files and directories
-  - `packages/cli/src/engine/engine.integration.test.ts` - Tests engine execution with real file operations
-  - `packages/cli/src/manifest/manager.test.ts` - Tests manifest loading/saving
-
-Temp directory pattern (from `packages/cli/src/commands/config/index.test.ts`):
-
-```typescript
-async function createRepoRoot(): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), 'oat-config-command-'));
-  tempDirs.push(root);
-  await mkdir(join(root, '.oat'), { recursive: true });
-  return root;
-}
-
-afterEach(async () => {
-  await Promise.all(
-    tempDirs.map(async (dir) => rm(dir, { recursive: true, force: true })),
-  );
-  tempDirs.length = 0;
-});
-```
+- Integration suites use real filesystem/process behavior and explicit `*.integration.test.ts` names, including `packages/cli/src/commands/docs/init/integration.test.ts` and `packages/cli/src/commands/cleanup/cleanup.integration.test.ts`.
 
 **E2E Tests:**
 
-- Framework: Playwright (`@playwright/test` v1.51.1+)
-- Usage: Smoke tests for visual companion server
-- Example: `packages/cli/src/integration/visual-companion-smoke.test.ts`
+- Workflow-level tests use Vitest and temporary workspaces in `packages/cli/src/e2e/workflow.test.ts`; browser E2E test configuration was not detected.
 
 ## Common Patterns
 
 **Async Testing:**
 
 ```typescript
-it('assembles a full ProjectState for a project directory', async () => {
-  const repoRoot = await createDir('oat-control-plane-project-');
-  const projectDir = join(repoRoot, '.oat', 'projects', 'shared', 'demo');
-
-  await mkdir(join(repoRoot, '.oat'), { recursive: true });
-  await mkdir(projectDir, { recursive: true });
-
-  await Promise.all([
-    writeFile(join(repoRoot, '.oat', 'config.json'), '...', 'utf8'),
-    writeFile(join(projectDir, 'state.md'), '...', 'utf8'),
-  ]);
-
-  const result = await getProjectState(repoRoot);
-  expect(result).toBeDefined();
-});
+await expect(fileExists(join(root, 'missing.txt'))).resolves.toBe(false);
+await expect(readFile(`${output}.tmp`, 'utf8')).rejects.toThrow();
 ```
 
-(from `packages/control-plane/src/project.test.ts`)
-
-- Test function marked `async`
-- `await` used for async operations
-- Vitest automatically handles promise rejection
-- Cleanup happens in `afterEach()`, not test body
+Both patterns appear in `packages/cli/src/fs/io.test.ts`.
 
 **Error Testing:**
 
 ```typescript
-it('returns exit code 1 for unknown get keys', async () => {
-  const root = await createRepoRoot();
-  const { command, capture } = createHarness({ cwd: root });
-
-  await runCommand(command, ['get', 'unknown.key']);
-
-  expect(capture.error[0]).toContain('Unknown config key: unknown.key');
-  expect(process.exitCode).toBe(1);
-});
+await expect(loadManifest(manifestPath)).rejects.toThrow(CliError);
+await expect(loadManifest(manifestPath)).rejects.toThrow(
+  /Delete or repair the file and re-run oat sync\./,
+);
 ```
 
-Or for thrown errors:
-
-```typescript
-it('throws CliError for invalid configuration', () => {
-  expect(() => {
-    someFunction();
-  }).toThrow(CliError);
-});
-```
-
-Catch and inspect errors:
-
-```typescript
-it('error() emits structured JSON to stderr in json mode', () => {
-  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  const logger = createLogger({ json: true, verbose: false });
-
-  logger.error('bad', { code: 'E_TEST' });
-
-  const raw = String(stderr.mock.calls[0]?.[0]);
-  expect(() => JSON.parse(raw)).not.toThrow();
-  const parsed = JSON.parse(raw);
-  expect(parsed).toMatchObject({
-    type: 'error',
-    message: 'bad',
-    meta: { code: 'E_TEST' },
-  });
-});
-```
-
-(from `packages/cli/src/ui/logger.test.ts`)
-
-## Test Execution Evidence
-
-From `pnpm --filter @open-agent-toolkit/cli test --run`:
-
-- Total of 550+ tests across CLI package
-- Tests organized by module/feature
-- Test execution time ranges from 5ms to 2.8s per file (indicating some integration tests are slower)
-- All tests currently passing
-
-Test files by size (large tests cover integration scenarios):
-
-- `packages/cli/src/commands/init/index.test.ts` - 1486 lines
-- `packages/cli/src/commands/config/index.test.ts` - 1342 lines
-- `packages/cli/src/commands/init/tools/index.test.ts` - 1228 lines
-- `packages/cli/src/validation/skills.test.ts` - 1067 lines
-- Smaller unit tests: 30-200 lines (logger, spinner, error handling)
+This verifies both structured error type and actionable message in `packages/cli/src/engine/edge-cases.test.ts`.
 
 ---
 
-_Testing analysis: 2026-05-17_
+_Testing analysis: 2026-08-30_

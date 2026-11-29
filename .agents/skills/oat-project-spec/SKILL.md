@@ -1,15 +1,20 @@
 ---
 name: oat-project-spec
-version: 2.0.1
 description: Use when discovery is complete but you're not ready to design yet, and you want to formalize requirements into a structured spec.md as an optional standalone step. Independent of the design workflow — oat-project-design confirms requirements automatically and does not require this skill to be run first.
 disable-model-invocation: true
 user-invocable: true
-allowed-tools: Read, Write, Bash(git:*), Glob, Grep, AskUserQuestion
+allowed-tools: Read, Write, Bash(git:*), Bash(oat project check-state:*), Bash(oat template:*), Glob, Grep, AskUserQuestion
+metadata:
+  version: 2.0.8
 ---
 
 # Specification Phase
 
 Transform discovery insights into a formal specification with detailed requirements and acceptance criteria.
+
+## Hook-safe exact-path commits
+
+Before a parent-branch commit, verify `oat internal commit-paths --help` succeeds. If unavailable, stop and update the OAT CLI; never fall back to a staged-index or pathspec-only commit. Set `COMMIT_IDENTITY` to a unique operation/artifact identity before the first attempt and retain it for every retry; use a new identity for a new operation. Pass only the exact produced file list, including tracked removals and both names of a rename. A blocked/failed result stops the workflow; retain its receipt and follow its diagnostics. Hooks remain enabled. Synced project artifacts continue through `oat project push`.
 
 ## Prerequisites
 
@@ -76,34 +81,46 @@ OAT stores active project context in `.oat/config.local.json` (`activeProject`, 
 
 ```bash
 PROJECT_PATH=$(oat config get activeProject 2>/dev/null || true)
-PROJECTS_ROOT="${OAT_PROJECTS_ROOT:-$(oat config get projects.root 2>/dev/null || echo ".oat/projects/shared")}"
-PROJECTS_ROOT="${PROJECTS_ROOT%/}"
 ```
 
 **If `PROJECT_PATH` is missing/invalid:**
 
 - Ask the user for `{project-name}`
-- Set `PROJECT_PATH` to `${PROJECTS_ROOT}/{project-name}`
+- Run `oat project list --json` and find the named entry in `projects`. If
+  several scopes have that name, get the intended scope from the user.
+- Use the selected entry's `path` as `PROJECT_PATH`. If its synced checkout is
+  absent, run `oat project pull "$PROJECT_PATH"` first. Stop if no matching
+  project exists or its `state.md` is unavailable.
+- Run the freestyle check below on it first; a freestyle project stops there,
+  before this pointer write.
 - Write it for future phases:
   ```bash
   mkdir -p .oat
   oat config set activeProject "$PROJECT_PATH"
   ```
 
-**If `PROJECT_PATH` is valid:** derive `{project-name}` as the directory name (basename of the path).
+Once `PROJECT_PATH` is resolved, derive `{project-name}` as the directory name (basename of the path).
+
+**Freestyle projects.** Read the resolved project's mode before Step 1:
+
+```bash
+WORKFLOW_MODE=$(oat project status --project-path "$PROJECT_PATH" --field project.workflowMode) || exit 1
+```
+
+If `WORKFLOW_MODE` is `freestyle`, stop here, before any template copy, write
+or commit: a freestyle project has no lifecycle spec phase, and its
+documents are the ones `shape.md` lists. Tell the user: "This is a freestyle
+project; OAT writes no lifecycle `spec.md` for it. Agree its documents in
+`shape.md`."
 
 ### Step 1: Check Discovery Complete
 
-```bash
-cat "$PROJECT_PATH/discovery.md" | head -10 | grep "oat_status:"
-```
-
-**Required frontmatter:**
+Read `"$PROJECT_PATH/discovery.md"` and check its frontmatter:
 
 - `oat_status: complete`
-- `oat_ready_for: oat-project-spec`
+- `oat_ready_for`: either `oat-project-design` or `oat-project-spec`
 
-**If not complete:** Block and ask user to finish discovery first.
+If either check fails, ask the user to finish discovery before continuing.
 
 ### Step 2: Read Discovery Document
 
@@ -138,7 +155,7 @@ Verify discovery includes:
 
 ### Step 4: Read Relevant Knowledge
 
-Read for context:
+Read the generated knowledge below when present, and otherwise report its absence and work from applicable instruction files, any authored docs, and source.
 
 - `.oat/repo/knowledge/project-index.md`
 - `.oat/repo/knowledge/architecture.md`
@@ -147,7 +164,7 @@ Read for context:
 
 ### Step 5: Initialize Specification Document
 
-Copy template: `.oat/templates/spec.md` → `"$PROJECT_PATH/spec.md"`
+Copy template: `oat template resolve spec --output "$PROJECT_PATH/spec.md"`
 
 Update frontmatter:
 
@@ -417,6 +434,9 @@ Update `"$PROJECT_PATH/state.md"`:
 
 **Note:** Only append to `oat_hill_completed` when the phase is configured as a HiLL gate.
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 Update content:
 
 ```markdown
@@ -437,14 +457,27 @@ Specification - Ready for design phase
 During implementation of OAT itself, use standard commit format.
 
 ```bash
-git add "$PROJECT_PATH/"
-git commit -m "docs: complete specification for {project-name}
+PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat: cannot resolve project scope for $PROJECT_PATH; refusing to commit artifacts" >&2; exit 1; }
+# fail closed: never fall back to branch bookkeeping when scope resolution fails
+if [ "$PROJECT_SCOPE" = "synced" ]; then
+  oat project push "$PROJECT_PATH" --message "docs: complete specification for {project-name}
 
 Requirements:
 - {N} functional requirements (P0: {n}, P1: {n}, P2: {n})
 - {N} non-functional requirements (P0: {n}, P1: {n}, P2: {n})
 
-Ready for design phase"
+Ready for design phase" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
+else
+  PROJECT_OUTPUT_PATHS=("$PROJECT_PATH/spec.md" "$PROJECT_PATH/state.md")
+  OWNED_COMMIT_PATHS=("${PROJECT_OUTPUT_PATHS[@]}")
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-spec:1" --message "docs: complete specification for {project-name}
+
+Requirements:
+- {N} functional requirements (P0: {n}, P1: {n}, P2: {n})
+- {N} non-functional requirements (P0: {n}, P1: {n}, P2: {n})
+
+Ready for design phase" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
+fi
 ```
 
 ### Step 21: Output Summary

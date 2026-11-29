@@ -1,23 +1,23 @@
 {
   "version": 1,
   "docs": {
-    "lastRunAt": "2026-03-06T01:48:38Z",
-    "commitHash": "f837089fc2b9227892a721908c4512345513c33a",
+    "lastRunAt": "2026-10-02T12:44:33Z",
+    "commitHash": "1fd10d9ce703b901e1f5615d0a81be28e1698c0d",
     "baseBranch": "main",
     "mode": "full",
     "formats": [],
-    "artifactPath": ".oat/repo/analysis/docs-2026-03-06-0147.md"
+    "artifactPath": ".oat/repo/analysis/docs-2026-10-02-0644.md"
   },
   "docsApply": {
-    "lastRunAt": "2026-03-06T01:48:38Z",
-    "commitHash": "f837089fc2b9227892a721908c4512345513c33a",
+    "lastRunAt": "2026-10-02T14:42:58Z",
+    "commitHash": "1fd10d9ce703b901e1f5615d0a81be28e1698c0d",
     "baseBranch": "main",
     "mode": "apply",
     "formats": []
   },
   "knowledgeIndex": {
-    "lastRunAt": "2026-05-18T04:16:33Z",
-    "commitHash": "f3ea8f007f545638a6b9ad86712cf94df98e9758",
+    "lastRunAt": "2026-08-30T22:24:06Z",
+    "commitHash": "5d684ba9746cd91006524eb5a82f18078a3196ef",
     "baseBranch": "main",
     "mode": "full",
     "formats": [],

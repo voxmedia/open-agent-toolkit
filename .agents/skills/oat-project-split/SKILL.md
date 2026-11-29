@@ -1,11 +1,12 @@
 ---
 name: oat-project-split
-version: 1.1.0
 description: Use when a discovery or brainstorm should split one broad scope into coordinated OAT child projects.
-argument-hint: '--plan-file <path>'
+argument-hint: '[--plan-file <path>]'
 disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash(oat:*), Bash(pnpm:*), Glob, Grep, AskUserQuestion
+metadata:
+  version: 1.1.2
 ---
 
 # Split OAT Project
@@ -45,17 +46,77 @@ Before multi-step work, print step indicators:
 
 ### Step 1: Resolve Split Plan
 
-Require a persisted `SplitPlanDocument` JSON file. If `$ARGUMENTS` does not include `--plan-file <path>`, ask for the plan file path before proceeding.
+If `$ARGUMENTS` includes `--plan-file <path>`, use that file in Step 2.
+
+Otherwise, normalize the confirmed in-conversation `SplitPayload` from discovery
+or brainstorm into a `SplitPlanDocument`:
+
+1. Resolve the parent slug from `parentSlug` or `priorDiscovery.parentSlug`.
+   For a discovery handoff, use the project directory that owns
+   `priorDiscovery.path` (or the active discovery project when no path was
+   passed). Ask for the parent slug if it is still missing.
+2. Take the child list from `declaredChildren`, `inferredChildren`,
+   `priorDiscovery.children`, or the confirmed conversation. If the list is
+   missing or unclear, ask the user to confirm the child projects. Stop before
+   writing a plan if you cannot resolve the parent or children.
+3. Copy `origin` and `interactive` as top-level fields. Set `plan.parentSlug`
+   to the resolved parent slug. Write the resolved child list to `plan.children`
+   in dependency order, preferring the foundation child among children whose
+   dependencies are satisfied. Give each child a one-based `order`, its `slug`,
+   its `description` when present, relevant `inheritedContext` from the handoff,
+   and `knownDependencies` (use `[]` when it has none). Carry over
+   `integrationSketch` and `foundationChild` when known. Set `initialActiveChild`
+   to the selected child, defaulting to the foundation child or the first
+   ordered child.
+4. Save the resulting JSON to a file the user can access across turns and pass
+   that path to Step 2. Keep the file available until the run has finished.
+
+For example, a discovery handoff from `billing-platform/discovery.md` with two
+inferred children becomes:
+
+```json
+{
+  "origin": "detected-mid-stream",
+  "interactive": true,
+  "plan": {
+    "parentSlug": "billing-platform",
+    "children": [
+      {
+        "slug": "billing-migration",
+        "description": "Move invoicing onto the new billing service.",
+        "inheritedContext": "Preserve existing invoice IDs.",
+        "knownDependencies": [],
+        "order": 1
+      },
+      {
+        "slug": "reporting-redesign",
+        "inheritedContext": "Preserve existing invoice IDs.",
+        "knownDependencies": ["billing-migration"],
+        "order": 2
+      }
+    ],
+    "initialActiveChild": "billing-migration"
+  }
+}
+```
 
 ### Step 2: Run Split Orchestrator
 
-Invoke the CLI as the single execution entry point:
+In unattended runs, use `--non-interactive` or honor `OAT_NON_INTERACTIVE=1`.
+For a detected origin, the CLI records the recommendation and stops in this mode.
+
+In an interactive workflow, a confirmed split with `origin: detected-mid-stream`
+or `origin: detected-convergence` must run from an interactive terminal.
+If the agent's shell has no TTY, keep the saved plan at a path the user can
+access across turns. Give the user the exact command with the file's absolute
+path and ask them to run it from the repository root in their terminal.
+Continue after they report the result.
+
+Use the saved plan path in this command.
 
 ```bash
 oat project split run --plan-file "{plan-file}"
 ```
-
-Use `--non-interactive` only when the caller is running without a human confirmation path.
 
 ### Step 3: Write Coordination Parent
 
@@ -63,7 +124,7 @@ The run command writes the parent project as `oat_kind: coordination`, persists 
 
 ### Step 4: Scaffold + Seed Children
 
-The run command scaffolds each child in plan order and writes split-specific child discovery content from scratch with the required inherited-context revalidation gate.
+The run command scaffolds each child as a quick project in plan order and writes split-specific child discovery content with the required inherited-context revalidation gate.
 
 ### Step 5: Mark Parent Terminal + Select Active Child
 

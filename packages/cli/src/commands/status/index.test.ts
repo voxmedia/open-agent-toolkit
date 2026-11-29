@@ -1,17 +1,60 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, posix } from 'node:path';
+
 import type { CommandContext, GlobalOptions } from '@app/command-context';
 import {
   createLoggerCapture,
   type LoggerCapture,
 } from '@commands/__tests__/helpers';
+import type { PjmAdoption } from '@commands/pjm/adoption';
+import { AdoptionSourceUnavailableError } from '@commands/shared/adopt-stray';
 import type { CodexRoleStray } from '@commands/shared/codex-strays';
+import {
+  applyNativeSkillDisposition as applyNativeSkillDispositionOnDisk,
+  type NativeSkillCandidate,
+} from '@commands/shared/native-skill-disposition';
+import type {
+  PackAssetInventory,
+  PackInventory,
+  ScopedPackInventory,
+} from '@commands/tools/shared/pack-inventory';
+import { PACK_NAMES } from '@commands/tools/shared/pack-manifest';
+import type {
+  PackAssetDefinition,
+  PackAssetStatus,
+  PackCompleteness,
+  PackName,
+} from '@commands/tools/shared/types';
 import { DEFAULT_SYNC_CONFIG, type SyncConfig } from '@config/index';
-import type { UserConfig } from '@config/oat-config';
 import type { DriftReport } from '@drift/index';
-import type { CanonicalEntry } from '@engine/index';
+import {
+  scanBundledManagedCodexAgents as scanBundledManagedCodexAgentsFromDisk,
+  type CanonicalEntry,
+} from '@engine/index';
 import { CliError } from '@errors/index';
-import type { Manifest, ManifestEntry } from '@manifest/index';
-import type { CodexExtensionPlan } from '@providers/codex/codec/sync-extension';
-import type { ProviderAdapter } from '@providers/shared';
+import {
+  addEntry,
+  loadManifest as loadManifestFromDisk,
+  saveManifest as saveManifestToDisk,
+  type Manifest,
+  type ManifestEntry,
+  type ManifestV1,
+} from '@manifest/index';
+import { isManifestContentUnchanged } from '@manifest/manager';
+import { buildCodexMaterializedTargetRoleName } from '@providers/codex/codec/shared';
+import {
+  computeCodexProjectExtensionPlan as computeCodexExtensionPlanFromDisk,
+  type CodexExtensionPlan,
+} from '@providers/codex/codec/sync-extension';
+import type { CursorExtensionPlan } from '@providers/cursor/codec/sync-extension';
+import type { ProviderAdapter, ProviderScopeContext } from '@providers/shared';
+import {
+  getAdoptionSources,
+  getConfigAwareAdapters,
+  getSyncMappings,
+} from '@providers/shared/adapter.utils';
+import { getProviderRegistrations } from '@providers/shared/registry';
 import { OAT_VERSION } from '@shared/oat-version';
 import type { Scope } from '@shared/types';
 import { Command } from 'commander';
@@ -21,16 +64,40 @@ import { createStatusCommand } from './index';
 
 interface TestHarnessOptions {
   adapters?: ProviderAdapter[];
+  providerContext?: ProviderScopeContext;
   manifestEntries?: ManifestEntry[];
   driftReports?: DriftReport[];
   strayReports?: DriftReport[];
   codexRoleStrays?: CodexRoleStray[];
   syncConfigKnownStrays?: string[];
   userKnownStrays?: string[];
+  syncConfigProviders?: SyncConfig['providers'];
+  userSyncConfigProviders?: SyncConfig['providers'];
   codexExtensionPlan?: CodexExtensionPlan;
+  cursorExtensionPlan?: CursorExtensionPlan;
   canonicalEntries?: CanonicalEntry[];
+  bundledCodexEntries?: CanonicalEntry[];
+  cwd?: string;
+  home?: string;
+  useDiskCodexExtension?: boolean;
+  useDiskBundledCodexAgents?: boolean;
+  /**
+   * Swap the manifest I/O and `applyNativeSkillDisposition` stubs for the
+   * production implementations so a case can assert on the manifest file the
+   * command actually wrote instead of on a spy's arguments. Requires a real
+   * `mkdtemp` `cwd`: `packages/cli/AGENTS.md` reserves the fake `/tmp/workspace`
+   * cwd for harnesses whose filesystem-writing dependencies are all mocked.
+   */
+  useDiskManifestPersistence?: boolean;
   interactive?: boolean;
   selectManyResponses?: Array<string[] | null>;
+  singleSelectResponses?: Array<string | null>;
+  packInventories?: PackInventory[];
+  pjmAdoption?: PjmAdoption;
+  projectScopeUnavailable?: boolean;
+  manifestOatVersion?: string;
+  resolveAssetsRootError?: Error;
+  inventoryPackError?: { pack: PackName; error: Error };
 }
 
 const REMEDIATION_TEXT = 'Run "oat init" to adopt stray entries.';
@@ -57,6 +124,15 @@ function createCanonicalEntry(name = 'skill-one'): CanonicalEntry {
     canonicalPath: `/tmp/workspace/.agents/skills/${name}`,
     isFile: false,
   };
+}
+
+function createBundledCodexEntries(): CanonicalEntry[] {
+  return ['oat-phase-implementer.md', 'oat-reviewer.md'].map((name) => ({
+    name,
+    type: 'agent',
+    canonicalPath: `/tmp/bundled/agents/${name}`,
+    isFile: true,
+  }));
 }
 
 function createAdapter(): ProviderAdapter {
@@ -102,11 +178,82 @@ function createCodexAdapter(): ProviderAdapter {
   };
 }
 
-function createManifest(entries: ManifestEntry[]): Manifest {
+function createCursorAdapter(): ProviderAdapter {
+  const skillMapping = {
+    contentType: 'skill' as const,
+    canonicalDir: '.agents/skills',
+    providerDir: '.agents/skills',
+    nativeRead: true,
+    adoptionSourceDirs: ['.cursor/skills'],
+  };
+
   return {
-    version: 1,
-    oatVersion: OAT_VERSION,
+    name: 'cursor',
+    displayName: 'Cursor',
+    defaultStrategy: 'symlink',
+    projectMappings: [skillMapping],
+    userMappings: [skillMapping],
+    detect: async () => true,
+  };
+}
+
+function createCopilotAdapter(): ProviderAdapter {
+  return {
+    name: 'copilot',
+    displayName: 'GitHub Copilot',
+    defaultStrategy: 'symlink',
+    projectMappings: [
+      {
+        contentType: 'skill',
+        canonicalDir: '.agents/skills',
+        providerDir: '.agents/skills',
+        nativeRead: true,
+        adoptionSourceDirs: ['.github/skills'],
+      },
+    ],
+    userMappings: [
+      {
+        contentType: 'skill',
+        canonicalDir: '.agents/skills',
+        providerDir: '.agents/skills',
+        nativeRead: true,
+        adoptionSourceDirs: ['.copilot/skills'],
+      },
+    ],
+    detect: async () => true,
+  };
+}
+
+function createDetectedAdapter(
+  name: string,
+  detected: boolean,
+): ProviderAdapter {
+  const registered = getProviderRegistrations().find(
+    ({ adapter }) => adapter.name === name,
+  )?.adapter;
+  return {
+    ...(registered ?? {
+      name,
+      displayName: name,
+      defaultStrategy: 'auto' as const,
+      projectMappings: [],
+      userMappings: [],
+    }),
+    detect: async () => detected,
+  };
+}
+
+function createManifest(
+  entries: ManifestEntry[],
+  oatVersion: string = OAT_VERSION,
+): Manifest {
+  // Schema-valid v2: `useDiskManifestPersistence` hands this object to the
+  // production `saveManifest`, which parses it with `ManifestV2Schema`.
+  return {
+    version: 2,
+    oatVersion,
     entries,
+    collections: [],
     lastUpdated: '2026-02-14T00:00:00.000Z',
   };
 }
@@ -127,13 +274,96 @@ function formatReports(reports: DriftReport[]): string {
     .join('\n');
 }
 
+function packAsset(
+  destination: string,
+  status: PackAssetStatus,
+  scope: 'project' | 'user',
+  ownership: 'managed' | 'seed-if-missing' = 'managed',
+): PackAssetInventory {
+  const definition: PackAssetDefinition = {
+    id: `skill:${destination}`,
+    kind: 'skill',
+    source: destination,
+    destination,
+    scopes: [scope],
+    ownership: { [scope]: ownership },
+  };
+  return {
+    definition,
+    path: `${scope === 'project' ? '/tmp/workspace' : '/tmp/home'}/${destination}`,
+    status,
+    installedVersion: null,
+    bundledVersion: null,
+  };
+}
+
+function sharedPackAsset(
+  destination: string,
+  status: PackAssetStatus,
+  scope: 'project' | 'user',
+): PackAssetInventory {
+  const asset = packAsset(destination, status, scope);
+  asset.definition.sharedOwner = 'resolve-tracking';
+  return asset;
+}
+
+function scopedInventory(
+  pack: PackName,
+  scope: 'project' | 'user',
+  completeness: PackCompleteness,
+  assets: PackAssetInventory[],
+  overrides: Partial<ScopedPackInventory> = {},
+): ScopedPackInventory {
+  return {
+    pack,
+    scope,
+    intent: {
+      pack,
+      scope,
+      enabled: true,
+      source: 'declared',
+      configPath: `${scope === 'project' ? '/tmp/workspace' : '/tmp/home'}/.oat/config.json`,
+      diagnostics: [],
+    },
+    completeness,
+    assets,
+    diagnostics: [],
+    ...overrides,
+  };
+}
+
+function packInventory(
+  pack: PackName,
+  scopes: ScopedPackInventory[],
+  overrides: Partial<PackInventory> = {},
+): PackInventory {
+  const placement =
+    scopes.length === 2 ? 'both' : (scopes[0]?.scope ?? 'unavailable');
+  return {
+    pack,
+    placement: placement as PackInventory['placement'],
+    scopes,
+    diagnostics: [],
+    ...overrides,
+  };
+}
+
 function createHarness(options: TestHarnessOptions = {}): {
   capture: LoggerCapture;
   command: Command;
   selectManyWithAbort: ReturnType<typeof vi.fn>;
+  selectWithAbort: ReturnType<typeof vi.fn>;
   confirmAction: ReturnType<typeof vi.fn>;
   adoptStray: ReturnType<typeof vi.fn>;
+  applyNativeSkillDisposition: ReturnType<typeof vi.fn>;
   saveManifest: ReturnType<typeof vi.fn>;
+  scanCanonical: ReturnType<typeof vi.fn>;
+  scanBundledManagedCodexAgents: ReturnType<typeof vi.fn>;
+  computeCodexProjectExtensionPlan: ReturnType<typeof vi.fn>;
+  detectStrays: ReturnType<typeof vi.fn>;
+  inventoryPack: ReturnType<typeof vi.fn>;
+  resolveAssetsRoot: ReturnType<typeof vi.fn>;
+  resolvePjmAdoption: ReturnType<typeof vi.fn>;
 } {
   const capture = createLoggerCapture();
   const adapters = options.adapters ?? [createAdapter()];
@@ -160,41 +390,137 @@ function createHarness(options: TestHarnessOptions = {}): {
   const canonicalEntries = options.canonicalEntries ?? [];
   const interactive = options.interactive ?? true;
   const selectManyResponses = [...(options.selectManyResponses ?? [])];
-  const selectManyWithAbort = vi.fn(
-    async () => selectManyResponses.shift() ?? [],
+  const singleSelectResponses = [...(options.singleSelectResponses ?? [])];
+  // An explicitly queued `null` must survive as `null`: it is how a case drives
+  // the checklist-abort branch (`selectedValues === null`). Only an exhausted
+  // queue falls back to an empty selection, so `?? []` here would silently turn
+  // every abort case into a "selected nothing" case that never reaches it.
+  const selectManyWithAbort = vi.fn(async () =>
+    selectManyResponses.length > 0 ? selectManyResponses.shift()! : [],
+  );
+  const selectWithAbort = vi.fn(
+    async () => singleSelectResponses.shift() ?? null,
   );
   const confirmAction = vi.fn(async () => false);
-  const adoptStray = vi.fn(async (_scopeRoot, _stray, manifest: Manifest) => {
-    return manifest;
-  });
-  const saveManifest = vi.fn(async () => undefined);
+  const adoptStray = vi.fn(
+    async (_scopeRoot, stray: NativeSkillCandidate, manifest: Manifest) => {
+      const { providerPath } = stray.report;
+      return addEntry(
+        manifest,
+        createManifestEntry({
+          canonicalPath: posix.join(
+            stray.mapping.canonicalDir,
+            posix.basename(providerPath),
+          ),
+          providerPath,
+          provider: stray.provider,
+          contentType: stray.mapping.contentType,
+        }),
+      );
+    },
+  );
+  if (
+    options.useDiskManifestPersistence &&
+    (options.cwd === undefined || options.cwd === '/tmp/workspace')
+  ) {
+    throw new Error(
+      'useDiskManifestPersistence requires a real mkdtemp cwd; the production saveManifest writes to disk.',
+    );
+  }
+  const applyNativeSkillDisposition = options.useDiskManifestPersistence
+    ? vi.fn(applyNativeSkillDispositionOnDisk)
+    : vi.fn(async (_scopeRoot, _stray, manifest: Manifest) => manifest);
+  const saveManifest = options.useDiskManifestPersistence
+    ? vi.fn(saveManifestToDisk)
+    : vi.fn(async () => undefined);
   const syncConfig: SyncConfig = {
     ...DEFAULT_SYNC_CONFIG,
     knownStrays: options.syncConfigKnownStrays ?? [],
+    providers: options.syncConfigProviders ?? {},
   };
-  const userConfig: UserConfig = {
-    version: 1,
-    ...(options.userKnownStrays
-      ? { knownStrays: options.userKnownStrays }
-      : {}),
+  const userSyncConfig: SyncConfig = {
+    ...DEFAULT_SYNC_CONFIG,
+    knownStrays: options.userKnownStrays ?? [],
+    providers: options.userSyncConfigProviders ?? {},
   };
   const detectCodexRoleStrays = vi.fn(
     async () => options.codexRoleStrays ?? [],
   );
-  const computeCodexProjectExtensionPlan = vi.fn(async () => {
-    return (
-      options.codexExtensionPlan ?? {
-        operations: [],
-        managedRoles: [],
-        aggregateConfigHash: 'hash',
-      }
-    );
-  });
+  const computeCodexProjectExtensionPlan = options.useDiskCodexExtension
+    ? vi.fn(computeCodexExtensionPlanFromDisk)
+    : vi.fn(async () => {
+        return (
+          options.codexExtensionPlan ?? {
+            operations: [],
+            managedRoles: [],
+            aggregateConfigHash: 'hash',
+          }
+        );
+      });
+  const scanCanonical = vi.fn(async () => canonicalEntries);
+  const scanBundledManagedCodexAgents = options.useDiskBundledCodexAgents
+    ? vi.fn(scanBundledManagedCodexAgentsFromDisk)
+    : vi.fn(
+        async () => options.bundledCodexEntries ?? createBundledCodexEntries(),
+      );
   const applyCodexProjectExtensionPlan = vi.fn(async () => ({
     applied: 0,
     failed: 0,
     skipped: 0,
   }));
+  const detectStrays = vi.fn(async () => strayReports);
+  const inventoriesByPack = new Map<PackName, PackInventory>(
+    (options.packInventories ?? []).map((inventory) => [
+      inventory.pack,
+      inventory,
+    ]),
+  );
+  const inventoryPack = vi.fn(async ({ pack }: { pack: PackName }) => {
+    if (options.inventoryPackError?.pack === pack) {
+      throw options.inventoryPackError.error;
+    }
+    return (
+      inventoriesByPack.get(pack) ?? {
+        pack,
+        placement: 'unavailable' as const,
+        scopes: [],
+        diagnostics: [],
+      }
+    );
+  });
+  const resolvePjmAdoption = vi.fn(
+    async ({ repoRoot }: { repoRoot: string }): Promise<PjmAdoption> => {
+      return (
+        options.pjmAdoption ?? {
+          state: 'none',
+          repoRoot,
+          recovery: 'oat pjm init',
+        }
+      );
+    },
+  );
+  const computeCursorProjectExtensionPlan = vi.fn(async () => {
+    return (
+      options.cursorExtensionPlan ?? {
+        provider: 'cursor',
+        operations: [],
+        managedEntries: [],
+        aggregateHash: 'cursor-hash',
+        metadata: { cleanupOwners: [], isPartialSync: false },
+      }
+    );
+  });
+  const applyCursorProjectExtensionPlan = vi.fn(async () => ({
+    applied: 0,
+    failed: 0,
+    skipped: 0,
+  }));
+  const resolveAssetsRoot = vi.fn(async () => {
+    if (options.resolveAssetsRootError) {
+      throw options.resolveAssetsRootError;
+    }
+    return '/tmp/assets';
+  });
   let driftIndex = 0;
 
   const command = createStatusCommand({
@@ -203,44 +529,81 @@ function createHarness(options: TestHarnessOptions = {}): {
       dryRun: false,
       verbose: globalOptions.verbose ?? false,
       json: globalOptions.json ?? false,
-      cwd: globalOptions.cwd ?? '/tmp/workspace',
-      home: '/tmp/home',
+      cwd: globalOptions.cwd ?? options.cwd ?? '/tmp/workspace',
+      home: options.home ?? '/tmp/home',
       interactive: interactive && !(globalOptions.json ?? false),
       logger: capture.logger,
     }),
-    resolveScopeRoot: vi.fn(async () => '/tmp/workspace'),
-    loadManifest: vi.fn(async () => createManifest(manifestEntries)),
+    resolveScopeRoot: vi.fn(async (scope) => {
+      if (scope === 'project' && options.projectScopeUnavailable) {
+        throw new CliError('Not inside a Git repository', 1);
+      }
+      return scope === 'user'
+        ? (options.home ?? '/tmp/home')
+        : (options.cwd ?? '/tmp/workspace');
+    }),
+    loadManifest: options.useDiskManifestPersistence
+      ? loadManifestFromDisk
+      : vi.fn(async () =>
+          createManifest(manifestEntries, options.manifestOatVersion),
+        ),
+    isManifestContentUnchanged: options.useDiskManifestPersistence
+      ? isManifestContentUnchanged
+      : async () => false,
     loadSyncConfig: vi.fn(async () => syncConfig),
-    readUserConfig: vi.fn(async () => userConfig),
+    resolveUserSyncConfig: vi.fn(async () => userSyncConfig),
     saveManifest,
-    scanCanonical: vi.fn(async () => canonicalEntries),
+    scanCanonical,
+    scanBundledManagedAgents: scanBundledManagedCodexAgents,
     getAdapters: () => adapters,
-    getActiveAdapters: vi.fn(async (adapters: ProviderAdapter[]) => adapters),
-    getSyncMappings: vi.fn(
-      (adapter: ProviderAdapter) => adapter.projectMappings,
-    ),
+    getConfigAwareAdapters: vi.fn(getConfigAwareAdapters),
+    ...(options.providerContext
+      ? {
+          resolveProviderScopeContext: vi.fn(
+            async () => options.providerContext!,
+          ),
+        }
+      : {}),
+    getSyncMappings: vi.fn(getSyncMappings),
+    getAdoptionSources: vi.fn(getAdoptionSources),
     detectDrift: vi.fn(async () => {
       const report = driftReports[driftIndex] ?? driftReports.at(-1);
       driftIndex += 1;
       return report ?? driftReports[0]!;
     }),
-    detectStrays: vi.fn(async () => strayReports),
+    detectStrays,
     detectCodexRoleStrays,
     computeCodexProjectExtensionPlan,
     applyCodexProjectExtensionPlan,
+    computeCursorProjectExtensionPlan,
+    applyCursorProjectExtensionPlan,
     selectManyWithAbort,
+    selectWithAbort,
     confirmAction,
     adoptStray,
+    applyNativeSkillDisposition,
     formatStatusTable: formatReports,
+    resolveAssetsRoot,
+    inventoryPack,
+    resolvePjmAdoption,
   });
 
   return {
     capture,
     command,
     selectManyWithAbort,
+    selectWithAbort,
     confirmAction,
     adoptStray,
+    applyNativeSkillDisposition,
     saveManifest,
+    scanCanonical,
+    scanBundledManagedCodexAgents,
+    computeCodexProjectExtensionPlan,
+    detectStrays,
+    inventoryPack,
+    resolveAssetsRoot,
+    resolvePjmAdoption,
   };
 }
 
@@ -306,6 +669,85 @@ describe('createStatusCommand', () => {
     expect(capture.info[0]).toContain('in_sync');
   });
 
+  it('reports sourced refresh policy separately from unobserved provider visibility', async () => {
+    const { capture, command } = createHarness({
+      providerContext: {
+        scope: 'project',
+        configSource: '<project>/.oat/sync/config.json',
+        activeProviders: ['claude'],
+        detectedProviders: ['claude'],
+        mismatches: { detectedUnset: [], detectedDisabled: [] },
+        activation: [],
+        registrations: getProviderRegistrations(),
+      },
+    });
+
+    await runStatusCommand(command, ['--scope', 'project', '--json']);
+
+    const payload = capture.jsonPayloads[0] as {
+      providerRefreshAdvice: Array<{
+        provider: string;
+        contentKind: string;
+        visibility: { state: string; policy: { state: string } };
+      }>;
+    };
+    expect(
+      payload.providerRefreshAdvice.find(
+        ({ provider, contentKind }) =>
+          provider === 'claude' && contentKind === 'agent',
+      ),
+    ).toMatchObject({
+      visibility: {
+        state: 'not-reported',
+        policy: {
+          state: 'restart-required',
+          provenance: { kind: 'repository-decision' },
+        },
+      },
+    });
+  });
+
+  it('uses a registry-only provider context for status reachability', async () => {
+    const adapter: ProviderAdapter = {
+      ...createAdapter(),
+      name: 'registry-only',
+      displayName: 'Registry Only',
+      projectMappings: [
+        {
+          contentType: 'skill',
+          canonicalDir: '.agents/skills',
+          providerDir: '.registry-only/skills',
+          nativeRead: false,
+        },
+      ],
+    };
+    const { command, detectStrays } = createHarness({
+      adapters: [],
+      manifestEntries: [],
+      driftReports: [],
+      strayReports: [],
+      providerContext: {
+        scope: 'project',
+        configSource: '<project>/.oat/sync/config.json',
+        activeProviders: ['registry-only'],
+        detectedProviders: ['registry-only'],
+        mismatches: { detectedUnset: [], detectedDisabled: [] },
+        activation: [],
+        registrations: [{ adapter, extensions: [], capabilities: [] }],
+      },
+    });
+
+    await runStatusCommand(command, ['--scope', 'project']);
+
+    expect(detectStrays).toHaveBeenCalledWith(
+      'registry-only',
+      '/tmp/workspace/.registry-only/skills',
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
   it('reports drifted entries with reasons', async () => {
     const { capture, command } = createHarness({
       driftReports: [
@@ -353,6 +795,39 @@ describe('createStatusCommand', () => {
     expect(process.exitCode).toBe(1);
   });
 
+  it('scans Cursor adoption sources without reporting native-read skills as missing views', async () => {
+    const { capture, command, detectStrays } = createHarness({
+      adapters: [createCursorAdapter()],
+      interactive: false,
+      manifestEntries: [],
+      driftReports: [],
+      canonicalEntries: [createCanonicalEntry('cursor-skill')],
+      strayReports: [
+        {
+          canonical: null,
+          provider: 'cursor',
+          providerPath: '.cursor/skills/cursor-local',
+          state: { status: 'stray' },
+        },
+      ],
+    });
+
+    await runStatusCommand(command, ['--scope', 'project']);
+
+    expect(detectStrays).toHaveBeenCalledWith(
+      'cursor',
+      join('/tmp/workspace', '.cursor/skills'),
+      expect.any(Object),
+      expect.any(Array),
+      expect.objectContaining({
+        providerDir: '.agents/skills',
+        nativeRead: true,
+      }),
+    );
+    expect(capture.info[0]).toContain('cursor:stray');
+    expect(capture.info[0]).not.toContain('missing');
+  });
+
   it('reports strays with remediation text', async () => {
     const { capture, command } = createHarness({
       interactive: false,
@@ -370,6 +845,411 @@ describe('createStatusCommand', () => {
     await runStatusCommand(command, ['--scope', 'project']);
 
     expect(capture.warn).toContain(REMEDIATION_TEXT);
+  });
+
+  describe('manifest version restamp advisory', () => {
+    let project: string;
+    let manifestPath: string;
+    const legacyManifest: ManifestV1 = {
+      version: 1,
+      oatVersion: '0.0.1',
+      entries: [],
+      lastUpdated: '2026-02-14T00:00:00.000Z',
+    };
+
+    beforeEach(async () => {
+      project = await mkdtemp(join(tmpdir(), 'oat-status-manifest-'));
+      await mkdir(join(project, '.oat', 'sync'), { recursive: true });
+      manifestPath = join(project, '.oat', 'sync', 'manifest.json');
+    });
+
+    afterEach(async () => {
+      await rm(project, { recursive: true, force: true });
+    });
+
+    async function seedNativeAdoption(manifest: Manifest | ManifestV1) {
+      const source = join(project, '.cursor', 'skills', 'adopt-me');
+      await mkdir(source, { recursive: true });
+      await writeFile(join(source, 'SKILL.md'), '# Adopt me\n');
+      const bytes = `${JSON.stringify(manifest, null, 2)}\n`;
+      await writeFile(manifestPath, bytes);
+      return bytes;
+    }
+
+    const nativeAdoption = {
+      canonical: null,
+      provider: 'cursor',
+      providerPath: '.cursor/skills/adopt-me',
+      state: { status: 'stray' as const },
+    };
+
+    const restampWarning = (producingVersion: string): string =>
+      `Manifest version restamp [status project]: manifest produced by oat "${producingVersion}" will be restamped to oat "${OAT_VERSION}".`;
+
+    const strayHarnessOptions = {
+      interactive: true,
+      driftReports: [],
+      strayReports: [
+        {
+          canonical: null,
+          provider: 'claude',
+          providerPath: '.claude/skills/stray-one',
+          state: { status: 'stray' as const },
+        },
+      ],
+    };
+
+    it('warns before the interactive adoption save', async () => {
+      await writeFile(
+        manifestPath,
+        JSON.stringify(createManifest([], '0.0.1')),
+      );
+      const { capture, command, saveManifest } = createHarness({
+        ...strayHarnessOptions,
+        cwd: project,
+        useDiskManifestPersistence: true,
+        selectManyResponses: [['0']],
+      });
+
+      let warningsWhenSaved: string[] = [];
+      saveManifest.mockImplementationOnce(async (path, manifest) => {
+        warningsWhenSaved = [...capture.warn];
+        await saveManifestToDisk(path, manifest);
+      });
+
+      await runStatusCommand(command, ['--scope', 'project']);
+
+      const expected = restampWarning('0.0.1');
+      expect(saveManifest).toHaveBeenCalledTimes(1);
+      await expect(loadManifestFromDisk(manifestPath)).resolves.toMatchObject({
+        oatVersion: OAT_VERSION,
+        entries: [
+          expect.objectContaining({ providerPath: '.claude/skills/stray-one' }),
+        ],
+      });
+      expect(warningsWhenSaved).toContain(expected);
+      expect(
+        capture.warn.filter((message) => message === expected),
+      ).toHaveLength(1);
+    });
+
+    it('stays quiet when the manifest was produced by the invoking version', async () => {
+      const { capture, command, saveManifest } = createHarness({
+        ...strayHarnessOptions,
+        cwd: project,
+        manifestOatVersion: OAT_VERSION,
+        selectManyResponses: [['0']],
+      });
+
+      await runStatusCommand(command, ['--scope', 'project']);
+
+      expect(saveManifest).toHaveBeenCalledTimes(1);
+      expect(
+        capture.warn.filter((message) =>
+          message.startsWith('Manifest version restamp'),
+        ),
+      ).toEqual([]);
+    });
+
+    it('emits no advisory when the migration is aborted', async () => {
+      const { capture, command, saveManifest } = createHarness({
+        ...strayHarnessOptions,
+        cwd: project,
+        manifestOatVersion: '0.0.1',
+        // Aborting the checklist leaves the manifest untouched, so no restamp
+        // is coming and the advisory must not claim one.
+        selectManyResponses: [null],
+      });
+
+      await runStatusCommand(command, ['--scope', 'project']);
+
+      expect(saveManifest).not.toHaveBeenCalled();
+      expect(
+        capture.warn.filter((message) =>
+          message.startsWith('Manifest version restamp'),
+        ),
+      ).toEqual([]);
+    });
+
+    it('emits no advisory when the native-skill disposition is aborted', async () => {
+      // The second of the two `migrationAborted` assignments: aborting the
+      // per-skill disposition prompt breaks out of the native loop, skips the
+      // ordinary-stray block, and never sets `manifestChanged`, so the advisory
+      // is unreachable on this branch too.
+      const {
+        capture,
+        command,
+        saveManifest,
+        selectWithAbort,
+        selectManyWithAbort,
+      } = createHarness({
+        adapters: [createCursorAdapter(), createAdapter()],
+        interactive: true,
+        manifestEntries: [],
+        driftReports: [],
+        cwd: project,
+        manifestOatVersion: '0.0.1',
+        strayReports: [
+          {
+            canonical: null,
+            provider: 'cursor',
+            providerPath: '.cursor/skills/adopt-me',
+            state: { status: 'stray' as const },
+          },
+          // An ordinary stray behind the native one. Without the
+          // `migrationAborted` transition the run would fall through to this
+          // checklist and could still adopt and save, so its absence is what
+          // makes the abort observable rather than merely incidental.
+          {
+            canonical: null,
+            provider: 'claude',
+            providerPath: '.claude/skills/stray-one',
+            state: { status: 'stray' as const },
+          },
+        ],
+        singleSelectResponses: [null],
+        selectManyResponses: [['0']],
+      });
+
+      await runStatusCommand(command, ['--scope', 'project']);
+
+      expect(selectWithAbort).toHaveBeenCalledTimes(1);
+      expect(selectManyWithAbort).not.toHaveBeenCalled();
+      expect(saveManifest).not.toHaveBeenCalled();
+      expect(
+        capture.warn.filter((message) =>
+          message.startsWith('Manifest version restamp'),
+        ),
+      ).toEqual([]);
+    });
+
+    it('performs no save when the only native-skill disposition is keep', async () => {
+      // A `keep` writes the sync config through `appendKnownStray` and returns
+      // the manifest untouched (`native-skill-disposition.ts:92-94`), so it
+      // must not open the manifest save gate.
+      const { command, saveManifest, applyNativeSkillDisposition, capture } =
+        createHarness({
+          adapters: [createCursorAdapter()],
+          interactive: true,
+          manifestEntries: [],
+          driftReports: [],
+          cwd: project,
+          manifestOatVersion: '0.0.1',
+          strayReports: [
+            {
+              canonical: null,
+              provider: 'cursor',
+              providerPath: '.cursor/skills/keep-me',
+              state: { status: 'stray' as const },
+            },
+          ],
+          singleSelectResponses: ['keep'],
+        });
+
+      await runStatusCommand(command, ['--scope', 'project']);
+
+      expect(applyNativeSkillDisposition).toHaveBeenCalledTimes(1);
+      expect(saveManifest).not.toHaveBeenCalled();
+      expect(
+        capture.warn.filter((message) =>
+          message.startsWith('Manifest version restamp'),
+        ),
+      ).toEqual([]);
+    });
+
+    it('warns before upgrading a legacy manifest after native adoption', async () => {
+      await seedNativeAdoption(legacyManifest);
+      const { capture, command, saveManifest } = createHarness({
+        adapters: [createCursorAdapter()],
+        interactive: true,
+        driftReports: [],
+        cwd: project,
+        useDiskManifestPersistence: true,
+        strayReports: [nativeAdoption],
+        singleSelectResponses: ['adopt'],
+      });
+
+      let warningsWhenSaved: string[] = [];
+      saveManifest.mockImplementationOnce(async (path, manifest) => {
+        warningsWhenSaved = [...capture.warn];
+        await saveManifestToDisk(path, manifest);
+      });
+
+      await runStatusCommand(command, ['--scope', 'project']);
+
+      const expected = restampWarning('0.0.1');
+      expect(saveManifest).toHaveBeenCalledTimes(1);
+      // Snapshotted at save time: the advisory precedes the write it warns
+      // about, rather than merely appearing somewhere in the run.
+      expect(warningsWhenSaved).toContain(expected);
+      expect(
+        capture.warn.filter((message) => message === expected),
+      ).toHaveLength(1);
+    });
+
+    it('still saves when a later prompt is aborted after a native adopt succeeded', async () => {
+      // A later abort stops prompts. The completed adoption still reaches
+      // the save that upgrades the legacy manifest.
+      await seedNativeAdoption(legacyManifest);
+      const {
+        capture,
+        command,
+        saveManifest,
+        selectWithAbort,
+        selectManyWithAbort,
+      } = createHarness({
+        adapters: [createCursorAdapter()],
+        interactive: true,
+        driftReports: [],
+        cwd: project,
+        useDiskManifestPersistence: true,
+        strayReports: [
+          nativeAdoption,
+          {
+            canonical: null,
+            provider: 'cursor',
+            providerPath: '.cursor/skills/decide-later',
+            state: { status: 'stray' as const },
+          },
+        ],
+        singleSelectResponses: ['adopt', null],
+      });
+
+      await runStatusCommand(command, ['--scope', 'project']);
+
+      expect(selectWithAbort).toHaveBeenCalledTimes(2);
+      // The abort really did stop the run before the ordinary checklist.
+      expect(selectManyWithAbort).not.toHaveBeenCalled();
+      expect(saveManifest).toHaveBeenCalledTimes(1);
+      const expected = restampWarning('0.0.1');
+      expect(
+        capture.warn.filter((message) => message === expected),
+      ).toHaveLength(1);
+    });
+
+    it('still saves when the ordinary checklist is aborted after a native adopt succeeded', async () => {
+      await seedNativeAdoption(legacyManifest);
+      const { command, saveManifest, selectWithAbort, selectManyWithAbort } =
+        createHarness({
+          adapters: [createCursorAdapter(), createAdapter()],
+          interactive: true,
+          driftReports: [],
+          cwd: project,
+          useDiskManifestPersistence: true,
+          strayReports: [
+            nativeAdoption,
+            {
+              canonical: null,
+              provider: 'claude',
+              providerPath: '.claude/skills/stray-one',
+              state: { status: 'stray' as const },
+            },
+          ],
+          singleSelectResponses: ['adopt'],
+          selectManyResponses: [null],
+        });
+
+      await runStatusCommand(command, ['--scope', 'project']);
+
+      expect(selectWithAbort).toHaveBeenCalledTimes(1);
+      expect(selectManyWithAbort).toHaveBeenCalledTimes(1);
+      expect(saveManifest).toHaveBeenCalledTimes(1);
+    });
+
+    it('saves after a confirmed replaceCanonical retry of a native adoption', async () => {
+      await seedNativeAdoption(legacyManifest);
+      const canonical = join(project, '.agents', 'skills', 'adopt-me');
+      await mkdir(canonical, { recursive: true });
+      await writeFile(join(canonical, 'SKILL.md'), '# Existing skill\n');
+      const {
+        command,
+        saveManifest,
+        confirmAction,
+        applyNativeSkillDisposition,
+      } = createHarness({
+        adapters: [createCursorAdapter()],
+        interactive: true,
+        driftReports: [],
+        cwd: project,
+        useDiskManifestPersistence: true,
+        strayReports: [nativeAdoption],
+        singleSelectResponses: ['adopt'],
+      });
+
+      confirmAction.mockResolvedValue(true);
+
+      await runStatusCommand(command, ['--scope', 'project']);
+
+      expect(confirmAction).toHaveBeenCalledTimes(1);
+      expect(applyNativeSkillDisposition).toHaveBeenCalledTimes(2);
+      expect(applyNativeSkillDisposition.mock.calls[1]?.[5]).toEqual({
+        replaceCanonical: true,
+      });
+      expect(saveManifest).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a version-skewed manifest byte-identical after native-skill adoption', async () => {
+      const unrelatedEntry = createManifestEntry({
+        canonicalPath: '.agents/agents/unrelated.md',
+        providerPath: '.claude/agents/unrelated.md',
+        contentType: 'agent',
+        isFile: true,
+      });
+      const manifestBytes = await seedNativeAdoption(
+        createManifest([unrelatedEntry], '0.0.1'),
+      );
+      const { capture, command, saveManifest, selectManyWithAbort } =
+        createHarness({
+          adapters: [createCursorAdapter()],
+          interactive: true,
+          driftReports: [],
+          cwd: project,
+          useDiskManifestPersistence: true,
+          strayReports: [nativeAdoption],
+          singleSelectResponses: ['adopt'],
+        });
+
+      await runStatusCommand(command, ['--scope', 'project']);
+
+      expect(selectManyWithAbort).not.toHaveBeenCalled();
+      expect(saveManifest).not.toHaveBeenCalled();
+      expect(await readFile(manifestPath, 'utf8')).toBe(manifestBytes);
+      expect(capture.warn).not.toContain(restampWarning('0.0.1'));
+
+      await expect(
+        readFile(
+          join(project, '.agents', 'skills', 'adopt-me', 'SKILL.md'),
+          'utf8',
+        ),
+      ).resolves.toBe('# Adopt me\n');
+      await expect(
+        readFile(
+          join(project, '.cursor', 'skills', 'adopt-me', 'SKILL.md'),
+          'utf8',
+        ),
+      ).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+
+    it('does not mutate or claim restamp evidence in JSON mode', async () => {
+      const { capture, command, saveManifest } = createHarness({
+        ...strayHarnessOptions,
+        interactive: false,
+        cwd: project,
+        manifestOatVersion: '0.0.1',
+      });
+
+      await runStatusCommand(command, ['--json', '--scope', 'project']);
+
+      expect(saveManifest).not.toHaveBeenCalled();
+      const payload = capture.jsonPayloads[0] as Record<string, unknown>;
+      expect(payload).not.toHaveProperty('manifestVersionRestamps');
+      expect(JSON.stringify(payload)).not.toContain('Manifest version restamp');
+      expect(
+        [...capture.warn, ...capture.info].filter((message) =>
+          message.includes('Manifest version restamp'),
+        ),
+      ).toEqual([]);
+    });
   });
 
   it('prompts with one checklist and adopts only selected entries', async () => {
@@ -411,6 +1291,247 @@ describe('createStatusCommand', () => {
     expect(choices[1]?.description).toContain('.claude/skills/stray-two');
     expect(adoptStray).toHaveBeenCalledTimes(1);
     expect(saveManifest).toHaveBeenCalledTimes(1);
+  });
+
+  it('prompts for each Cursor skill with only adopt and keep choices', async () => {
+    const {
+      command,
+      selectWithAbort,
+      selectManyWithAbort,
+      applyNativeSkillDisposition,
+    } = createHarness({
+      adapters: [createCursorAdapter()],
+      interactive: true,
+      manifestEntries: [],
+      driftReports: [],
+      strayReports: [
+        {
+          canonical: null,
+          provider: 'cursor',
+          providerPath: '.cursor/skills/adopt-me',
+          state: { status: 'stray' },
+        },
+        {
+          canonical: null,
+          provider: 'cursor',
+          providerPath: '.cursor/skills/keep-me',
+          state: { status: 'stray' },
+        },
+      ],
+      singleSelectResponses: ['adopt', 'keep'],
+    });
+
+    await runStatusCommand(command, ['--scope', 'project']);
+
+    expect(selectWithAbort).toHaveBeenCalledTimes(2);
+    for (const call of selectWithAbort.mock.calls) {
+      expect(call[1]).toEqual([
+        expect.objectContaining({
+          label: 'Adopt into canonical',
+          value: 'adopt',
+        }),
+        expect.objectContaining({
+          label: 'Keep Cursor-only',
+          value: 'keep',
+        }),
+      ]);
+      expect(call[1]).toHaveLength(2);
+    }
+    expect(
+      applyNativeSkillDisposition.mock.calls.map((call) => call[3]),
+    ).toEqual(['adopt', 'keep']);
+    expect(applyNativeSkillDisposition.mock.calls[1]?.[4]).toBe(
+      '/tmp/workspace/.oat/sync/config.json',
+    );
+    expect(selectManyWithAbort).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      scope: 'project',
+      providerPath: '.github/skills/copilot-local',
+      syncConfigPath: '/tmp/workspace/.oat/sync/config.json',
+    },
+    {
+      scope: 'user',
+      providerPath: '.copilot/skills/copilot-local',
+      syncConfigPath: '/tmp/home/.oat/sync/config.json',
+    },
+  ])(
+    'offers explicit Copilot adoption or keep-local in $scope status',
+    async ({ scope, providerPath, syncConfigPath }) => {
+      const {
+        command,
+        selectWithAbort,
+        selectManyWithAbort,
+        applyNativeSkillDisposition,
+      } = createHarness({
+        adapters: [createCopilotAdapter()],
+        interactive: true,
+        manifestEntries: [],
+        driftReports: [],
+        strayReports: [
+          {
+            canonical: null,
+            provider: 'copilot',
+            providerPath,
+            state: { status: 'stray' },
+          },
+        ],
+        singleSelectResponses: ['keep'],
+      });
+
+      await runStatusCommand(command, ['--scope', scope]);
+
+      expect(selectWithAbort).toHaveBeenCalledWith(
+        expect.stringContaining(`Migrate Copilot skill [${scope}]`),
+        [
+          expect.objectContaining({
+            label: 'Adopt into canonical',
+            value: 'adopt',
+          }),
+          expect.objectContaining({
+            label: 'Keep Copilot-only',
+            value: 'keep',
+          }),
+        ],
+        expect.any(Object),
+      );
+      expect(applyNativeSkillDisposition).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ provider: 'copilot' }),
+        expect.any(Object),
+        'keep',
+        syncConfigPath,
+      );
+      expect(selectManyWithAbort).not.toHaveBeenCalled();
+    },
+  );
+
+  it('stops current and remaining status migration processing on abort', async () => {
+    const {
+      command,
+      selectWithAbort,
+      selectManyWithAbort,
+      applyNativeSkillDisposition,
+    } = createHarness({
+      adapters: [createCursorAdapter()],
+      interactive: true,
+      manifestEntries: [],
+      driftReports: [],
+      strayReports: [
+        {
+          canonical: null,
+          provider: 'cursor',
+          providerPath: '.cursor/skills/answered',
+          state: { status: 'stray' },
+        },
+        {
+          canonical: null,
+          provider: 'cursor',
+          providerPath: '.cursor/skills/aborted',
+          state: { status: 'stray' },
+        },
+      ],
+      singleSelectResponses: ['keep', null],
+    });
+
+    await runStatusCommand(command, ['--scope', 'project']);
+
+    expect(selectWithAbort).toHaveBeenCalledTimes(2);
+    expect(applyNativeSkillDisposition).toHaveBeenCalledTimes(1);
+    expect(selectManyWithAbort).not.toHaveBeenCalled();
+  });
+
+  it('uses project and user sync config paths for scope-all dispositions', async () => {
+    const { command, applyNativeSkillDisposition } = createHarness({
+      adapters: [createCursorAdapter()],
+      interactive: true,
+      manifestEntries: [],
+      driftReports: [],
+      strayReports: [
+        {
+          canonical: null,
+          provider: 'cursor',
+          providerPath: '.cursor/skills/local-only',
+          state: { status: 'stray' },
+        },
+      ],
+      singleSelectResponses: ['keep', 'keep'],
+    });
+
+    await runStatusCommand(command, ['--scope', 'all']);
+
+    expect(
+      applyNativeSkillDisposition.mock.calls.map((call) => call[4]),
+    ).toEqual([
+      '/tmp/workspace/.oat/sync/config.json',
+      '/tmp/home/.oat/sync/config.json',
+    ]);
+  });
+
+  it('reports keep-local name collisions without recording the choice', async () => {
+    const { command, capture, applyNativeSkillDisposition } = createHarness({
+      adapters: [createCursorAdapter()],
+      interactive: true,
+      manifestEntries: [],
+      driftReports: [],
+      strayReports: [
+        {
+          canonical: null,
+          provider: 'cursor',
+          providerPath: '.cursor/skills/local-only',
+          state: { status: 'stray' },
+        },
+      ],
+      singleSelectResponses: ['keep'],
+    });
+    applyNativeSkillDisposition.mockRejectedValueOnce(
+      new CliError(
+        'Cannot keep .cursor/skills/local-only Cursor-only because canonical skill .agents/skills/local-only has the same name. Rename one skill, then run the command again.',
+      ),
+    );
+
+    await runStatusCommand(command, ['--scope', 'project']);
+
+    expect(capture.warn.join('\n')).toContain('Rename one skill');
+    expect(applyNativeSkillDisposition).toHaveBeenCalledTimes(1);
+  });
+
+  it('warns and continues when a native skill adoption source is unavailable', async () => {
+    const { command, capture, confirmAction, applyNativeSkillDisposition } =
+      createHarness({
+        adapters: [createCopilotAdapter()],
+        interactive: true,
+        manifestEntries: [],
+        driftReports: [],
+        strayReports: [
+          {
+            canonical: null,
+            provider: 'copilot',
+            providerPath: '.github/skills/broken',
+            state: { status: 'stray' },
+          },
+          {
+            canonical: null,
+            provider: 'copilot',
+            providerPath: '.github/skills/keep-me',
+            state: { status: 'stray' },
+          },
+        ],
+        singleSelectResponses: ['adopt', 'keep'],
+      });
+    applyNativeSkillDisposition.mockRejectedValueOnce(
+      new AdoptionSourceUnavailableError(
+        'Cannot adopt .github/skills/broken: the path is missing or a broken symlink.',
+      ),
+    );
+
+    await runStatusCommand(command, ['--scope', 'project']);
+
+    expect(capture.warn.join('\n')).toContain('broken symlink');
+    expect(confirmAction).not.toHaveBeenCalled();
+    expect(applyNativeSkillDisposition).toHaveBeenCalledTimes(2);
   });
 
   it('outputs JSON when --json flag set', async () => {
@@ -651,6 +1772,254 @@ describe('createStatusCommand', () => {
     expect(capture.info[0]).toContain('codex:drifted:modified');
     expect(process.exitCode).toBe(1);
   });
+
+  it('reports managed Cursor variants as desired-state drift, not strays', async () => {
+    const cursorOnlyAdapter: ProviderAdapter = {
+      name: 'cursor',
+      displayName: 'Cursor',
+      defaultStrategy: 'symlink',
+      projectMappings: [],
+      userMappings: [],
+      detect: async () => true,
+    };
+    const { capture, command, selectManyWithAbort } = createHarness({
+      adapters: [cursorOnlyAdapter],
+      interactive: true,
+      manifestEntries: [],
+      driftReports: [],
+      cursorExtensionPlan: {
+        provider: 'cursor',
+        operations: [
+          {
+            provider: 'cursor',
+            action: 'create',
+            target: 'role',
+            path: '.cursor/agents/oat-reviewer-gpt.md',
+            reason: 'managed Cursor role file missing',
+            entryName: 'oat-reviewer-gpt',
+            roleName: 'oat-reviewer-gpt',
+            content: '# reviewer',
+          },
+        ],
+        managedEntries: ['oat-reviewer-gpt'],
+        aggregateHash: 'cursor-hash',
+        metadata: {
+          cleanupOwners: ['supported-catalogue'],
+          isPartialSync: false,
+        },
+      },
+    });
+
+    await runStatusCommand(command, ['--scope', 'project']);
+
+    expect(capture.info[0]).toContain(
+      'cursor:missing:.cursor/agents/oat-reviewer-gpt.md',
+    );
+    expect(selectManyWithAbort).not.toHaveBeenCalled();
+  });
+
+  it('reports Codex extension drift for user scope', async () => {
+    const {
+      command,
+      scanCanonical,
+      scanBundledManagedCodexAgents,
+      computeCodexProjectExtensionPlan,
+    } = createHarness({
+      adapters: [createCodexAdapter()],
+      manifestEntries: [],
+      driftReports: [],
+      canonicalEntries: [],
+    });
+
+    await runStatusCommand(command, ['--scope', 'user']);
+
+    expect(scanCanonical).toHaveBeenCalledWith(
+      '/tmp/home',
+      'user',
+      expect.arrayContaining([
+        { contentType: 'agent', canonicalDir: '.agents/agents' },
+      ]),
+    );
+    expect(scanBundledManagedCodexAgents).toHaveBeenCalledTimes(1);
+    expect(scanBundledManagedCodexAgents).toHaveBeenCalledWith({
+      scopeRoot: '/tmp/home',
+    });
+    expect(computeCodexProjectExtensionPlan).toHaveBeenCalledWith(
+      '/tmp/home',
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'oat-phase-implementer.md',
+          type: 'agent',
+        }),
+        expect.objectContaining({ name: 'oat-reviewer.md', type: 'agent' }),
+      ]),
+      undefined,
+      { userConfigDir: '/tmp/home/.oat' },
+    );
+  });
+
+  it('scans user agents selected by active Claude capability', async () => {
+    const { command, scanCanonical } = createHarness({
+      adapters: [createDetectedAdapter('claude', true)],
+      manifestEntries: [],
+      driftReports: [],
+      canonicalEntries: [],
+    });
+
+    await runStatusCommand(command, ['--scope', 'user']);
+
+    expect(scanCanonical).toHaveBeenCalledWith(
+      '/tmp/home',
+      'user',
+      expect.arrayContaining([
+        { contentType: 'agent', canonicalDir: '.agents/agents' },
+      ]),
+    );
+  });
+
+  it('reports real custom user Codex drift in both managed base roles', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'oat-status-user-home-'));
+    const project = await mkdtemp(join(tmpdir(), 'oat-status-project-'));
+
+    try {
+      await mkdir(join(home, '.oat'), { recursive: true });
+      await mkdir(join(home, '.codex', 'agents'), { recursive: true });
+      await writeFile(
+        join(home, '.oat', 'config.json'),
+        JSON.stringify({
+          version: 1,
+          workflow: {
+            dispatchCeiling: {
+              providers: {
+                codex: {
+                  high: [
+                    {
+                      harness: 'codex',
+                      model: 'gpt-5.7-user-status',
+                      effort: 'high',
+                    },
+                  ],
+                },
+              },
+            },
+          },
+        }),
+        'utf8',
+      );
+
+      const roleNames = ['oat-phase-implementer', 'oat-reviewer'].map(
+        (agentName) =>
+          buildCodexMaterializedTargetRoleName({
+            agentName,
+            model: 'gpt-5.7-user-status',
+            effort: 'high',
+          }),
+      );
+      for (const roleName of roleNames) {
+        await writeFile(
+          join(home, '.codex', 'agents', `${roleName}.toml`),
+          [
+            '# oat-managed: true',
+            `# oat-role: ${roleName}`,
+            '# oat-owner: user-config',
+            'developer_instructions = "drifted role"',
+            '',
+          ].join('\n'),
+          'utf8',
+        );
+      }
+
+      const { capture, command, computeCodexProjectExtensionPlan } =
+        createHarness({
+          adapters: [createCodexAdapter()],
+          manifestEntries: [],
+          driftReports: [],
+          canonicalEntries: [],
+          cwd: project,
+          home,
+          useDiskCodexExtension: true,
+          useDiskBundledCodexAgents: true,
+          interactive: false,
+        });
+
+      await runStatusCommand(command, ['--scope', 'user', '--json']);
+
+      expect(computeCodexProjectExtensionPlan).toHaveBeenCalledWith(
+        home,
+        expect.arrayContaining([
+          expect.objectContaining({
+            name: 'oat-phase-implementer.md',
+            type: 'agent',
+          }),
+          expect.objectContaining({ name: 'oat-reviewer.md', type: 'agent' }),
+        ]),
+        undefined,
+        { userConfigDir: join(home, '.oat') },
+      );
+      const payload = capture.jsonPayloads[0] as {
+        scope: Scope;
+        reports: DriftReport[];
+        summary: { drifted: number };
+      };
+      expect(payload).toMatchObject({
+        scope: 'user',
+        summary: { drifted: 3 },
+      });
+      expect(payload.reports).toEqual(
+        expect.arrayContaining(
+          roleNames.map((roleName) =>
+            expect.objectContaining({
+              provider: 'codex',
+              providerPath: `.codex/agents/${roleName}.toml`,
+              state: { status: 'drifted', reason: 'modified' },
+            }),
+          ),
+        ),
+      );
+      expect(process.exitCode).toBe(1);
+    } finally {
+      await Promise.all([
+        rm(home, { recursive: true, force: true }),
+        rm(project, { recursive: true, force: true }),
+      ]);
+    }
+  });
+
+  it.each([
+    ['project', createCodexAdapter()],
+    ['user', createAdapter()],
+  ] as const)(
+    'resolves only the managed agent inputs needed for %s status',
+    async (scope, adapter) => {
+      const {
+        command,
+        scanBundledManagedCodexAgents,
+        computeCodexProjectExtensionPlan,
+      } = createHarness({
+        adapters: [adapter],
+        manifestEntries: [],
+        driftReports: [],
+        canonicalEntries: [],
+      });
+
+      await runStatusCommand(command, ['--scope', scope]);
+
+      if (scope === 'project') {
+        expect(scanBundledManagedCodexAgents).not.toHaveBeenCalled();
+        expect(computeCodexProjectExtensionPlan).toHaveBeenCalledWith(
+          '/tmp/workspace',
+          [],
+          undefined,
+          { userConfigDir: '/tmp/home/.oat' },
+        );
+      } else {
+        expect(scanBundledManagedCodexAgents).toHaveBeenCalledWith({
+          scopeRoot: '/tmp/home',
+        });
+        expect(computeCodexProjectExtensionPlan).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   it('reports codex role strays discovered from codex detector', async () => {
     const { capture, command } = createHarness({
@@ -957,6 +2326,690 @@ describe('createStatusCommand', () => {
       // the stray info line — no table, no remediation prompt.
       expect(capture.info).toEqual([STRAY_INFO]);
       expect(selectManyWithAbort).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('managed pack state', () => {
+    it.each([
+      {
+        label: 'Claude-only detection',
+        adapters: [createDetectedAdapter('claude', true)],
+        providers: {},
+        expected: true,
+      },
+      {
+        label: 'Codex configured enabled without detection',
+        adapters: [createDetectedAdapter('codex', false)],
+        providers: { codex: { enabled: true } },
+        expected: true,
+      },
+      {
+        label: 'Codex configured disabled with detection',
+        adapters: [createDetectedAdapter('codex', true)],
+        providers: { codex: { enabled: false } },
+        expected: false,
+      },
+      {
+        label: 'Codex detected with unset config',
+        adapters: [createDetectedAdapter('codex', true)],
+        providers: {},
+        expected: true,
+      },
+      {
+        label: 'Codex absent with unset config',
+        adapters: [createDetectedAdapter('codex', false)],
+        providers: {},
+        expected: false,
+      },
+      {
+        label: 'Cursor configured enabled without detection',
+        adapters: [createDetectedAdapter('cursor', false)],
+        providers: { cursor: { enabled: true } },
+        expected: true,
+      },
+      {
+        label: 'Cursor configured disabled with detection',
+        adapters: [createDetectedAdapter('cursor', true)],
+        providers: { cursor: { enabled: false } },
+        expected: false,
+      },
+      {
+        label: 'Cursor detected with unset config',
+        adapters: [createDetectedAdapter('cursor', true)],
+        providers: {},
+        expected: true,
+      },
+      {
+        label: 'Cursor absent with unset config',
+        adapters: [createDetectedAdapter('cursor', false)],
+        providers: {},
+        expected: false,
+      },
+      {
+        label: 'mixed Claude and Cursor detection',
+        adapters: [
+          createDetectedAdapter('claude', true),
+          createDetectedAdapter('cursor', true),
+        ],
+        providers: {},
+        expected: true,
+      },
+      {
+        label: 'unsupported provider detection',
+        adapters: [createDetectedAdapter('unsupported', true)],
+        providers: {},
+        expected: false,
+      },
+      {
+        label: 'no providers',
+        adapters: [],
+        providers: {},
+        expected: false,
+      },
+    ])(
+      'uses config-aware user managed-role capability for $label',
+      async ({ adapters, providers, expected }) => {
+        const { command, inventoryPack } = createHarness({
+          adapters,
+          userSyncConfigProviders: providers,
+          driftReports: [],
+        });
+
+        await runStatusCommand(command, ['--scope', 'user']);
+
+        expect(inventoryPack).toHaveBeenCalledWith(
+          expect.objectContaining({
+            pack: 'core',
+            userManagedRoleMaterialization: expected,
+          }),
+        );
+      },
+    );
+
+    it('reports the same redacted affected agents in human and JSON output', async () => {
+      const affected = [
+        '/tmp/home/.agents/agents/oat-codebase-mapper.md',
+        '/tmp/home/.agents/agents/skeptical-evaluator.md',
+      ];
+      const inventories = [
+        packInventory('research', [
+          scopedInventory(
+            'research',
+            'user',
+            'complete',
+            [packAsset('.agents/skills/analyze', 'current', 'user')],
+            {
+              diagnostics: [
+                {
+                  code: 'user-agent-unmaterialized',
+                  message:
+                    'Native provider-role materialization is unavailable for the affected user agents; canonical instruction reads are unaffected.',
+                  paths: affected,
+                },
+              ],
+            },
+          ),
+        ]),
+      ];
+      const human = createHarness({
+        adapters: [],
+        driftReports: [],
+        packInventories: inventories,
+      });
+      const json = createHarness({
+        adapters: [],
+        driftReports: [],
+        packInventories: inventories,
+      });
+
+      await runStatusCommand(human.command, ['--scope', 'user']);
+      await runStatusCommand(json.command, ['--scope', 'user', '--json']);
+
+      const humanOutput = human.capture.info.join('\n');
+      const payload = json.capture.jsonPayloads[0] as {
+        packs: {
+          states: Array<{
+            scopes: Array<{
+              diagnostics: Array<{ code: string; paths: string[] }>;
+            }>;
+          }>;
+        };
+      };
+      const jsonAffected = payload.packs.states
+        .flatMap(({ scopes }) => scopes)
+        .flatMap(({ diagnostics }) => diagnostics)
+        .find(({ code }) => code === 'user-agent-unmaterialized')?.paths;
+      expect(jsonAffected).toEqual([
+        '~/.agents/agents/oat-codebase-mapper.md',
+        '~/.agents/agents/skeptical-evaluator.md',
+      ]);
+      for (const path of jsonAffected ?? []) {
+        expect(humanOutput).toContain(path);
+      }
+      expect(humanOutput).not.toContain('/tmp/home/.agents');
+    });
+
+    it('reports partial pack completeness with a scoped recovery command', async () => {
+      const { capture, command } = createHarness({
+        driftReports: [],
+        packInventories: [
+          packInventory('docs', [
+            scopedInventory('docs', 'project', 'partial', [
+              packAsset(
+                '.agents/skills/oat-docs-analyze',
+                'current',
+                'project',
+              ),
+              packAsset('.agents/skills/oat-docs-apply', 'missing', 'project'),
+            ]),
+          ]),
+        ],
+      });
+
+      await runStatusCommand(command, ['--scope', 'project']);
+
+      const packSection = capture.info.join('\n');
+      expect(packSection).toContain('Pack state:');
+      expect(packSection).toContain('docs');
+      expect(packSection).toContain('partial');
+      expect(packSection).toContain('.agents/skills/oat-docs-apply');
+      expect(packSection).toContain(
+        'oat tools update --pack docs --scope project',
+      );
+    });
+
+    it('renders one shared-owner observation for the applicable pack only', async () => {
+      const sharedPath = '.oat/scripts/resolve-tracking.sh';
+      const { capture, command } = createHarness({
+        driftReports: [],
+        packInventories: [
+          packInventory('docs', [
+            scopedInventory(
+              'docs',
+              'user',
+              'absent',
+              [sharedPackAsset(sharedPath, 'current', 'user')],
+              {
+                intent: {
+                  pack: 'docs',
+                  scope: 'user',
+                  enabled: false,
+                  source: 'none',
+                  configPath: '/tmp/home/.oat/config.json',
+                  diagnostics: [],
+                },
+              },
+            ),
+          ]),
+          packInventory('workflows', [
+            scopedInventory('workflows', 'user', 'complete', [
+              packAsset('.agents/skills/oat-project-new', 'current', 'user'),
+              sharedPackAsset(sharedPath, 'current', 'user'),
+            ]),
+          ]),
+        ],
+      });
+
+      await runStatusCommand(command, ['--scope', 'user']);
+
+      const output = capture.info.join('\n');
+      expect(output).toContain('workflows');
+      expect(output).toContain('shared-owner-observation');
+      expect(output).toContain(
+        'installed or intended pack owner(s): workflows',
+      );
+      expect(output.match(/shared-owner-observation/g)).toHaveLength(1);
+      expect(output).not.toContain('docs: no installed scope');
+    });
+
+    it('emits structured pack state in JSON mode', async () => {
+      const { capture, command } = createHarness({
+        driftReports: [],
+        packInventories: [
+          packInventory('utility', [
+            scopedInventory('utility', 'project', 'complete', [
+              packAsset('.agents/skills/oat-utility', 'outdated', 'project'),
+              packAsset('.agents/skills/oat-utility-two', 'newer', 'project'),
+              packAsset(
+                '.oat/ideas/backlog.md',
+                'current',
+                'project',
+                'seed-if-missing',
+              ),
+              packAsset(
+                '.oat/templates/state.md',
+                'present',
+                'project',
+                'seed-if-missing',
+              ),
+            ]),
+          ]),
+        ],
+      });
+
+      await runStatusCommand(command, ['--scope', 'project', '--json']);
+
+      const payload = capture.jsonPayloads[0] as {
+        packs: {
+          states: Array<{
+            pack: string;
+            placement: string;
+            scopes: Array<{
+              scope: string;
+              completeness: string;
+              stale: number;
+              newer: number;
+              retainedOverrides: number;
+              missing: string[];
+              recovery: string | null;
+            }>;
+            diagnostics: Array<{ code: string; recovery: string | null }>;
+          }>;
+          unavailableScopes: string[];
+          pjm: { state: string; recovery: string | null } | null;
+        };
+        packEvidence: {
+          items: Array<{
+            pack: string;
+            realizedPlacement: string;
+            diagnostics: Array<{ code: string }>;
+          }>;
+        };
+      };
+
+      const utility = payload.packs.states.find(
+        (state) => state.pack === 'utility',
+      );
+      expect(utility?.placement).toBe('project');
+      expect(utility?.scopes[0]).toMatchObject({
+        scope: 'project',
+        completeness: 'complete',
+        stale: 1,
+        newer: 1,
+        retainedOverrides: 1,
+        missing: [],
+        recovery: 'oat tools update --pack utility --scope project',
+      });
+      expect(payload.packs.unavailableScopes).toEqual([]);
+      expect(
+        payload.packEvidence.items.find(({ pack }) => pack === 'utility'),
+      ).toMatchObject({
+        realizedPlacement: 'project',
+      });
+    });
+
+    it('reports duplicate cross-scope packs with a migration recovery command', async () => {
+      const { capture, command } = createHarness({
+        driftReports: [],
+        packInventories: [
+          packInventory(
+            'ideas',
+            [
+              scopedInventory('ideas', 'project', 'complete', [
+                packAsset('.agents/skills/oat-idea', 'current', 'project'),
+              ]),
+              scopedInventory('ideas', 'user', 'complete', [
+                packAsset('.agents/skills/oat-idea', 'current', 'user'),
+              ]),
+            ],
+            {
+              diagnostics: [
+                {
+                  code: 'duplicate-scope',
+                  message:
+                    'Pack ideas has canonical assets at project and user scope; provider precedence is not inferred',
+                  paths: [
+                    '/tmp/workspace/.agents/skills/oat-idea',
+                    '/tmp/home/.agents/skills/oat-idea',
+                  ],
+                  versions: [null, null],
+                },
+              ],
+            },
+          ),
+        ],
+      });
+
+      await runStatusCommand(command, ['--scope', 'all']);
+
+      const output = capture.info.join('\n');
+      expect(output).toContain('duplicate-scope');
+      expect(output).toContain('provider precedence is not inferred');
+      expect(output).toContain(
+        'oat tools migrate --pack ideas --from project --to user',
+      );
+    });
+
+    it('reports legacy false pack intent with a scoped recovery command', async () => {
+      const { capture, command } = createHarness({
+        driftReports: [],
+        packInventories: [
+          packInventory('research', [
+            scopedInventory(
+              'research',
+              'project',
+              'complete',
+              [packAsset('.agents/skills/oat-research', 'current', 'project')],
+              {
+                intent: {
+                  pack: 'research',
+                  scope: 'project',
+                  enabled: true,
+                  source: 'inferred-legacy',
+                  configPath: '/tmp/workspace/.oat/config.json',
+                  diagnostics: [],
+                },
+                diagnostics: [
+                  {
+                    code: 'legacy-false-conflict',
+                    message:
+                      'Pack research has legacy false intent but managed assets exist at project scope',
+                    paths: ['/tmp/workspace/.agents/skills/oat-research'],
+                  },
+                ],
+              },
+            ),
+          ]),
+        ],
+      });
+
+      await runStatusCommand(command, ['--scope', 'project']);
+
+      const output = capture.info.join('\n');
+      expect(output).toContain('legacy-false-conflict');
+      expect(output).toContain(
+        'oat tools update --pack research --scope project',
+      );
+    });
+
+    it('renders user-scope pack paths as home-relative', async () => {
+      const { capture, command } = createHarness({
+        driftReports: [],
+        packInventories: [
+          packInventory('brainstorm', [
+            scopedInventory('brainstorm', 'user', 'partial', [
+              packAsset('.agents/skills/oat-brainstorm', 'missing', 'user'),
+            ]),
+          ]),
+        ],
+      });
+
+      await runStatusCommand(command, ['--scope', 'user']);
+
+      const output = capture.info.join('\n');
+      expect(output).toContain('~/.agents/skills/oat-brainstorm');
+      expect(output).not.toContain('/tmp/home/.agents');
+    });
+
+    it('inventories every manifest pack once for the resolved scopes', async () => {
+      const { command, inventoryPack } = createHarness({ driftReports: [] });
+
+      await runStatusCommand(command, ['--scope', 'all']);
+
+      expect(inventoryPack).toHaveBeenCalledTimes(PACK_NAMES.length);
+      expect(inventoryPack).toHaveBeenCalledWith({
+        pack: 'core',
+        assetsRoot: '/tmp/assets',
+        projectRoot: '/tmp/workspace',
+        userRoot: '/tmp/home',
+        userManagedRoleMaterialization: true,
+      });
+    });
+
+    it('reports project scope as unavailable for --scope all and still reports user scope', async () => {
+      const { capture, command, inventoryPack } = createHarness({
+        driftReports: [],
+        projectScopeUnavailable: true,
+      });
+
+      await runStatusCommand(command, ['--scope', 'all', '--json']);
+
+      const payload = capture.jsonPayloads[0] as {
+        packs: { unavailableScopes: string[]; pjm: unknown };
+      };
+      expect(payload.packs.unavailableScopes).toEqual(['project']);
+      expect(payload.packs.pjm).toBeNull();
+      expect(inventoryPack).toHaveBeenCalledWith({
+        pack: 'core',
+        assetsRoot: '/tmp/assets',
+        userRoot: '/tmp/home',
+        userManagedRoleMaterialization: true,
+      });
+    });
+
+    it('degrades asset-resolution failures to a redacted human inventory warning', async () => {
+      const { capture, command } = createHarness({
+        driftReports: [],
+        projectScopeUnavailable: true,
+        resolveAssetsRootError: new Error(
+          'bundle metadata unavailable under /tmp/home/private-assets',
+        ),
+      });
+
+      await expect(
+        runStatusCommand(command, ['--scope', 'all']),
+      ).resolves.toBeUndefined();
+
+      const output = capture.info.join('\n');
+      expect(output).toContain('packs:inventory');
+      expect(output).toContain(
+        'bundle metadata unavailable under ~/private-assets',
+      );
+      expect(output).toContain('project scope is unavailable');
+      expect(output).not.toContain('/tmp/home');
+    });
+
+    it('degrades one-pack inventory failures to structured JSON', async () => {
+      const { capture, command } = createHarness({
+        driftReports: [],
+        projectScopeUnavailable: true,
+        inventoryPackError: {
+          pack: 'workflows',
+          error: new Error(
+            'cannot read /tmp/home/.agents/skills/oat-project-new',
+          ),
+        },
+      });
+
+      await expect(
+        runStatusCommand(command, ['--scope', 'all', '--json']),
+      ).resolves.toBeUndefined();
+
+      const payload = capture.jsonPayloads[0] as {
+        packs: {
+          availability: {
+            status: string;
+            diagnostic?: { code: string; message: string; recovery: string };
+          };
+          states: unknown[];
+          unavailableScopes: string[];
+        };
+        packEvidence: {
+          status: string;
+          items: Array<{
+            pack: string;
+            realizedPlacement: string;
+            diagnostics: Array<{ code: string; detail: string }>;
+          }>;
+        };
+      };
+      expect(payload.packs.availability).toMatchObject({
+        status: 'unavailable',
+        diagnostic: {
+          code: 'packs:inventory',
+          message:
+            'Unable to inventory managed packs: cannot read ~/.agents/skills/oat-project-new',
+          recovery:
+            'Reinstall the OAT CLI (`npm install --global @open-agent-toolkit/cli`) or point `OAT_ASSETS_DIR` at a complete asset bundle for this CLI version, then rerun `oat status`. In an OAT source checkout, run `pnpm build` instead.',
+        },
+      });
+      expect(payload.packs.states).toEqual([]);
+      expect(payload.packs.unavailableScopes).toEqual(['project']);
+      expect(payload.packEvidence.status).toBe('partial');
+      expect(
+        payload.packEvidence.items.find(({ pack }) => pack === 'workflows'),
+      ).toMatchObject({
+        realizedPlacement: 'unknown',
+        diagnostics: [
+          expect.objectContaining({
+            code: 'inventory-unavailable',
+            detail: 'cannot read ~/.agents/skills/oat-project-new',
+          }),
+        ],
+      });
+      expect(JSON.stringify(payload)).not.toContain('/tmp/home');
+    });
+
+    it('fails when an explicitly requested project scope is unavailable', async () => {
+      const { command } = createHarness({
+        driftReports: [],
+        projectScopeUnavailable: true,
+      });
+
+      await expect(
+        runStatusCommand(command, ['--scope', 'project']),
+      ).rejects.toThrow('Not inside a Git repository');
+    });
+
+    it('reports an uninitialized repository when project PJM assets exist', async () => {
+      const { capture, command } = createHarness({
+        driftReports: [],
+        pjmAdoption: {
+          state: 'none',
+          repoRoot: '/tmp/workspace/.oat/repo',
+          recovery: 'oat pjm init',
+        },
+        packInventories: [
+          packInventory('project-management', [
+            scopedInventory('project-management', 'project', 'complete', [
+              packAsset(
+                '.agents/skills/oat-pjm-decision',
+                'current',
+                'project',
+              ),
+            ]),
+          ]),
+        ],
+      });
+
+      await runStatusCommand(command, ['--scope', 'project']);
+
+      const output = capture.info.join('\n');
+      expect(output).toContain('has not adopted PJM');
+      expect(output).toContain('oat pjm init');
+    });
+
+    it('stays quiet about PJM adoption when only user-scope PJM capability exists', async () => {
+      const { capture, command } = createHarness({
+        driftReports: [],
+        pjmAdoption: {
+          state: 'none',
+          repoRoot: '/tmp/workspace/.oat/repo',
+          recovery: 'oat pjm init',
+        },
+        packInventories: [
+          packInventory('project-management', [
+            scopedInventory('project-management', 'user', 'complete', [
+              packAsset('.agents/skills/oat-pjm-decision', 'current', 'user'),
+            ]),
+          ]),
+        ],
+      });
+
+      await runStatusCommand(command, ['--scope', 'all']);
+
+      const output = capture.info.join('\n');
+      expect(output).not.toContain('oat pjm init');
+    });
+
+    it('redacts the PJM repo root in JSON output like every other pack path', async () => {
+      const { capture, command } = createHarness({
+        driftReports: [],
+        pjmAdoption: {
+          state: 'declared',
+          repoRoot: '/tmp/workspace/.oat/repo',
+          recovery: null,
+        },
+      });
+
+      await runStatusCommand(command, ['--scope', 'project', '--json']);
+
+      const payload = capture.jsonPayloads[0] as {
+        packs: { pjm: { repoRoot: string } | null };
+      };
+      expect(payload.packs.pjm?.repoRoot).toBe('.oat/repo');
+    });
+
+    it('skips managed pack inventory in hook mode', async () => {
+      const { command, inventoryPack, resolveAssetsRoot, resolvePjmAdoption } =
+        createHarness({ driftReports: [] });
+
+      await runStatusCommand(command, ['--scope', 'project', '--hook']);
+
+      expect(inventoryPack).not.toHaveBeenCalled();
+      expect(resolveAssetsRoot).not.toHaveBeenCalled();
+      expect(resolvePjmAdoption).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('status output boundary', () => {
+    // Negative control for the per-skill provider-view diagnostic, which is
+    // hosted only in `oat tools info`. `status` is owned by other lanes, so
+    // this pins its JSON surface: a diagnostic key appearing here means the
+    // diagnostic leaked out of the resolution-time seam it was scoped to.
+    it('keeps the status JSON keys unchanged, with no per-skill view diagnostic', async () => {
+      const { capture, command } = createHarness({
+        driftReports: [
+          {
+            canonical: '.agents/skills/skill-one',
+            provider: 'claude',
+            providerPath: '.claude/skills/skill-one',
+            state: { status: 'missing' },
+          },
+        ],
+      });
+
+      await runStatusCommand(command, ['--scope', 'project', '--json']);
+
+      const payload = capture.jsonPayloads[0] as Record<string, unknown>;
+      expect(Object.keys(payload).sort()).toEqual([
+        'packEvidence',
+        'packs',
+        'providerRefreshAdvice',
+        'reports',
+        'scope',
+        'summary',
+      ]);
+      const report = (payload.reports as Array<Record<string, unknown>>)[0];
+      expect(Object.keys(report ?? {}).sort()).toEqual([
+        'canonical',
+        'provider',
+        'providerPath',
+        'state',
+      ]);
+      expect(JSON.stringify(payload)).not.toContain('oat sync --scope');
+    });
+
+    it('still suggests no scoped sync in human status output', async () => {
+      // The narrowest-repair suggestion lives with the name that resolved it,
+      // so the human surface must stay free of it too. Asserted on a non-JSON
+      // run, where `capture.info` is actually populated.
+      const { capture, command } = createHarness({
+        driftReports: [
+          {
+            canonical: '.agents/skills/skill-one',
+            provider: 'claude',
+            providerPath: '.claude/skills/skill-one',
+            state: { status: 'missing' },
+          },
+        ],
+      });
+
+      await runStatusCommand(command, ['--scope', 'project']);
+
+      const output = [...capture.info, ...capture.warn].join('\n');
+      expect(output).toContain('missing');
+      expect(output).not.toContain('oat sync --scope');
     });
   });
 });

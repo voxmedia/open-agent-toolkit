@@ -9,20 +9,34 @@ import {
   type ScopeSelectionMode,
 } from '@app/command-context';
 import {
+  applyOatCoreGitattributes,
+  type ApplyOatCoreGitattributesResult,
+} from '@commands/init/gitattributes';
+import {
   type ApplyOatCoreResult,
   applyOatCoreGitignore,
+  projectReviewsLocalPath,
 } from '@commands/init/gitignore';
 import { applyGitignore } from '@commands/local/apply';
 import { addLocalPaths } from '@commands/local/manage';
 import {
   adoptStrayToCanonical,
   isAdoptionConflictError,
+  isAdoptionSourceUnavailableError,
 } from '@commands/shared/adopt-stray';
 import {
   detectCodexRoleStrays,
+  filterMaterializationManagedStrays,
   regenerateCodexAfterAdoption,
 } from '@commands/shared/codex-strays';
 import { PROVIDER_CONFIG_REMEDIATION } from '@commands/shared/messages';
+import {
+  applyNativeSkillDisposition,
+  getNativeSkillProviderDetails,
+  isNativeSkillCandidate,
+  type NativeSkillDisposition,
+} from '@commands/shared/native-skill-disposition';
+import { resolveProjectsRoot } from '@commands/shared/oat-paths';
 import { withScopeOption } from '@commands/shared/scope-option';
 import {
   confirmAction,
@@ -47,12 +61,11 @@ import {
   detectDefaultBranch,
   type OatConfig,
   type OatDocumentationConfig,
-  readUserConfig,
   readOatConfig,
   resolveLocalPaths,
-  type UserConfig,
   writeOatConfig,
 } from '@config/oat-config';
+import { resolveUserSyncConfig } from '@config/user-sync-config';
 import {
   type DriftReport,
   detectStrays,
@@ -65,6 +78,8 @@ import {
   type HookInstallInfo,
   installHook,
   isHookInstalled,
+  mergeUserScopeMaterializationEntries,
+  scanBundledManagedAgents,
   scanCanonical,
   uninstallHook,
 } from '@engine/index';
@@ -73,27 +88,34 @@ import { resolveProjectRoot, resolveScopeRoot } from '@fs/paths';
 import { normalizeToPosixPath } from '@fs/paths';
 import {
   createEmptyManifest,
+  detectManifestVersionRestamp,
+  formatManifestVersionRestampWarning,
   loadManifest,
+  type ManifestVersionRestamp,
   saveManifest,
 } from '@manifest/manager';
 import type { Manifest } from '@manifest/manifest.types';
-import { claudeAdapter } from '@providers/claude';
-import { codexAdapter } from '@providers/codex';
 import {
   applyCodexProjectExtensionPlan,
   computeCodexProjectExtensionPlan,
 } from '@providers/codex/codec/sync-extension';
-import { copilotAdapter } from '@providers/copilot';
-import { cursorAdapter } from '@providers/cursor';
-import { geminiAdapter } from '@providers/gemini';
+import {
+  applyCursorProjectExtensionPlan,
+  computeCursorProjectExtensionPlan,
+} from '@providers/cursor/codec/sync-extension';
 import {
   type ConfigAwareAdaptersResult,
   getActiveAdapters,
   getConfigAwareAdapters,
-  getSyncMappings,
+  getProviderRegistrations,
+  recomputeProviderScopeContext,
+  resolveProviderScopeContext,
+  type MaterializationPlan,
   type PathMapping,
   type ProviderAdapter,
+  type ProviderScopeContext,
 } from '@providers/shared';
+import { getAdoptionSources } from '@providers/shared/adapter.utils';
 import type { ConcreteScope, Scope } from '@shared/types';
 import { Command } from 'commander';
 
@@ -104,9 +126,18 @@ import {
 } from './detect-docs';
 import {
   type ToolPack,
+  applyProjectGuidanceForInstalledPacks,
   createInitToolsCommand,
   runInitToolsWithDefaults,
 } from './tools';
+import {
+  type AgentsGuidancePlan,
+  commandProjectGuidanceChoice,
+  isProjectGuidanceIncomplete,
+  reportableProjectGuidance,
+  reportProjectGuidancePlan,
+  withProjectGuidanceOptions,
+} from './tools/project-guidance';
 
 const ADOPT_REMEDIATION =
   'Run "oat init" interactively to adopt stray entries.';
@@ -117,13 +148,7 @@ const HOOK_GUIDANCE =
   'Run "oat init --hook" to install optional pre-commit hook.';
 
 function getDefaultAdapters(): ProviderAdapter[] {
-  return [
-    claudeAdapter,
-    cursorAdapter,
-    codexAdapter,
-    copilotAdapter,
-    geminiAdapter,
-  ];
+  return getProviderRegistrations().map(({ adapter }) => adapter);
 }
 
 interface InitOptions extends GlobalOptions {
@@ -164,6 +189,7 @@ interface InitDependencies {
     manifest: Manifest,
     canonicalEntries: CanonicalEntry[],
     activeAdapters?: ProviderAdapter[],
+    userConfigDir?: string,
   ) => Promise<InitStrayCandidate[]>;
   confirmAction: (message: string, ctx: PromptContext) => Promise<boolean>;
   selectManyWithAbort: <T extends string>(
@@ -192,7 +218,7 @@ interface InitDependencies {
   uninstallHook: (projectRoot: string) => Promise<void>;
   getAdapters: () => ProviderAdapter[];
   loadSyncConfig: (configPath: string) => Promise<SyncConfig>;
-  readUserConfig: (userConfigDir: string) => Promise<UserConfig>;
+  resolveUserSyncConfig: (userConfigDir: string) => Promise<SyncConfig>;
   saveSyncConfig: (
     configPath: string,
     config: SyncConfig,
@@ -202,7 +228,15 @@ interface InitDependencies {
     scopeRoot: string,
     config: SyncConfig,
   ) => Promise<ConfigAwareAdaptersResult>;
+  resolveProviderScopeContext?: (input: {
+    scope: ConcreteScope;
+    scopeRoot: string;
+    config: SyncConfig;
+  }) => Promise<ProviderScopeContext>;
   applyOatCoreGitignore: (repoRoot: string) => Promise<ApplyOatCoreResult>;
+  applyOatCoreGitattributes: (
+    repoRoot: string,
+  ) => Promise<ApplyOatCoreGitattributesResult>;
   dirExists: (dirPath: string) => Promise<boolean>;
   readOatConfig: (repoRoot: string) => Promise<OatConfig>;
   resolveLocalPaths: (config: OatConfig) => string[];
@@ -231,12 +265,32 @@ interface InitDependencies {
     choices: SelectChoice<T>[],
     ctx: PromptContext,
   ) => Promise<T | null>;
+  applyNativeSkillDisposition: (
+    scopeRoot: string,
+    stray: InitStrayCandidate,
+    manifest: Manifest,
+    disposition: NativeSkillDisposition,
+    syncConfigPath: string,
+    options?: { replaceCanonical?: boolean },
+  ) => Promise<Manifest>;
   runGuidedSetup: (
     context: CommandContext,
     dependencies: InitDependencies,
+    explicitProjectGuidance?: boolean,
   ) => Promise<void>;
-  runToolPacks: (context: CommandContext) => Promise<ToolPack[]>;
+  runToolPacks: (
+    context: CommandContext,
+    explicitProjectGuidance?: boolean,
+  ) => Promise<ToolPack[]>;
   runProviderSync: (projectRoot: string) => Promise<void>;
+  /**
+   * Applies accepted OAT tools guidance for the already-installed packs when
+   * `--project-guidance` is given and guided setup does not run.
+   */
+  applyProjectGuidance: (
+    context: CommandContext,
+    projectRoot: string | null,
+  ) => Promise<AgentsGuidancePlan>;
 }
 
 interface InitScopeSummary {
@@ -252,6 +306,14 @@ interface InitJsonPayload {
   straysAdopted: number;
   hookInstalled: boolean | null;
   scopes: InitScopeSummary[];
+  /**
+   * Machine-readable equivalent of the human restamp advisory: one entry per
+   * scope whose manifest was produced by a different CLI version and was
+   * therefore restamped by this run.
+   */
+  manifestVersionRestamps: ManifestVersionRestamp<ConcreteScope>[];
+  /** Present only when `--project-guidance` was applied without setup. */
+  projectGuidance?: ReturnType<typeof reportableProjectGuidance>;
 }
 
 async function ensureCanonicalDirectories(
@@ -271,23 +333,74 @@ async function collectStraysDefault(
   manifest: Manifest,
   canonicalEntries: CanonicalEntry[],
   activeAdapters?: ProviderAdapter[],
+  userConfigDir = join(scopeRoot, '.oat'),
 ): Promise<InitStrayCandidate[]> {
   const adaptersToScan =
     activeAdapters ??
     (await getActiveAdapters(getDefaultAdapters(), scopeRoot));
   const candidates: InitStrayCandidate[] = [];
+  const providerCanonicalEntries =
+    scope === 'user'
+      ? mergeUserScopeMaterializationEntries(
+          canonicalEntries,
+          await scanBundledManagedAgents({ scopeRoot }),
+        )
+      : canonicalEntries;
+  const codexExtensionPlan = adaptersToScan.some(
+    (adapter) => adapter.name === 'codex',
+  )
+    ? await computeCodexProjectExtensionPlan(
+        scopeRoot,
+        providerCanonicalEntries,
+        undefined,
+        { userConfigDir },
+      )
+    : undefined;
+  const cursorExtensionPlan = adaptersToScan.some(
+    (adapter) => adapter.name === 'cursor',
+  )
+    ? await computeCursorProjectExtensionPlan(
+        scopeRoot,
+        providerCanonicalEntries,
+        undefined,
+        { userConfigDir },
+      )
+    : undefined;
+  const materializationPlans: MaterializationPlan[] = [
+    ...(codexExtensionPlan
+      ? [
+          {
+            provider: 'codex',
+            operations: codexExtensionPlan.operations.map((operation) => ({
+              ...operation,
+              provider: 'codex',
+              entryName: operation.roleName,
+            })),
+            managedEntries: codexExtensionPlan.managedRoles,
+            aggregateHash: codexExtensionPlan.aggregateConfigHash,
+            metadata: codexExtensionPlan.metadata,
+          },
+        ]
+      : []),
+    ...(cursorExtensionPlan ? [cursorExtensionPlan] : []),
+  ];
 
   for (const adapter of adaptersToScan) {
-    const mappings = getSyncMappings(adapter, scope);
-    for (const mapping of mappings) {
-      const providerDir = join(scopeRoot, mapping.providerDir);
-      const strays = await detectStrays(
-        adapter.name,
-        providerDir,
-        manifest,
-        canonicalEntries,
-        mapping,
-      );
+    const adoptionSources = getAdoptionSources(adapter, scope);
+    for (const source of adoptionSources) {
+      const providerDir = join(scopeRoot, source.directory);
+      const strays = filterMaterializationManagedStrays(
+        (
+          await detectStrays(
+            adapter.name,
+            providerDir,
+            manifest,
+            providerCanonicalEntries,
+            source.mapping,
+          )
+        ).map((report) => ({ provider: adapter.name, report })),
+        materializationPlans,
+      ).map((candidate) => candidate.report);
       for (const report of strays) {
         if (report.state.status !== 'stray') {
           continue;
@@ -295,24 +408,17 @@ async function collectStraysDefault(
         candidates.push({
           provider: adapter.name,
           report,
-          mapping,
+          mapping: source.mapping,
         });
       }
     }
   }
 
-  if (
-    scope === 'project' &&
-    adaptersToScan.some((adapter) => adapter.name === 'codex')
-  ) {
-    const codexExtensionPlan = await computeCodexProjectExtensionPlan(
-      scopeRoot,
-      canonicalEntries,
-    );
+  if (adaptersToScan.some((adapter) => adapter.name === 'codex')) {
     const codexStrays = await detectCodexRoleStrays(
       scopeRoot,
-      canonicalEntries,
-      new Set(codexExtensionPlan.managedRoles),
+      providerCanonicalEntries,
+      new Set(codexExtensionPlan!.managedRoles),
     );
     for (const stray of codexStrays) {
       candidates.push({
@@ -379,10 +485,12 @@ function createDependencies(): InitDependencies {
     async loadSyncConfig(configPath) {
       return loadSyncConfig(configPath, DEFAULT_SYNC_CONFIG);
     },
-    readUserConfig,
+    resolveUserSyncConfig,
     saveSyncConfig,
     getConfigAwareAdapters,
+    resolveProviderScopeContext,
     applyOatCoreGitignore,
+    applyOatCoreGitattributes,
     dirExists,
     readOatConfig,
     resolveLocalPaths,
@@ -394,8 +502,11 @@ function createDependencies(): InitDependencies {
     fileExists,
     inputWithDefault,
     selectWithAbort,
+    applyNativeSkillDisposition,
     runGuidedSetup: runGuidedSetupImpl,
     runToolPacks: runInitToolsWithDefaults,
+    applyProjectGuidance: (context, projectRoot) =>
+      applyProjectGuidanceForInstalledPacks(context, projectRoot, true),
     async runProviderSync(projectRoot: string) {
       execSync('oat sync --scope project', {
         cwd: projectRoot,
@@ -527,6 +638,7 @@ const DOCS_TOOLING_CHOICES: SelectChoice<string>[] = [
   { label: 'Docusaurus', value: 'docusaurus' },
   { label: 'VitePress', value: 'vitepress' },
   { label: 'Nextra', value: 'nextra' },
+  { label: 'Plain Markdown', value: 'markdown' },
 ];
 
 function trimDocsRoot(pathValue: string): string {
@@ -621,29 +733,51 @@ async function promptForManualDocsConfig(
 async function runGuidedSetupImpl(
   context: CommandContext,
   dependencies: InitDependencies,
+  explicitProjectGuidance?: boolean,
 ): Promise<void> {
   const projectRoot = await dependencies.resolveScopeRoot('project', context);
   const adapters = dependencies.getAdapters();
   const configPath = join(projectRoot, '.oat', 'sync', 'config.json');
   const syncConfig = await dependencies.loadSyncConfig(configPath);
-  const resolution = await dependencies.getConfigAwareAdapters(
-    adapters,
-    projectRoot,
-    syncConfig,
-  );
-  const activeProviderNames = resolution.activeAdapters.map(
-    (a) => a.displayName,
-  );
+  const providerContext = dependencies.resolveProviderScopeContext
+    ? await dependencies.resolveProviderScopeContext({
+        scope: 'project',
+        scopeRoot: projectRoot,
+        config: syncConfig,
+      })
+    : undefined;
+  const resolution = providerContext
+    ? undefined
+    : await dependencies.getConfigAwareAdapters(
+        adapters,
+        projectRoot,
+        syncConfig,
+      );
+  const activeProviderNames = providerContext
+    ? providerContext.registrations
+        .filter(({ adapter }) =>
+          providerContext.activeProviders.includes(adapter.name),
+        )
+        .map(({ adapter }) => adapter.displayName)
+    : resolution!.activeAdapters.map((adapter) => adapter.displayName);
 
   context.logger.info('[1/5] Tool packs…');
-  // Defer the per-pack scope gate to the tools flow: `gate` asks the customize
-  // prompt after pack selection (and only when a user-eligible pack is
-  // selected). Non-interactive setup applies additive defaults with no prompt.
+  // An explicit --scope project|user reaches the tools flow as an explicit
+  // selection: packs install at that scope only. Otherwise defer the per-pack
+  // scope gate to the tools flow: `gate` asks the customize prompt after pack
+  // selection (and only when a user-eligible pack is selected).
+  // Non-interactive setup applies additive defaults with no prompt.
+  const explicitScope = context.scope === 'project' || context.scope === 'user';
   const scopeSelection: ScopeSelectionMode = context.interactive
     ? 'gate'
     : 'defaults';
-  const guidedContext: CommandContext = { ...context, scopeSelection };
-  const installedPacks = await dependencies.runToolPacks(guidedContext);
+  const guidedContext: CommandContext = explicitScope
+    ? context
+    : { ...context, scopeSelection };
+  const installedPacks =
+    explicitProjectGuidance === undefined
+      ? await dependencies.runToolPacks(guidedContext)
+      : await dependencies.runToolPacks(guidedContext, explicitProjectGuidance);
   const installedPackSet = new Set(installedPacks);
 
   context.logger.info('[2/5] Local paths (gitignored artifacts)…');
@@ -653,6 +787,19 @@ async function runGuidedSetupImpl(
   const applicableChoices = LOCAL_PATH_CHOICES.filter(
     (c) => c.value !== '.oat/ideas' || installedPackSet.has('ideas'),
   );
+  const projectsRoot = await resolveProjectsRoot(
+    projectRoot,
+    process.env,
+    async () => config,
+  );
+  const reviews = projectReviewsLocalPath(projectRoot, projectsRoot);
+  if (reviews) {
+    applicableChoices.push({
+      label: `${reviews} — Project review artifacts`,
+      value: reviews,
+      checked: true,
+    });
+  }
 
   const choices = applicableChoices.map((c) => ({
     ...c,
@@ -810,31 +957,51 @@ async function runInitCommand(
   dependencies: InitDependencies,
   hookFlag: boolean | undefined,
   setupFlag: boolean | undefined,
+  explicitProjectGuidance?: boolean,
 ): Promise<void> {
   const scopes = resolveConcreteScopes(context.scope);
   let projectRoot: string | null = null;
   let oatDirExistedBefore = true;
   const scopeSummaries: InitScopeSummary[] = [];
+  const manifestVersionRestamps: ManifestVersionRestamp<ConcreteScope>[] = [];
+  let migrationAborted = false;
 
   for (const scope of scopes) {
     const scopeRoot = await dependencies.resolveScopeRoot(scope, context);
     const syncConfigPath = join(scopeRoot, '.oat', 'sync', 'config.json');
     const userConfigDir = join(context.home, '.oat');
     let syncConfig = await dependencies.loadSyncConfig(syncConfigPath);
-    const userConfig = await dependencies.readUserConfig(userConfigDir);
+    const userSyncConfig =
+      await dependencies.resolveUserSyncConfig(userConfigDir);
     let activeAdaptersForStrays: ProviderAdapter[] | undefined;
     if (scope === 'project') {
       projectRoot = scopeRoot;
       oatDirExistedBefore = await dependencies.dirExists(
         join(scopeRoot, '.oat'),
       );
-      const adapters = dependencies.getAdapters();
+      let providerContext = dependencies.resolveProviderScopeContext
+        ? await dependencies.resolveProviderScopeContext({
+            scope,
+            scopeRoot,
+            config: syncConfig,
+          })
+        : undefined;
+      const adapters = providerContext
+        ? providerContext.registrations.map(({ adapter }) => adapter)
+        : dependencies.getAdapters();
       let config = syncConfig;
-      let resolution = await dependencies.getConfigAwareAdapters(
-        adapters,
-        scopeRoot,
-        config,
-      );
+      let resolution = providerContext
+        ? undefined
+        : await dependencies.getConfigAwareAdapters(
+            adapters,
+            scopeRoot,
+            config,
+          );
+      let activeAdapters = providerContext
+        ? adapters.filter(({ name }) =>
+            providerContext!.activeProviders.includes(name),
+          )
+        : resolution!.activeAdapters;
 
       if (!context.interactive && !context.json) {
         context.logger.info(PROVIDER_CONFIG_REMEDIATION);
@@ -847,9 +1014,7 @@ async function runInitCommand(
           description: adapter.displayName,
           checked:
             config.providers[adapter.name]?.enabled === true ||
-            resolution.activeAdapters.some(
-              (active) => active.name === adapter.name,
-            ),
+            activeAdapters.some((active) => active.name === adapter.name),
         }));
 
         const selectedProviders = await dependencies.selectProvidersWithAbort(
@@ -875,24 +1040,45 @@ async function runInitCommand(
           syncConfig = config;
         }
 
-        resolution = await dependencies.getConfigAwareAdapters(
-          adapters,
-          scopeRoot,
-          config,
-        );
+        providerContext = providerContext
+          ? recomputeProviderScopeContext(providerContext, config)
+          : undefined;
+        resolution = providerContext
+          ? undefined
+          : await dependencies.getConfigAwareAdapters(
+              adapters,
+              scopeRoot,
+              config,
+            );
+        activeAdapters = providerContext
+          ? adapters.filter(({ name }) =>
+              providerContext!.activeProviders.includes(name),
+            )
+          : resolution!.activeAdapters;
       }
 
-      activeAdaptersForStrays = resolution.activeAdapters;
+      activeAdaptersForStrays = activeAdapters;
     }
 
     await dependencies.ensureCanonicalDirs(scopeRoot, scope);
 
     if (scope === 'project') {
       await dependencies.applyOatCoreGitignore(scopeRoot);
+      await dependencies.applyOatCoreGitattributes(scopeRoot);
     }
 
     const manifestPath = join(scopeRoot, '.oat', 'sync', 'manifest.json');
     let manifest = await dependencies.loadManifest(manifestPath);
+    // Captured from the manifest exactly as loaded, before any replacement:
+    // adoption rewrites `manifest` and the save then replaces `oatVersion`
+    // outright, so this is the last point at which the producing version is
+    // still observable. Taken ahead of the `entries` fallback below so the
+    // ordering is correct by construction rather than by the schema's current
+    // insistence that `entries` be present.
+    const versionRestamp = detectManifestVersionRestamp(scope, manifest);
+    if (versionRestamp) {
+      manifestVersionRestamps.push(versionRestamp);
+    }
     if (!manifest.entries) {
       manifest = createEmptyManifest();
     }
@@ -904,52 +1090,85 @@ async function runInitCommand(
       manifest,
       canonicalEntries,
       activeAdaptersForStrays,
+      userConfigDir,
     );
     const { candidates: strays } = filterKnownStrays({
       reports: collectedStrays.map((stray) => stray.report),
       candidates: collectedStrays,
       knownStrays: {
         project: syncConfig.knownStrays,
-        user: userConfig.knownStrays,
+        user: userSyncConfig.knownStrays,
       },
     });
     let straysAdopted = 0;
+    let codexStrayAdopted = false;
+    const nativeSkillStrays = strays.filter(isNativeSkillCandidate);
+    const ordinaryStrays = strays.filter(
+      (stray) => !isNativeSkillCandidate(stray),
+    );
 
     if (!context.interactive && strays.length > 0) {
       context.logger.warn(ADOPT_REMEDIATION);
     }
 
-    if (context.interactive && strays.length > 0) {
-      const choices = strays.map((stray, index) => ({
-        label: formatStrayChoiceLabel(
-          scope,
-          stray.report.providerPath,
-          stray.provider,
-        ),
-        value: String(index),
-        description: formatPathForScope(scope, stray.report.providerPath),
-      }));
-      const selectedValues = await dependencies.selectManyWithAbort(
-        `Select stray entries to adopt [${scope}]`,
-        choices,
-        { interactive: context.interactive },
-      );
-
-      const selectedIndices = new Set(
-        (selectedValues ?? []).map((value) => Number.parseInt(value, 10)),
-      );
-      let codexStrayAdopted = false;
-      for (const [index, stray] of strays.entries()) {
-        if (!selectedIndices.has(index)) {
-          continue;
+    if (context.interactive && strays.length > 0 && !migrationAborted) {
+      for (const stray of nativeSkillStrays) {
+        const provider = getNativeSkillProviderDetails(stray)!;
+        const disposition = await dependencies.selectWithAbort(
+          `Migrate ${provider.displayName} skill [${scope}]: ${formatPathForScope(
+            scope,
+            stray.report.providerPath,
+          )}`,
+          [
+            {
+              label: 'Adopt into canonical',
+              value: 'adopt',
+              description: `Move to ${stray.mapping.canonicalDir}.`,
+            },
+            {
+              label: `Keep ${provider.displayName}-only`,
+              value: 'keep',
+              description: `Leave in ${provider.sourceDir} and remember this choice.`,
+            },
+          ],
+          { interactive: context.interactive },
+        );
+        if (disposition === null) {
+          migrationAborted = true;
+          break;
         }
 
         try {
-          manifest = await dependencies.adoptStray(scopeRoot, stray, manifest);
-          straysAdopted += 1;
-          codexStrayAdopted = codexStrayAdopted || stray.provider === 'codex';
+          manifest = await dependencies.applyNativeSkillDisposition(
+            scopeRoot,
+            stray,
+            manifest,
+            disposition,
+            syncConfigPath,
+          );
+          if (disposition === 'adopt') {
+            straysAdopted += 1;
+          } else {
+            context.logger.success(
+              `Kept ${provider.displayName}-only [${scope}]: ${formatPathForScope(
+                scope,
+                stray.report.providerPath,
+              )}.`,
+            );
+          }
         } catch (error) {
-          if (!isAdoptionConflictError(error)) {
+          if (isAdoptionSourceUnavailableError(error)) {
+            context.logger.warn(error.message);
+            continue;
+          }
+          if (
+            error instanceof Error &&
+            error.message.startsWith('Cannot keep ')
+          ) {
+            context.logger.warn(error.message);
+            continue;
+          }
+          if (!isAdoptionConflictError(error) || disposition !== 'adopt') {
             throw error;
           }
 
@@ -959,16 +1178,90 @@ async function runInitCommand(
           );
           if (!shouldReplace) {
             context.logger.warn(
-              `Skipped conflicting stray entry [${scope}]: ${formatPathForScope(scope, stray.report.providerPath)}`,
+              `Skipped conflicting ${provider.displayName} skill [${scope}]: ${formatPathForScope(scope, stray.report.providerPath)}`,
             );
             continue;
           }
 
-          manifest = await dependencies.adoptStray(scopeRoot, stray, manifest, {
-            replaceCanonical: true,
-          });
+          manifest = await dependencies.applyNativeSkillDisposition(
+            scopeRoot,
+            stray,
+            manifest,
+            disposition,
+            syncConfigPath,
+            { replaceCanonical: true },
+          );
           straysAdopted += 1;
-          codexStrayAdopted = codexStrayAdopted || stray.provider === 'codex';
+        }
+      }
+
+      if (!migrationAborted && ordinaryStrays.length > 0) {
+        const selectedValues = await dependencies.selectManyWithAbort(
+          `Select stray entries to adopt [${scope}]`,
+          ordinaryStrays.map((stray, index) => ({
+            label: formatStrayChoiceLabel(
+              scope,
+              stray.report.providerPath,
+              stray.provider,
+            ),
+            value: String(index),
+            description: formatPathForScope(scope, stray.report.providerPath),
+          })),
+          { interactive: context.interactive },
+        );
+        if (selectedValues === null) {
+          migrationAborted = true;
+        } else {
+          const selectedIndices = new Set(
+            selectedValues.map((value) => Number.parseInt(value, 10)),
+          );
+          for (const [index, stray] of ordinaryStrays.entries()) {
+            if (!selectedIndices.has(index)) {
+              continue;
+            }
+
+            try {
+              manifest = await dependencies.adoptStray(
+                scopeRoot,
+                stray,
+                manifest,
+              );
+              straysAdopted += 1;
+              codexStrayAdopted =
+                codexStrayAdopted || stray.provider === 'codex';
+            } catch (error) {
+              if (isAdoptionSourceUnavailableError(error)) {
+                context.logger.warn(error.message);
+                continue;
+              }
+              if (!isAdoptionConflictError(error)) {
+                throw error;
+              }
+
+              const shouldReplace = await dependencies.confirmAction(
+                `Conflict detected for ${formatPathForScope(scope, stray.report.providerPath)}. Replace canonical content with stray content?`,
+                { interactive: context.interactive },
+              );
+              if (!shouldReplace) {
+                context.logger.warn(
+                  `Skipped conflicting stray entry [${scope}]: ${formatPathForScope(scope, stray.report.providerPath)}`,
+                );
+                continue;
+              }
+
+              manifest = await dependencies.adoptStray(
+                scopeRoot,
+                stray,
+                manifest,
+                {
+                  replaceCanonical: true,
+                },
+              );
+              straysAdopted += 1;
+              codexStrayAdopted =
+                codexStrayAdopted || stray.provider === 'codex';
+            }
+          }
         }
       }
 
@@ -980,6 +1273,21 @@ async function runInitCommand(
           computeExtensionPlan: computeCodexProjectExtensionPlan,
           applyExtensionPlan: applyCodexProjectExtensionPlan,
         });
+        if (
+          activeAdaptersForStrays?.some((adapter) => adapter.name === 'cursor')
+        ) {
+          const refreshedCanonical = await dependencies.scanCanonical(
+            scopeRoot,
+            scope,
+          );
+          const cursorPlan = await computeCursorProjectExtensionPlan(
+            scopeRoot,
+            refreshedCanonical,
+            undefined,
+            { userConfigDir },
+          );
+          await applyCursorProjectExtensionPlan(scopeRoot, cursorPlan);
+        }
       }
 
       if (straysAdopted > 0) {
@@ -993,6 +1301,11 @@ async function runInitCommand(
       }
     }
 
+    if (versionRestamp && !context.json) {
+      context.logger.warn(
+        formatManifestVersionRestampWarning('init', versionRestamp),
+      );
+    }
     await dependencies.saveManifest(manifestPath, manifest);
     scopeSummaries.push({
       scope,
@@ -1007,6 +1320,18 @@ async function runInitCommand(
     projectRoot,
     hookFlag,
   );
+  const freshInit = projectRoot !== null && !oatDirExistedBefore;
+  const setupMayRun = !!setupFlag || (context.interactive && freshInit);
+  // Guided setup owns guidance when it runs. Otherwise an explicit
+  // --project-guidance is applied directly for the installed packs, so the
+  // flag is never silently dropped (--no-project-guidance needs no write).
+  let directGuidance: AgentsGuidancePlan | null = null;
+  if (explicitProjectGuidance === true && !setupMayRun) {
+    directGuidance = await dependencies.applyProjectGuidance(
+      context,
+      projectRoot,
+    );
+  }
   if (context.json) {
     const payload: InitJsonPayload = {
       scope: context.scope,
@@ -1021,14 +1346,17 @@ async function runInitCommand(
       ),
       hookInstalled,
       scopes: scopeSummaries,
+      manifestVersionRestamps,
+      ...(directGuidance
+        ? { projectGuidance: reportableProjectGuidance(directGuidance) }
+        : {}),
     };
     context.logger.json(payload);
   }
 
   process.exitCode = 0;
 
-  const freshInit = projectRoot !== null && !oatDirExistedBefore;
-  if (setupFlag || (context.interactive && freshInit)) {
+  if (setupMayRun) {
     let shouldRunSetup = !!setupFlag;
     if (!shouldRunSetup && freshInit) {
       shouldRunSetup = await dependencies.confirmAction(
@@ -1037,7 +1365,29 @@ async function runInitCommand(
       );
     }
     if (shouldRunSetup) {
-      await dependencies.runGuidedSetup(context, dependencies);
+      if (explicitProjectGuidance === undefined) {
+        await dependencies.runGuidedSetup(context, dependencies);
+      } else {
+        await dependencies.runGuidedSetup(
+          context,
+          dependencies,
+          explicitProjectGuidance,
+        );
+      }
+    } else if (explicitProjectGuidance === true) {
+      directGuidance = await dependencies.applyProjectGuidance(
+        context,
+        projectRoot,
+      );
+    }
+  }
+
+  if (directGuidance) {
+    if (!context.json) {
+      reportProjectGuidancePlan(context.logger, directGuidance);
+    }
+    if (isProjectGuidanceIncomplete(directGuidance)) {
+      process.exitCode = 1;
     }
   }
 }
@@ -1049,16 +1399,32 @@ export function createInitCommand(
     ...createDependencies(),
     ...overrides,
   };
+  if (
+    overrides.resolveProviderScopeContext === undefined &&
+    (overrides.getAdapters !== undefined ||
+      overrides.getConfigAwareAdapters !== undefined)
+  ) {
+    dependencies.resolveProviderScopeContext = undefined;
+  }
 
-  return withScopeOption(new Command('init'))
+  return withProjectGuidanceOptions(withScopeOption(new Command('init')))
     .description('Initialize canonical directories, manifest, and tool packs')
     .option('--hook', 'Install optional pre-commit hook')
-    .option('--no-hook', 'Skip optional pre-commit hook install')
+    .option(
+      '--no-hook',
+      'Remove an installed optional pre-commit hook and skip installing one',
+    )
     .option('--setup', 'Run guided setup after initialization')
     .addCommand(createInitToolsCommand())
     .action(async (_options, command: Command) => {
       const options = readGlobalOptions(command) as InitOptions;
       const context = dependencies.buildCommandContext(options);
-      await runInitCommand(context, dependencies, options.hook, options.setup);
+      await runInitCommand(
+        context,
+        dependencies,
+        options.hook,
+        options.setup,
+        commandProjectGuidanceChoice(command),
+      );
     });
 }

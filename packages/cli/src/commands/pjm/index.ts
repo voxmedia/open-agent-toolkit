@@ -1,16 +1,24 @@
 import { resolve } from 'node:path';
 
 import { buildCommandContext, type CommandContext } from '@app/command-context';
+import { formatAgentsMdGuidanceResult } from '@commands/shared/agents-md';
 import { readGlobalOptions } from '@commands/shared/shared.utils';
-import { readOatConfig } from '@config/oat-config';
 import { resolveAssetsRoot } from '@fs/assets';
 import { resolveProjectRoot } from '@fs/paths';
 import { formatDoctorResults, type DoctorCheck } from '@ui/output';
 import { Command } from 'commander';
 
+import { resolvePjmAdoption } from './adoption';
 import { runPjmDoctorChecks } from './doctor';
-import { initializeRepoReference } from './init';
+import {
+  AGENTS_GUIDANCE_APPENDED_MESSAGE,
+  AGENTS_GUIDANCE_MANUAL_MESSAGE,
+  agentsGuidanceRefusalMessage,
+  initializeRepoReference,
+  INSTRUCTIONS_SYNC_HINT,
+} from './init';
 import { migratePjmRepo, readPjmMigrationPrompt } from './migrate';
+import { createPjmRemoteCommand } from './remote/index';
 
 interface InitOptions {
   repoRoot?: string;
@@ -31,22 +39,24 @@ interface PjmCommandDependencies {
   buildCommandContext: typeof buildCommandContext;
   resolveProjectRoot: typeof resolveProjectRoot;
   resolveAssetsRoot: typeof resolveAssetsRoot;
-  readOatConfig: typeof readOatConfig;
+  resolvePjmAdoption: typeof resolvePjmAdoption;
   initializeRepoReference: typeof initializeRepoReference;
   runPjmDoctorChecks: typeof runPjmDoctorChecks;
   migratePjmRepo: typeof migratePjmRepo;
   readPjmMigrationPrompt: typeof readPjmMigrationPrompt;
+  createPjmRemoteCommand: typeof createPjmRemoteCommand;
 }
 
 const DEFAULT_DEPENDENCIES: PjmCommandDependencies = {
   buildCommandContext,
   resolveProjectRoot,
   resolveAssetsRoot,
-  readOatConfig,
+  resolvePjmAdoption,
   initializeRepoReference,
   runPjmDoctorChecks,
   migratePjmRepo,
   readPjmMigrationPrompt,
+  createPjmRemoteCommand,
 };
 
 async function resolveRepoRoot(
@@ -140,6 +150,7 @@ export function createPjmCommand(
   const cmd = new Command('pjm').description(
     'Manage project-management repo reference docs',
   );
+  cmd.addCommand(dependencies.createPjmRemoteCommand());
 
   cmd
     .command('init')
@@ -161,16 +172,35 @@ export function createPjmCommand(
         );
         const assetsRoot = await dependencies.resolveAssetsRoot();
         const result = await dependencies.initializeRepoReference({
+          projectRoot,
           repoRoot,
           assetsRoot,
           templatesRoot: resolve(projectRoot, '.oat', 'templates'),
+          home: context.home,
         });
+        const guidanceIncomplete = Object.values(result.guidance ?? {}).some(
+          ({ action }) => action === 'manual-required' || action === 'blocked',
+        );
 
         if (context.json) {
-          context.logger.json({ status: 'ok', ...result });
+          if (guidanceIncomplete) {
+            context.logger.json({
+              status: 'partial',
+              scaffold: { status: 'complete' },
+              adoption: { status: 'declared' },
+              created: result.created,
+              skipped: result.skipped,
+              guidance: result.guidance,
+            });
+          } else {
+            const { guidance: _guidance, ...completed } = result;
+            context.logger.json({ status: 'ok', ...completed });
+          }
         } else {
           context.logger.info(
-            `Initialized PJM repo reference scaffold at ${result.repoRoot}`,
+            guidanceIncomplete
+              ? 'Initialized PJM repo reference scaffold.'
+              : `Initialized PJM repo reference scaffold at ${result.repoRoot}`,
           );
           if (result.created.length > 0) {
             context.logger.info(`Created: ${result.created.join(', ')}`);
@@ -180,8 +210,38 @@ export function createPjmCommand(
               `Skipped existing: ${result.skipped.join(', ')}`,
             );
           }
+          context.logger.info(INSTRUCTIONS_SYNC_HINT);
+          const guidanceResults = Object.values(result.guidance ?? {});
+          if (guidanceResults.some(({ action }) => action === 'appended')) {
+            context.logger.info(AGENTS_GUIDANCE_APPENDED_MESSAGE);
+          }
+          if (guidanceIncomplete) {
+            const refusedPatch = guidanceResults.find(
+              ({ manualPatch }) => manualPatch?.appendRefusal !== undefined,
+            )?.manualPatch;
+            context.logger.warn(
+              refusedPatch?.appendRefusal
+                ? agentsGuidanceRefusalMessage(
+                    refusedPatch.target,
+                    refusedPatch.appendRefusal,
+                  )
+                : AGENTS_GUIDANCE_MANUAL_MESSAGE,
+            );
+            // Both writers share one combined patch; print each distinct
+            // guidance result once per command, not once per writer.
+            const printed = new Set<string>();
+            for (const guidance of guidanceResults) {
+              const lines = formatAgentsMdGuidanceResult(guidance);
+              const identity = lines.join('\n');
+              if (lines.length === 0 || printed.has(identity)) continue;
+              printed.add(identity);
+              for (const line of lines) {
+                context.logger.info(line);
+              }
+            }
+          }
         }
-        process.exitCode = 0;
+        process.exitCode = guidanceIncomplete ? 1 : 0;
       } catch (error) {
         reportError(context, error);
       }
@@ -205,15 +265,17 @@ export function createPjmCommand(
           projectRoot,
           options.repoRoot,
         );
-        const config = await dependencies.readOatConfig(projectRoot);
+        const adoption = await dependencies.resolvePjmAdoption({
+          projectRoot,
+          repoRoot,
+        });
         const checks = await dependencies.runPjmDoctorChecks(repoRoot, {
-          projectManagementEnabled:
-            config.tools?.['project-management'] === true,
+          adoption,
         });
         const status = doctorStatus(checks);
 
         if (context.json) {
-          context.logger.json({ status, repoRoot, checks });
+          context.logger.json({ status, repoRoot, adoption, checks });
         } else {
           context.logger.info(formatDoctorResults(checks));
         }
@@ -259,13 +321,16 @@ export function createPjmCommand(
           return;
         }
 
-        const config = await dependencies.readOatConfig(projectRoot);
+        const adoption = await dependencies.resolvePjmAdoption({
+          projectRoot,
+          repoRoot,
+        });
         const result = await dependencies.migratePjmRepo({
           repoRoot,
           assetsRoot,
           templatesRoot: resolve(projectRoot, '.oat', 'templates'),
-          projectManagementEnabled:
-            config.tools?.['project-management'] === true,
+          home: context.home,
+          adoption,
           apply: options.dryRun ? false : (options.apply ?? false),
         });
 

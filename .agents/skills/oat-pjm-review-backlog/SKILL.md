@@ -1,11 +1,12 @@
 ---
 name: oat-pjm-review-backlog
-version: 1.3.0
-description: Use when prioritizing the file-backed repo backlog or evaluating roadmap alignment. Produces value-effort ratings, dependency mapping, and execution recommendations.
-argument-hint: '[backlog-root] [--roadmap=<path>] [--output=<path>]'
+description: Use when prioritizing the file-backed repo backlog or evaluating roadmap alignment. Produces value-effort ratings, dependency mapping, execution recommendations, and an optional external-plan handoff.
+argument-hint: '[backlog-root] [--roadmap=<path>] [--output=<path>] [--archive-dated]'
 disable-model-invocation: true
 allowed-tools: Read, Write, Glob, Grep, Bash(git:*), AskUserQuestion, Task
 user-invocable: true
+metadata:
+  version: 1.6.7
 ---
 
 # Review Backlog
@@ -48,12 +49,14 @@ When executing this skill, provide lightweight progress feedback so the user can
   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 - Before multi-step work, print short step indicators, e.g.:
-  - `[1/6] Resolving backlog inputs…`
-  - `[2/6] Cataloging backlog items…`
-  - `[3/6] Reading codebase context…`
-  - `[4/6] Writing review document…`
-  - `[5/6] Summarizing recommendations…`
-  - `[6/6] (Optional) Priority-alignment walkthrough…` — only print after the operator accepts the offer in Step 9
+  - `[1/8] Resolving backlog inputs…`
+  - `[2/8] Cataloging backlog items…`
+  - `[3/8] Reading codebase context…`
+  - `[4/8] Writing review document…`
+  - `[5/8] Summarizing recommendations…`
+  - `[6/8] (Optional) Priority-alignment walkthrough…` — only print after the operator accepts the offer in Step 9
+  - `[7/8] (Optional) Refreshing project kickoff handoffs…` — only print after the operator agrees a kickoff stack in Step 10
+  - `[8/8] (Optional) Handing selected items to repo improve…` — only print after the operator accepts the offer in Step 11
 
 ## Arguments
 
@@ -65,6 +68,23 @@ Parse from `$ARGUMENTS`:
 - **--archive-dated**: (optional) Also write a dated snapshot alongside the living review at `.oat/repo/pjm/backlog/reviews/backlog-and-roadmap-review-YYYY-MM-DD.md`. Default: off.
 
 ## Process
+
+### Step 0: Resolve Skill Resources and Verify Adoption
+
+Set `SKILL_DIR` to the absolute directory containing this loaded `SKILL.md`.
+Resolve every bundled template from `$SKILL_DIR/references/`; never assume the
+skill lives under the current repository's `.agents/skills/` tree.
+
+Before any review or alignment file write, run the read-only preflight:
+
+```bash
+oat pjm doctor --json
+```
+
+Inspect the exact `adoption.state` field. Continue only for `declared` or
+`inferred-legacy`. For `none` or `partial-initialization`, stop before writing
+and tell the user to run `oat pjm init`. Pack presence is capability evidence,
+not repository adoption.
 
 ### Step 1: Locate Inputs
 
@@ -170,7 +190,7 @@ If a roadmap was provided:
 
 ### Step 7: Write the Review Document
 
-Use the template at `.agents/skills/oat-pjm-review-backlog/references/backlog-review-template.md`.
+Use the template at `$SKILL_DIR/references/backlog-review-template.md`.
 
 Write the **living** review to the resolved output path (default `.oat/repo/pjm/backlog/reviews/backlog-and-roadmap-review.md`). If `--archive-dated` was passed, also write a dated snapshot alongside it (`backlog-and-roadmap-review-YYYY-MM-DD.md` in the same directory). Never split living and dated outputs across different directories — they must live together under `backlog/reviews/`.
 
@@ -206,7 +226,7 @@ After the summary, ask the operator:
 
 If `.oat/repo/pjm/backlog/reviews/priority-alignment.md` already exists, frame it as an **update** to the existing document rather than a fresh create. Read the existing file first so the walkthrough builds on it.
 
-If the operator declines, stop after the summary. Do not silently write or modify `priority-alignment.md`.
+If the operator declines, skip Steps 9–10 and continue to the Step 11 external-plan offer. Do not silently write or modify `priority-alignment.md`.
 
 **If the operator accepts, run the walkthrough:**
 
@@ -220,10 +240,40 @@ If the operator declines, stop after the summary. Do not silently write or modif
    - Are there calendar constraints (freezes, releases, time off) that affect ordering?
    - Does the operator want an optional axis like "planning investment" or "design effort" as a column? (Some repos find this useful; many don't. Default: omit unless operator opts in.)
 3. **Iterate on phase names, ordering, and the kickoff stack** until the operator is satisfied. Phase names should reflect the repo's actual initiatives, not generic placeholders.
-4. **Write or update** `.oat/repo/pjm/backlog/reviews/priority-alignment.md` using the template at `.agents/skills/oat-pjm-review-backlog/references/priority-alignment-template.md`. Add a new Changelog entry summarizing what shifted in this pass.
+4. **Write or update** `.oat/repo/pjm/backlog/reviews/priority-alignment.md` using the template at `$SKILL_DIR/references/priority-alignment-template.md`. Add a new Changelog entry summarizing what shifted in this pass.
 5. **Confirm the result** with the operator: file path, top-of-doc Status line, and the kickoff stack.
 
 When referencing backlog items inside the priority-alignment doc, the **Reference Format Convention** still applies — link to the item file and pair the ID with a human-readable title.
+
+### Step 10: Refresh Project Kickoff Handoffs (Optional)
+
+When a priority-alignment pass concludes (Step 9), generate or refresh one **kickoff handoff** per item in the agreed kickoff stack. A handoff is a one-shot kickoff prompt — consumable context for turning a backlog item into a project, not durable documentation. The item file and `reference/` remain the source of truth. Handoffs live under `.oat/repo/pjm/handoffs/`; see that directory's `README.md` for the convention (generated by `oat pjm init`).
+
+This step mirrors the **Project Kickoff Handoffs** section of the pjm instruction template (`pjm/AGENTS.md`) — follow that section's semantics; do not invent divergent wording. It is **collaborative and human-gated**: kickoff-stack membership, lane count, and ordering are the operator's decisions from Step 9. Present them; do not choose them. Do not generate handoffs for parked or queued items until they are actually next.
+
+**When to run:** only after the operator has agreed a kickoff stack in the Step 9 walkthrough. If Step 9 was declined or produced no kickoff stack, skip this step.
+
+**For each item in the agreed kickoff stack**, write or refresh `.oat/repo/pjm/handoffs/<BL-id>.md` with:
+
+- the backlog item reference — its ID **and** human-readable title **and** path (never a bare ID);
+- the recommended project mode (`oat-project-lite` for single-sitting work, `oat-project-brief` for one delivery planned as a Project Brief, `oat-project-goal` for an outcome delivered over several milestones, `oat-project-freestyle` for an orchestrator-run project that keeps OAT's records and no lifecycle workflow, `oat-project-quick-start` for quick work, or `oat-project-spec-driven` for spec-driven work), including which artifacts (spec/design/plan) to pre-populate from existing research when it exists;
+- authoritative input pointers (research directories, decision records, code paths);
+- repo conventions and verification gates the item file does not restate;
+- a close-out section requiring (a) the **Backlog Lifecycle** — `oat backlog archive <id> --summary "outcome" --json` — in the same PR that ships the item, and (b) filesystem deletion of its owned handoff. Consume the complete returned `affectedPaths`, append the tracked handoff deletion, format existing text with the repository command, and commit the exact list via `oat internal commit-paths` with a unique retained identity and enabled hooks; stop if unavailable or blocked/failed. Include both old/new item names, ledger, index and rewritten references; preserve unrelated staged/unstaged work.
+
+**Staleness:** if this alignment pass drops an item from the kickoff stack, delete its handoff (`git rm .oat/repo/pjm/handoffs/<BL-id>.md`) in the same pass rather than letting it drift.
+
+Every backlog item reference in a handoff — like every reference in review output and alignment docs — pairs the ID with its human-readable title per the **Reference Format Convention**. No bare IDs.
+
+### Step 11: Offer External Plan Generation (Optional)
+
+After the review flow concludes, offer:
+
+> Want to turn selected items from this backlog review into self-contained external implementation plans with `oat-repo-improve`?
+
+If the operator accepts, invoke `oat-repo-improve` in `backlog-review` mode with the living review path. Also pass `backlog/reviews/priority-alignment.md` when it exists and was confirmed or refreshed during this run. The improve skill owns candidate selection, bounded live verification, plan generation under `.oat/repo/reference/external-plans/`, and backlog-item reverse links.
+
+Do not generate external plans inside this skill. Do not assume the kickoff stack must become plans; present it as the recommended selection and let the operator adjust it. A generated external plan remains optional input to `oat-project-import-plan`, not a canonical OAT project plan.
 
 ## Success Criteria
 
@@ -234,4 +284,6 @@ When referencing backlog items inside the priority-alignment doc, the **Referenc
 - Output document follows the review template structure
 - Living review is written to `.oat/repo/pjm/backlog/reviews/backlog-and-roadmap-review.md` (unless `--output` is explicitly overridden); dated snapshots, when emitted, live in the same `backlog/reviews/` directory and never under `.oat/repo/reviews/`
 - The operator is offered (but never forced into) a collaborative walkthrough that produces or updates `backlog/reviews/priority-alignment.md`; if the operator accepts, the file is written using the priority-alignment template and includes a Changelog entry for this pass; if the operator declines, no file is created or modified
+- When a priority-alignment pass produces an agreed kickoff stack, one handoff per kickoff-stack item is written or refreshed under `.oat/repo/pjm/handoffs/` (with item reference, recommended mode, input pointers, repo conventions/gates, and a close-out requiring the Backlog Lifecycle executed and the handoff deleted in the same shipping PR); handoffs for reprioritized-out items are deleted in the same pass; kickoff-stack membership, lane count, and ordering remain human decisions the skill presents rather than chooses
+- The operator is offered an optional `oat-repo-improve backlog-review <review>` handoff; this skill never writes external plans itself
 - Every user-facing reference to a backlog item pairs the ID with a human-readable title (per the Reference Format Convention)

@@ -7,13 +7,29 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildDocsSectionBody, createDocsInitCommand } from './index';
 import type { DocsInitResolvedOptions } from './resolve-options';
+import { buildDocumentationConfig } from './scaffold';
 
-function createHarness(options: { interactive?: boolean } = {}) {
+function createHarness(
+  options: {
+    interactive?: boolean;
+    partial?: { incompleteFiles: string[] };
+  } = {},
+) {
   const capture = createLoggerCapture();
 
-  const runDocsInit = vi.fn(async () => {});
+  const runDocsInit = vi.fn(async () =>
+    options.partial
+      ? {
+          appRoot: '/tmp/workspace/docs',
+          createdFiles: ['index.md'],
+          incompleteFiles: options.partial.incompleteFiles,
+          configStatus: 'not-attempted' as const,
+          failure: { stage: 'scaffold' as const, message: 'disk full' },
+        }
+      : undefined,
+  );
   const upsertAgentsMdSection = vi.fn(async () => ({
-    action: 'updated' as const,
+    action: 'created' as const,
   }));
 
   const command = createDocsInitCommand({
@@ -75,6 +91,45 @@ describe('createDocsInitCommand', () => {
     process.exitCode = originalExitCode;
   });
 
+  it.each([false, true])(
+    'reports retained incomplete output separately in json=%s mode',
+    async (json) => {
+      const root = await mkdtemp(join(tmpdir(), 'oat-docs-write-guidance-'));
+      try {
+        const { command, capture, upsertAgentsMdSection } = createHarness({
+          interactive: false,
+          partial: { incompleteFiles: ['contributing.md'] },
+        });
+        await runCommand(
+          command,
+          ['--framework', 'markdown', '--target-dir', 'docs', '--yes'],
+          ['--cwd', root, ...(json ? ['--json'] : [])],
+        );
+        expect(process.exitCode).toBe(1);
+        expect(upsertAgentsMdSection).not.toHaveBeenCalled();
+        if (json) {
+          expect(capture.jsonPayloads[0]).toMatchObject({
+            status: 'partial',
+            createdFiles: ['index.md'],
+            incompleteFiles: ['contributing.md'],
+            configStatus: 'not-attempted',
+          });
+        } else {
+          expect(capture.warn.join('\n')).toContain('contributing.md');
+          expect(capture.warn.join('\n')).toContain('inspect or repair');
+          expect(capture.warn.join('\n')).toContain(
+            'Adoption preserves existing files',
+          );
+          expect(capture.info.join('\n')).toContain(
+            'Created baseline files: index.md',
+          );
+        }
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+
   it('calls upsertAgentsMdSection with docs key after scaffolding', async () => {
     const { command, upsertAgentsMdSection } = createHarness({
       interactive: false,
@@ -102,7 +157,7 @@ describe('createDocsInitCommand', () => {
     );
   });
 
-  it('logs AGENTS.md update when section is created or updated', async () => {
+  it('logs AGENTS.md creation when the missing file is created', async () => {
     const { command, capture } = createHarness({ interactive: false });
 
     await runCommand(command, [
@@ -120,7 +175,7 @@ describe('createDocsInitCommand', () => {
     ]);
 
     expect(capture.info.join('\n')).toContain(
-      'AGENTS.md docs section updated.',
+      'AGENTS.md docs section created.',
     );
   });
 
@@ -147,6 +202,126 @@ describe('createDocsInitCommand', () => {
 
     expect(capture.info.join('\n')).not.toContain('AGENTS.md');
   });
+
+  it('surfaces an unsafe AGENTS.md mutation instead of reporting success', async () => {
+    const { command, capture, upsertAgentsMdSection } = createHarness({
+      interactive: false,
+    });
+    upsertAgentsMdSection.mockRejectedValueOnce(
+      new Error('AGENTS.md identity changed before mutation.'),
+    );
+
+    await runCommand(command, [
+      '--framework',
+      'fumadocs',
+      '--app-name',
+      'my-docs',
+      '--target-dir',
+      'apps/my-docs',
+      '--description',
+      'Test',
+      '--format',
+      'none',
+      '--yes',
+    ]);
+
+    expect(capture.error.join('\n')).toMatch(/planned safely/);
+    expect(capture.error.join('\n')).not.toContain('/tmp/workspace');
+    expect(capture.info.join('\n')).not.toContain('AGENTS.md docs section');
+    expect(process.exitCode).toBe(1);
+  });
+
+  it.each([false, true])(
+    'reports manual-required guidance as one partial outcome in json=%s mode',
+    async (json) => {
+      const { command, capture, upsertAgentsMdSection } = createHarness({
+        interactive: false,
+      });
+      upsertAgentsMdSection.mockResolvedValueOnce({
+        action: 'manual-required',
+        manualPatch: {
+          target: 'AGENTS.md',
+          managedBlock: '<!-- OAT docs -->\nDocs\n<!-- END OAT docs -->',
+          legacyBlockAction: 'preserve',
+          instructions: ['Open AGENTS.md.', 'Apply the managed block.'],
+        },
+      });
+
+      await runCommand(
+        command,
+        [
+          '--framework',
+          'mkdocs',
+          '--app-name',
+          'docs',
+          '--target-dir',
+          'apps/docs',
+          '--description',
+          '',
+          '--format',
+          'none',
+          '--yes',
+        ],
+        json ? ['--json'] : [],
+      );
+
+      if (json) {
+        expect(capture.jsonPayloads).toHaveLength(1);
+        expect(capture.jsonPayloads[0]).toMatchObject({
+          status: 'partial',
+          scaffold: { status: 'complete' },
+          guidance: { action: 'manual-required' },
+        });
+      } else {
+        expect(capture.warn.join('\n')).toMatch(/manual-required/i);
+        expect(capture.info.join('\n')).toContain('Managed block:');
+      }
+      expect(process.exitCode).toBe(1);
+    },
+  );
+
+  it.each([false, true])(
+    'reports appended guidance as a successful outcome in json=%s mode',
+    async (json) => {
+      const { command, capture, upsertAgentsMdSection } = createHarness({
+        interactive: false,
+      });
+      upsertAgentsMdSection.mockResolvedValueOnce({ action: 'appended' });
+
+      await runCommand(
+        command,
+        [
+          '--framework',
+          'mkdocs',
+          '--app-name',
+          'docs',
+          '--target-dir',
+          'apps/docs',
+          '--description',
+          '',
+          '--format',
+          'none',
+          '--yes',
+        ],
+        json ? ['--json'] : [],
+      );
+
+      if (json) {
+        expect(capture.jsonPayloads).toHaveLength(1);
+        expect(capture.jsonPayloads[0]).toMatchObject({
+          status: 'ok',
+          guidance: { action: 'appended' },
+        });
+      } else {
+        expect(capture.info.join('\n')).toContain(
+          'AGENTS.md docs section appended.',
+        );
+        expect(capture.warn.join('\n')).not.toMatch(/manual-required/i);
+      }
+      expect(process.exitCode).toBe(0);
+    },
+  );
+
   it('prints single-package next steps when repo shape is single-package', async () => {
     const capture = createLoggerCapture();
     const command = createDocsInitCommand({
@@ -171,7 +346,7 @@ describe('createDocsInitCommand', () => {
       ),
       runDocsInit: vi.fn(async () => {}),
       upsertAgentsMdSection: vi.fn(async () => ({
-        action: 'updated' as const,
+        action: 'created' as const,
       })),
     });
 
@@ -224,7 +399,7 @@ describe('createDocsInitCommand', () => {
       ),
       runDocsInit: vi.fn(async () => {}),
       upsertAgentsMdSection: vi.fn(async () => ({
-        action: 'updated' as const,
+        action: 'created' as const,
       })),
       readOatConfig,
       confirmAction: vi.fn(async () => false),
@@ -277,7 +452,7 @@ describe('createDocsInitCommand', () => {
       ),
       runDocsInit,
       upsertAgentsMdSection: vi.fn(async () => ({
-        action: 'updated' as const,
+        action: 'created' as const,
       })),
       readOatConfig,
       confirmAction: vi.fn(async () => false),
@@ -418,7 +593,13 @@ describe('buildDocsSectionBody', () => {
 
     expect(body).toContain('`apps/my-docs`');
     expect(body).toContain('Fumadocs (Next.js + MDX)');
-    expect(body).toContain('`apps/my-docs/docs/index.md`');
+    // The authored Fumadocs source page and the generated app-root manifest are
+    // two different files; the section must name both with the role each owns.
+    expect(body).toContain(
+      '**Docs source index:** `apps/my-docs/docs/index.md`',
+    );
+    expect(body).toContain('**Generated index:** `apps/my-docs/index.md`');
+    expect(body).toContain('oat docs generate-index');
     expect(body).not.toContain('**Config:**');
   });
 
@@ -440,7 +621,39 @@ describe('buildDocsSectionBody', () => {
 
     expect(body).toContain('`docs`');
     expect(body).toContain('MkDocs (Python)');
-    expect(body).toContain('**Index file:** `docs/docs/index.md`');
+    expect(body).toContain('**Docs source index:** `docs/docs/index.md`');
     expect(body).toContain('**Config:** `docs/mkdocs.yml`');
+    // MkDocs has no generated manifest: `buildDocumentationConfig` seeds
+    // `documentation.index` with the nav YAML, already named by the Config
+    // bullet above.
+    expect(body).not.toContain('**Generated index:**');
+  });
+
+  it('names the generated manifest the fumadocs scaffold actually seeds', () => {
+    const targetDir = 'apps/my-docs';
+    const options: DocsInitResolvedOptions = {
+      repoRoot: '/tmp/repo',
+      repoShape: 'monorepo',
+      framework: 'fumadocs',
+      appName: 'my-docs',
+      siteName: 'My Docs',
+      targetDir,
+      siteDescription: 'My docs',
+      lint: 'none',
+      format: 'oxfmt',
+      rootPatch: true,
+    };
+
+    // Asserting the printed path *equals* the seeded `documentation.index` is
+    // what stops the label and the seed from drifting apart again.
+    const seededIndex = buildDocumentationConfig('fumadocs', targetDir).index;
+
+    expect(seededIndex).toBe('apps/my-docs/index.md');
+    expect(buildDocsSectionBody(options)).toContain(
+      `**Generated index:** \`${seededIndex}\``,
+    );
   });
 });
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';

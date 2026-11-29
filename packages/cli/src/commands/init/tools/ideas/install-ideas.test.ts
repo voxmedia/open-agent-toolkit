@@ -35,7 +35,7 @@ async function seedAssets(assetsRoot: string): Promise<void> {
     await mkdir(skillDir, { recursive: true });
     await writeFile(
       join(skillDir, 'SKILL.md'),
-      `---\nname: ${skill}\nversion: 1.0.0\n---\n`,
+      `---\nname: ${skill}\nmetadata:\n  version: 1.0.0\n---\n`,
       'utf8',
     );
   }
@@ -141,7 +141,7 @@ describe('installIdeas', () => {
     });
     await writeFile(
       join(targetRoot, '.agents', 'skills', 'oat-idea-new', 'SKILL.md'),
-      '---\nname: oat-idea-new\nversion: 1.0.0\n---\n',
+      '---\nname: oat-idea-new\nmetadata:\n  version: 1.0.0\n---\n',
       'utf8',
     );
 
@@ -173,10 +173,11 @@ describe('installIdeas', () => {
     expect(result.copiedSkills).toEqual([]);
     expect(result.copiedInfraFiles).toEqual([]);
     expect(result.copiedTemplates).toEqual([]);
-    expect(result.updatedSkills).toHaveLength(4);
+    expect(result.updatedSkills).toEqual(['oat-idea-new']);
+    expect(result.skippedSkills).toHaveLength(3);
     expect(result.outdatedSkills).toEqual([]);
-    expect(result.updatedInfraFiles).toHaveLength(2);
-    expect(result.updatedTemplates).toHaveLength(2);
+    expect(result.updatedInfraFiles).toEqual([]);
+    expect(result.updatedTemplates).toEqual([]);
 
     await expect(
       read(join(targetRoot, '.agents', 'skills', 'oat-idea-new', 'SKILL.md')),
@@ -192,7 +193,7 @@ describe('installIdeas', () => {
 
     await writeFile(
       join(assetsRoot, 'skills', 'oat-idea-new', 'SKILL.md'),
-      '---\nname: oat-idea-new\nversion: 1.1.0\n---\n',
+      '---\nname: oat-idea-new\nmetadata:\n  version: 1.1.0\n---\n',
       'utf8',
     );
 

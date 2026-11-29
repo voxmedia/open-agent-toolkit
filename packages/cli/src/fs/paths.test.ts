@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -7,10 +7,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   normalizeToPosixPath,
+  resolveManagedScopeRoots,
   resolveProjectRoot,
   resolveScopeRoot,
   toPosixPath,
   validatePathWithinScope,
+  validateManagedPath,
+  validateRealPathWithinScope,
 } from './paths';
 
 describe('fs/paths', () => {
@@ -70,6 +73,90 @@ describe('fs/paths', () => {
     const resolved = validatePathWithinScope(insidePath, scopeRoot);
 
     expect(resolved).toBe(insidePath);
+  });
+
+  it('validateRealPathWithinScope rejects missing and symlink-escaping paths', async () => {
+    const scopeRoot = await mkdtemp(join(tmpdir(), 'oat-paths-scope-'));
+    const outsideRoot = await mkdtemp(join(tmpdir(), 'oat-paths-outside-'));
+    tempDirs.push(scopeRoot, outsideRoot);
+    const escapingLink = join(scopeRoot, 'external-project');
+    await symlink(outsideRoot, escapingLink, 'dir');
+
+    await expect(
+      validateRealPathWithinScope(join(scopeRoot, 'missing'), scopeRoot),
+    ).rejects.toThrow(/real path/i);
+    await expect(
+      validateRealPathWithinScope(escapingLink, scopeRoot),
+    ).rejects.toThrow(/outside scope root/i);
+  });
+
+  it('validateRealPathWithinScope canonicalizes an in-scope symlink to its in-scope real target', async () => {
+    const scopeRoot = await mkdtemp(join(tmpdir(), 'oat-paths-scope-'));
+    tempDirs.push(scopeRoot);
+    const projectsRoot = join(scopeRoot, 'projects');
+    const realProject = join(projectsRoot, 'real-project');
+    const linkedProject = join(projectsRoot, 'linked-project');
+    await mkdir(realProject, { recursive: true });
+    await symlink('real-project', linkedProject, 'dir');
+
+    await expect(
+      validateRealPathWithinScope(linkedProject, scopeRoot),
+    ).resolves.toEqual({
+      realScopeRoot: await realpath(scopeRoot),
+      realPath: await realpath(realProject),
+    });
+  });
+
+  it('supports symlinked managed roots and fresh nested destinations', async () => {
+    const scopeRoot = await mkdtemp(join(tmpdir(), 'oat-managed-scope-'));
+    const externalAgents = await mkdtemp(join(tmpdir(), 'oat-managed-agents-'));
+    tempDirs.push(scopeRoot, externalAgents);
+    await symlink(externalAgents, join(scopeRoot, '.agents'), 'dir');
+    await mkdir(join(externalAgents, 'skills'), { recursive: true });
+
+    const roots = await resolveManagedScopeRoots(scopeRoot);
+    await expect(
+      validateManagedPath(
+        join(scopeRoot, '.agents', 'skills', 'new-skill'),
+        roots['.agents'],
+      ),
+    ).resolves.toEqual({
+      realManagedRoot: await realpath(externalAgents),
+      realPath: join(await realpath(externalAgents), 'skills', 'new-skill'),
+    });
+    await expect(
+      validateManagedPath(
+        join(scopeRoot, '.oat', 'templates', 'new-template.md'),
+        roots['.oat'],
+      ),
+    ).resolves.toEqual({
+      realManagedRoot: join(await realpath(scopeRoot), '.oat'),
+      realPath: join(
+        await realpath(scopeRoot),
+        '.oat',
+        'templates',
+        'new-template.md',
+      ),
+    });
+  });
+
+  it('rejects nested managed-path symlink escapes with recovery details', async () => {
+    const scopeRoot = await mkdtemp(join(tmpdir(), 'oat-managed-scope-'));
+    const outsideRoot = await mkdtemp(join(tmpdir(), 'oat-managed-outside-'));
+    tempDirs.push(scopeRoot, outsideRoot);
+    await mkdir(join(scopeRoot, '.agents'), { recursive: true });
+    await symlink(outsideRoot, join(scopeRoot, '.agents', 'skills'), 'dir');
+    const candidate = join(scopeRoot, '.agents', 'skills', 'oat-brainstorm');
+    const roots = await resolveManagedScopeRoots(scopeRoot);
+
+    await expect(
+      validateManagedPath(candidate, roots['.agents']),
+    ).rejects.toThrow(
+      new RegExp(
+        `managed path.*${candidate.replaceAll('/', '\\/')}.*repoint`,
+        'i',
+      ),
+    );
   });
 
   it('toPosixPath converts windows separators to posix separators', () => {

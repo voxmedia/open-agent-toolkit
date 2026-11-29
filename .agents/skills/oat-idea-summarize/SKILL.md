@@ -1,11 +1,12 @@
 ---
 name: oat-idea-summarize
-version: 1.2.0
 description: Use when an idea is mature enough to move from brainstorming into the backlog. Generates a summary document and adds the idea to the backlog.
 argument-hint: '[--global]'
 disable-model-invocation: true
 user-invocable: true
-allowed-tools: Read, Write, Grep, AskUserQuestion
+allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
+metadata:
+  version: 1.3.2
 ---
 
 # Summarize Idea
@@ -33,6 +34,23 @@ Read the brainstorming discovery document, synthesize a clean summary, and updat
   - `[4/4] Updating backlog…`
 
 ## Process
+
+### Resolve `${SKILLS_ROOT}` for chained idea skills
+
+Before reading a sibling skill, resolve the skills root in this order:
+
+1. Derive it from the directory containing this loaded `SKILL.md`:
+   `${SKILL_DIR}/..`. If the provider exposes the loaded skill path, treat its
+   directory as `${SKILL_DIR}`.
+2. Otherwise try the user-scope root first: `${HOME}/.agents/skills`.
+3. Fall back to the project-scope root: `<repo-root>/.agents/skills`.
+
+Probe each candidate for `<name>/SKILL.md` and treat the first match as
+`${SKILLS_ROOT}`. If no candidate resolves, tell the user that the required
+sibling skill `<name>` is not installed. At the scope containing this loaded
+skill, run `oat tools install ideas --scope <user|project>` or, when the pack is
+already installed there, `oat tools update --pack ideas --scope <user|project>`.
+Then stop the current branch instead of improvising its process.
 
 ### Step 0: Resolve Ideas Level
 
@@ -81,7 +99,7 @@ Read `{IDEAS_ROOT}/$IDEA_NAME/discovery.md`.
 **If mostly empty:**
 
 - Warn: "This idea hasn't been explored much yet. Consider running the `oat-idea-ideate` skill first to flesh it out."
-- Ask: continue with summarization anyway, or brainstorm more? If user chooses to brainstorm, read the **`oat-idea-ideate`** skill (`.agents/skills/oat-idea-ideate/SKILL.md`) and follow its process from Step 4.
+- Ask: continue with summarization anyway, or brainstorm more? If user chooses to brainstorm, read the **`oat-idea-ideate`** skill at `${SKILLS_ROOT}/oat-idea-ideate/SKILL.md` (resolve `${SKILLS_ROOT}` as above) and follow its process from Step 4.
 
 ### Step 3: Generate Summary
 
@@ -114,7 +132,7 @@ Display the generated summary to the user. Ask:
 - **Refine** — edit the summary (make changes, then re-confirm)
 - **Continue brainstorming** — discard summary and resume brainstorming
 
-If user chooses to continue brainstorming, do not update state or backlog. Read the **`oat-idea-ideate`** skill (`.agents/skills/oat-idea-ideate/SKILL.md`) and follow its process from Step 4 (Start New Session) to resume the conversation.
+If user chooses to continue brainstorming, do not update state or backlog. Read the **`oat-idea-ideate`** skill at `${SKILLS_ROOT}/oat-idea-ideate/SKILL.md` (resolve `${SKILLS_ROOT}` as above) and follow its process from Step 4 (Start New Session) to resume the conversation.
 
 ### Step 5: Update Discovery State
 
@@ -151,13 +169,13 @@ Next steps (suggest to the user — do not auto-invoke):
 - Start a new idea: run the `oat-idea-new` skill
 - Browse ideas: check {IDEAS_ROOT}/backlog.md
 - Quick capture: run the `oat-idea-scratchpad` skill to jot down a new idea seed
-- Promote to project: run the `oat-project-new` skill, then seed its
+- Promote to project: run the `oat-project-spec-driven` skill, then seed its
   discovery phase with this idea's summary as the initial request
 ```
 
 **Promotion contract (v1):** To promote an idea to a full OAT project:
 
-1. Run `oat-project-new {idea-name}` to scaffold the project
+1. Run `oat-project-spec-driven {idea-name}` to scaffold the project
 2. Run `oat-project-discover` — use the idea's `summary.md` as the initial request input
 3. The idea's discovery and summary documents remain in `{IDEAS_ROOT}/` as reference
 4. Update the ideas backlog entry to `Archived` with reason: `promoted to project`

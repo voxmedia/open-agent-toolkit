@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "explainer-kit.recipe/v2",
+  "id": "project-recap",
+  "version": "2",
+  "sourceRoles": [
+    {
+      "role": "project",
+      "required": true,
+      "accepts": ["file", "directory", "git", "github"],
+      "minBindings": 1,
+      "maxBindings": 1
+    }
+  ],
+  "floor": [
+    {
+      "id": "project-recap",
+      "type": "hub",
+      "template": "house-style",
+      "briefRef": "briefs/project-recap.md",
+      "requiredNarrative": [
+        "original-request",
+        "key-agent-decisions",
+        "as-built-architecture",
+        "implementation-record",
+        "validation-evidence",
+        "outcome"
+      ]
+    }
+  ]
+}

@@ -1,7 +1,11 @@
-import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { stripTemplateFrontmatter } from '@commands/shared/strip-template-frontmatter';
+import {
+  resolveTemplate,
+  type TemplateTier,
+} from '@commands/shared/template-source';
 import YAML from 'yaml';
 
 import {
@@ -14,9 +18,12 @@ export interface CreateDecisionRecordOptions {
   decisionsRoot: string;
   assetsRoot: string;
   templatesRoot?: string;
+  home?: string;
   title: string;
   status?: string;
   context?: string;
+  decision?: string;
+  consequences?: string;
   createdAt?: string;
 }
 
@@ -24,6 +31,8 @@ export interface CreateDecisionRecordResult {
   id: string;
   decisionsRoot: string;
   filePath: string;
+  templatePath: string;
+  templateTier: TemplateTier;
 }
 
 async function pathExists(path: string): Promise<boolean> {
@@ -42,48 +51,6 @@ async function pathExists(path: string): Promise<boolean> {
 
     return false;
   }
-}
-
-async function readIfExists(path: string): Promise<string | null> {
-  try {
-    return await readFile(path, 'utf8');
-  } catch (error) {
-    const code =
-      error && typeof error === 'object' && 'code' in error
-        ? String(error.code)
-        : null;
-
-    if (code !== 'ENOENT') {
-      throw error;
-    }
-
-    return null;
-  }
-}
-
-async function resolveDecisionTemplate(
-  assetsRoot: string,
-  templatesRoot?: string,
-): Promise<string> {
-  if (templatesRoot) {
-    const localTemplate = await readIfExists(
-      join(templatesRoot, 'decision.md'),
-    );
-    if (localTemplate !== null) {
-      return localTemplate;
-    }
-  }
-
-  const bundledTemplate = await readIfExists(
-    join(assetsRoot, 'templates', 'decision.md'),
-  );
-  if (bundledTemplate !== null) {
-    return bundledTemplate;
-  }
-
-  throw new Error(
-    'Template decision.md was not found in repo-local templates or bundled assets.',
-  );
 }
 
 function normalizeCreatedAt(createdAt: string): {
@@ -120,6 +87,8 @@ function renderDecisionRecord(
     date: string;
     status: string;
     context: string;
+    decision: string;
+    consequences: string;
   },
 ): string {
   const bodyTemplate = stripTemplateFrontmatter(template).replace(
@@ -132,8 +101,8 @@ function renderDecisionRecord(
     date: options.date,
     status: options.status,
     context: options.context,
-    decision: 'TODO',
-    consequences: 'TODO',
+    decision: options.decision,
+    consequences: options.consequences,
   });
   const frontmatter = YAML.stringify({
     id: options.id,
@@ -162,16 +131,20 @@ export async function createDecisionRecord(
     );
   }
 
-  const template = await resolveDecisionTemplate(
-    options.assetsRoot,
-    options.templatesRoot,
-  );
-  const content = renderDecisionRecord(template, {
+  const template = await resolveTemplate({
+    name: 'decision.md',
+    assetsRoot: options.assetsRoot,
+    templatesRoot: options.templatesRoot,
+    home: options.home,
+  });
+  const content = renderDecisionRecord(template.content, {
     id,
     title: options.title,
     date: createdAt.date,
     status,
     context: options.context ?? 'TODO',
+    decision: options.decision ?? 'TODO',
+    consequences: options.consequences ?? 'TODO',
   });
 
   await assertDecisionIndexScaffold(options.decisionsRoot);
@@ -193,5 +166,7 @@ export async function createDecisionRecord(
     id,
     decisionsRoot: options.decisionsRoot,
     filePath,
+    templatePath: template.path,
+    templateTier: template.tier,
   };
 }

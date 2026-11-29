@@ -5,24 +5,24 @@
     "rootDir": "src",
     "declaration": true,
     "declarationMap": true,
-    "baseUrl": ".",
     "paths": {
-      "@commands/*": ["src/commands/*"],
-      "@providers/*": ["src/providers/*"],
-      "@agents/*": ["src/agents/*"],
-      "@rules/*": ["src/rules/*"],
-      "@engine/*": ["src/engine/*"],
-      "@manifest/*": ["src/manifest/*"],
-      "@drift/*": ["src/drift/*"],
-      "@ui/*": ["src/ui/*"],
-      "@config/*": ["src/config/*"],
-      "@shared/*": ["src/shared/*"],
-      "@fs/*": ["src/fs/*"],
-      "@errors/*": ["src/errors/*"],
-      "@app/*": ["src/app/*"],
-      "@validation/*": ["src/validation/*"]
+      "@commands/*": ["./src/commands/*"],
+      "@providers/*": ["./src/providers/*"],
+      "@agents/*": ["./src/agents/*"],
+      "@rules/*": ["./src/rules/*"],
+      "@engine/*": ["./src/engine/*"],
+      "@manifest/*": ["./src/manifest/*"],
+      "@drift/*": ["./src/drift/*"],
+      "@ui/*": ["./src/ui/*"],
+      "@config/*": ["./src/config/*"],
+      "@shared/*": ["./src/shared/*"],
+      "@test-support/*": ["./src/__tests__/*"],
+      "@fs/*": ["./src/fs/*"],
+      "@errors/*": ["./src/errors/*"],
+      "@app/*": ["./src/app/*"],
+      "@validation/*": ["./src/validation/*"]
     }
   },
   "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist", "src/**/*.test.ts"]
+  "exclude": ["node_modules", "dist", "src/**/*.test.ts", "src/**/__tests__/**"]
 }

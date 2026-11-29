@@ -1,299 +1,243 @@
 ---
 oat_generated: true
-oat_generated_at: 2026-05-17
-oat_source_head_sha: f3ea8f007f545638a6b9ad86712cf94df98e9758
-oat_source_main_merge_base_sha: f3ea8f007f545638a6b9ad86712cf94df98e9758
+oat_generated_at: 2026-08-30
+oat_source_head_sha: 5d684ba9746cd91006524eb5a82f18078a3196ef
+oat_source_main_merge_base_sha: 5d684ba9746cd91006524eb5a82f18078a3196ef
 oat_warning: 'GENERATED FILE - Do not edit manually. Regenerate with oat-repo-knowledge-index'
 ---
 
 # Codebase Structure
 
-**Analysis Date:** 2026-05-17
+**Analysis Date:** 2026-08-30
 
 ## Directory Layout
 
-```
+```text
 open-agent-toolkit/
-├── packages/                      # Publishable and private packages
-│   ├── cli/                       # Main OAT CLI application
-│   │   ├── src/
-│   │   │   ├── index.ts          # Entry point
-│   │   │   ├── app/              # Application setup (program, context)
-│   │   │   ├── commands/         # Command handlers (project, sync, config, etc.)
-│   │   │   ├── engine/           # Sync computation and execution
-│   │   │   ├── manifest/         # Manifest tracking and hashing
-│   │   │   ├── drift/            # Drift detection and strays
-│   │   │   ├── providers/        # Per-provider adapters (claude, codex, copilot, cursor, gemini)
-│   │   │   ├── config/           # Configuration loading and resolution
-│   │   │   ├── ui/               # Logger, spinner, output formatting
-│   │   │   ├── validation/       # Skill and agent schema validation
-│   │   │   ├── errors/           # Error types and handling
-│   │   │   ├── fs/               # File system utilities
-│   │   │   ├── shared/           # Version and shared types
-│   │   │   └── release/          # Release tooling
-│   │   ├── assets/               # Bundled assets (skills, agents, templates)
-│   │   ├── scripts/              # Build scripts (bundle-assets.sh)
-│   │   └── package.json          # CLI package metadata (bin: "oat")
-│   ├── control-plane/            # Read-only state library
-│   │   ├── src/
-│   │   │   ├── index.ts          # Public exports (getProjectState, listProjects, recommendSkill)
-│   │   │   ├── types.ts          # ProjectState, ProjectSummary, Phase, Lifecycle types
-│   │   │   ├── project.ts        # Project state parsing and loading
-│   │   │   ├── state/            # Artifact scanning, frontmatter parsing, task parsing
-│   │   │   ├── recommender/      # Skill recommendation router and boundary logic
-│   │   │   └── shared/           # Error utilities, normalization, frontmatter parsing
-│   │   └── package.json
-│   ├── docs-config/              # Docs site configuration
-│   ├── docs-theme/               # Docs site theme and components
-│   └── docs-transforms/          # Docs transformation utilities
-├── apps/
-│   └── oat-docs/                 # Documentation site (Next.js)
-│       ├── app/                  # App router (API, catch-all routes)
-│       ├── docs/                 # Documentation content (Markdown)
-│       ├── lib/                  # Utilities for docs processing
-│       └── package.json
-├── .agents/
-│   ├── skills/                   # Canonical skill definitions
-│   │   ├── oat-repo-knowledge-index/  # Codebase knowledge generation
-│   │   ├── oat-project-design/        # Project design workflow
-│   │   ├── oat-project-plan-writing/  # Plan generation
-│   │   ├── oat-project-implement/     # Implementation execution
-│   │   ├── create-oat-skill/          # Skill creation template
-│   │   ├── create-agnostic-skill/     # Provider-agnostic skill template
-│   │   └── [30+ other skills]
-│   ├── agents/                   # Agent definitions
-│   └── docs/                     # Agent documentation
-├── .oat/
-│   ├── templates/                # Project artifact templates (state, plan, spec, design, etc.)
-│   ├── scripts/                  # OAT workflow scripts
-│   ├── projects/                 # Active OAT projects (user-created)
-│   ├── sync/                     # Sync cache and state
-│   ├── repo/
-│   │   ├── knowledge/            # Generated codebase knowledge (architecture.md, stack.md, etc.)
-│   │   ├── reference/            # Repository reference docs
-│   │   ├── analysis/             # Analysis artifacts
-│   │   └── reviews/              # Code review artifacts
-│   └── README.md
-├── .claude/                       # Claude Code provider local state
-├── .codex/                        # Codex provider local state
-├── .cursor/                       # Cursor provider local state
-├── tools/
-│   ├── git-hooks/                # Git hook management and implementations
-│   │   ├── pre-commit            # Lint, format, type-check
-│   │   ├── commit-msg            # Commit message validation (commitlint)
-│   │   ├── pre-push              # Release validation
-│   │   └── manage-hooks.js       # Hook installation/disabling
-│   ├── release/                  # Release validation and version checking
-│   └── docs/                     # Documentation tooling (link checker)
-├── .github/
-│   ├── workflows/                # CI/CD workflows
-│   └── actions/                  # Reusable GitHub Actions
-├── docs/                         # Repo-level documentation
-│   └── research/                 # Research and reference docs
-├── AGENTS.md                      # Development conventions for this project
-├── CLAUDE.md                      # Local Claude Code instructions
-├── package.json                   # Root workspace manifest
-├── tsconfig.json                  # TypeScript base configuration
-├── .eslintrc.json                 # Linting (oxlint via oxlintrc.json)
-├── .oxlintrc.json                 # oxlint configuration
-├── .oxfmtrc.jsonc                 # oxfmt configuration
-├── pnpm-workspace.yaml            # pnpm monorepo configuration
-├── turbo.json                     # Turborepo build orchestration
-└── .gitignore                     # Git ignore patterns
+├── packages/                 # Publishable TypeScript packages and CLI implementation
+│   ├── cli/                  # `oat` executable, commands, sync engine, providers, validation
+│   ├── control-plane/        # Read-only project-state parser and recommendation library
+│   ├── docs-config/          # Reusable Fumadocs/Next configuration factories
+│   ├── docs-theme/           # Reusable React documentation components
+│   └── docs-transforms/      # Reusable remark/unified MDX transforms
+├── apps/oat-docs/            # Next/Fumadocs documentation site and Markdown source
+├── .agents/                  # Canonical provider-neutral skills, agents, and docs
+├── .oat/                     # Repository OAT state, projects, templates, scripts, and sync state
+├── tools/                    # Repository verification, release, docs, smoke, and Git-hook tooling
+├── scripts/                  # Worktree and other repository maintenance scripts
+├── docs/                     # Repository-level documentation and research materials
+├── package.json              # pnpm workspace task scripts and toolchain entry points
+├── pnpm-workspace.yaml       # Workspace package selection
+└── turbo.json                # Turborepo task graph
 ```
 
 ## Directory Purposes
 
 **`packages/cli/`:**
 
-- Purpose: Main CLI application distributable; contains all command implementations, sync engine, provider adapters
-- Contains: TypeScript source, test fixtures, build artifacts (dist/), bundle assets
-- Key files: `src/index.ts` (entry), `src/commands/index.ts` (registry), `src/engine/` (core logic)
+- Purpose: Publish the `oat` command-line interface and implement provider synchronization, project workflows, tooling, validation, and command UX.
+- Contains: Source under `packages/cli/src/`, runtime asset bundling in `packages/cli/scripts/bundle-assets.sh`, and a package manifest with the `oat` binary mapping in `packages/cli/package.json`.
+- Key files: `packages/cli/src/index.ts`, `packages/cli/src/commands/index.ts`, `packages/cli/src/engine/index.ts`, and `packages/cli/tsconfig.json`.
+
+**`packages/cli/src/app/`:**
+
+- Purpose: Compose the executable program and its per-invocation behavior.
+- Contains: Commander creation, command context, help configuration, global installer behavior, and update notifications.
+- Key files: `packages/cli/src/app/create-program.ts` and `packages/cli/src/app/command-context.ts`.
 
 **`packages/cli/src/commands/`:**
 
-- Purpose: Domain-organized command handlers
-- Contains: Subcommand files (sync.ts, init.ts, project.ts, tools.ts, docs.ts, etc.), shared utilities per domain
-- Key structure: Each command has `index.ts` exporting `create<CommandName>Command()`, plus supporting modules
-- Examples: `project/new/index.ts`, `sync/index.ts`, `tools/install/index.ts`
+- Purpose: Group Commander command factories by user-facing command domain.
+- Contains: Directories such as `sync/`, `init/`, `project/`, `docs/`, `pjm/`, `review/`, `tools/`, plus shared command helpers in `shared/`.
+- Key files: `packages/cli/src/commands/index.ts` is the registration hub, and `packages/cli/src/commands/sync/index.ts` is the sync command composition root.
 
 **`packages/cli/src/engine/`:**
 
-- Purpose: Core sync algorithm and execution
-- Contains: Plan computation, plan execution, git hook management, marker insertion, canonical scanning
-- Key files: `compute-plan.ts` (algorithm), `execute-plan.ts` (mutations), `hook.ts` (pre-commit/pre-push), `scanner.ts` (find canonical)
+- Purpose: Scan canonical agent content, compute a provider synchronization plan, and perform filesystem mutations.
+- Contains: Scanner, plan computation, execution, marker, hook, and provider-path safety modules, normally paired with colocated tests.
+- Key files: `packages/cli/src/engine/scanner.ts`, `packages/cli/src/engine/compute-plan.ts`, `packages/cli/src/engine/execute-plan.ts`, and `packages/cli/src/engine/engine.types.ts`.
 
 **`packages/cli/src/providers/`:**
 
-- Purpose: Provider-agnostic adapter pattern for CLI tool location discovery
-- Contains: Per-provider subdirectories (claude, codex, copilot, cursor, gemini) with adapter, paths, and transforms
-- Key pattern: Each provider exports `<name>Adapter` (e.g., `claudeAdapter`), `MAPPINGS` (file location templates), and optional `transformRules()` function
+- Purpose: Express provider-specific agent-file mappings and materialization behavior.
+- Contains: One directory per provider (`claude/`, `codex/`, `copilot/`, `cursor/`, `gemini/`), common contracts in `shared/`, and provider-support policy in `ceiling/` and `identity/`.
+- Key files: `packages/cli/src/providers/shared/adapter.types.ts`, `packages/cli/src/providers/shared/adapter.utils.ts`, and `packages/cli/src/providers/codex/adapter.ts`.
 
-**`packages/control-plane/src/`:**
+**`packages/cli/src/{config,fs,manifest,projects,validation,release,drift,shared,ui,errors}/`:**
 
-- Purpose: Read-only library for project state parsing and lifecycle tracking
-- Contains: Project state types, artifact scanning, frontmatter parsing, task progress parsing, skill recommender
-- Key exports: `getProjectState()`, `listProjects()`, `recommendSkill()`
+- Purpose: Hold CLI domain services that are shared by multiple command groups rather than owned by one command.
+- Contains: Configuration loading, filesystem/path helpers, sync-manifest handling, project operations, release/skill validation, output formatting, and `CliError` definitions.
+- Key files: `packages/cli/src/shared/types.ts`, `packages/cli/src/errors/cli-error.ts`, and `packages/cli/src/validation/skills.ts`.
 
-**`.agents/skills/`:**
+**`packages/control-plane/`:**
 
-- Purpose: Canonical skill repository; synced to user environments via CLI
-- Contains: Skill definitions (SKILL.md), instructions, examples
-- Note: Actual skills stored in `.agents/skills/{skill-name}/` with version controlled frontmatter
+- Purpose: Publish read-only structured access to OAT project state.
+- Contains: Public exports at `packages/control-plane/src/index.ts`, Markdown state parsing under `src/state/`, recommendation routing under `src/recommender/`, and package types in `src/types.ts`.
+- Key files: `packages/control-plane/src/project.ts` and `packages/control-plane/src/recommender/router.ts`.
 
-**`.oat/templates/`:**
+**`packages/docs-config/`, `packages/docs-theme/`, and `packages/docs-transforms/`:**
 
-- Purpose: Template scaffolds for new OAT projects
-- Contains: Markdown templates for state.md, plan.md, spec.md, design.md, implementation.md, discovery.md
-- Pattern: Templates use YAML frontmatter; users customize for their projects
-
-**`.oat/projects/`:**
-
-- Purpose: Local OAT project workspace
-- Contains: User-created project directories under `.oat/projects/{scope}/{project-name}/` (e.g., `.oat/projects/user/feature-x/`)
-- Key files: state.md (project lifecycle), plan.md (task breakdown), implementation.md (progress), spec.md, design.md, discovery.md, reviews/
-
-**`tools/git-hooks/`:**
-
-- Purpose: Git hook scripts for workflow automation
-- Contains: pre-commit (lint, format, type-check), commit-msg (commitlint), pre-push (release validation), manage-hooks.js
-- Key files: `pre-commit` (runs oxlint + oxfmt + type-check), `manage-hooks.js` (installation controller)
+- Purpose: Separate reusable documentation configuration, React presentation components, and remark/unified transformations into public workspace packages.
+- Contains: TypeScript source under each package's `src/` directory; the exported package surfaces are at `packages/docs-config/src/index.ts`, `packages/docs-theme/src/index.ts`, and `packages/docs-transforms/src/index.ts`.
+- Key files: `packages/docs-config/src/source-config.ts`, `packages/docs-theme/src/docs-page.tsx`, and `packages/docs-transforms/src/remark-links.ts`.
 
 **`apps/oat-docs/`:**
 
-- Purpose: Documentation website (Next.js)
-- Contains: Content (Markdown in docs/), routes (app/), styling (packages/docs-theme), API endpoints
-- Key structure: `docs/` contains category folders (guide, reference, workflows), `app/[[...slug]]/` for dynamic routing
+- Purpose: Build and publish the documentation site that composes the three docs packages.
+- Contains: Next App Router files in `app/`, React components in `components/`, Fumadocs source wrapper in `lib/`, Markdown source in `docs/`, and Fumadocs config in `source.config.ts`.
+- Key files: `apps/oat-docs/app/layout.tsx`, `apps/oat-docs/app/[[...slug]]/page.tsx`, `apps/oat-docs/lib/source.ts`, and `apps/oat-docs/package.json`.
 
-**`packages/docs-config/`, `packages/docs-theme/`, `packages/docs-transforms/`:**
+**`.agents/`:**
 
-- Purpose: Reusable docs infrastructure (config, UI, processing)
-- Exports: Used by oat-docs application
+- Purpose: Store canonical, provider-neutral agent assets consumed by the CLI sync engine.
+- Contains: `skills/` directories containing `SKILL.md`, `agents/` role definitions, and supporting `.agents/docs/` material.
+- Key files: `.agents/skills/oat-repo-knowledge-index/SKILL.md` and `.agents/agents/`.
+
+**`.oat/`:**
+
+- Purpose: Store OAT repository configuration, project records, knowledge artifacts, templates, scripts, and sync metadata.
+- Contains: `projects/`, `repo/`, `templates/`, `scripts/`, and `sync/`; the current project state is organized below `.oat/projects/{shared,local,archived}/`.
+- Key files: `.oat/config.json`, `.oat/repo/AGENTS.md`, and `.oat/sync/` (where scope-specific sync commands resolve config/manifest paths in `packages/cli/src/commands/sync/index.ts`).
+
+**`tools/`:**
+
+- Purpose: Keep repository-level automation outside published package source.
+- Contains: Docs checking in `tools/docs/`, Git hook management in `tools/git-hooks/`, release validation in `tools/release/`, smoke checks in `tools/smoke/`, and verification utilities in `tools/verification/`.
+- Key files: `tools/docs/check-links.ts`, `tools/release/check-version-bumps.ts`, and `tools/git-hooks/manage-hooks.js`.
+
+**`scripts/`:**
+
+- Purpose: Hold shell workflows invoked by root package scripts.
+- Contains: Worktree setup and validation under `scripts/worktree/` and archived-project synchronization in `scripts/sync-archived-projects-from-s3.sh`.
+- Key files: `scripts/worktree/init.sh` and `scripts/worktree/validate.sh`.
 
 ## Key File Locations
 
 **Entry Points:**
 
-- `packages/cli/src/index.ts`: CLI executable entry point (shebang, main(), isEntrypoint())
-- `packages/cli/src/commands/index.ts`: Command registration
-- `packages/control-plane/src/index.ts`: Public exports (getProjectState, listProjects, recommendSkill)
+- `packages/cli/src/index.ts`: Node shebang executable, command dispatch, error boundary, and `main()` export.
+- `packages/cli/src/commands/index.ts`: Registers every top-level Commander command.
+- `packages/control-plane/src/index.ts`: Public library export surface.
+- `apps/oat-docs/app/layout.tsx`: Next layout entry for the documentation app.
+- `apps/oat-docs/app/[[...slug]]/page.tsx`: Catch-all documentation page renderer.
 
 **Configuration:**
 
-- `oat.yaml`: User sync configuration (top-level or project-level); defines enabled providers, scope
-- `package.json`: Workspace and package manifests; bin field for CLI
-- `packages/cli/src/config/sync-config.ts`: Sync config schema and loading
-- `packages/cli/src/config/oat-config.ts`: OAT environment and provider config
+- `package.json`: Root scripts, engine requirements, and toolchain dependencies.
+- `pnpm-workspace.yaml`: pnpm workspace package definitions.
+- `turbo.json`: Turborepo task pipeline configuration.
+- `tsconfig.json`: Root TypeScript compiler settings inherited by package configs.
+- `packages/cli/tsconfig.json`: CLI path aliases and build/test exclusions.
+- `apps/oat-docs/source.config.ts`: Fumadocs content and remark configuration.
+- `apps/oat-docs/next.config.mjs`: Next configuration through the shared docs-config package.
 
 **Core Logic:**
 
-- `packages/cli/src/engine/compute-plan.ts`: Sync plan algorithm
-- `packages/cli/src/engine/execute-plan.ts`: Sync plan execution
-- `packages/cli/src/drift/detector.ts`: Drift detection logic
-- `packages/control-plane/src/project.ts`: Project state loading
-- `packages/control-plane/src/recommender/router.ts`: Skill recommendation
+- `packages/cli/src/commands/`: Command-specific CLI behavior; add a command group beneath this directory and register it from `packages/cli/src/commands/index.ts`.
+- `packages/cli/src/engine/`: Sync scanning, plan derivation, and execution.
+- `packages/cli/src/providers/`: Provider-specific adapter mappings and codecs.
+- `packages/cli/src/manifest/`: Persisted managed-content metadata used by the sync engine.
+- `packages/control-plane/src/state/`: Project artifact parsing and status discovery.
+- `packages/control-plane/src/recommender/`: Routing policy from project state to workflow skill.
 
 **Testing:**
 
-- `packages/cli/src/**/*.test.ts`: CLI unit and integration tests (vitest)
-- `packages/control-plane/src/**/*.test.ts`: Control-plane tests
-- `packages/cli/src/commands/__tests__/`: Command-level fixtures
-- `packages/cli/src/e2e/`: End-to-end test scenarios
+- `packages/cli/src/**/*.test.ts`: Unit, integration, and behavior tests colocated with CLI source; examples include `packages/cli/src/engine/compute-plan.test.ts` and `packages/cli/src/commands/sync/index.test.ts`.
+- `packages/control-plane/src/**/*.test.ts`: Colocated Vitest coverage for project parsing and recommendation rules, such as `packages/control-plane/src/project.test.ts` and `packages/control-plane/src/recommender/router.test.ts`.
+- `packages/docs-config/src/**/*.test.ts` and `packages/docs-transforms/src/**/*.test.ts`: Colocated tests for public documentation packages.
+- `tools/smoke/`: Node test-runner checks included by the root `test:smoke` script in `package.json`.
+- `.agents/skills/*/tests/`: Skill-specific Node test-runner checks included by `test:skills` in `package.json`.
 
 ## Naming Conventions
 
 **Files:**
 
-- Commands: `create<CommandName>Command()` exported from `src/commands/<domain>/<command>.ts` (e.g., `createSyncCommand()` in `src/commands/sync/index.ts`)
-- Adapters: `<provider>Adapter` (e.g., `claudeAdapter`, `copilotAdapter`)
-- Types: `.types.ts` suffix for standalone type files (e.g., `manifest.types.ts`, `engine.types.ts`)
-- Tests: `.test.ts` suffix (e.g., `loader.test.ts`)
-- Fixtures: `__fixtures__/` subdirectories for test data
-- Utilities: `*.utils.ts` or `*.helpers.ts` for shared functions within a domain
+- TypeScript implementation files use lowercase kebab-case names, e.g. `packages/cli/src/app/command-context.ts`, `packages/cli/src/engine/compute-plan.ts`, and `packages/control-plane/src/recommender/router.ts`.
+- React component implementation files in the theme package use lowercase kebab-case names, e.g. `packages/docs-theme/src/docs-layout.tsx` and `packages/docs-theme/src/docs-page.tsx`.
+- Test files are colocated and use `.test.ts`, e.g. `packages/cli/src/providers/codex/adapter.test.ts` and `packages/docs-transforms/src/remark-tabs.test.ts`.
+- Provider integrations use a consistent `adapter.ts`, `paths.ts`, and optional `rule-transform.ts` layout, visible in `packages/cli/src/providers/{claude,cursor,codex,copilot,gemini}/`.
+- Canonical skill directories use kebab-case names and a `SKILL.md` entry point, e.g. `.agents/skills/oat-repo-knowledge-index/SKILL.md`.
 
 **Directories:**
 
-- Command domains: lowercase plural (e.g., `commands/project/`, `commands/tools/`, `commands/providers/`)
-- Provider subdirectories: lowercase provider name (e.g., `providers/claude/`, `providers/codex/`)
-- Layers: lowercase semantic name (e.g., `engine/`, `drift/`, `manifest/`, `ui/`)
-
-**TypeScript:**
-
-- ESM imports only; no CommonJS (type: "module" in package.json)
-- Relative local imports: `./filename.ts` (prefer within same directory)
-- Alias imports for non-local: TypeScript paths (e.g., `@shared/`, `@errors/`, `@providers/shared/`) — mapped in tsconfig.json
-- Avoid parent-relative imports (`../`) outside of monorepo navigation; AGENTS.md prohibits catch-all `@/*` aliases
+- CLI command directories use the top-level command noun in lowercase, e.g. `packages/cli/src/commands/{sync,project,docs,pjm}/`.
+- Provider directories use the lower-case provider identity, e.g. `packages/cli/src/providers/{claude,cursor,codex,copilot,gemini}/`.
+- Public package roots use kebab-case names beneath `packages/`, e.g. `packages/docs-config/` and `packages/docs-transforms/`.
+- Test-only helper directories use `__tests__/` where a package needs shared fixtures, as in `packages/cli/src/__tests__/` and `packages/cli/src/commands/__tests__/`.
 
 ## Where to Add New Code
 
-**New Command:**
+**New CLI Feature:**
 
-- Primary code: `packages/cli/src/commands/<domain>/<command>.ts` (export `create<CommandName>Command()`)
-- Tests: `packages/cli/src/commands/<domain>/<command>.test.ts`
-- Register: Add `createCommand()` call in `packages/cli/src/commands/index.ts` (`registerCommands()`)
+- Primary code: Place a new command group in `packages/cli/src/commands/<command>/` when it owns a user-facing Commander command, following existing groups such as `packages/cli/src/commands/sync/` and `packages/cli/src/commands/project/`.
+- Registration: Add its factory to `packages/cli/src/commands/index.ts`.
+- Tests: Colocate `*.test.ts` beside the new source in `packages/cli/src/commands/<command>/`.
 
-**New Provider Adapter:**
+**New synchronization provider:**
 
-- Implementation: `packages/cli/src/providers/<provider-name>/adapter.ts` (export adapter, mappings, detect function)
-- File mappings: `packages/cli/src/providers/<provider-name>/paths.ts`
-- Rule transforms: `packages/cli/src/providers/<provider-name>/rule-transform.ts` (if provider has custom syntax)
-- Register: Import and add to provider registry in sync engine
+- Implementation: Add its mapping/detection adapter under `packages/cli/src/providers/<provider>/` using `packages/cli/src/providers/shared/adapter.types.ts`.
+- Integration: Include the adapter in the default adapter lists in `packages/cli/src/commands/sync/index.ts` and `packages/cli/src/commands/init/index.ts` when it is supported by those flows.
+- Tests: Colocate adapter and mapping behavior tests in `packages/cli/src/providers/<provider>/*.test.ts`.
 
-**New Skill/Agent:**
+**New sync behavior:**
 
-- Location: `.agents/skills/<skill-name>/` or `.agents/agents/<agent-name>/`
-- Template: `.agents/skills/<skill-name>/SKILL.md` with frontmatter (version, type, steps, etc.)
-- Asset bundling: Included in `packages/cli/assets/` during build (see `scripts/bundle-assets.sh`)
+- Primary code: Use `packages/cli/src/engine/` for provider-neutral scanning, plan, marker, or execution behavior.
+- Tests: Place plan/execution tests next to affected engine modules, e.g. `packages/cli/src/engine/compute-plan.test.ts`.
 
-**Shared Utilities:**
+**New project-state capability:**
 
-- CLI utilities: `packages/cli/src/shared/` (exported via `src/shared/index.ts`)
-- Control-plane utilities: `packages/control-plane/src/shared/`
-- Domain-local utilities: Keep in command/module directory until proven generic
+- Implementation: Place Markdown parsing/scanning in `packages/control-plane/src/state/`, routing policy in `packages/control-plane/src/recommender/`, and shared shape changes in `packages/control-plane/src/types.ts`.
+- Public API: Export externally supported functions from `packages/control-plane/src/index.ts`.
+- Tests: Colocate Vitest tests with the implementation, following `packages/control-plane/src/project.test.ts`.
 
-**Configuration:**
+**New documentation reusable capability:**
 
-- Sync config schema: Update `packages/cli/src/config/sync-config.ts` (SyncConfigSchema)
-- Runtime config: Update `packages/cli/src/config/oat-config.ts` (OatConfig type)
-- Project artifact templates: Add to `.oat/templates/` as Markdown with frontmatter examples
+- Configuration: Add reusable site factories under `packages/docs-config/src/`.
+- Rendering component: Add shared React components under `packages/docs-theme/src/` and export them through `packages/docs-theme/src/index.ts`.
+- Markdown transformation: Add remark/unified transforms under `packages/docs-transforms/src/` and export them through `packages/docs-transforms/src/index.ts`.
+
+**New documentation page:**
+
+- Content: Add Markdown/MDX source under `apps/oat-docs/docs/`, following the existing content-area directories such as `apps/oat-docs/docs/guide/`, `apps/oat-docs/docs/reference/`, and `apps/oat-docs/docs/workflows/`.
+- App behavior: Add a Next route or component under `apps/oat-docs/app/` or `apps/oat-docs/components/` only for a site behavior not handled by the existing catch-all page.
+
+**Utilities:**
+
+- CLI shared helpers: Place reusable command-independent helpers in the appropriate focused directory under `packages/cli/src/` (for example `fs/`, `shared/`, `config/`, or `validation/`) rather than a generic root utility file; existing boundaries are shown by `packages/cli/src/fs/`, `packages/cli/src/shared/`, and `packages/cli/src/validation/`.
+- Cross-package documentation helpers: Use the dedicated docs package that matches responsibility (`packages/docs-config/`, `packages/docs-theme/`, or `packages/docs-transforms/`).
 
 ## Special Directories
 
-**`.agents/skills/oat-repo-knowledge-index/`:**
+**`.agents/`:**
 
-- Purpose: This codebase mapper; generates architecture.md, structure.md, stack.md, etc.
-- Generated: No (source-controlled)
-- Committed: Yes
-- References: `.agents/skills/oat-repo-knowledge-index/references/templates/` contains markdown templates for generated docs
+- Purpose: Canonical source of provider-neutral skills, agents, and related agent documentation used by the sync scanner (`packages/cli/src/engine/scanner.ts`).
+- Generated: No; canonical skills such as `.agents/skills/oat-repo-knowledge-index/SKILL.md` are source artifacts.
+- Committed: Yes; it is a tracked top-level source directory.
 
-**`.oat/repo/knowledge/`:**
+**`.claude/`, `.codex/`, and `.cursor/`:**
 
-- Purpose: Repository codebase knowledge generated by `oat-repo-knowledge-index` skill
-- Generated: Yes (via skill execution)
-- Committed: Yes (tracked in git to provide continuity across sessions)
-- Content: architecture.md, structure.md, stack.md, integrations.md, conventions.md, testing.md, concerns.md
+- Purpose: Provider-specific views/configuration detected by `packages/cli/src/providers/{claude,codex,cursor}/adapter.ts`.
+- Generated: Mixed/unknown; provider adapters detect these directories, and the sync engine can materialize managed content into provider paths (`packages/cli/src/engine/execute-plan.ts`).
+- Committed: Mixed/unknown; this repository contains each directory, while per-file tracking must be inspected separately.
 
-**`packages/cli/assets/`:**
+**`.oat/`:**
 
-- Purpose: Bundled canonical skills, agents, and templates shipped with CLI
-- Generated: Yes (created by `scripts/bundle-assets.sh` during build)
-- Committed: No (generated artifact; in .gitignore)
-- Scope: All canonical content from `.agents/skills/`, `.agents/agents/`, `.oat/templates/` copied here for distribution
+- Purpose: OAT workflow data, repository references, project artifacts, generated knowledge, templates, and synchronization state.
+- Generated: Mixed; `packages/cli/src/commands/sync/index.ts` resolves sync config/manifest under `.oat/sync/`, while `.oat/templates/` and `.oat/scripts/` are repository assets.
+- Committed: Mixed/unknown; the directory contains both durable repository artifacts and runtime-managed state.
 
-**`.oat/sync/`:**
+**`apps/oat-docs/.source/`, `apps/oat-docs/.next/`, and `apps/oat-docs/out/`:**
 
-- Purpose: Manifest cache and sync state
-- Generated: Yes (created/updated by sync engine)
-- Committed: No (local state; in .gitignore)
-- Content: Manifest JSON, last sync timestamp, provider state
+- Purpose: Fumadocs source generation, Next build state, and static-export output for the documentation application.
+- Generated: Yes; `apps/oat-docs/package.json` runs `fumadocs-mdx` before development/build and configures `next build`, while `packages/docs-config/src/next-config.ts` sets static export output.
+- Committed: Mixed/unknown; generated-directory tracking must be determined from Git metadata rather than inferred from their existence.
 
-**`.claude/`, `.cursor/`, `.codex/`:**
+**`tools/`:**
 
-- Purpose: Local provider configuration (gitignored)
-- Generated: Yes (created by provider detection or user setup)
-- Committed: No
-- Content: Provider-specific tool definitions, settings, state
+- Purpose: Repository-only quality, release, documentation, hook, and smoke automation.
+- Generated: No; scripts such as `tools/release/check-version-bumps.ts` and `tools/docs/check-links.ts` are invoked by root scripts in `package.json`.
+- Committed: Yes; it is a tracked top-level tooling source directory.
 
 ---
 
-_Structure analysis: 2026-05-17_
+_Structure analysis: 2026-08-30_

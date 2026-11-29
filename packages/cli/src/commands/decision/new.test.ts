@@ -62,7 +62,7 @@ describe('createDecisionRecord', () => {
     tempDirs.length = 0;
   });
 
-  it('writes a record from the stripped template and regenerates the index', async () => {
+  it('writes a UTC-dated record from the stripped template and regenerates the index', async () => {
     const root = await mkdtemp(join(tmpdir(), 'oat-decision-new-'));
     tempDirs.push(root);
     const decisionsRoot = join(root, '.oat', 'repo', 'reference', 'decisions');
@@ -79,7 +79,9 @@ describe('createDecisionRecord', () => {
       title: 'Adopt PJM Split',
       status: 'accepted',
       context: 'Shared monoliths collide across worktrees.',
-      createdAt: '2026-06-22T10:30:00Z',
+      decision: 'Split project management into file-backed records.',
+      consequences: 'Parallel worktrees can update independent records.',
+      createdAt: '2026-06-21T23:30:00-05:00',
     });
 
     expect(result.id).toBe('DR-260622-adopt-pjm-split');
@@ -91,6 +93,13 @@ describe('createDecisionRecord', () => {
     expect(record).not.toContain('oat_template:');
     expect(record).toContain('# Adopt PJM Split');
     expect(record).toContain('Shared monoliths collide across worktrees.');
+    expect(record).toContain(
+      'Split project management into file-backed records.',
+    );
+    expect(record).toContain(
+      'Parallel worktrees can update independent records.',
+    );
+    expect(record).not.toContain('TODO');
 
     const index = await readFile(join(decisionsRoot, 'index.md'), 'utf8');
     expect(index).toContain(
@@ -116,6 +125,31 @@ describe('createDecisionRecord', () => {
 
     await expect(readFile(result.filePath, 'utf8')).resolves.toContain(
       '# Bundled Template',
+    );
+  });
+
+  it('uses an explicitly injected user template before the bundle', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'oat-decision-new-'));
+    tempDirs.push(root);
+    const decisionsRoot = join(root, 'decisions');
+    const assetsRoot = join(root, 'assets');
+    const home = join(root, 'home');
+    await mkdir(decisionsRoot, { recursive: true });
+    await initializeDecisionRecords(decisionsRoot);
+    await seedDecisionTemplate(join(home, '.oat', 'templates'));
+    await seedDecisionTemplate(join(assetsRoot, 'templates'));
+
+    const result = await createDecisionRecord({
+      decisionsRoot,
+      assetsRoot,
+      home,
+      title: 'User Template',
+      createdAt: '2026-06-22T10:30:00Z',
+    });
+
+    expect(result.templateTier).toBe('user');
+    expect(result.templatePath).toBe(
+      join(home, '.oat', 'templates', 'decision.md'),
     );
   });
 

@@ -1,4 +1,4 @@
-import { rm } from 'node:fs/promises';
+import { lstat, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { buildCommandContext, type CommandContext } from '@app/command-context';
@@ -12,11 +12,20 @@ import {
   loadSyncConfig,
   type SyncConfig,
 } from '@config/sync-config';
-import { dirExists, fileExists } from '@fs/io';
-import { resolveProjectRoot, resolveScopeRoot } from '@fs/paths';
 import {
+  classifyObsoleteMappingRetirement,
+  type RemovalSyncPlanEntry,
+} from '@engine/index';
+import { dirExists, fileExists } from '@fs/io';
+import { resolveProjectRoot, resolveScopeRoot, toPosixPath } from '@fs/paths';
+import {
+  detectManifestVersionRestamp,
+  formatManifestVersionRestampWarning,
   loadManifest,
   type Manifest,
+  type ManifestEntry,
+  type ManifestEntryV2,
+  type ManifestVersionRestamp,
   removeEntry,
   saveManifest,
 } from '@manifest/index';
@@ -32,6 +41,8 @@ import {
   type PathMapping,
   type ProviderAdapter,
 } from '@providers/shared';
+import type { AdoptionSource } from '@providers/shared/adapter.types';
+import { getAdoptionSources } from '@providers/shared/adapter.utils';
 import type { ConcreteScope, Scope } from '@shared/types';
 import { Command } from 'commander';
 
@@ -54,6 +65,13 @@ interface ScopePlan {
   canonicalAbsolutePath: string;
   managedProviderViews: ProviderView[];
   unmanagedProviderViews: ProviderView[];
+  manifestProvidersToRemove: string[];
+  /**
+   * Computed from the manifest as loaded, before `nextManifest` is derived and
+   * before the save restamps `oatVersion`. Holding it on the plan is what lets
+   * apply report the *original* producing version.
+   */
+  versionRestamp?: ManifestVersionRestamp<ConcreteScope>;
 }
 
 interface JsonScopeResult {
@@ -81,7 +99,16 @@ export interface RemoveSkillDependencies {
     config: SyncConfig,
   ) => Promise<ConfigAwareAdaptersResult>;
   getSyncMappings: (adapter: ProviderAdapter, scope: Scope) => PathMapping[];
+  getAdoptionSources: (
+    adapter: ProviderAdapter,
+    scope: Scope,
+  ) => AdoptionSource[];
+  classifyObsoleteMappingRetirement: (
+    manifestEntry: ManifestEntry,
+    scopeRoot: string,
+  ) => Promise<RemovalSyncPlanEntry>;
   pathExists: (path: string) => Promise<boolean>;
+  pathEntryExists: (path: string) => Promise<boolean>;
   removeDirectory: (path: string) => Promise<void>;
 }
 
@@ -110,8 +137,18 @@ export function createDefaultRemoveSkillDependencies(): RemoveSkillDependencies 
     },
     getConfigAwareAdapters,
     getSyncMappings,
+    getAdoptionSources,
+    classifyObsoleteMappingRetirement,
     async pathExists(path) {
       return (await fileExists(path)) || (await dirExists(path));
+    },
+    async pathEntryExists(path) {
+      try {
+        await lstat(path);
+        return true;
+      } catch {
+        return false;
+      }
     },
     async removeDirectory(path) {
       await rm(path, { recursive: true, force: true });
@@ -160,13 +197,23 @@ async function buildScopePlan(
 
   const managedProviderViews: ProviderView[] = [];
   const unmanagedProviderViews: ProviderView[] = [];
+  const manifestProvidersToRemove = new Set<string>();
+
+  for (const entry of manifest.entries as unknown as ManifestEntryV2[]) {
+    if (
+      entry.canonicalPath === canonicalRelativePath &&
+      entry.strategy === 'collection'
+    ) {
+      manifestProvidersToRemove.add(entry.provider);
+    }
+  }
 
   for (const adapter of activeAdapters) {
-    const mappings = dependencies
+    const syncMappings = dependencies
       .getSyncMappings(adapter, scope)
       .filter((mapping) => mapping.contentType === 'skill');
 
-    for (const mapping of mappings) {
+    for (const mapping of syncMappings) {
       const relativePath = join(mapping.providerDir, skillName);
       const absolutePath = join(scopeRoot, relativePath);
       const hasManifestEntry = manifest.entries.some(
@@ -177,6 +224,17 @@ async function buildScopePlan(
       const providerPathExists = await dependencies.pathExists(absolutePath);
 
       if (hasManifestEntry) {
+        manifestProvidersToRemove.add(adapter.name);
+        const manifestEntry = (
+          manifest.entries as unknown as ManifestEntryV2[]
+        ).find(
+          (entry) =>
+            entry.canonicalPath === canonicalRelativePath &&
+            entry.provider === adapter.name,
+        );
+        if (manifestEntry?.strategy === 'collection') {
+          continue;
+        }
         managedProviderViews.push({
           provider: adapter.name,
           absolutePath,
@@ -186,6 +244,59 @@ async function buildScopePlan(
       }
 
       if (providerPathExists) {
+        unmanagedProviderViews.push({
+          provider: adapter.name,
+          absolutePath,
+          relativePath,
+        });
+      }
+    }
+
+    const syncProviderDirs = new Set(
+      syncMappings.map((mapping) => mapping.providerDir),
+    );
+    const localAdoptionSources = dependencies
+      .getAdoptionSources(adapter, scope)
+      .filter(
+        (source) =>
+          source.contentType === 'skill' &&
+          !syncProviderDirs.has(source.directory),
+      );
+
+    for (const source of localAdoptionSources) {
+      const relativePath = join(source.directory, skillName);
+      const absolutePath = join(scopeRoot, relativePath);
+      const legacyManifestEntry = manifest.entries.find(
+        (entry) =>
+          adapter.name === 'copilot' &&
+          entry.canonicalPath === canonicalRelativePath &&
+          entry.provider === adapter.name &&
+          entry.providerPath === toPosixPath(relativePath),
+      );
+
+      if (legacyManifestEntry) {
+        manifestProvidersToRemove.add(adapter.name);
+        const [retirement, providerPathExists] = await Promise.all([
+          dependencies.classifyObsoleteMappingRetirement(
+            legacyManifestEntry,
+            scopeRoot,
+          ),
+          dependencies.pathEntryExists(absolutePath),
+        ]);
+        if (retirement.operation === 'remove') {
+          managedProviderViews.push({
+            provider: adapter.name,
+            absolutePath,
+            relativePath,
+          });
+        } else if (providerPathExists) {
+          unmanagedProviderViews.push({
+            provider: adapter.name,
+            absolutePath,
+            relativePath,
+          });
+        }
+      } else if (await dependencies.pathExists(absolutePath)) {
         unmanagedProviderViews.push({
           provider: adapter.name,
           absolutePath,
@@ -204,6 +315,8 @@ async function buildScopePlan(
     canonicalAbsolutePath,
     managedProviderViews: dedupeViews(managedProviderViews),
     unmanagedProviderViews: dedupeViews(unmanagedProviderViews),
+    manifestProvidersToRemove: [...manifestProvidersToRemove],
+    versionRestamp: detectManifestVersionRestamp(scope, manifest),
   };
 }
 
@@ -254,11 +367,16 @@ async function applyPlan(
   }
 
   let nextManifest = plan.manifest;
-  for (const view of plan.managedProviderViews) {
+  for (const provider of plan.manifestProvidersToRemove) {
     nextManifest = removeEntry(
       nextManifest,
       plan.canonicalRelativePath,
-      view.provider,
+      provider,
+    );
+  }
+  if (plan.versionRestamp && !context.json) {
+    context.logger.warn(
+      formatManifestVersionRestampWarning('remove skill', plan.versionRestamp),
     );
   }
   await dependencies.saveManifest(plan.manifestPath, nextManifest);
@@ -332,6 +450,11 @@ export async function runRemoveSkill(
       status: 'removed',
       skill: skillName,
       scopes: toJsonScopeResults(plans),
+      // Applied restamps only. The dry-run payload deliberately omits this
+      // field rather than naming a restamp that no save will perform.
+      manifestVersionRestamps: plans
+        .map((plan) => plan.versionRestamp)
+        .filter((restamp) => restamp !== undefined),
     });
   }
 

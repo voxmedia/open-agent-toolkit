@@ -1,3 +1,5 @@
+import { parseStateWorkflowMode } from '@commands/shared/frontmatter';
+
 const LIFECYCLE_ARTIFACTS = [
   'discovery.md',
   'spec.md',
@@ -17,11 +19,48 @@ export function projectNeedsStateFile(fileNames: Iterable<string>): boolean {
 }
 
 export function projectPlanMarksComplete(planContent: string): boolean {
-  return /\|\s*final\s*\|\s*code\s*\|\s*passed\s*\|/i.test(planContent);
+  const reviewsHeading = /^## Reviews[ \t]*\r?$/m.exec(planContent);
+  if (!reviewsHeading) {
+    return false;
+  }
+
+  const afterHeading = planContent.slice(
+    reviewsHeading.index + reviewsHeading[0].length,
+  );
+  const nextSectionIndex = afterHeading.search(/^##(?!#)[ \t]+\S.*\r?$/m);
+  const reviewsSection =
+    nextSectionIndex === -1
+      ? afterHeading
+      : afterHeading.slice(0, nextSectionIndex);
+  const finalCodeEvents = reviewsSection
+    .split('\n')
+    .filter((line) => line.trim().startsWith('|'))
+    .map((line) =>
+      line
+        .split('|')
+        .slice(1, -1)
+        .map((cell) => cell.trim()),
+    )
+    .filter(
+      ([scope, type]) =>
+        scope?.toLowerCase() === 'final' && type?.toLowerCase() === 'code',
+    );
+  const latestFinalCodeEvent = finalCodeEvents[finalCodeEvents.length - 1];
+
+  return latestFinalCodeEvent?.[2]?.toLowerCase() === 'passed';
 }
 
 export function stateLifecycleIsComplete(stateContent: string): boolean {
   return /^oat_lifecycle:\s*complete$/m.test(stateContent);
+}
+
+/**
+ * True when the state's parsed frontmatter declares `oat_workflow_mode:
+ * freestyle`. Only the frontmatter is read, so a freestyle example in the body
+ * (for instance a fenced snippet) never marks a lifecycle project freestyle.
+ */
+export function stateIsFreestyle(stateContent: string): boolean {
+  return parseStateWorkflowMode(stateContent) === 'freestyle';
 }
 
 export function projectNeedsLifecycleComplete(

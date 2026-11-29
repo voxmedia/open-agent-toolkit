@@ -1,14 +1,21 @@
+import { isWorkflowDispatchCandidateLadder } from './dispatch-matrix';
 import {
   BUILTIN_EXEC_TARGETS,
+  DEFAULT_INSTRUCTION_SYNC_STRATEGY,
+  DEFAULT_PROJECT_LOG_DIGEST_MAX_ENTRIES,
+  DEFAULT_PROJECT_LOG_DIGEST_MAX_LINES,
+  isWorkflowPostImplementStructuredSequence,
   readOatConfig,
   readOatLocalConfig,
   readUserConfig,
   type ExecTarget,
   type GateConfig,
+  type OatArchiveSettings,
   type OatConfig,
   type OatLocalConfig,
   type UserConfig,
 } from './oat-config';
+import { getOwnKey, setOwnKey } from './own-keys';
 
 export type ResolvedConfigSource =
   | 'shared'
@@ -42,7 +49,7 @@ const DEFAULT_DEPENDENCIES: ResolveEffectiveConfigDependencies = {
 };
 
 const DEFAULT_SHARED_CONFIG = {
-  projects: { root: '.oat/projects/shared' },
+  projects: { root: '.oat/projects/shared', defaultScope: 'synced' },
   worktrees: { root: '.worktrees' },
   git: { defaultBranch: 'main' },
   archive: {
@@ -53,12 +60,39 @@ const DEFAULT_SHARED_CONFIG = {
     awsProfile: null,
     awsRegion: null,
   },
+  explainers: {
+    defaults: {
+      style: 'clean-neutral',
+      palette: null,
+      visualProfile: null,
+      themeBundlePath: null,
+    },
+  },
   documentation: {
+    guidance: null,
+    ia: null,
+    navOwner: null,
+    nonReaderPaths: null,
     root: null,
     tooling: null,
     config: null,
     index: null,
+    // `oat config dump` enumerates the resolved map, so a catalogued key that
+    // is absent here has no row at all while it is unset. `null` keeps meaning
+    // "not set at this layer", so a configured array still wins.
+    excludes: null,
     requireForProjectCompletion: false,
+  },
+  instructions: {
+    claude: {
+      // The strategy `oat instructions sync` applies when neither
+      // `--strategy` nor this key names one, so `oat config get` reports what
+      // will happen.
+      shims: DEFAULT_INSTRUCTION_SYNC_STRATEGY,
+      // Listed for the same reason as `documentation.excludes`: `oat config
+      // dump` enumerates the resolved map, and `null` means "not set here".
+      excludes: null,
+    },
   },
   tools: {
     brainstorm: false,
@@ -81,6 +115,7 @@ const DEFAULT_LOCAL_CONFIG = {
 
 const DEFAULT_USER_CONFIG = {
   activeIdea: null,
+  updateNotifications: true,
 } satisfies Record<string, unknown>;
 
 const DEFAULT_WORKFLOW_CONFIG = {
@@ -88,13 +123,21 @@ const DEFAULT_WORKFLOW_CONFIG = {
     hillCheckpointDefault: null,
     archiveOnComplete: null,
     createPrOnComplete: null,
+    autonomousComplete: false,
     postImplementSequence: null,
     reviewExecutionModel: null,
     autoReviewAtHillCheckpoints: null,
-    autoNarrowReReviewScope: null,
+    autoNarrowReReviewScope: true,
+    requireKnowledgeIndex: false,
     autoArtifactReview: {
       plan: true,
       analysis: true,
+    },
+    projectLog: 'auto',
+    projectLogLedgerPath: '.oat/repo/reference/project-observations.md',
+    projectLogDigest: {
+      maxEntries: DEFAULT_PROJECT_LOG_DIGEST_MAX_ENTRIES,
+      maxLines: DEFAULT_PROJECT_LOG_DIGEST_MAX_LINES,
     },
     designMode: null,
     dispatchCeiling: {
@@ -104,11 +147,28 @@ const DEFAULT_WORKFLOW_CONFIG = {
         claude: null,
       },
     },
+    dispatchPolicy: {
+      mode: null,
+      policy: null,
+    },
+    explainers: {
+      projectExplainer: 'ask',
+      projectRecap: 'ask',
+    },
+    retro: {
+      filing: {
+        repo: null,
+        upstream: null,
+      },
+      apply: 'ask',
+      upstreamRepo: null,
+    },
   },
 } satisfies Record<string, unknown>;
 
 const ENV_OVERRIDE_MAP = {
   'projects.root': 'OAT_PROJECTS_ROOT',
+  'projects.defaultScope': 'OAT_PROJECTS_DEFAULT_SCOPE',
   'worktrees.root': 'OAT_WORKTREES_ROOT',
 } as const satisfies Record<string, string>;
 
@@ -129,6 +189,23 @@ export async function resolveEffectiveConfig(
     dependencies.readUserConfig(userConfigDir),
   ]);
 
+  return {
+    shared,
+    local,
+    user,
+    resolved: resolveConfigLayers({ shared, local, user }, env),
+  };
+}
+
+/** Resolve values from already-normalized layers. Omit any layer not in view. */
+export function resolveConfigLayers(
+  {
+    shared,
+    local,
+    user,
+  }: Partial<Pick<ResolvedConfig, 'shared' | 'local' | 'user'>>,
+  env: NodeJS.ProcessEnv,
+): ResolvedConfig['resolved'] {
   const sharedValues = flattenConfig(shared);
   const localValues = flattenConfig(local);
   const userValues = flattenConfig(user);
@@ -183,7 +260,7 @@ export async function resolveEffectiveConfig(
   const hillAutoReview = resolved['workflow.autoReviewAtHillCheckpoints'];
   if (
     hillAutoReview?.source === 'default' &&
-    shared.autoReviewAtCheckpoints !== undefined
+    shared?.autoReviewAtCheckpoints !== undefined
   ) {
     resolved['workflow.autoReviewAtHillCheckpoints'] = {
       value: shared.autoReviewAtCheckpoints,
@@ -191,31 +268,81 @@ export async function resolveEffectiveConfig(
     };
   }
 
+  return resolved;
+}
+
+/** Resolve each archive setting independently, so partial overrides inherit other fields. */
+export async function resolveArchiveSettings(
+  repoRoot: string,
+  userConfigDir: string,
+  env: NodeJS.ProcessEnv,
+  overrides: Partial<ResolveEffectiveConfigDependencies>,
+): Promise<OatArchiveSettings> {
+  const { resolved } = await resolveEffectiveConfig(
+    repoRoot,
+    userConfigDir,
+    env,
+    overrides,
+  );
+  function getString(key: keyof OatArchiveSettings): string | undefined {
+    const value = resolved[`archive.${key}`]?.value;
+    return typeof value === 'string' ? value : undefined;
+  }
+
   return {
-    shared,
-    local,
-    user,
-    resolved,
+    s3Uri: getString('s3Uri'),
+    s3SyncOnComplete: resolved['archive.s3SyncOnComplete']?.value === true,
+    summaryExportPath: getString('summaryExportPath'),
+    awsProfile: getString('awsProfile'),
+    awsRegion: getString('awsRegion'),
   };
+}
+
+/** Concrete config layer that declared a skill gate. */
+export type GateConfigSource = 'local' | 'shared' | 'user';
+
+export interface ResolvedGateWithSource {
+  gate: GateConfig | null;
+  /**
+   * Layer that decided the result, or null when no layer declares the skill.
+   * A layer that declares the skill as `null` still owns the decision, so the
+   * source is reported even though the effective gate is null.
+   */
+  source: GateConfigSource | null;
+}
+
+/**
+ * Source-aware gate resolution. Identifies the deciding layer without changing
+ * the precedence `resolveGate` has always used.
+ */
+export function resolveGateWithSource(
+  effective: ResolvedConfig,
+  skillName: string,
+): ResolvedGateWithSource {
+  const layers: Array<
+    [GateConfigSource, Record<string, GateConfig | null> | undefined]
+  > = [
+    ['local', effective.local.workflow?.gates?.skills],
+    ['shared', effective.shared.workflow?.gates?.skills],
+    ['user', effective.user.workflow?.gates?.skills],
+  ];
+
+  for (const [source, skills] of layers) {
+    if (!skills || !hasOwn(skills, skillName)) {
+      continue;
+    }
+
+    return { gate: skills[skillName] ?? null, source };
+  }
+
+  return { gate: null, source: null };
 }
 
 export function resolveGate(
   effective: ResolvedConfig,
   skillName: string,
 ): GateConfig | null {
-  for (const skills of [
-    effective.local.workflow?.gates?.skills,
-    effective.shared.workflow?.gates?.skills,
-    effective.user.workflow?.gates?.skills,
-  ]) {
-    if (!skills || !hasOwn(skills, skillName)) {
-      continue;
-    }
-
-    return skills[skillName] ?? null;
-  }
-
-  return null;
+  return resolveGateWithSource(effective, skillName).gate;
 }
 
 export function resolveExecTargets(
@@ -234,6 +361,77 @@ export function resolveExecTargets(
   return targets;
 }
 
+export type ExecTargetOrigin = 'builtin' | 'user' | 'shared' | 'local';
+
+export interface ResolvedExecTargetView {
+  target: ExecTarget;
+  origin: ExecTargetOrigin;
+  explicitlyConfigured: boolean;
+  enabled: boolean;
+}
+
+export function resolveExecTargetViews(
+  effective: ResolvedConfig,
+): Record<string, ResolvedExecTargetView> {
+  const targets = cloneExecTargetRegistry(BUILTIN_EXEC_TARGETS);
+  const views: Record<string, ResolvedExecTargetView> = Object.fromEntries(
+    Object.entries(targets).map(([id, target]) => [
+      id,
+      {
+        target: cloneExecTarget(target),
+        origin: 'builtin',
+        explicitlyConfigured: false,
+        enabled: true,
+      } satisfies ResolvedExecTargetView,
+    ]),
+  );
+
+  for (const [origin, layer] of [
+    ['user', effective.user.workflow?.gates?.execTargets],
+    ['shared', effective.shared.workflow?.gates?.execTargets],
+    ['local', effective.local.workflow?.gates?.execTargets],
+  ] as const) {
+    if (!layer) {
+      continue;
+    }
+
+    for (const [id, override] of Object.entries(layer)) {
+      if (override === null) {
+        // Exec-target ids come from user config, which can now carry a key
+        // named `__proto__` as an own key, so every lookup here is own-key
+        // guarded. `delete` needs no guard: it removes an own key and is a
+        // no-op otherwise.
+        const target = getOwnKey(targets, id) ?? getOwnKey(views, id)?.target;
+        delete targets[id];
+        if (target) {
+          setOwnKey(views, id, {
+            target: cloneExecTarget(target),
+            origin,
+            explicitlyConfigured: true,
+            enabled: false,
+          });
+        }
+        continue;
+      }
+
+      // The one-entry layer uses a computed key in an object literal, which
+      // is define semantics and already safe.
+      mergeExecTargetLayer(targets, { [id]: override });
+      const target = getOwnKey(targets, id);
+      if (target) {
+        setOwnKey(views, id, {
+          target: cloneExecTarget(target),
+          origin,
+          explicitlyConfigured: true,
+          enabled: true,
+        });
+      }
+    }
+  }
+
+  return views;
+}
+
 type ExecTargetOverride = Partial<ExecTarget> | null;
 
 function mergeExecTargetLayer(
@@ -246,27 +444,39 @@ function mergeExecTargetLayer(
 
   for (const [id, override] of Object.entries(layer)) {
     if (override === null) {
+      // `delete` removes an own key and is a no-op otherwise, so it is already
+      // correct for a user-supplied id such as `__proto__`.
       delete targets[id];
       continue;
     }
 
-    const existing = targets[id];
+    const existing = getOwnKey(targets, id);
     if (existing) {
-      targets[id] = cloneExecTarget({
-        runtime: override.runtime ?? existing.runtime,
-        baseCommand: override.baseCommand ?? existing.baseCommand,
-        hostDetectionCommand:
-          override.hostDetectionCommand ?? existing.hostDetectionCommand,
-        availabilityCommand:
-          override.availabilityCommand ?? existing.availabilityCommand,
-        priority: override.priority ?? existing.priority,
-      });
+      setOwnKey(
+        targets,
+        id,
+        cloneExecTarget({
+          runtime: override.runtime ?? existing.runtime,
+          baseCommand: override.baseCommand ?? existing.baseCommand,
+          invocation: mergeExecTargetInvocation(
+            existing.invocation,
+            override.invocation,
+          ),
+          models: override.models ?? existing.models,
+          hostDetectionCommand:
+            override.hostDetectionCommand ?? existing.hostDetectionCommand,
+          availabilityCommand:
+            override.availabilityCommand ?? existing.availabilityCommand,
+          priority: override.priority ?? existing.priority,
+          timeoutMs: override.timeoutMs ?? existing.timeoutMs,
+        }),
+      );
       continue;
     }
 
     const completeTarget = toCompleteExecTarget(override);
     if (completeTarget) {
-      targets[id] = completeTarget;
+      setOwnKey(targets, id, completeTarget);
     }
   }
 }
@@ -292,8 +502,17 @@ function cloneExecTarget(target: ExecTarget): ExecTarget {
   if (target.hostDetectionCommand) {
     next.hostDetectionCommand = [...target.hostDetectionCommand];
   }
+  if (target.invocation) {
+    next.invocation = { ...target.invocation };
+  }
   if (target.availabilityCommand) {
     next.availabilityCommand = [...target.availabilityCommand];
+  }
+  if (target.models) {
+    next.models = [...target.models];
+  }
+  if (target.timeoutMs !== undefined) {
+    next.timeoutMs = target.timeoutMs;
   }
 
   return next;
@@ -315,14 +534,49 @@ function toCompleteExecTarget(target: Partial<ExecTarget>): ExecTarget | null {
         : 0,
   };
 
+  if (target.invocation) {
+    completeTarget.invocation = { ...target.invocation };
+  }
+
   if (isValidArgv(target.hostDetectionCommand)) {
     completeTarget.hostDetectionCommand = [...target.hostDetectionCommand];
   }
   if (isValidArgv(target.availabilityCommand)) {
     completeTarget.availabilityCommand = [...target.availabilityCommand];
   }
+  if (isValidStringList(target.models)) {
+    completeTarget.models = target.models.map((model) => model.trim());
+  }
+  if (target.timeoutMs !== undefined) {
+    completeTarget.timeoutMs = target.timeoutMs;
+  }
 
   return completeTarget;
+}
+
+function mergeExecTargetInvocation(
+  existing: ExecTarget['invocation'],
+  override: ExecTarget['invocation'],
+): ExecTarget['invocation'] {
+  if (!existing && !override) {
+    return undefined;
+  }
+
+  return {
+    ...existing,
+    ...override,
+  };
+}
+
+function isValidStringList(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every(
+      (part): part is string =>
+        typeof part === 'string' && part.trim().length > 0,
+    )
+  );
 }
 
 function isValidArgv(value: unknown): value is string[] {
@@ -350,7 +604,7 @@ function flattenConfig(value: unknown, prefix = ''): Record<string, unknown> {
     }
 
     const nextKey = prefix ? `${prefix}.${key}` : key;
-    if (isRecord(nestedValue)) {
+    if (isRecord(nestedValue) && !isAtomicConfigLeaf(nextKey, nestedValue)) {
       Object.assign(flattened, flattenConfig(nestedValue, nextKey));
       continue;
     }
@@ -361,7 +615,27 @@ function flattenConfig(value: unknown, prefix = ''): Record<string, unknown> {
   return flattened;
 }
 
-function resolveEnvOverride(
+function isAtomicConfigLeaf(key: string, value: unknown): boolean {
+  return (
+    key === 'documentation.ia' ||
+    key === 'documentation.check' ||
+    isWorkflowDispatchCandidateLadder(value) ||
+    (key === 'workflow.postImplementSequence' &&
+      isWorkflowPostImplementStructuredSequence(value))
+  );
+}
+
+/**
+ * Report the environment override for `key`, if one is live.
+ *
+ * Exported because `oat config unset` needs the answer to "is this key
+ * environment-overridden?" without performing a whole-config read, which a
+ * malformed stored value aborts -- and a malformed stored value is exactly what
+ * `unset` exists to remove. `ENV_OVERRIDE_MAP` plus the env-first branch of
+ * `resolveEffectiveConfig` is the single source of that answer, so callers that
+ * only need the boolean must not resolve the whole config to derive it.
+ */
+export function resolveEnvOverride(
   key: string,
   env: NodeJS.ProcessEnv,
 ): string | undefined {

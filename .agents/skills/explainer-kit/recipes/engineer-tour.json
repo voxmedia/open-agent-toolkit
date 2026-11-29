@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "explainer-kit.recipe/v2",
+  "id": "engineer-tour",
+  "version": "1",
+  "sourceRoles": [
+    {
+      "role": "codebase",
+      "required": true,
+      "accepts": ["directory", "git"],
+      "minBindings": 1,
+      "maxBindings": 1
+    }
+  ],
+  "floor": [
+    {
+      "id": "engineer-tour",
+      "type": "explainer",
+      "template": "engineer-tour",
+      "briefRef": "briefs/engineer-tour.md",
+      "requiredNarrative": [
+        "orientation",
+        "architecture",
+        "execution-flow",
+        "key-code",
+        "validation"
+      ]
+    }
+  ]
+}

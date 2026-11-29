@@ -8,7 +8,17 @@ description: Local validation, generated-index checks, and render spot-check gui
 Validation is local to the docs app. Read scripts and instructions before
 choosing commands.
 
-## Script Discovery
+## Markdown File Checks
+
+For configured Markdown, use the literal content root, honor excludes and local
+instructions, and verify context, title/description metadata, Contents and actual
+relative `.md` destinations. Discover existing repository lint/link/format checks;
+no package creation, install, site build, or site nav generation is required.
+An external generated manifest is optional; regenerate only when local guidance
+declares one, with explicit output outside the full content tree. Keep authored
+indexes and `documentation.index` intact.
+
+## Script Discovery (Framework Apps)
 
 Inspect the docs app `package.json` and local instructions for:
 
@@ -34,6 +44,10 @@ When navigation, file placement, or `## Contents` changes:
 
 If generated output is ignored, absent by policy, or cannot be produced in the
 current environment, record the exact reason in the handoff.
+
+## Portable checker
+
+Run the installed `oat docs check --target-dir <resolved-root> --json` when available, or the repository’s documented source/local CLI equivalent. It is read-only and needs no site build. Keep findings and exit: errors fail, warning-only passes. Review warnings, repair authored metadata/maps/links and explicitly sync owned navigation; never add blanket exclusions to pass. Missing CLI capability is unverified, not a successful check. Preserve existing app-specific validators. See the installed checker command docs for stable rule IDs and narrow reason-bearing `documentation.check` exceptions.
 
 ## Local Contract Checks
 

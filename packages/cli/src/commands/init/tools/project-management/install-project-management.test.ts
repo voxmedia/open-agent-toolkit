@@ -18,13 +18,14 @@ async function seedAssets(assetsRoot: string): Promise<void> {
   for (const skill of [
     'oat-pjm-add-backlog-item',
     'oat-pjm-decision',
+    'oat-pjm-remote',
     'oat-pjm-update-repo-reference',
     'oat-pjm-review-backlog',
   ]) {
     await mkdir(join(assetsRoot, 'skills', skill), { recursive: true });
     await writeFile(
       join(assetsRoot, 'skills', skill, 'SKILL.md'),
-      `---\nname: ${skill}\nversion: 1.0.0\n---\n`,
+      `---\nname: ${skill}\nmetadata:\n  version: 1.0.0\n---\n`,
       'utf8',
     );
   }
@@ -70,6 +71,16 @@ async function seedAssets(assetsRoot: string): Promise<void> {
     '# reference agents\n',
     'utf8',
   );
+  await writeFile(
+    join(assetsRoot, 'templates', 'repo-readme.md'),
+    '# repo readme\n',
+    'utf8',
+  );
+  await writeFile(
+    join(assetsRoot, 'templates', 'pjm-handoffs-readme.md'),
+    '# handoffs readme\n',
+    'utf8',
+  );
 }
 
 describe('installProjectManagement', () => {
@@ -91,6 +102,7 @@ describe('installProjectManagement', () => {
     expect(result.copiedSkills).toEqual([
       'oat-pjm-add-backlog-item',
       'oat-pjm-decision',
+      'oat-pjm-remote',
       'oat-pjm-update-repo-reference',
       'oat-pjm-review-backlog',
     ]);
@@ -102,6 +114,8 @@ describe('installProjectManagement', () => {
       'repo-agents.md',
       'pjm-agents.md',
       'reference-agents.md',
+      'repo-readme.md',
+      'pjm-handoffs-readme.md',
     ]);
     expect(result.outdatedSkills).toEqual([]);
     await expect(
@@ -138,6 +152,7 @@ describe('installProjectManagement', () => {
     expect(result.skippedSkills).toEqual([
       'oat-pjm-add-backlog-item',
       'oat-pjm-decision',
+      'oat-pjm-remote',
       'oat-pjm-update-repo-reference',
       'oat-pjm-review-backlog',
     ]);
@@ -151,6 +166,8 @@ describe('installProjectManagement', () => {
       'repo-agents.md',
       'pjm-agents.md',
       'reference-agents.md',
+      'repo-readme.md',
+      'pjm-handoffs-readme.md',
     ]);
   });
 
@@ -184,21 +201,10 @@ describe('installProjectManagement', () => {
       force: true,
     });
 
-    expect(result.updatedSkills).toEqual([
-      'oat-pjm-add-backlog-item',
-      'oat-pjm-decision',
-      'oat-pjm-update-repo-reference',
-      'oat-pjm-review-backlog',
-    ]);
-    expect(result.updatedTemplates).toEqual([
-      'backlog-item.md',
-      'roadmap.md',
-      'current-state.md',
-      'decision.md',
-      'repo-agents.md',
-      'pjm-agents.md',
-      'reference-agents.md',
-    ]);
+    expect(result.updatedSkills).toEqual(['oat-pjm-add-backlog-item']);
+    expect(result.skippedSkills).toHaveLength(4);
+    expect(result.updatedTemplates).toEqual(['roadmap.md']);
+    expect(result.skippedTemplates).toHaveLength(8);
     await expect(
       readFile(
         join(
@@ -216,6 +222,33 @@ describe('installProjectManagement', () => {
     ).resolves.toContain('roadmap');
   });
 
+  it('keeps project template overrides as seed-if-missing even with force', async () => {
+    const root = await makeTempDir();
+    const assetsRoot = join(root, 'assets');
+    const targetRoot = join(root, 'target');
+    await seedAssets(assetsRoot);
+    await mkdir(join(targetRoot, '.oat', 'templates'), { recursive: true });
+    await writeFile(
+      join(targetRoot, '.oat', 'templates', 'roadmap.md'),
+      '# curated project roadmap\n',
+      'utf8',
+    );
+
+    const result = await installProjectManagement({
+      assetsRoot,
+      targetRoot,
+      scope: 'project',
+      force: true,
+    });
+
+    expect(result.scope).toBe('project');
+    expect(result.targetRoot).toBe(targetRoot);
+    expect(result.skippedTemplates).toContain('roadmap.md');
+    await expect(
+      readFile(join(targetRoot, '.oat', 'templates', 'roadmap.md'), 'utf8'),
+    ).resolves.toBe('# curated project roadmap\n');
+  });
+
   it('tracks outdated skills when bundled versions are newer', async () => {
     const root = await makeTempDir();
     const assetsRoot = join(root, 'assets');
@@ -225,7 +258,7 @@ describe('installProjectManagement', () => {
     await installProjectManagement({ assetsRoot, targetRoot });
     await writeFile(
       join(assetsRoot, 'skills', 'oat-pjm-add-backlog-item', 'SKILL.md'),
-      '---\nname: oat-pjm-add-backlog-item\nversion: 1.1.0\n---\n',
+      '---\nname: oat-pjm-add-backlog-item\nmetadata:\n  version: 1.1.0\n---\n',
       'utf8',
     );
 

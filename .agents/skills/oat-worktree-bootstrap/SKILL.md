@@ -1,11 +1,12 @@
 ---
 name: oat-worktree-bootstrap
-version: 1.2.0
 description: Use when creating or resuming a git worktree for OAT implementation. Creates or validates a worktree and runs OAT bootstrap checks.
 argument-hint: '<branch-name> [--base <ref>] [--path <root>] [--existing]'
 disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
+metadata:
+  version: 1.3.2
 ---
 
 # Worktree Bootstrap
@@ -15,7 +16,8 @@ Create or resume a git worktree and prepare it for OAT development.
 ## Prerequisites
 
 - Git repository is clean enough to create/switch worktrees.
-- Node.js and pnpm are available in the target environment.
+- The toolchain required by the repository is available in the target
+  environment.
 - OAT project files exist (`.oat/`, `.agents/`).
 
 ## Mode Assertion
@@ -160,27 +162,48 @@ After config propagation, sync configured `localPaths` into the worktree:
 
 ```bash
 oat local sync "{target-path}" 2>/dev/null || true
+TARGET_ACTIVE_PROJECT=$(cd "{target-path}" && oat config get activeProject 2>/dev/null || true)
+if [ -n "$TARGET_ACTIVE_PROJECT" ]; then
+  (
+    cd "{target-path}"
+    PROJECT_SCOPE=$(oat project scope "$TARGET_ACTIVE_PROJECT" --format value) || exit 1
+    if [ "$PROJECT_SCOPE" = "synced" ]; then
+      oat project pull "$TARGET_ACTIVE_PROJECT"
+    fi
+  )
+fi
 ```
 
 - Uses the `localPaths` array from `.oat/config.json` to copy local-only directories (e.g., `.oat/ideas/`, `.oat/projects/local/`) into the worktree.
 - Non-blocking: if sync fails or no `localPaths` are configured, bootstrap continues.
 - Does not overwrite existing paths in the target (use `--force` to override).
+- `oat local sync` skips nested synced-project checkouts; the explicit pull
+  above materializes or reconciles the active synced project instead.
 
-### Step 3: Run OAT Bootstrap
+### Step 3: Resolve and Run the Repository Bootstrap
 
-Run bootstrap and readiness checks in the target worktree:
+Resolve setup from repository context; do not assume Node.js, pnpm, or any
+other ecosystem:
 
-```bash
-pnpm run worktree:init
-oat status --scope project
-pnpm test
-git status --porcelain
-```
+1. Read the applicable agent instructions and contributing/setup guidance.
+2. Inspect repository task definitions, manifests, and lockfiles.
+3. Prefer an explicit worktree bootstrap command when the repository declares
+   one. For example, this repository documents a `worktree:init` script and its
+   package-manager invocation in `AGENTS.md` and `package.json`.
+4. If no command exists, derive the minimum safe setup needed for a fresh
+   worktree from repository context: dependency setup, generated files, build,
+   and any required local configuration.
+5. State the exact selected commands and evidence before executing them.
+
+Run the selected bootstrap command, then the repository's documented readiness
+check and a proportionate baseline verification. Run `oat status --scope
+project` when the initialized repository contains an OAT project. Finish with
+`git status --porcelain`.
 
 Required behavior:
 
-- Stop immediately if `worktree:init` or `status` fails.
-- If `pnpm test` fails:
+- Stop immediately if the selected bootstrap or required status check fails.
+- If the selected baseline verification fails:
   - show a concise failure summary
   - ask the user whether to `abort` or `proceed anyway`
   - if user proceeds:

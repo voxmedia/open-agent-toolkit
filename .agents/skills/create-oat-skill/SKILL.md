@@ -1,11 +1,12 @@
 ---
 name: create-oat-skill
-version: 1.3.0
 description: Use when adding a new oat-* workflow skill or lifecycle action. Scaffolds the skill with OAT conventions like mode assertions, progress banners, and project-root resolution.
 argument-hint: '[skill-name]'
 disable-model-invocation: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
 user-invocable: true
+metadata:
+  version: 1.5.5
 ---
 
 # Create OAT Skill
@@ -17,7 +18,7 @@ Create a new OAT workflow skill under `.agents/skills/` that follows OAT convent
 This skill is a specialization of the general skill-creation workflow.
 
 - Follow the baseline principles and structure from `.agents/skills/create-agnostic-skill/SKILL.md` (progressive disclosure, section layout, examples, troubleshooting, success criteria).
-- Apply the same frontmatter versioning rules from `create-agnostic-skill`: include `version: 1.0.0` for new skills and bump patch/minor/major on future edits.
+- Apply the same frontmatter versioning rules from `create-agnostic-skill`: include `metadata.version: 1.0.0` for new skills and bump patch/minor/major on future edits.
 - This skill adds/overrides only the OAT-specific requirements (progress banners, `{PROJECTS_ROOT}` + local-config active-project resolution, and OAT-safe bash patterns).
 
 ## When to Use
@@ -67,7 +68,8 @@ Use `.agents/skills/create-oat-skill/references/oat-skill-template.md` as the ba
 
 **Required frontmatter metadata:**
 
-- Include `version: 1.0.0` for new skills.
+- Include `metadata.version: 1.0.0` for new skills. `resolveSkillVersion` in `packages/cli/src/commands/shared/frontmatter.ts` reads skill versions from `metadata.version`.
+- Move a legacy top-level `version:` to `metadata.version` and raise the version when migrating an existing skill. The structural validator and bump gate report `skill-version-unusable` for an alias-only skill. Differing declarations still produce a `skill-version-conflict` error. The cases are covered in `packages/cli/src/validation/skills.test.ts`.
 - On later edits, bump patch for fixes/clarifications, minor for backward-compatible behavior additions, major for breaking workflow/interface changes.
 
 **Progress indicators (required):**
@@ -106,6 +108,83 @@ Use `.agents/skills/create-oat-skill/references/oat-skill-template.md` as the ba
   - Fallback: ask in plain conversational text
 - Do not hard-code a specific Codex question tool name in the skill text unless the host/runtime contract is guaranteed.
 
+**Named-skill execution (required when a step names another OAT project skill):**
+
+- When a step directs the agent running this skill to execute a named
+  `oat-project-*` skill, require loading that skill's current `SKILL.md` and
+  following its current steps, or dispatching a child that carries it.
+- Achieving a remembered outcome, paraphrasing what the named skill used to do,
+  or relying on ambient discovery to locate it is not compliant.
+- Place the clause at the execution boundary itself, not in a remote preface the
+  orchestrator may skip.
+- Three exemption classes need no load clause:
+  - **user advice** — text the skill prints or tells the user, where the user
+    runs the named skill in their own turn or session;
+  - **non-executing reference** — examples, self-references, owner or provenance
+    pointers, inventories, and routing decisions whose invocation boundary lives
+    in a different step;
+  - **explicit capability fallback** — a clause that states why skill loading is
+    unavailable in the current host/runtime and then executes the same contract
+    inline.
+- Classify rather than blanket-rewrite: adding the clause to an exempt mention is
+  as wrong as omitting it at a real execution boundary.
+
+**Autonomy gate inventory (required for inventoried lifecycle skills):**
+
+- Before adding, removing, or rewriting prompt behavior in an inventoried
+  lifecycle skill, consult the canonical OAT autonomy contract in the source
+  repository and run its broadened prompt scan.
+- In the same commit, update the gate inventory when behavior changes and the
+  HEAD prompt-site coverage mapping for every changed match. Map reachable
+  behavior to its gate ID and use `NG` only for unreachable/metadata
+  occurrences; never preserve coverage by line number.
+- Run
+  `pnpm --filter @open-agent-toolkit/cli exec vitest run src/validation/autonomy-gate-inventory.test.ts`
+  before considering the skill complete.
+
+**Executable backstops for contract claims (required when the skill states a standing invariant):**
+
+- Classify the claim before writing it:
+  - **point-in-time observation** — evidence at a named baseline, such as "at
+    commit `abc1234` three of the five lifecycle skills had no capability
+    probe". Cite the evidence and the revalidation trigger; no permanent
+    backstop is required.
+  - **repository-static standing invariant** — decidable from tracked files
+    alone, such as "every inventoried lifecycle skill maps each reachable
+    prompt site to a gate ID". Back it with a contract test.
+  - **runtime/lifecycle standing invariant** — depends on execution state,
+    ordering, or live results, such as "a rollup never reports success when a
+    required ledger write fails". Enforce it in the CLI or runtime code that owns
+    the operation, and expose a structured result that callers and tests can
+    assert on.
+- Give a repository-static backstop a stable identity: key it to file paths
+  plus semantic anchors, such as heading text, an ID, or an exact quoted
+  phrase. Never key a guard to a physical line number; an edit above the claim
+  would silently retarget or break it.
+- A prose assertion is not enforcement for a runtime claim: keep the
+  enforcement in the owning code. Pinning the prose that documents the claim is
+  still useful and is not a substitute. Do not add a CLI command when a
+  repository-static contract test already decides the claim.
+- Ship the claim and its backstop in the same PR. Splitting them, or deferring
+  the backstop to follow-up work, is not allowed: write the backstop now, or
+  downgrade the sentence to a point-in-time observation.
+- State the maintenance rule inside the guarded artifact, beside the claim, so
+  the next author learns the obligation from the artifact rather than from
+  review. This block does that for itself: its own claims are guarded by
+  `packages/cli/src/validation/skills.test.ts`, so adding, removing, or
+  reweakening a requirement here means updating that contract case in the same
+  PR.
+- Leave rationale, examples, troubleshooting notes, and deliberately
+  non-normative guidance unguarded. Demanding a test for explanatory prose is
+  as wrong as leaving a standing claim unbacked.
+- Reuse the existing mechanisms instead of inventing another one:
+  `packages/cli/src/validation/autonomy-gate-inventory.test.ts` for a
+  repository-static inventory,
+  `packages/cli/src/commands/init/tools/shared/skills-bundled-docs-contract.test.ts`
+  for shipped-copy consistency, and
+  `packages/cli/src/commands/project/log/rollup.ts` for runtime enforcement at
+  the owning boundary with a structured result.
+
 **Subagent/worker availability (required when the skill delegates):**
 
 - Follow the delegation guidance from `.agents/skills/create-agnostic-skill/SKILL.md`.
@@ -132,11 +211,14 @@ If the skill needs templates/scripts, add:
 
 ### Step 5: Register the Skill
 
-Sync the skill to provider views:
+If the repository uses OAT sync, sync the skill to this repository's provider views:
 
 ```bash
-oat sync
+oat sync --scope project
 ```
+
+A bare `oat sync` defaults to `--scope all`, which also rewrites the invoking user's home-scope provider
+directories. `withScopeOption` in `packages/cli/src/commands/shared/scope-option.ts` owns that default, and `it('sync --help matches snapshot')` in `packages/cli/src/commands/help-snapshots.test.ts` is its backstop.
 
 Run OAT validator and resolve findings:
 
@@ -250,8 +332,8 @@ We should add a new OAT skill to archive completed projects. Create the skill wi
 ## Success Criteria
 
 - ✅ New skill created at `.agents/skills/{skill-name}/SKILL.md`
-- ✅ Skill frontmatter includes valid semver `version:` (`1.0.0` for new skills)
+- ✅ Skill frontmatter includes valid semver `metadata.version:` (`1.0.0` for new skills)
 - ✅ Skill includes required OAT sections (mode + progress + project resolution if applicable)
-- ✅ Skill registered in `AGENTS.md`
+- ✅ Skill resolves through the provider views after a scoped sync (`oat tools info {skill-name}` or the provider's own skill list)
 - ✅ `pnpm oat:validate-skills` passes
 - ✅ If distributable: added to `bundle-assets.sh` and the appropriate category constant, tests pass

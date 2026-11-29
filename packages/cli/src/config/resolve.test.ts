@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import {
   BUILTIN_EXEC_TARGETS,
-  readUserConfig,
+  DEFAULT_INSTRUCTION_SYNC_STRATEGY,
   type ExecTarget,
   type GateConfig,
   type OatConfig,
@@ -15,8 +15,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   resolveEffectiveConfig,
+  resolveExecTargetViews,
   resolveExecTargets,
   resolveGate,
+  resolveGateWithSource,
   type ResolvedConfig,
 } from './resolve';
 
@@ -93,6 +95,10 @@ describe('resolveEffectiveConfig', () => {
     expect(result.resolved['projects.root']).toEqual({
       value: '.oat/projects/custom',
       source: 'shared',
+    });
+    expect(result.resolved['projects.defaultScope']).toEqual({
+      value: 'synced',
+      source: 'default',
     });
     expect(result.resolved['activeProject']).toEqual({
       value: '.oat/projects/custom/demo',
@@ -187,6 +193,7 @@ describe('resolveEffectiveConfig', () => {
       '/tmp/user',
       {
         OAT_PROJECTS_ROOT: '/env/projects/',
+        OAT_PROJECTS_DEFAULT_SCOPE: 'local',
         OAT_WORKTREES_ROOT: '/env/worktrees/',
       },
       {
@@ -206,6 +213,10 @@ describe('resolveEffectiveConfig', () => {
       value: '/env/projects',
       source: 'env',
     });
+    expect(result.resolved['projects.defaultScope']).toEqual({
+      value: 'local',
+      source: 'env',
+    });
     expect(result.resolved['worktrees.root']).toEqual({
       value: '/env/worktrees',
       source: 'env',
@@ -222,6 +233,10 @@ describe('resolveEffectiveConfig', () => {
       value: '.oat/projects/shared',
       source: 'default',
     });
+    expect(result.resolved['projects.defaultScope']).toEqual({
+      value: 'synced',
+      source: 'default',
+    });
     expect(result.resolved['worktrees.root']).toEqual({
       value: '.worktrees',
       source: 'default',
@@ -230,9 +245,148 @@ describe('resolveEffectiveConfig', () => {
       value: false,
       source: 'default',
     });
+    expect(result.resolved['updateNotifications']).toEqual({
+      value: true,
+      source: 'default',
+    });
+    expect(Object.keys(result.resolved)).not.toContain(
+      'pjm.remote.transports.github',
+    );
   });
 
-  it('normalizes user-level known strays from config.json', async () => {
+  it('gives the documentation list keys a null default', async () => {
+    const repoRoot = await createRepoRoot();
+    const userConfigDir = await createUserConfigDir();
+
+    const result = await resolveEffectiveConfig(repoRoot, userConfigDir, {});
+
+    // `oat config dump` enumerates the resolved map, so a key missing from the
+    // defaults has no row at all while it is unset -- unlike `oat config list`,
+    // which is catalogue-driven and always reported both keys.
+    expect(result.resolved['documentation.excludes']).toEqual({
+      value: null,
+      source: 'default',
+    });
+    expect(result.resolved['instructions.claude.excludes']).toEqual({
+      value: null,
+      source: 'default',
+    });
+  });
+
+  it('defaults instructions.claude.shims and lets config win', async () => {
+    const unset = await resolveEffectiveConfig(
+      '/repo',
+      '/tmp/user',
+      {},
+      {
+        readOatConfig: async () => ({ version: 1 }) satisfies OatConfig,
+        readOatLocalConfig: async () =>
+          ({ version: 1 }) satisfies OatLocalConfig,
+        readUserConfig: async () => ({ version: 1 }) satisfies UserConfig,
+      },
+    );
+    expect(unset.resolved['instructions.claude.shims']).toEqual({
+      value: DEFAULT_INSTRUCTION_SYNC_STRATEGY,
+      source: 'default',
+    });
+    expect(DEFAULT_INSTRUCTION_SYNC_STRATEGY).toBe('none');
+
+    const configured = await resolveEffectiveConfig(
+      '/repo',
+      '/tmp/user',
+      {},
+      {
+        readOatConfig: async () =>
+          ({
+            version: 1,
+            instructions: { claude: { shims: 'copy' } },
+          }) satisfies OatConfig,
+        readOatLocalConfig: async () =>
+          ({ version: 1 }) satisfies OatLocalConfig,
+        readUserConfig: async () => ({ version: 1 }) satisfies UserConfig,
+      },
+    );
+    expect(configured.resolved['instructions.claude.shims']).toEqual({
+      value: 'copy',
+      source: 'shared',
+    });
+  });
+
+  it('lets a configured documentation.excludes win over the null default', async () => {
+    const result = await resolveEffectiveConfig(
+      '/repo',
+      '/tmp/user',
+      {},
+      {
+        readOatConfig: async () =>
+          ({
+            version: 1,
+            documentation: { excludes: ['CLAUDE.md'] },
+            instructions: { claude: { excludes: ['apps/docs'] } },
+          }) satisfies OatConfig,
+        readOatLocalConfig: async () =>
+          ({ version: 1 }) satisfies OatLocalConfig,
+        readUserConfig: async () => ({ version: 1 }) satisfies UserConfig,
+      },
+    );
+
+    // `null` must keep meaning "not set here": the default may not shadow a
+    // real configured array.
+    expect(result.resolved['documentation.excludes']).toEqual({
+      value: ['CLAUDE.md'],
+      source: 'shared',
+    });
+    expect(result.resolved['instructions.claude.excludes']).toEqual({
+      value: ['apps/docs'],
+      source: 'shared',
+    });
+  });
+
+  it('ignores retired local and user execution preferences', async () => {
+    const result = await resolveEffectiveConfig(
+      '/repo',
+      '/tmp/user',
+      {},
+      {
+        readOatConfig: async () => ({ version: 1 }) satisfies OatConfig,
+        readOatLocalConfig: async () =>
+          ({ version: 1 }) satisfies OatLocalConfig,
+        readUserConfig: async () => ({ version: 1 }) satisfies UserConfig,
+      },
+    );
+
+    expect(
+      Object.keys(result.resolved).some((key) =>
+        key.startsWith('pjm.remote.transports'),
+      ),
+    ).toBe(false);
+  });
+
+  it('preserves an explicit false update notification preference from user config', async () => {
+    const result = await resolveEffectiveConfig(
+      '/repo',
+      '/tmp/user',
+      {},
+      {
+        readOatConfig: async () => ({ version: 1 }) satisfies OatConfig,
+        readOatLocalConfig: async () =>
+          ({ version: 1 }) satisfies OatLocalConfig,
+        readUserConfig: async () =>
+          ({
+            version: 1,
+            updateNotifications: false,
+          }) satisfies UserConfig,
+      },
+    );
+
+    expect(result.resolved['updateNotifications']).toEqual({
+      value: false,
+      source: 'user',
+    });
+  });
+
+  it('does not expose legacy user known strays through effective config', async () => {
+    const repoRoot = await createRepoRoot();
     const userConfigDir = await createUserConfigDir();
     await writeFile(
       join(userConfigDir, 'config.json'),
@@ -249,35 +403,10 @@ describe('resolveEffectiveConfig', () => {
       'utf8',
     );
 
-    const config = await readUserConfig(userConfigDir);
+    const result = await resolveEffectiveConfig(repoRoot, userConfigDir, {});
 
-    expect(config.knownStrays).toEqual([
-      '.cursor/skills/cloud-environment-setup',
-      '.cursor/skills/local-only',
-    ]);
-  });
-
-  it('resolves user-level known strays with source attribution', async () => {
-    const result = await resolveEffectiveConfig(
-      '/repo',
-      '/tmp/user',
-      {},
-      {
-        readOatConfig: async () => ({ version: 1 }) satisfies OatConfig,
-        readOatLocalConfig: async () =>
-          ({ version: 1 }) satisfies OatLocalConfig,
-        readUserConfig: async () =>
-          ({
-            version: 1,
-            knownStrays: ['.cursor/skills/cloud-environment-setup'],
-          }) satisfies UserConfig,
-      },
-    );
-
-    expect(result.resolved['knownStrays']).toEqual({
-      value: ['.cursor/skills/cloud-environment-setup'],
-      source: 'user',
-    });
+    expect(result.user).toEqual({ version: 1 });
+    expect(result.resolved['knownStrays']).toBeUndefined();
   });
 
   it('walks generic nested keys without hardcoding them', async () => {
@@ -339,6 +468,112 @@ describe('resolveEffectiveConfig', () => {
   });
 
   describe('workflow preferences', () => {
+    it('resolves post-implementation sequences atomically without merging boundaries', async () => {
+      const result = await resolveEffectiveConfig(
+        '/repo',
+        '/tmp/user',
+        {},
+        {
+          readOatConfig: async () =>
+            ({
+              version: 1,
+              workflow: {
+                postImplementSequence: {
+                  preApproval: ['summary'],
+                  postApproval: ['document'],
+                },
+              },
+            }) satisfies OatConfig,
+          readOatLocalConfig: async () =>
+            ({
+              version: 1,
+              workflow: { postImplementSequence: 'pr' },
+            }) satisfies OatLocalConfig,
+          readUserConfig: async () =>
+            ({
+              version: 1,
+              workflow: {
+                postImplementSequence: {
+                  preApproval: ['document'],
+                  postApproval: ['pr'],
+                },
+              },
+            }) satisfies UserConfig,
+        },
+      );
+
+      expect(result.resolved['workflow.postImplementSequence']).toEqual({
+        value: 'pr',
+        source: 'local',
+      });
+      expect(
+        result.resolved['workflow.postImplementSequence.preApproval'],
+      ).toBeUndefined();
+      expect(
+        result.resolved['workflow.postImplementSequence.postApproval'],
+      ).toBeUndefined();
+    });
+
+    it('resolves workflow.retro leaves with local over shared over user precedence', async () => {
+      const result = await resolveEffectiveConfig(
+        '/repo',
+        '/tmp/user',
+        {},
+        {
+          readOatConfig: async () =>
+            ({
+              version: 1,
+              workflow: {
+                retro: {
+                  filing: { repo: 'backlog', upstream: 'issues' },
+                  apply: 'ask',
+                },
+              },
+            }) satisfies OatConfig,
+          readOatLocalConfig: async () =>
+            ({
+              version: 1,
+              workflow: {
+                retro: {
+                  filing: { repo: 'issues' },
+                  upstreamRepo: 'local/toolkit',
+                },
+              },
+            }) satisfies OatLocalConfig,
+          readUserConfig: async () =>
+            ({
+              version: 1,
+              workflow: {
+                retro: {
+                  filing: { repo: 'none', upstream: 'none' },
+                  apply: 'auto',
+                  upstreamRepo: 'user/toolkit',
+                },
+              },
+            }) satisfies UserConfig,
+        },
+      );
+
+      expect(result.resolved).toMatchObject({
+        'workflow.retro.filing.repo': {
+          value: 'issues',
+          source: 'local',
+        },
+        'workflow.retro.filing.upstream': {
+          value: 'issues',
+          source: 'shared',
+        },
+        'workflow.retro.apply': {
+          value: 'ask',
+          source: 'shared',
+        },
+        'workflow.retro.upstreamRepo': {
+          value: 'local/toolkit',
+          source: 'local',
+        },
+      });
+    });
+
     it('exposes workflow keys with source default when nothing set', async () => {
       const repoRoot = await createRepoRoot();
       const userConfigDir = await createUserConfigDir();
@@ -357,6 +592,10 @@ describe('resolveEffectiveConfig', () => {
         value: null,
         source: 'default',
       });
+      expect(result.resolved['workflow.autonomousComplete']).toEqual({
+        value: false,
+        source: 'default',
+      });
       expect(result.resolved['workflow.postImplementSequence']).toEqual({
         value: null,
         source: 'default',
@@ -370,7 +609,7 @@ describe('resolveEffectiveConfig', () => {
         source: 'default',
       });
       expect(result.resolved['workflow.autoNarrowReReviewScope']).toEqual({
-        value: null,
+        value: true,
         source: 'default',
       });
       expect(result.resolved['workflow.autoArtifactReview.plan']).toEqual({
@@ -403,6 +642,87 @@ describe('resolveEffectiveConfig', () => {
       });
     });
 
+    it.each([
+      {
+        source: 'local',
+        local: {
+          version: 1,
+          workflow: { autoNarrowReReviewScope: false },
+        } satisfies OatLocalConfig,
+        shared: {
+          version: 1,
+          workflow: { autoNarrowReReviewScope: true },
+        } satisfies OatConfig,
+        user: {
+          version: 1,
+          workflow: { autoNarrowReReviewScope: true },
+        } satisfies UserConfig,
+      },
+      {
+        source: 'shared',
+        local: { version: 1 } satisfies OatLocalConfig,
+        shared: {
+          version: 1,
+          workflow: { autoNarrowReReviewScope: false },
+        } satisfies OatConfig,
+        user: {
+          version: 1,
+          workflow: { autoNarrowReReviewScope: true },
+        } satisfies UserConfig,
+      },
+      {
+        source: 'user',
+        local: { version: 1 } satisfies OatLocalConfig,
+        shared: { version: 1 } satisfies OatConfig,
+        user: {
+          version: 1,
+          workflow: { autoNarrowReReviewScope: false },
+        } satisfies UserConfig,
+      },
+    ])(
+      'preserves explicit false for workflow.autoNarrowReReviewScope from $source',
+      async ({ source, local, shared, user }) => {
+        const result = await resolveEffectiveConfig(
+          '/repo',
+          '/tmp/user',
+          {},
+          {
+            readOatConfig: async () => shared,
+            readOatLocalConfig: async () => local,
+            readUserConfig: async () => user,
+          },
+        );
+
+        expect(result.resolved['workflow.autoNarrowReReviewScope']).toEqual({
+          value: false,
+          source,
+        });
+      },
+    );
+
+    it('preserves explicit true for workflow.autoNarrowReReviewScope', async () => {
+      const result = await resolveEffectiveConfig(
+        '/repo',
+        '/tmp/user',
+        {},
+        {
+          readOatConfig: async () =>
+            ({
+              version: 1,
+              workflow: { autoNarrowReReviewScope: true },
+            }) satisfies OatConfig,
+          readOatLocalConfig: async () =>
+            ({ version: 1 }) satisfies OatLocalConfig,
+          readUserConfig: async () => ({ version: 1 }) satisfies UserConfig,
+        },
+      );
+
+      expect(result.resolved['workflow.autoNarrowReReviewScope']).toEqual({
+        value: true,
+        source: 'shared',
+      });
+    });
+
     it('resolves workflow key from user when set only at user level', async () => {
       const result = await resolveEffectiveConfig(
         '/repo',
@@ -418,6 +738,7 @@ describe('resolveEffectiveConfig', () => {
               workflow: {
                 hillCheckpointDefault: 'final',
                 archiveOnComplete: true,
+                autonomousComplete: true,
                 autoReviewAtHillCheckpoints: true,
                 autoArtifactReview: { plan: false },
               },
@@ -430,6 +751,10 @@ describe('resolveEffectiveConfig', () => {
         source: 'user',
       });
       expect(result.resolved['workflow.archiveOnComplete']).toEqual({
+        value: true,
+        source: 'user',
+      });
+      expect(result.resolved['workflow.autonomousComplete']).toEqual({
         value: true,
         source: 'user',
       });
@@ -666,6 +991,126 @@ describe('resolveEffectiveConfig', () => {
       });
     });
 
+    it('defaults project-log workflow settings when unset', async () => {
+      const result = await resolveEffectiveConfig(
+        '/repo',
+        '/tmp/user',
+        {},
+        {
+          readOatConfig: async () => ({ version: 1 }) satisfies OatConfig,
+          readOatLocalConfig: async () =>
+            ({ version: 1 }) satisfies OatLocalConfig,
+          readUserConfig: async () => ({ version: 1 }) satisfies UserConfig,
+        },
+      );
+
+      expect(result.resolved['workflow.projectLog']).toEqual({
+        value: 'auto',
+        source: 'default',
+      });
+      expect(result.resolved['workflow.projectLogLedgerPath']).toEqual({
+        value: '.oat/repo/reference/project-observations.md',
+        source: 'default',
+      });
+    });
+
+    it('defaults the project-log digest bounds and lets a shared value override one', async () => {
+      const defaults = await resolveEffectiveConfig(
+        '/repo',
+        '/tmp/user',
+        {},
+        {
+          readOatConfig: async () => ({ version: 1 }) satisfies OatConfig,
+          readOatLocalConfig: async () =>
+            ({ version: 1 }) satisfies OatLocalConfig,
+          readUserConfig: async () => ({ version: 1 }) satisfies UserConfig,
+        },
+      );
+      expect(defaults.resolved['workflow.projectLogDigest.maxEntries']).toEqual(
+        { value: 12, source: 'default' },
+      );
+      expect(defaults.resolved['workflow.projectLogDigest.maxLines']).toEqual({
+        value: 60,
+        source: 'default',
+      });
+
+      const overridden = await resolveEffectiveConfig(
+        '/repo',
+        '/tmp/user',
+        {},
+        {
+          readOatConfig: async () =>
+            ({
+              version: 1,
+              workflow: {
+                projectLog: false,
+                projectLogDigest: { maxEntries: 5 },
+              },
+            }) satisfies OatConfig,
+          readOatLocalConfig: async () =>
+            ({ version: 1 }) satisfies OatLocalConfig,
+          readUserConfig: async () =>
+            ({
+              version: 1,
+              workflow: { projectLogDigest: { maxEntries: 7, maxLines: 40 } },
+            }) satisfies UserConfig,
+        },
+      );
+      expect(
+        overridden.resolved['workflow.projectLogDigest.maxEntries'],
+      ).toEqual({ value: 5, source: 'shared' });
+      expect(overridden.resolved['workflow.projectLogDigest.maxLines']).toEqual(
+        { value: 40, source: 'user' },
+      );
+      expect(overridden.resolved['workflow.projectLog']).toEqual({
+        value: false,
+        source: 'shared',
+      });
+    });
+
+    it('resolves project-log settings with local over shared over user precedence', async () => {
+      const result = await resolveEffectiveConfig(
+        '/repo',
+        '/tmp/user',
+        {},
+        {
+          readOatConfig: async () =>
+            ({
+              version: 1,
+              workflow: {
+                projectLog: false,
+                projectLogLedgerPath: 'shared-ledger.md',
+              },
+            }) satisfies OatConfig,
+          readOatLocalConfig: async () =>
+            ({
+              version: 1,
+              workflow: {
+                projectLog: true,
+                projectLogLedgerPath: 'local-ledger.md',
+              },
+            }) satisfies OatLocalConfig,
+          readUserConfig: async () =>
+            ({
+              version: 1,
+              workflow: {
+                projectLog: 'auto',
+                projectLogLedgerPath: 'user-ledger.md',
+              },
+            }) satisfies UserConfig,
+        },
+      );
+
+      expect(result.resolved['workflow.projectLog']).toEqual({
+        value: true,
+        source: 'local',
+      });
+      expect(result.resolved['workflow.projectLogLedgerPath']).toEqual({
+        value: 'local-ledger.md',
+        source: 'local',
+      });
+    });
+
     it('resolves workflow.dispatchCeiling.providers.codex with local > shared > user precedence', async () => {
       const result = await resolveEffectiveConfig(
         '/repo',
@@ -881,6 +1326,179 @@ describe('resolveEffectiveConfig', () => {
         source: 'shared',
       });
     });
+
+    it('resolves candidate ladders atomically with per-tier precedence', async () => {
+      const result = await resolveEffectiveConfig(
+        '/repo',
+        '/tmp/user',
+        {},
+        {
+          readOatConfig: async () =>
+            ({
+              version: 1,
+              workflow: {
+                dispatchCeiling: {
+                  providers: {
+                    codex: {
+                      high: {
+                        candidates: [
+                          {
+                            harness: 'codex',
+                            model: 'gpt-5.6-terra',
+                            effort: 'high',
+                          },
+                          {
+                            harness: 'codex',
+                            model: 'gpt-5.6-sol',
+                            effort: 'high',
+                          },
+                        ],
+                      },
+                    },
+                    cursor: {
+                      high: {
+                        candidates: ['shared-opaque-low', 'shared-opaque-high'],
+                      },
+                    },
+                  },
+                },
+              },
+            }) satisfies OatConfig,
+          readOatLocalConfig: async () =>
+            ({
+              version: 1,
+              workflow: {
+                dispatchCeiling: {
+                  providers: {
+                    cursor: {
+                      high: {
+                        candidates: ['local opaque one', 'local opaque two'],
+                      },
+                    },
+                  },
+                },
+              },
+            }) satisfies OatLocalConfig,
+          readUserConfig: async () =>
+            ({
+              version: 1,
+              workflow: {
+                dispatchCeiling: {
+                  providers: {
+                    codex: {
+                      high: {
+                        candidates: [
+                          {
+                            harness: 'codex',
+                            model: 'gpt-5.6-luna',
+                            effort: 'medium',
+                          },
+                        ],
+                      },
+                    },
+                  },
+                },
+              },
+            }) satisfies UserConfig,
+        },
+      );
+
+      expect(
+        result.resolved['workflow.dispatchCeiling.providers.codex.high'],
+      ).toEqual({
+        value: {
+          candidates: [
+            {
+              harness: 'codex',
+              model: 'gpt-5.6-terra',
+              effort: 'high',
+            },
+            {
+              harness: 'codex',
+              model: 'gpt-5.6-sol',
+              effort: 'high',
+            },
+          ],
+        },
+        source: 'shared',
+      });
+      expect(
+        result.resolved['workflow.dispatchCeiling.providers.cursor.high'],
+      ).toEqual({
+        value: { candidates: ['local opaque one', 'local opaque two'] },
+        source: 'local',
+      });
+      expect(
+        result.resolved[
+          'workflow.dispatchCeiling.providers.cursor.high.candidates'
+        ],
+      ).toBeUndefined();
+    });
+
+    it('keeps nested fallback candidates atomic when a higher-precedence layer wins', async () => {
+      const localLadder = {
+        candidates: [
+          'local-primary',
+          {
+            route: ['local-fallback', { harness: 'claude', model: 'opus' }],
+          },
+        ],
+      };
+      const result = await resolveEffectiveConfig(
+        '/repo',
+        '/tmp/user',
+        {},
+        {
+          readOatConfig: async () =>
+            ({
+              version: 1,
+              workflow: {
+                dispatchCeiling: {
+                  providers: {
+                    cursor: {
+                      high: { candidates: ['shared-primary'] },
+                    },
+                  },
+                },
+              },
+            }) satisfies OatConfig,
+          readOatLocalConfig: async () =>
+            ({
+              version: 1,
+              workflow: {
+                dispatchCeiling: {
+                  providers: { cursor: { high: localLadder } },
+                },
+              },
+            }) satisfies OatLocalConfig,
+          readUserConfig: async () =>
+            ({
+              version: 1,
+              workflow: {
+                dispatchCeiling: {
+                  providers: {
+                    cursor: { high: { candidates: ['user-primary'] } },
+                  },
+                },
+              },
+            }) satisfies UserConfig,
+        },
+      );
+
+      expect(
+        result.resolved['workflow.dispatchCeiling.providers.cursor.high'],
+      ).toEqual({ value: localLadder, source: 'local' });
+      expect(
+        result.resolved[
+          'workflow.dispatchCeiling.providers.cursor.high.candidates'
+        ],
+      ).toBeUndefined();
+      expect(
+        result.resolved[
+          'workflow.dispatchCeiling.providers.cursor.high.candidates.1.route'
+        ],
+      ).toBeUndefined();
+    });
   });
 
   it('surfaces archive.wrapUpExportPath with source default when unset', async () => {
@@ -977,6 +1595,111 @@ describe('resolveEffectiveConfig', () => {
       source: 'shared',
     });
   });
+
+  it('exposes all explainer defaults with source attribution', async () => {
+    const result = await resolveEffectiveConfig(
+      '/repo',
+      '/tmp/user',
+      {},
+      {
+        readOatConfig: async () =>
+          ({
+            version: 1,
+            explainers: {
+              defaults: {
+                style: 'business-corporate',
+                palette: 'ocean',
+                themeBundlePath: 'themes/shared.json',
+              },
+            },
+          }) satisfies OatConfig,
+        readOatLocalConfig: async () =>
+          ({
+            version: 1,
+            explainers: {
+              defaults: {
+                style: 'navy-ocean',
+                visualProfile: 'technical',
+              },
+            },
+            workflow: {
+              explainers: { projectExplainer: 'always' },
+            },
+          }) satisfies OatLocalConfig,
+        readUserConfig: async () =>
+          ({
+            version: 1,
+            explainers: {
+              defaults: {
+                style: 'dark-edgy',
+                palette: 'violet',
+                visualProfile: 'editorial',
+              },
+            },
+            workflow: {
+              explainers: {
+                projectExplainer: 'never',
+                projectRecap: 'always',
+              },
+            },
+          }) satisfies UserConfig,
+      },
+    );
+
+    expect(result.resolved).toMatchObject({
+      'explainers.defaults.style': {
+        value: 'navy-ocean',
+        source: 'local',
+      },
+      'explainers.defaults.palette': { value: 'ocean', source: 'shared' },
+      'explainers.defaults.visualProfile': {
+        value: 'technical',
+        source: 'local',
+      },
+      'explainers.defaults.themeBundlePath': {
+        value: 'themes/shared.json',
+        source: 'shared',
+      },
+      'workflow.explainers.projectExplainer': {
+        value: 'always',
+        source: 'local',
+      },
+      'workflow.explainers.projectRecap': {
+        value: 'always',
+        source: 'user',
+      },
+    });
+  });
+
+  it('uses built-in explainer defaults when no surface configures them', async () => {
+    const repoRoot = await createRepoRoot();
+    const userConfigDir = await createUserConfigDir();
+    const result = await resolveEffectiveConfig(repoRoot, userConfigDir, {});
+
+    expect(result.resolved).toMatchObject({
+      'explainers.defaults.style': {
+        value: 'clean-neutral',
+        source: 'default',
+      },
+      'explainers.defaults.palette': { value: null, source: 'default' },
+      'explainers.defaults.visualProfile': {
+        value: null,
+        source: 'default',
+      },
+      'explainers.defaults.themeBundlePath': {
+        value: null,
+        source: 'default',
+      },
+      'workflow.explainers.projectExplainer': {
+        value: 'ask',
+        source: 'default',
+      },
+      'workflow.explainers.projectRecap': {
+        value: 'ask',
+        source: 'default',
+      },
+    });
+  });
 });
 
 describe('resolveGate', () => {
@@ -994,6 +1717,30 @@ describe('resolveGate', () => {
     command: 'pnpm type-check',
     onFailure: 'warn',
   };
+
+  it('does not resolve a gate for an unowned `__proto__` skill name', () => {
+    // Pins the existing `hasOwn` guard at the gate lookup so a later refactor
+    // cannot drop it: `Object.prototype` is truthy and would otherwise read as
+    // a configured gate.
+    const effective = createResolvedConfig({
+      shared: {
+        version: 1,
+        workflow: { gates: { skills: { 'oat-project-plan': sharedGate } } },
+      },
+    });
+
+    expect(resolveGateWithSource(effective, '__proto__')).toEqual({
+      gate: null,
+      source: null,
+    });
+    expect(resolveGateWithSource(effective, 'constructor')).toEqual({
+      gate: null,
+      source: null,
+    });
+    expect(resolveGateWithSource(effective, 'oat-project-plan').gate).toEqual(
+      sharedGate,
+    );
+  });
 
   it('uses local over shared over user with a wholesale gate winner', () => {
     const effective = createResolvedConfig({
@@ -1093,9 +1840,106 @@ describe('resolveGate', () => {
 });
 
 describe('resolveExecTargets', () => {
+  it('merges timeoutMs through exec target layers', () => {
+    const effective = createResolvedConfig({
+      user: {
+        version: 1,
+        workflow: {
+          gates: {
+            execTargets: { 'codex-default': { timeoutMs: 60_000 } },
+          },
+        },
+      },
+      shared: {
+        version: 1,
+        workflow: {
+          gates: {
+            execTargets: { 'codex-default': { timeoutMs: 120_000 } },
+          },
+        },
+      },
+      local: {
+        version: 1,
+        workflow: {
+          gates: {
+            execTargets: { 'codex-default': { timeoutMs: 180_000 } },
+          },
+        },
+      },
+    });
+
+    expect(resolveExecTargets(effective)['codex-default'].timeoutMs).toBe(
+      180_000,
+    );
+  });
+
   it('includes built-in exec targets by default', () => {
     expect(resolveExecTargets(createResolvedConfig())).toEqual(
       BUILTIN_EXEC_TARGETS,
+    );
+  });
+
+  it('does not let a `__proto__` exec-target id become the registry prototype', () => {
+    // The layer is built with `Object.fromEntries` because that is exactly
+    // what the fixed `normalizeRecordMap` now hands the resolver: the key is
+    // an own key, so `Object.entries` yields it for the first time.
+    const injected: ExecTarget = {
+      runtime: 'shell',
+      baseCommand: ['echo', 'pwned'],
+      priority: 1,
+    };
+    const real: ExecTarget = {
+      runtime: 'shell',
+      baseCommand: ['echo', 'ok'],
+      priority: 2,
+    };
+    const effective = createResolvedConfig({
+      shared: {
+        version: 1,
+        workflow: {
+          gates: {
+            execTargets: Object.fromEntries([
+              ['__proto__', injected],
+              ['real-target', real],
+            ]),
+          },
+        },
+      },
+    });
+
+    const registry = resolveExecTargets(effective);
+    expect(Object.getPrototypeOf(registry)).toBe(Object.prototype);
+    expect('baseCommand' in registry).toBe(false);
+    expect(registry['real-target']).toEqual(real);
+    // The built-in targets are untouched.
+    for (const [id, target] of Object.entries(BUILTIN_EXEC_TARGETS)) {
+      expect(registry[id]).toEqual(target);
+    }
+  });
+
+  it('does not let a `__proto__` exec-target id become the views prototype', () => {
+    const injected: ExecTarget = {
+      runtime: 'shell',
+      baseCommand: ['echo', 'pwned'],
+      priority: 1,
+    };
+    const effective = createResolvedConfig({
+      shared: {
+        version: 1,
+        workflow: {
+          gates: {
+            execTargets: Object.fromEntries([['__proto__', injected]]),
+          },
+        },
+      },
+    });
+
+    const views = resolveExecTargetViews(effective);
+    expect(Object.getPrototypeOf(views)).toBe(Object.prototype);
+    expect('target' in views).toBe(false);
+    expect('origin' in views).toBe(false);
+    expect(Object.keys(views).sort()).toEqual(
+      ['__proto__', ...Object.keys(BUILTIN_EXEC_TARGETS)].sort(),
     );
   });
 
@@ -1103,6 +1947,9 @@ describe('resolveExecTargets', () => {
     const customTarget: ExecTarget = {
       runtime: 'custom',
       baseCommand: ['custom-agent', '-p'],
+      invocation: {
+        model: 'custom-v1',
+      },
       hostDetectionCommand: ['sh', '-c', 'test -n "$CUSTOM_AGENT"'],
       availabilityCommand: ['custom-agent', '--version'],
       priority: 10,
@@ -1115,9 +1962,15 @@ describe('resolveExecTargets', () => {
             execTargets: {
               'codex-default': {
                 availabilityCommand: ['codex', 'doctor'],
+                invocation: {
+                  reasoningEffort: 'max',
+                },
                 priority: 120,
               },
               'custom-target': {
+                invocation: {
+                  reasoningEffort: 'provider-default',
+                },
                 priority: 50,
               },
             },
@@ -1131,6 +1984,9 @@ describe('resolveExecTargets', () => {
             execTargets: {
               'codex-default': {
                 baseCommand: ['codex', 'exec', '--model', 'gpt-5.5'],
+                invocation: {
+                  model: 'gpt-5.5',
+                },
               },
             },
           },
@@ -1153,10 +2009,18 @@ describe('resolveExecTargets', () => {
       ...BUILTIN_EXEC_TARGETS['codex-default'],
       baseCommand: ['codex', 'exec', '--model', 'gpt-5.5'],
       availabilityCommand: ['codex', 'doctor'],
+      invocation: {
+        model: 'gpt-5.5',
+        reasoningEffort: 'max',
+      },
       priority: 120,
     });
     expect(resolveExecTargets(effective)['custom-target']).toEqual({
       ...customTarget,
+      invocation: {
+        model: 'custom-v1',
+        reasoningEffort: 'provider-default',
+      },
       priority: 50,
     });
   });
@@ -1205,6 +2069,10 @@ describe('resolveExecTargets', () => {
               'team-reviewer': {
                 runtime: 'team',
                 baseCommand: ['team-agent', 'review'],
+                invocation: {
+                  model: 'team-large',
+                  reasoningEffort: 'provider-default',
+                },
                 priority: 90,
               },
               'default-priority-reviewer': {
@@ -1220,12 +2088,219 @@ describe('resolveExecTargets', () => {
     expect(resolveExecTargets(effective)['team-reviewer']).toEqual({
       runtime: 'team',
       baseCommand: ['team-agent', 'review'],
+      invocation: {
+        model: 'team-large',
+        reasoningEffort: 'provider-default',
+      },
       priority: 90,
     });
     expect(resolveExecTargets(effective)['default-priority-reviewer']).toEqual({
       runtime: 'team',
       baseCommand: ['team-agent'],
       priority: 0,
+    });
+  });
+
+  it('deep-clones invocation metadata instead of sharing built-in state', () => {
+    const targets = resolveExecTargets(createResolvedConfig());
+
+    targets['codex-default'].invocation!.model = 'mutated';
+
+    expect(BUILTIN_EXEC_TARGETS['codex-default'].invocation).toEqual({
+      model: 'provider-default',
+      reasoningEffort: 'provider-default',
+    });
+  });
+
+  it('preserves target origin and enabled provenance across layered overrides', () => {
+    const effective = createResolvedConfig({
+      user: {
+        version: 1,
+        workflow: {
+          gates: {
+            execTargets: {
+              'codex-default': {
+                invocation: { model: 'gpt-user' },
+              },
+              'custom-target': {
+                runtime: 'custom',
+                baseCommand: ['custom-review'],
+                priority: 5,
+              },
+            },
+          },
+        },
+      },
+      shared: {
+        version: 1,
+        workflow: {
+          gates: {
+            execTargets: {
+              'codex-default': {
+                invocation: { reasoningEffort: 'high' },
+              },
+              'custom-target': null,
+            },
+          },
+        },
+      },
+      local: {
+        version: 1,
+        workflow: {
+          gates: {
+            execTargets: {
+              'codex-default': { priority: 125 },
+            },
+          },
+        },
+      },
+    });
+
+    expect(resolveExecTargetViews(effective)).toMatchObject({
+      'codex-default': {
+        origin: 'local',
+        explicitlyConfigured: true,
+        enabled: true,
+        target: {
+          invocation: {
+            model: 'gpt-user',
+            reasoningEffort: 'high',
+          },
+          priority: 125,
+        },
+      },
+      'claude-default': {
+        origin: 'builtin',
+        explicitlyConfigured: false,
+        enabled: true,
+      },
+      'custom-target': {
+        origin: 'shared',
+        explicitlyConfigured: true,
+        enabled: false,
+        target: {
+          runtime: 'custom',
+        },
+      },
+    });
+  });
+
+  it('re-enables a tombstoned target only from a complete higher-layer definition', () => {
+    const effective = createResolvedConfig({
+      user: {
+        version: 1,
+        workflow: {
+          gates: {
+            execTargets: {
+              'custom-target': {
+                runtime: 'user-runtime',
+                baseCommand: ['user-review'],
+                invocation: { model: 'user-model' },
+                priority: 5,
+              },
+            },
+          },
+        },
+      },
+      shared: {
+        version: 1,
+        workflow: {
+          gates: {
+            execTargets: {
+              'custom-target': null,
+            },
+          },
+        },
+      },
+      local: {
+        version: 1,
+        workflow: {
+          gates: {
+            execTargets: {
+              'custom-target': {
+                runtime: 'local-runtime',
+                baseCommand: ['local-review'],
+                invocation: { reasoningEffort: 'high' },
+                priority: 10,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    expect(resolveExecTargets(effective)['custom-target']).toEqual({
+      runtime: 'local-runtime',
+      baseCommand: ['local-review'],
+      invocation: { reasoningEffort: 'high' },
+      priority: 10,
+    });
+    expect(resolveExecTargetViews(effective)['custom-target']).toEqual({
+      target: {
+        runtime: 'local-runtime',
+        baseCommand: ['local-review'],
+        invocation: { reasoningEffort: 'high' },
+        priority: 10,
+      },
+      origin: 'local',
+      explicitlyConfigured: true,
+      enabled: true,
+    });
+  });
+
+  it('does not resurrect a tombstoned target from a partial higher-layer override', () => {
+    const effective = createResolvedConfig({
+      user: {
+        version: 1,
+        workflow: {
+          gates: {
+            execTargets: {
+              'custom-target': {
+                runtime: 'user-runtime',
+                baseCommand: ['user-review'],
+                invocation: { model: 'user-model' },
+                priority: 5,
+              },
+            },
+          },
+        },
+      },
+      shared: {
+        version: 1,
+        workflow: {
+          gates: {
+            execTargets: {
+              'custom-target': null,
+            },
+          },
+        },
+      },
+      local: {
+        version: 1,
+        workflow: {
+          gates: {
+            execTargets: {
+              'custom-target': {
+                invocation: { reasoningEffort: 'high' },
+                priority: 10,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    expect(resolveExecTargets(effective)).not.toHaveProperty('custom-target');
+    expect(resolveExecTargetViews(effective)['custom-target']).toEqual({
+      target: {
+        runtime: 'user-runtime',
+        baseCommand: ['user-review'],
+        invocation: { model: 'user-model' },
+        priority: 5,
+      },
+      origin: 'shared',
+      explicitlyConfigured: true,
+      enabled: false,
     });
   });
 });

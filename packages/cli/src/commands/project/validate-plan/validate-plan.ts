@@ -1,40 +1,19 @@
-import YAML from 'yaml';
+import { extractPhaseIds } from './profiles';
 
-const FRONTMATTER_PATTERN = /^---\s*\n([\s\S]*?)\n---\s*(?:\n|$)/;
-
-export type FrontmatterResult =
-  | { kind: 'ok'; data: Record<string, unknown> }
-  | { kind: 'no-frontmatter'; data: Record<string, unknown> }
-  | { kind: 'invalid'; message: string };
-
-export function parseFrontmatterFromContent(
-  content: string,
-): FrontmatterResult {
-  const match = content.match(FRONTMATTER_PATTERN);
-  if (!match?.[1]) {
-    return { kind: 'no-frontmatter', data: {} };
-  }
-  try {
-    const parsed: unknown = YAML.parse(match[1]);
-    if (
-      parsed !== null &&
-      typeof parsed === 'object' &&
-      !Array.isArray(parsed)
-    ) {
-      return { kind: 'ok', data: parsed as Record<string, unknown> };
-    }
-    return {
-      kind: 'invalid',
-      message: 'Frontmatter did not parse as an object',
-    };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return {
-      kind: 'invalid',
-      message: `Malformed YAML in frontmatter: ${message}`,
-    };
-  }
-}
+export {
+  parseFrontmatterFromContent,
+  type FrontmatterResult,
+} from './frontmatter';
+export {
+  extractPhaseIds,
+  resolvePlanProfile,
+  validateLitePlan,
+  validatePlanForProfile,
+  type LitePlanValidationResult,
+  type PlanProfile,
+  type ValidationContext,
+  type ValidationIssue,
+} from './profiles';
 
 export type ValidationResult =
   | { valid: true }
@@ -72,7 +51,7 @@ export function validateParallelGroups(
     }
     if (group.length < 2) {
       errors.push(
-        `group[${i}] must contain at least 2 phase IDs (singleton groups are not allowed)`,
+        `group[${i}] must contain at least 2 phase IDs (singleton groups are not allowed — run a solo lane as an ungrouped phase (ungrouped phases execute sequentially in plan order))`,
       );
     }
     for (const phaseId of group) {
@@ -93,11 +72,7 @@ export function validateParallelGroups(
   return errors.length > 0 ? { valid: false, errors } : { valid: true };
 }
 
+/** Task-profile phase ids: unique task-heading phase ids, sorted. */
 export function extractPhaseIdsFromPlan(planContent: string): string[] {
-  const matches = planContent.match(/### Task (p\d+)-t\d+/g) ?? [];
-  const ids = matches.map((m) => {
-    const parts = m.split(' ');
-    return parts[2]!.split('-')[0]!;
-  });
-  return Array.from(new Set(ids)).sort();
+  return extractPhaseIds(planContent, 'task');
 }

@@ -1,11 +1,35 @@
-import { execSync } from 'node:child_process';
-import { readdir, writeFile } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { basename, dirname, join, resolve } from 'node:path';
 
-import { parseFrontmatterField } from '@commands/shared/frontmatter';
+import {
+  classifyLegacySyncedRecord,
+  probeAuthoritativeCompletedRef,
+  projectListHint,
+} from '@commands/project/list';
+import { defaultGitRunner, type GitRunner } from '@commands/project/sync/git';
+import { listSyncedRecords } from '@commands/project/sync/record';
+import { buildSyncTarget } from '@commands/project/sync/ref-sync';
+import { probeSyncedTerminalRefs } from '@commands/project/sync/resolve-target';
+import { resolveUnpulledSyncedProject } from '@commands/project/unpulled-synced';
+import {
+  getFrontmatterBlock,
+  getFrontmatterField,
+  parseFrontmatterField,
+  readStateWorkflowModeFile,
+} from '@commands/shared/frontmatter';
 import { resolveProjectsRoot } from '@commands/shared/oat-paths';
+import { resolveScopeRoot } from '@commands/shared/project-scope';
 import { readOatLocalConfig } from '@config/oat-config';
 import { ensureDir, fileExists } from '@fs/io';
+import {
+  BRIEF_MODES,
+  evaluateQuickPlanReadiness,
+  freestyleRecommendation,
+  quickPlanNotReadyReason,
+  type QuickPlanReadiness,
+} from '@open-agent-toolkit/control-plane';
+import YAML from 'yaml';
 
 export interface GitOperations {
   isGitRepo(root: string): boolean;
@@ -17,6 +41,7 @@ export interface GenerateStateOptions {
   env?: NodeJS.ProcessEnv;
   today?: string;
   git?: GitOperations;
+  gitRunner?: GitRunner;
 }
 
 export interface GenerateStateResult {
@@ -31,16 +56,19 @@ export interface GenerateStateResult {
 interface ProjectState {
   phase: string;
   phaseStatus: string;
+  readyFor: string;
   currentTask: string;
   lifecycle: string;
   pauseTimestamp: string;
   pauseReason: string;
   blockers: string;
-  hillCheckpoints: string;
-  hillCompleted: string;
+  hillCheckpoints: string[];
+  hillCompleted: string[];
   hillStatus: string;
   workflowMode: string;
   docsUpdated: string;
+  /** Read only for a quick project in its `plan` phase; otherwise `null`. */
+  quickPlanReadiness: QuickPlanReadiness | null;
 }
 
 interface ActiveProject {
@@ -52,13 +80,13 @@ interface ActiveProject {
 
 interface KnowledgeStatus {
   generatedAt: string;
-  mergeBaseSha: string;
-  status: string;
+  sourceSha: string;
+  exists: boolean;
 }
 
 interface StalenessInfo {
-  filesChanged: number;
-  ageDays: number;
+  filesChanged: number | null;
+  ageDays: number | null;
   status: string;
 }
 
@@ -70,7 +98,7 @@ interface ProjectListSections {
 const defaultGit: GitOperations = {
   isGitRepo(root: string): boolean {
     try {
-      execSync('git rev-parse --git-dir', {
+      execFileSync('git', ['rev-parse', '--git-dir'], {
         cwd: root,
         stdio: 'pipe',
       });
@@ -80,17 +108,12 @@ const defaultGit: GitOperations = {
     }
   },
   diffFileCount(root: string, sha: string): number {
-    try {
-      const output = execSync(`git diff --name-only ${sha} HEAD`, {
-        cwd: root,
-        stdio: 'pipe',
-        encoding: 'utf8',
-      });
-      if (!output.trim()) return 0;
-      return output.trim().split('\n').length;
-    } catch {
-      return 0;
-    }
+    const output = execFileSync(
+      'git',
+      ['diff', '--name-only', '--end-of-options', `${sha}..HEAD`, '--'],
+      { cwd: root, stdio: 'pipe', encoding: 'utf8' },
+    ).trimEnd();
+    return output ? output.split('\n').length : 0;
   },
 };
 
@@ -139,8 +162,67 @@ async function readActiveProject(repoRoot: string): Promise<ActiveProject> {
   return result;
 }
 
-export function phaseInHillList(phase: string, listStr: string): boolean {
-  return listStr.includes(`"${phase}"`);
+/**
+ * Reads a HiLL phase list in any YAML form the router's parsed state accepts:
+ * a parsed array, or flow text with double, single, or no quotes.
+ */
+function toPhaseList(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item).trim()).filter(Boolean);
+  }
+  if (typeof value !== 'string') return [];
+  return value
+    .trim()
+    .replace(/^\[|\]$/g, '')
+    .split(',')
+    .map((item) =>
+      item
+        .trim()
+        .replace(/^(["'])(.*)\1$/, '$2')
+        .trim(),
+    )
+    .filter(Boolean);
+}
+
+export function phaseInHillList(
+  phase: string,
+  list: string | readonly string[],
+): boolean {
+  return toPhaseList(list).includes(phase);
+}
+
+/**
+ * Read block arrays and quoted pause reasons as YAML. Preserve the textual
+ * fallback when an older state file is malformed.
+ */
+async function readDashboardFields(stateFile: string): Promise<{
+  checkpoints: string[];
+  completed: string[];
+  pauseReason?: string;
+}> {
+  try {
+    const block = getFrontmatterBlock(await readFile(stateFile, 'utf8'));
+    const parsed: unknown = block ? YAML.parse(block) : null;
+    if (parsed && typeof parsed === 'object') {
+      const record = parsed as Record<string, unknown>;
+      const reason = record.oat_pause_reason;
+      return {
+        checkpoints: toPhaseList(record.oat_hill_checkpoints),
+        completed: toPhaseList(record.oat_hill_completed),
+        pauseReason: typeof reason === 'string' ? reason.trim() : undefined,
+      };
+    }
+  } catch {
+    // Fall through to the textual read.
+  }
+  return {
+    checkpoints: toPhaseList(
+      await parseFrontmatterField(stateFile, 'oat_hill_checkpoints'),
+    ),
+    completed: toPhaseList(
+      await parseFrontmatterField(stateFile, 'oat_hill_completed'),
+    ),
+  };
 }
 
 async function readProjectState(
@@ -153,6 +235,8 @@ async function readProjectState(
     (await parseFrontmatterField(stateFile, 'oat_phase')) || 'unknown';
   const phaseStatus =
     (await parseFrontmatterField(stateFile, 'oat_phase_status')) || 'unknown';
+  const readyForRaw = await parseFrontmatterField(stateFile, 'oat_ready_for');
+  const readyFor = readyForRaw && readyForRaw !== 'null' ? readyForRaw : '';
   let currentTask = await parseFrontmatterField(stateFile, 'oat_current_task');
   if (!currentTask || currentTask === 'null') currentTask = '-';
   const lifecycle =
@@ -161,25 +245,39 @@ async function readProjectState(
     lifecycle === 'paused'
       ? await parseFrontmatterField(stateFile, 'oat_pause_timestamp')
       : '';
+  const {
+    checkpoints: hillCheckpoints,
+    completed: hillCompleted,
+    pauseReason: storedPauseReason,
+  } = await readDashboardFields(stateFile);
   const pauseReason =
     lifecycle === 'paused'
-      ? await parseFrontmatterField(stateFile, 'oat_pause_reason')
+      ? (storedPauseReason ??
+        (await parseFrontmatterField(stateFile, 'oat_pause_reason')))
       : '';
   const blockers =
     (await parseFrontmatterField(stateFile, 'oat_blockers')) || '[]';
-  const hillCheckpoints =
-    (await parseFrontmatterField(stateFile, 'oat_hill_checkpoints')) || '[]';
-  const hillCompleted =
-    (await parseFrontmatterField(stateFile, 'oat_hill_completed')) || '[]';
+  // A freestyle project is recognized from the parsed YAML, as `status` does,
+  // so a quoted or commented declaration still reads as freestyle. Other
+  // modes keep the line reading they always had.
   const workflowMode =
-    (await parseFrontmatterField(stateFile, 'oat_workflow_mode')) ||
-    'spec-driven';
+    (await readStateWorkflowModeFile(stateFile)) === 'freestyle'
+      ? 'freestyle'
+      : (await parseFrontmatterField(stateFile, 'oat_workflow_mode')) ||
+        'spec-driven';
   const docsUpdatedRaw = await parseFrontmatterField(
     stateFile,
     'oat_docs_updated',
   );
   const docsUpdated =
     docsUpdatedRaw && docsUpdatedRaw !== 'null' ? docsUpdatedRaw : '';
+
+  const quickPlanReadiness =
+    workflowMode === 'quick' && phase === 'plan'
+      ? evaluateQuickPlanReadiness(
+          await readOptionalFile(join(repoRoot, projectPath, 'plan.md')),
+        )
+      : null;
 
   let hillStatus: string;
   if (phaseInHillList(phase, hillCheckpoints)) {
@@ -191,6 +289,7 @@ async function readProjectState(
   return {
     phase,
     phaseStatus,
+    readyFor,
     currentTask,
     lifecycle,
     pauseTimestamp,
@@ -201,7 +300,17 @@ async function readProjectState(
     hillStatus,
     workflowMode,
     docsUpdated,
+    quickPlanReadiness,
   };
+}
+
+async function readOptionalFile(path: string): Promise<string | null> {
+  try {
+    return await readFile(path, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
 }
 
 async function readKnowledgeStatus(repoRoot: string): Promise<KnowledgeStatus> {
@@ -212,28 +321,22 @@ async function readKnowledgeStatus(repoRoot: string): Promise<KnowledgeStatus> {
     'knowledge',
     'project-index.md',
   );
-  const result: KnowledgeStatus = {
-    generatedAt: '',
-    mergeBaseSha: '',
-    status: 'not generated',
-  };
-
-  if (!(await fileExists(indexFile))) return result;
-
-  result.generatedAt = await parseFrontmatterField(
-    indexFile,
-    'oat_generated_at',
-  );
-  result.mergeBaseSha = await parseFrontmatterField(
-    indexFile,
-    'oat_source_main_merge_base_sha',
-  );
-
-  if (result.generatedAt) {
-    result.status = 'generated';
+  let content: string | null;
+  try {
+    content = await readOptionalFile(indexFile);
+  } catch {
+    return { generatedAt: '', sourceSha: '', exists: true };
+  }
+  const frontmatter = content === null ? null : getFrontmatterBlock(content);
+  if (!frontmatter) {
+    return { generatedAt: '', sourceSha: '', exists: content !== null };
   }
 
-  return result;
+  return {
+    generatedAt: getFrontmatterField(frontmatter, 'oat_generated_at') ?? '',
+    sourceSha: getFrontmatterField(frontmatter, 'oat_source_head_sha') ?? '',
+    exists: true,
+  };
 }
 
 function calculateStaleness(
@@ -242,44 +345,66 @@ function calculateStaleness(
   repoRoot: string,
   today: string,
 ): StalenessInfo {
-  const result: StalenessInfo = {
-    filesChanged: 0,
-    ageDays: 0,
-    status: 'fresh',
-  };
-
-  if (!knowledge.mergeBaseSha) {
-    result.status = 'unknown';
-    return result;
+  if (!knowledge.exists) {
+    return { filesChanged: null, ageDays: null, status: 'missing' };
   }
 
-  try {
-    result.filesChanged = git.diffFileCount(repoRoot, knowledge.mergeBaseSha);
-  } catch {
-    result.filesChanged = 0;
-  }
-
-  if (knowledge.generatedAt) {
-    const genDate = new Date(knowledge.generatedAt);
-    const todayDate = new Date(today);
-    if (
-      !Number.isNaN(genDate.getTime()) &&
-      !Number.isNaN(todayDate.getTime())
-    ) {
-      result.ageDays = Math.floor(
-        (todayDate.getTime() - genDate.getTime()) / 86400000,
-      );
+  const ageMs = Date.parse(today) - Date.parse(knowledge.generatedAt);
+  const ageDays = Number.isFinite(ageMs) ? Math.floor(ageMs / 86400000) : null;
+  let filesChanged: number | null = null;
+  if (knowledge.sourceSha) {
+    try {
+      filesChanged = git.diffFileCount(repoRoot, knowledge.sourceSha);
+    } catch {
+      // An unavailable comparison provides no evidence about changes.
     }
   }
 
-  if (result.filesChanged > 20 || result.ageDays > 7) {
-    result.status = 'stale';
-  } else if (result.filesChanged > 5 || result.ageDays > 3) {
-    result.status = 'aging';
+  if (ageDays === null || filesChanged === null) {
+    return { filesChanged, ageDays, status: 'unverifiable' };
   }
 
-  return result;
+  const status =
+    filesChanged > 20 || ageDays > 7
+      ? 'stale'
+      : filesChanged > 5 || ageDays > 3
+        ? 'aging'
+        : 'fresh';
+  return { filesChanged, ageDays, status };
 }
+
+/**
+ * True when the frontmatter workflow mode belongs to the brief mode family.
+ * The dashboard keeps the raw frontmatter string, so it checks membership
+ * against the control plane's registry rather than a local list.
+ */
+function isBriefWorkflow(workflowMode: string): boolean {
+  return (BRIEF_MODES as readonly string[]).includes(workflowMode);
+}
+
+/**
+ * Printed for brief projects in the implement phase, where the router's
+ * brief-unit guard applies. The dashboard reads `state.md` frontmatter only
+ * and never phase-unit progress, so it cannot apply that guard at
+ * `implement:complete`/`pr_open`.
+ */
+const BRIEF_ROUTER_AUTHORITY_NOTE =
+  '> Brief projects count progress in phase-units, which this dashboard does not read. ' +
+  '`oat project status` and `oat-project-next` use the control-plane router, which is the ' +
+  'authority for the brief-unit guard: an unaccepted phase-unit sends the project back to ' +
+  '`oat-project-implement` before any finalization step.';
+
+/**
+ * Printed for goal projects in the implement phase. Goal routing reads
+ * milestone membership, recovery records, gate carriers, the delivery
+ * registry and phase-unit progress, none of which this dashboard reads.
+ */
+const GOAL_ROUTER_AUTHORITY_NOTE =
+  '> Goal projects route by milestone status, recovery records, gate carriers, the delivery ' +
+  'registry and phase-units, which this dashboard does not read. `oat project status` and ' +
+  '`oat-project-next` use the control-plane router, which is the authority for goal milestone ' +
+  'routing: it scopes implementation to the active milestone and sends review, delivery and ' +
+  'recovery work to its owner.';
 
 function computeNextStep(
   project: ActiveProject,
@@ -323,9 +448,19 @@ function computeNextStep(
     };
   }
 
-  // HiLL checkpoint gating
+  // Freestyle has no lifecycle workflow: like the control-plane router, the
+  // dashboard recommends no skill, before every phase-based route.
+  if (state.workflowMode === 'freestyle') {
+    const { skill, reason } = freestyleRecommendation();
+    return { step: skill, reason };
+  }
+
+  // HiLL checkpoint gating. A quick plan phase checks a pending checkpoint at
+  // any status before quick plan readiness, as the control-plane router does.
+  const quickPlanPhase =
+    state.workflowMode === 'quick' && state.phase === 'plan';
   if (
-    state.phaseStatus === 'complete' &&
+    (state.phaseStatus === 'complete' || quickPlanPhase) &&
     phaseInHillList(state.phase, state.hillCheckpoints) &&
     !phaseInHillList(state.phase, state.hillCompleted)
   ) {
@@ -334,17 +469,55 @@ function computeNextStep(
     // projects whose state.md still lists `spec` in oat_hill_checkpoints route
     // to oat-project-design here so they finish through the consolidated flow
     // rather than being pushed back at the deprecated standalone skill.
+    // Brief modes own their plan phase through the brief entry skill, as the
+    // router's mode-aware current-phase lookup does.
     const phaseSkillMap: Record<string, string> = {
       discovery: 'oat-project-discover',
       spec: 'oat-project-design',
       design: 'oat-project-design',
-      plan: 'oat-project-plan',
+      plan:
+        state.workflowMode === 'goal'
+          ? 'oat-project-goal'
+          : isBriefWorkflow(state.workflowMode)
+            ? 'oat-project-brief'
+            : 'oat-project-plan',
       implement: 'oat-project-implement',
     };
     return {
       step: phaseSkillMap[state.phase] ?? 'oat-project-progress',
       reason: `Complete ${state.phase} HiLL approval before advancing`,
     };
+  }
+
+  if (
+    state.workflowMode === 'quick' &&
+    state.phase === 'discovery' &&
+    state.phaseStatus === 'complete' &&
+    state.readyFor === 'oat-project-quick-start'
+  ) {
+    return {
+      step: 'oat-project-quick-start',
+      reason: 'Continue the promoted quick workflow',
+    };
+  }
+
+  // A quick plan phase routes by quick plan readiness at every status, as the
+  // control-plane router does: a plan that is not ready resumes quick-start in
+  // place, and a ready plan goes to implementation (readiness implies a
+  // complete plan whose `oat_ready_for` names it, so the router gives the
+  // explicit-pointer reason). The shared `plan:*` routes below serve the other
+  // modes. generate.test.ts pins parity with `recommendSkill`.
+  if (quickPlanPhase && state.quickPlanReadiness) {
+    return state.quickPlanReadiness.ready
+      ? {
+          step: 'oat-project-implement',
+          reason:
+            'Current artifact is complete and explicitly points to the next skill',
+        }
+      : {
+          step: 'oat-project-quick-start',
+          reason: quickPlanNotReadyReason(state.quickPlanReadiness),
+        };
   }
 
   // Workflow mode routing
@@ -379,16 +552,55 @@ function computeNextStep(
       reason: 'Create implementation plan from design',
     },
     'quick:discovery:in_progress': {
-      step: 'oat-project-discover',
+      step: 'oat-project-quick-start',
       reason: 'Continue quick discovery phase',
     },
     'quick:discovery:complete': {
-      step: 'oat-project-plan',
-      reason: 'Generate plan directly for quick workflow',
+      step: 'oat-project-quick-start',
+      reason: 'Generate the plan with the quick workflow',
     },
     'import:plan:in_progress': {
       step: 'oat-project-import-plan',
       reason: 'Continue import-plan normalization',
+    },
+    'lite:plan:in_progress': {
+      step: 'oat-project-lite',
+      reason: 'Continue lite planning',
+    },
+    // Brief routes mirror the router's BRIEF_ROUTES. Parity with
+    // `recommendSkill` is bounded to these plan-phase states and
+    // `implement:in_progress` (generate.test.ts pins it): this dashboard has no
+    // phase-unit progress, so at `implement:complete`/`pr_open` a brief follows
+    // the shared post-implementation map below and the router, reached through
+    // `oat project status` and `oat-project-next`, is the authority for the
+    // brief-unit guard. The dashboard prints a note saying so.
+    'brief:plan:in_progress': {
+      step: 'oat-project-brief',
+      reason: 'Continue the project brief',
+    },
+    'brief:plan:complete': {
+      step: 'oat-project-implement',
+      reason: 'Start implementation from the approved brief',
+    },
+    'brief:implement:in_progress': {
+      step: 'oat-project-implement',
+      reason: 'Continue implementation',
+    },
+    // Goal plan rows mirror the router's GOAL_ROUTES: the goal entry skill
+    // owns the brief, its milestones and milestone activation. Parity is
+    // bounded like brief's; in the implement phase the router's goal priority
+    // block is the authority and the dashboard prints a note saying so.
+    'goal:plan:in_progress': {
+      step: 'oat-project-goal',
+      reason: 'Continue the goal brief and its milestones',
+    },
+    'goal:plan:complete': {
+      step: 'oat-project-goal',
+      reason: 'Align and activate the first milestone',
+    },
+    'goal:implement:in_progress': {
+      step: 'oat-project-implement',
+      reason: 'Continue implementation',
     },
   };
 
@@ -420,6 +632,12 @@ function computeNextStep(
 
   // Implementation complete — recommend docs sync if not yet done, then PR
   if (state.phase === 'implement' && state.phaseStatus === 'complete') {
+    if (state.workflowMode === 'lite') {
+      return {
+        step: 'oat-project-pr-final',
+        reason: 'Generate final PR description from plan and implementation',
+      };
+    }
     if (!state.docsUpdated || state.docsUpdated === '') {
       return {
         step: 'oat-project-document',
@@ -450,24 +668,48 @@ function isTerminalCoordinationProject(
 async function listAvailableProjects(
   repoRoot: string,
   projectsRoot: string,
+  gitRunner: GitRunner,
 ): Promise<ProjectListSections> {
-  const fullRoot = join(repoRoot, projectsRoot);
-  try {
-    const entries = await readdir(fullRoot, { withFileTypes: true });
-    const dirs = entries.filter((e) => e.isDirectory());
-
-    if (dirs.length === 0) {
-      return {
-        active: '*(No projects found)*',
-        decompositions: '*(No decompositions found)*',
-      };
+  const lines: string[] = [];
+  const decompositions: string[] = [];
+  const materializedSynced = new Set<string>();
+  for (const scope of ['shared', 'synced', 'local'] as const) {
+    const scopeRoot = resolveScopeRoot(repoRoot, projectsRoot, scope);
+    let entries;
+    try {
+      entries = await readdir(scopeRoot, { withFileTypes: true });
+    } catch {
+      continue;
     }
-
-    const lines: string[] = [];
-    const decompositions: string[] = [];
-    for (const dir of dirs) {
-      const stateFile = join(fullRoot, dir.name, 'state.md');
+    for (const dir of entries.filter((entry) => entry.isDirectory())) {
+      const stateFile = join(scopeRoot, dir.name, 'state.md');
       if (await fileExists(stateFile)) {
+        if (scope === 'synced') {
+          materializedSynced.add(dir.name);
+          const target = buildSyncTarget(repoRoot, projectsRoot, dir.name);
+          const terminal = await probeAuthoritativeCompletedRef(
+            target,
+            gitRunner,
+          );
+          if (terminal) {
+            const row = classifyLegacySyncedRecord(
+              {
+                schemaVersion: 1,
+                slug: dir.name,
+                scope: 'synced',
+                ref: target.ref,
+                remote: 'origin',
+                status: 'active',
+                createdAt: new Date(0).toISOString(),
+                completedAt: null,
+              },
+              target.projectPath,
+              terminal,
+            );
+            lines.push(`- **${dir.name}** - ${row.recommendation.reason}`);
+            continue;
+          }
+        }
         const phase =
           (await parseFrontmatterField(stateFile, 'oat_phase')) || 'unknown';
         const phaseStatus =
@@ -476,7 +718,10 @@ async function listAvailableProjects(
         const kind =
           (await parseFrontmatterField(stateFile, 'oat_kind')) ||
           'implementation';
-        const line = `- **${dir.name}** - ${phase}`;
+        // A freestyle project has no phase; its mode identifies it instead.
+        const freestyle =
+          (await readStateWorkflowModeFile(stateFile)) === 'freestyle';
+        const line = `- **${dir.name}** - ${freestyle ? 'freestyle' : phase}`;
         if (isTerminalCoordinationProject(kind, phase, phaseStatus)) {
           decompositions.push(line);
         } else {
@@ -484,20 +729,41 @@ async function listAvailableProjects(
         }
       }
     }
-
-    return {
-      active: lines.length > 0 ? lines.join('\n') : '*(No projects found)*',
-      decompositions:
-        decompositions.length > 0
-          ? decompositions.join('\n')
-          : '*(No decompositions found)*',
-    };
-  } catch {
-    return {
-      active: '*(No projects directory found)*',
-      decompositions: '*(No decompositions found)*',
-    };
   }
+
+  const syncedRoot = resolveScopeRoot(repoRoot, projectsRoot, 'synced');
+  const records = await listSyncedRecords(syncedRoot);
+  for (const record of records) {
+    if (materializedSynced.has(record.slug)) continue;
+    const target = buildSyncTarget(repoRoot, projectsRoot, record.slug);
+    const authoritative = await probeAuthoritativeCompletedRef(
+      target,
+      gitRunner,
+    );
+    const probe =
+      authoritative ??
+      (record.archiveSourceRefSha
+        ? await probeSyncedTerminalRefs(
+            target,
+            record.archiveSourceRefSha,
+            gitRunner,
+          )
+        : undefined);
+    const row = classifyLegacySyncedRecord(record, target.projectPath, probe);
+    lines.push(
+      row.kind === 'recorded-absent'
+        ? `- **${record.slug}** - checkout absent; oat project pull ${record.slug}`
+        : `- **${record.slug}** - ${row.recommendation.reason}`,
+    );
+  }
+
+  return {
+    active: lines.length > 0 ? lines.join('\n') : '*(No projects found)*',
+    decompositions:
+      decompositions.length > 0
+        ? decompositions.join('\n')
+        : '*(No decompositions found)*',
+  };
 }
 
 function buildDashboardMarkdown(
@@ -546,26 +812,35 @@ function buildDashboardMarkdown(
     lines.push('| Field | Value |');
     lines.push('|-------|-------|');
     lines.push(`| Mode | ${state.workflowMode} |`);
-    lines.push(`| Phase | ${state.phase} |`);
-    lines.push(`| Status | ${state.phaseStatus} |`);
+    // Freestyle has no phase, HiLL gate, current task or docs-sync status.
+    const freestyle = state.workflowMode === 'freestyle';
+    if (!freestyle) {
+      lines.push(`| Phase | ${state.phase} |`);
+      lines.push(`| Status | ${state.phaseStatus} |`);
+    }
     if (state.lifecycle !== 'active') {
       lines.push(`| Lifecycle | ${state.lifecycle} |`);
       if (state.pauseTimestamp) {
         lines.push(`| Pause Timestamp | ${state.pauseTimestamp} |`);
       }
       if (state.pauseReason) {
-        lines.push(`| Pause Reason | ${state.pauseReason} |`);
+        const reason = state.pauseReason
+          .replace(/[\r\n]+/g, ' ')
+          .replaceAll('|', '\\|');
+        lines.push(`| Pause Reason | ${reason} |`);
       }
     }
-    lines.push(`| HiLL Gate | ${state.hillStatus} |`);
-    lines.push(`| Current Task | ${state.currentTask} |`);
-    const docsLabel =
-      state.docsUpdated === 'complete'
-        ? '✓ complete'
-        : state.docsUpdated === 'skipped'
-          ? '⊘ skipped'
-          : '⚠ not yet run';
-    lines.push(`| Docs Updated | ${docsLabel} |`);
+    if (!freestyle) {
+      lines.push(`| HiLL Gate | ${state.hillStatus} |`);
+      lines.push(`| Current Task | ${state.currentTask} |`);
+      const docsLabel =
+        state.docsUpdated === 'complete'
+          ? '✓ complete'
+          : state.docsUpdated === 'skipped'
+            ? '⊘ skipped'
+            : '⚠ not yet run';
+      lines.push(`| Docs Updated | ${docsLabel} |`);
+    }
     lines.push('');
     lines.push(`Details: \`${project.path}/state.md\``);
     lines.push('');
@@ -579,8 +854,10 @@ function buildDashboardMarkdown(
   lines.push('| Field | Value |');
   lines.push('|-------|-------|');
   lines.push(`| Generated | ${knowledge.generatedAt || 'N/A'} |`);
-  lines.push(`| Age | ${staleness.ageDays} days |`);
-  lines.push(`| Files Changed | ${staleness.filesChanged} |`);
+  const age =
+    staleness.ageDays === null ? 'unknown' : `${staleness.ageDays} days`;
+  lines.push(`| Age | ${age} |`);
+  lines.push(`| Files Changed | ${staleness.filesChanged ?? 'unknown'} |`);
   lines.push(`| Status | ${staleness.status} |`);
   lines.push('');
 
@@ -588,14 +865,31 @@ function buildDashboardMarkdown(
   lines.push('');
   lines.push(`**${nextStep.step}** - ${nextStep.reason}`);
   lines.push('');
+  if (
+    project.status === 'active' &&
+    state &&
+    state.phase === 'implement' &&
+    isBriefWorkflow(state.workflowMode)
+  ) {
+    lines.push(
+      state.workflowMode === 'goal'
+        ? GOAL_ROUTER_AUTHORITY_NOTE
+        : BRIEF_ROUTER_AUTHORITY_NOTE,
+    );
+    lines.push('');
+  }
 
   lines.push('## Quick Commands');
   lines.push('');
   lines.push('- `oat-project-progress` - Check current status');
   lines.push('- `oat-repo-knowledge-index` - Refresh knowledge base');
-  lines.push('- `oat-project-new` - Create a spec-driven project');
+  lines.push('- `oat-project-new` - Choose a workflow and start a project');
   lines.push('- `oat-project-quick-start` - Create a quick workflow project');
   lines.push('- `oat-project-import-plan` - Import an external provider plan');
+  lines.push('- `oat-project-lite` - Create a lite workflow project');
+  lines.push('- `oat-project-brief` - Create a brief workflow project');
+  lines.push('- `oat-project-goal` - Create a goal workflow project');
+  lines.push('- `oat-project-freestyle` - Create or shape a freestyle project');
   lines.push('- `oat project open <name>` - Open or resume a project');
   lines.push('- `oat project pause [name]` - Pause active or named project');
   lines.push('- `oat-project-complete` - Mark project complete');
@@ -621,12 +915,65 @@ export async function generateStateDashboard(
   const env = options.env ?? process.env;
   const today = options.today ?? new Date().toISOString().slice(0, 10);
   const git = options.git ?? defaultGit;
+  const gitRunner = options.gitRunner ?? defaultGitRunner;
 
   const dashboardPath = join(repoRoot, '.oat', 'state.md');
   const projectsRoot = await resolveProjectsRoot(repoRoot, env);
   const hasProjects = await hasAnyProjects(join(repoRoot, projectsRoot));
 
   const project = await readActiveProject(repoRoot);
+  let terminalNextStep: { step: string; reason: string } | null = null;
+  if (project.status === 'active' && project.path) {
+    const activePath = resolve(repoRoot, project.path);
+    const syncedRoot = resolveScopeRoot(repoRoot, projectsRoot, 'synced');
+    if (dirname(activePath) === syncedRoot) {
+      const target = buildSyncTarget(repoRoot, projectsRoot, project.name);
+      const terminal = await probeAuthoritativeCompletedRef(target, gitRunner);
+      if (terminal) {
+        const row = classifyLegacySyncedRecord(
+          {
+            schemaVersion: 1,
+            slug: project.name,
+            scope: 'synced',
+            ref: target.ref,
+            remote: 'origin',
+            status: 'active',
+            createdAt: new Date(0).toISOString(),
+            completedAt: null,
+          },
+          activePath,
+          terminal,
+        );
+        project.status =
+          row.kind === 'terminal-invalid'
+            ? 'terminal ref mismatch'
+            : 'terminal cleanup pending';
+        terminalNextStep = {
+          step: 'oat-project-complete',
+          reason: row.recommendation.reason,
+        };
+      }
+    }
+  }
+
+  // An active synced project recorded on this branch but not pulled here gets
+  // the storage instruction `oat project status` gives for it, in every mode.
+  // A record the classifier cannot read keeps the missing-directory row.
+  let unpulledNextStep: { step: string; reason: string } | null = null;
+  if (!terminalNextStep && project.status === 'directory missing') {
+    const unpulled = await resolveUnpulledSyncedProject(
+      resolve(repoRoot, project.path),
+      repoRoot,
+      { env, gitRunner },
+    ).catch(() => null);
+    if (unpulled) {
+      project.status = `checkout ${unpulled.checkout}`;
+      unpulledNextStep = {
+        step: projectListHint(unpulled),
+        reason: unpulled.recommendation.reason,
+      };
+    }
+  }
 
   let state: ProjectState | null = null;
   if (project.status === 'active') {
@@ -635,9 +982,16 @@ export async function generateStateDashboard(
 
   const knowledge = await readKnowledgeStatus(repoRoot);
   const staleness = calculateStaleness(knowledge, git, repoRoot, today);
-  const nextStep = computeNextStep(project, hasProjects, state);
+  const nextStep =
+    terminalNextStep ??
+    unpulledNextStep ??
+    computeNextStep(project, hasProjects, state);
 
-  const projectsList = await listAvailableProjects(repoRoot, projectsRoot);
+  const projectsList = await listAvailableProjects(
+    repoRoot,
+    projectsRoot,
+    gitRunner,
+  );
   const markdown = buildDashboardMarkdown(
     project,
     state,

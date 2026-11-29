@@ -1,151 +1,109 @@
 ---
 oat_generated: true
-oat_generated_at: 2026-05-17
-oat_source_head_sha: f3ea8f007f545638a6b9ad86712cf94df98e9758
-oat_source_main_merge_base_sha: f3ea8f007f545638a6b9ad86712cf94df98e9758
+oat_generated_at: 2026-08-30
+oat_source_head_sha: 5d684ba9746cd91006524eb5a82f18078a3196ef
+oat_source_main_merge_base_sha: 5d684ba9746cd91006524eb5a82f18078a3196ef
 oat_warning: 'GENERATED FILE - Do not edit manually. Regenerate with oat-repo-knowledge-index'
 ---
 
 # Technology Stack
 
-**Analysis Date:** 2026-05-17
+**Analysis Date:** 2026-08-30
 
 ## Languages
 
 **Primary:**
 
-- TypeScript 5.8.3 - Entire codebase (`packages/`, `apps/`, `tools/`)
-- JavaScript - Build scripts and Node.js tooling
+- TypeScript 6 through the `typescript` npm alias and TypeScript 7 compatibility dependency — application, CLI, packages, and tests under `packages/**/src/**/*.ts`; versions are pinned in `package.json` and each workspace package manifest.
+- TypeScript with JSX/TSX — React documentation components in `apps/oat-docs/components/search.tsx`, `apps/oat-docs/app/layout.tsx`, and `packages/docs-theme/src/*.tsx`.
 
 **Secondary:**
 
-- Bash - Build and deployment scripts (e.g., `packages/cli/scripts/bundle-assets.sh`)
-- YAML - Configuration and template files (`.oat/templates/`, `.agents/skills/`)
+- JavaScript ESM — Next.js configuration and repository tooling in `apps/oat-docs/next.config.js`, `commitlint.config.js`, and `tools/**/*.mjs`.
+- Shell — build, worktree, and Git-hook scripts in `packages/cli/scripts/bundle-assets.sh`, `scripts/worktree/init.sh`, and `tools/git-hooks/*.sh`.
+- Markdown and YAML — documentation/assets in `apps/oat-docs/docs/**/*.md` and workflow configuration in `.github/workflows/*.yml`.
 
 ## Runtime
 
 **Environment:**
 
-- Node.js 22.17.0 (specified in `.nvmrc` and `package.json` engines)
-- ESM (ES Modules) — all packages use `"type": "module"`
+- Node.js 22.17.0 for development, recorded in `.nvmrc`; package manifests require Node `>=22.17.0` in `package.json` and `packages/*/package.json`.
+- ESM modules: root `package.json` and all published package manifests set `"type": "module"`.
 
 **Package Manager:**
 
-- pnpm 10.13.1 (workspace monorepo manager)
-- Lockfile: `pnpm-lock.yaml` (present, v9.0)
+- pnpm 10.13.1, declared by `package.json` (`packageManager`) and used by the workspace definitions in `pnpm-workspace.yaml`.
+- Lockfile: present as `pnpm-lock.yaml` with lockfile format version 9.
 
 ## Frameworks
 
 **Core:**
 
-- Next.js 16.1.6 - Documentation site (`apps/oat-docs/`) and Fumadocs integration
-- React 19.2.4 - UI components for docs and theme
-- Commander.js 12.1.0 - CLI argument parsing (`packages/cli/src/app/create-program.ts`)
+- Commander 12.1 — CLI command parsing for `@open-agent-toolkit/cli`, declared in `packages/cli/package.json`.
+- Zod 3.25 — runtime schema validation in the CLI, declared in `packages/cli/package.json`.
+- Next.js 16.1 with React 19.1 — static documentation application under `apps/oat-docs/`, declared in `apps/oat-docs/package.json`.
+- Fumadocs 16.10/14.3 — documentation content, MDX build, UI, and search in `apps/oat-docs/source.config.ts`, `apps/oat-docs/app/api/search/route.ts`, and `apps/oat-docs/package.json`.
+- Tailwind CSS 4.2 — documentation styling through `@tailwindcss/postcss` in `apps/oat-docs/postcss.config.mjs` and `apps/oat-docs/package.json`.
 
 **Testing:**
 
-- Vitest 4.0.18 - Unit/integration tests (`packages/cli/`, `packages/control-plane/`, `packages/docs-config/`, `packages/docs-transforms/`)
-- Playwright 1.59.1 - E2E testing and browser automation (link checking, visual smoke tests)
+- Vitest 4.0 — unit and integration tests in `packages/cli/vitest.config.ts`, `packages/docs-config/vitest.config.ts`, and workspace `test` scripts.
+- Node's built-in test runner — smoke and release suites in `tools/smoke/**/*.test.mjs` and `tools/release/*.test.mjs`, invoked by root `package.json` scripts.
+- Playwright 1.51 — browser-oriented test support, declared in root `package.json`.
 
 **Build/Dev:**
 
-- Turborepo 2.7.6 - Monorepo task orchestration (`turbo.json` with cached builds)
-- TypeScript 5.8.3 - Compilation to ES2022 target with strict type checking
-- tsx 4.21.0 - Direct TypeScript execution for dev scripts and CLI
-- tsc-alias 1.8.16 - Path alias resolution in compiled output
-
-**Documentation:**
-
-- Fumadocs 16.6.13 - Documentation framework (`fumadocs-core`, `fumadocs-mdx`, `fumadocs-ui`)
-- Tailwind CSS 4.2.1 - Styling (`apps/oat-docs/`)
-- MDX 3.1.1 - Markdown + JSX for docs
-- Remark 11.0.5 - Markdown AST transforms (`packages/docs-transforms/`)
-
-**Code Quality:**
-
-- Oxlint 1.52.0 - Linting (configured in `.oxlintrc.json`)
-- Oxfmt 0.36.0 - Code formatting (configured in `.oxfmtrc.jsonc`)
-- Commitlint 19.8.1 - Commit message validation (conventional commits, config in `commitlint.config.js`)
-- lint-staged 15.5.2 - Pre-commit hooks (`.lintstagedrc.mjs`)
+- Turborepo 2.7 — workspace task orchestration in `turbo.json` and root `package.json` scripts.
+- TypeScript compiler and `tsc-alias` — package build output and alias rewriting in `packages/cli/package.json` and `packages/control-plane/package.json`.
+- tsx 4.21 — direct TypeScript execution for the CLI and development commands in root `package.json` and `packages/cli/package.json`.
+- oxc tools — `oxlint`, `oxlint-tsgolint`, and `oxfmt` enforce linting/formatting via `.oxlintrc.json`, `.oxfmtrc.jsonc`, and root `package.json`.
 
 ## Key Dependencies
 
 **Critical:**
 
-- `@iarna/toml` 2.2.5 - TOML parsing for config files
-- `yaml` 2.8.2 - YAML parsing (used across `@open-agent-toolkit/cli` and `@open-agent-toolkit/control-plane`)
-- `zod` 3.25.76 - Schema validation and type inference (`packages/cli/src/config/sync-config.ts`)
-- `@inquirer/prompts` 8.2.0 - Interactive CLI prompts
+- `@open-agent-toolkit/cli` 0.2.47 — published Node CLI package with the `oat` binary, defined in `packages/cli/package.json`.
+- `@open-agent-toolkit/control-plane` 0.2.47 — read-only structured project-state library consumed by the CLI through its workspace dependency in `packages/cli/package.json`.
+- `yaml` 2.8.2 — YAML parsing/serialization for the CLI and control-plane, declared in `packages/cli/package.json` and `packages/control-plane/package.json`.
+- `@iarna/toml` 2.2.5 and `jsonc-parser` 3.2.1 — TOML and JSONC support in the CLI, declared in `packages/cli/package.json`.
+- `@inquirer/prompts` 8.2 and `ora` 9 — interactive CLI prompts and terminal progress UI, declared in `packages/cli/package.json`.
 
-**CLI & Output:**
+**Infrastructure:**
 
-- `chalk` 5.6.2 - Terminal color output (`packages/cli/src/ui/`)
-- `ora` 9.0.0 - Terminal spinners and loading indicators
-
-**Documentation:**
-
-- `flexsearch` 0.8.212 - Full-text search indexing
-- `mermaid` 11.6.0 - Diagram rendering in docs
-- `next-themes` 0.4.6 - Dark mode theme switching
-- `remark-github-blockquote-alert` 2.0.1 - GitHub-style alerts in Markdown
-- `remark-parse` 11.0.0 - Markdown parsing
-- `unified` 11.0.5 - AST processing pipeline
-- `unist-util-visit` 5.0.0 - AST tree traversal
-- `prettier` 3.8.1 - Markdown formatting (dev dependency, `apps/oat-docs/`)
-- `markdownlint-cli2` 0.13.0 - Markdown linting (dev dependency)
-
-**Types:**
-
-- `@types/node` 22.19.7 - Node.js type definitions
-- `@types/react` 19.2.14 - React type definitions
-- `@types/react-dom` 19.2.3 - React DOM type definitions
-- `@types/mdast` 4.0.4 - Markdown AST types
-- `@types/mdx` 2.0.13 - MDX type definitions
+- `@open-agent-toolkit/docs-config`, `docs-theme`, and `docs-transforms` 0.2.47 — reusable configuration, UI, and remark transforms consumed by `apps/oat-docs/package.json`.
+- `unified` 11, `remark-parse` 11, `unist-util-visit` 5, and `remark-github-blockquote-alert` 2 — Markdown/remark transformation stack in `packages/docs-config/package.json` and `packages/docs-transforms/package.json`.
+- `flexsearch` 0.8 — static documentation search configuration in `packages/docs-config/src/search-config.ts` and `packages/docs-config/package.json`.
+- `mermaid` 11.6 and `next-themes` 0.4 — diagram rendering and UI theme support in `packages/docs-theme/package.json`.
 
 ## Configuration
 
-**TypeScript:**
+**Environment:**
 
-- `tsconfig.json` (root) - Shared base configuration (ES2022 target, strict mode enabled)
-- Individual `tsconfig.json` files in `packages/*/` for package-specific settings
-- tsc-alias configured for path resolution: `resolveFullPaths: true`, `resolveFullExtension: ".js"`
+- Repo and user configuration is file-backed under `.oat/`; CLI configuration types and readers are defined in `packages/cli/src/config/oat-config.ts`.
+- Optional runtime overrides include `OAT_ASSETS_DIR` in `packages/cli/src/fs/assets.ts`, `OAT_PROJECTS_ROOT` in `packages/cli/src/commands/shared/oat-paths.ts`, and `OAT_PROJECTS_DEFAULT_SCOPE` in `packages/cli/src/commands/shared/project-scope.ts`.
+- The docs app has a fixed GitHub Pages base path in `apps/oat-docs/next.config.js`; generated docs index refresh is part of its `predev` and `prebuild` scripts in `apps/oat-docs/package.json`.
+- Local-only configuration: `.mcp.json` is ignored by `.gitignore`; `.claude/settings.local.json` is ignored by the configured global Git excludes file, as shown by `git check-ignore` in this checkout.
 
-**Build System:**
+**Build:**
 
-- `turbo.json` - Turborepo task definitions with caching strategy
-  - `globalDependencies: [".agents/skills/**"]` - Skills bundled into CLI assets
-  - Outputs: `dist/`, `assets/`
-  - Task dependencies: build (depends on `^build`), test (depends on `build`), check/lint/type-check (depend on `^build`)
-
-**Code Quality:**
-
-- `.oxlintrc.json` - Oxlint rules (TypeScript plugin, correctness/suspicious as errors)
-- `.oxfmtrc.jsonc` - Oxfmt rules (80-char line width, 2-space indent, trailing commas, sort imports)
-- `commitlint.config.js` - Extends `@commitlint/config-conventional` (conventional commits)
-- `.lintstagedrc.mjs` - Pre-commit hook script (lint + format staged files)
-
-**Package Management:**
-
-- `package.json` (root) with `pnpm` workspaces
-- `packageManager: "pnpm@10.13.1"` in root `package.json`
-- All internal dependencies use `workspace:*` protocol
+- Shared TypeScript compiler rules, including strict mode and ES2022 target, are in `tsconfig.json`.
+- Turborepo task dependencies, cache outputs, and global skill-asset dependency tracking are in `turbo.json`.
+- Documentation exports are static, with trailing slashes and unoptimized images, in `packages/docs-config/src/next-config.ts`; `apps/oat-docs/next.config.js` applies the `/open-agent-toolkit` base path.
+- CI resolves the Node version from `.nvmrc`, enables pnpm through Corepack, and caches the pnpm store via `.github/actions/setup-pnpm/action.yml`.
 
 ## Platform Requirements
 
 **Development:**
 
-- Node.js 22.17.0+
-- pnpm 10.13.1+
-- Git (for version control, commit hooks)
-- gh CLI (GitHub API access via `gh api graphql`, used in `packages/cli/src/commands/repo/pr-comments/`)
-- Bash (for build scripts)
+- Node.js 22.17.0 and pnpm 10.13.1 are the declared baseline in `.nvmrc` and `package.json`; `pnpm install --frozen-lockfile` is the CI install command in `.github/workflows/ci.yml`.
+- Git is invoked by CLI project, sync, review, and validation functions such as `packages/cli/src/commands/project/sync/git.ts` and `packages/cli/src/validation/skills.ts`.
+- Optional provider command-line programs are probed or invoked through `packages/cli/src/providers/identity/availability.ts` and `packages/cli/src/config/oat-config.ts`: `codex`, `claude`, and `cursor-agent`.
 
 **Production:**
 
-- Node.js 22.17.0+ (CLI runtime)
-- Next.js 16.1.6 deployment target (docs app, `apps/oat-docs/`)
-- Deployed docs accessible at `https://voxmedia.github.io/open-agent-toolkit/`
+- The docs app is built as a static export (`output: 'export'`) by `packages/docs-config/src/next-config.ts` and deployed to GitHub Pages by `.github/workflows/deploy-docs.yml`.
+- Five public packages are packed and published to npm by `.github/workflows/release.yml`: CLI, control-plane, docs-config, docs-theme, and docs-transforms.
 
 ---
 
-_Stack analysis: 2026-05-17_
+_Stack analysis: 2026-08-30_

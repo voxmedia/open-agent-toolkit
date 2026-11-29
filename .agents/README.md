@@ -6,12 +6,12 @@ Canonical home for agent skills, subagents, and supporting documentation used by
 
 ```
 .agents/
-├── skills/          # Canonical shared skills (synced to provider views)
+├── skills/          # Canonical shared skills (native-read or synced as needed)
 │   ├── <skill>/
 │   │   ├── SKILL.md
 │   │   └── references/   # (optional) Templates, examples
 │   └── ...
-├── agents/          # Subagent definitions (Claude Code only)
+├── agents/          # Canonical subagent definitions materialized per provider
 │   ├── oat-codebase-mapper.md
 │   └── oat-reviewer.md
 ├── docs/            # Detailed agent guidance
@@ -25,7 +25,9 @@ Canonical home for agent skills, subagents, and supporting documentation used by
 
 ## Skills
 
-Skills live in `.agents/skills/<skill-name>/SKILL.md` and sync to provider-specific views via:
+Skills live in `.agents/skills/<skill-name>/SKILL.md`. Cursor, Codex, and Gemini
+read canonical skills directly; OAT sync creates provider-specific views only
+where a provider requires them:
 
 ```bash
 oat sync --scope all
@@ -37,7 +39,9 @@ For guidance on creating new skills, see [`.agents/docs/skills-guide.md`](docs/s
 
 ## Subagents
 
-Subagent definitions live in `.agents/agents/` and are available in Claude Code only.
+Subagent definitions live in `.agents/agents/`. OAT renders or materializes
+provider-specific definitions for Claude, Cursor, and Codex according to each
+provider's runtime format.
 
 For details on available subagents and how to use them, see [`.agents/docs/subagents-guide.md`](docs/subagents-guide.md).
 
@@ -55,8 +59,8 @@ flowchart TD
 ## Documentation
 
 - **OAT overview:** [`apps/oat-docs/docs/index.md`](../apps/oat-docs/docs/index.md)
-- **Quickstart:** [`apps/oat-docs/docs/quickstart.md`](../apps/oat-docs/docs/quickstart.md)
-- **CLI reference:** [`apps/oat-docs/docs/cli/index.md`](../apps/oat-docs/docs/cli/index.md)
+- **Quickstart:** [`apps/oat-docs/docs/getting-started/quickstart.md`](../apps/oat-docs/docs/getting-started/quickstart.md)
+- **CLI reference:** [`apps/oat-docs/docs/reference/cli-reference.md`](../apps/oat-docs/docs/reference/cli-reference.md)
 - **Skills index:** [`apps/oat-docs/docs/skills/index.md`](../apps/oat-docs/docs/skills/index.md)
 - **Agent instruction guide:** [`.agents/docs/agent-instruction.md`](docs/agent-instruction.md)
 - **Provider reference:** [`.agents/docs/provider-reference.md`](docs/provider-reference.md)
@@ -69,4 +73,4 @@ OAT project documentation lives in `.oat/projects/` (gitignored). Create new pro
 oat project new <project-name>
 ```
 
-See [`apps/oat-docs/docs/projects/index.md`](../apps/oat-docs/docs/projects/index.md) for the project lifecycle workflow.
+See [`apps/oat-docs/docs/workflows/projects/index.md`](../apps/oat-docs/docs/workflows/projects/index.md) for the project lifecycle workflow.

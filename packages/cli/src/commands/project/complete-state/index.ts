@@ -2,10 +2,27 @@ import {
   readFile as defaultReadFile,
   writeFile as defaultWriteFile,
 } from 'node:fs/promises';
-import { isAbsolute, join } from 'node:path';
+import { join } from 'node:path';
 
 import { buildCommandContext, type CommandContext } from '@app/command-context';
+import { readStateWorkflowMode } from '@commands/project/closeout-check/closeout-invariant';
+import {
+  checkProjectCloseout,
+  DEFAULT_CLOSEOUT_CHECK_DEPENDENCIES,
+  formatCloseoutRefusal,
+  formatCloseoutWaivers,
+  type CloseoutInputDependencies,
+} from '@commands/project/closeout-check/index';
+import {
+  evaluateJournal,
+  formatJournalRefusal,
+} from '@commands/project/journal-check/index';
+import {
+  freestyleStateLineEndings,
+  isFreestyleState,
+} from '@commands/shared/frontmatter';
 import { readGlobalOptions } from '@commands/shared/shared.utils';
+import { resolveEffectiveConfig } from '@config/resolve';
 import { CliError } from '@errors/cli-error';
 import { dirExists, fileExists } from '@fs/io';
 import { resolveProjectRoot } from '@fs/paths';
@@ -16,9 +33,10 @@ import { renderCompletedProjectState } from './state-utils';
 
 interface ProjectCompleteStateOptions {
   archived?: boolean;
+  autonomous?: boolean;
 }
 
-interface ProjectCompleteStateDependencies {
+interface ProjectCompleteStateDependencies extends CloseoutInputDependencies {
   buildCommandContext: (
     options: Parameters<typeof buildCommandContext>[0],
   ) => CommandContext;
@@ -27,25 +45,29 @@ interface ProjectCompleteStateDependencies {
   writeFile: typeof defaultWriteFile;
   dirExists: typeof dirExists;
   fileExists: typeof fileExists;
+  resolveEffectiveConfig: typeof resolveEffectiveConfig;
+  /** Environment read for `OAT_AUTONOMOUS`; injectable for tests. */
+  env: NodeJS.ProcessEnv;
   now: () => Date;
 }
 
 const DEFAULT_DEPENDENCIES: ProjectCompleteStateDependencies = {
+  // Goal boundary observation (gh, git, project reader, child lookup) is
+  // read-only and shared with closeout-check.
+  gh: DEFAULT_CLOSEOUT_CHECK_DEPENDENCIES.gh,
+  git: DEFAULT_CLOSEOUT_CHECK_DEPENDENCIES.git,
+  getProjectState: DEFAULT_CLOSEOUT_CHECK_DEPENDENCIES.getProjectState,
+  listDirectories: DEFAULT_CLOSEOUT_CHECK_DEPENDENCIES.listDirectories,
   buildCommandContext,
   resolveProjectRoot,
   readFile: defaultReadFile,
   writeFile: defaultWriteFile,
   dirExists,
   fileExists,
+  resolveEffectiveConfig,
+  env: process.env,
   now: () => new Date(),
 };
-
-function resolveTargetProjectPath(
-  repoRoot: string,
-  projectPath: string,
-): string {
-  return isAbsolute(projectPath) ? projectPath : join(repoRoot, projectPath);
-}
 
 async function runProjectCompleteState(
   projectPath: string,
@@ -54,21 +76,85 @@ async function runProjectCompleteState(
   dependencies: ProjectCompleteStateDependencies,
 ): Promise<void> {
   try {
-    const repoRoot = await dependencies.resolveProjectRoot(context.cwd);
-    const targetProjectPath = resolveTargetProjectPath(repoRoot, projectPath);
-
-    if (!(await dependencies.dirExists(targetProjectPath))) {
-      throw new CliError(`Project not found: ${projectPath}`, 1);
+    // Refuse the same closeout invariant `oat project closeout-check` reports,
+    // before any write: a configured, autonomous, or lite closeout cannot
+    // reach terminal completion without its complete durable snapshot.
+    const {
+      targetProjectPath,
+      statePath,
+      stateContent: content,
+      result,
+      waivers,
+    } = await checkProjectCloseout(
+      projectPath,
+      { autonomous: options.autonomous ?? false },
+      context,
+      dependencies,
+    );
+    if (result.status === 'incomplete') {
+      throw new CliError(formatCloseoutRefusal(projectPath, result), 1);
     }
 
-    const statePath = join(targetProjectPath, 'state.md');
-    if (!(await dependencies.fileExists(statePath))) {
-      throw new CliError(`Project state.md not found: ${statePath}`, 1);
+    // Immediately before the write, the final journal evaluator: a project
+    // that has a journal completes only when that journal holds its terminal
+    // shape. Both guards refuse before any write; no override bypasses the
+    // closeout invariant above.
+    const journalPath = join(targetProjectPath, 'implementation.md');
+    const planPath = join(targetProjectPath, 'plan.md');
+    // Freestyle has no lifecycle journal contract: its documents follow the
+    // project's own shape, so neither journal guard applies to it.
+    const freestyle = isFreestyleState(content);
+    const hasJournal =
+      !freestyle && (await dependencies.fileExists(journalPath));
+    if (
+      !freestyle &&
+      !hasJournal &&
+      (await dependencies.fileExists(planPath))
+    ) {
+      // A planned project completes only through its journal: a missing
+      // journal must never silently turn the final evaluator off.
+      throw new CliError(
+        formatJournalRefusal(projectPath, {
+          status: 'refused',
+          boundary: 'completion',
+          workflowMode: readStateWorkflowMode(content) ?? 'spec-driven',
+          scope: null,
+          reasons: [
+            {
+              code: 'journal-missing',
+              path: 'implementation.md',
+              line: null,
+              owner: 'oat-project-implement',
+              message:
+                'plan.md exists but implementation.md is missing; a planned project completes only with its journal.',
+            },
+          ],
+          warnings: [],
+          overrides: [],
+        }),
+        1,
+      );
+    }
+    if (hasJournal) {
+      const journal = evaluateJournal({
+        boundary: 'completion',
+        scope: null,
+        planContent: (await dependencies.fileExists(planPath))
+          ? await dependencies.readFile(planPath, 'utf8')
+          : '',
+        journalContent: await dependencies.readFile(journalPath, 'utf8'),
+        stateContent: content,
+      });
+      if (journal.status === 'refused') {
+        throw new CliError(formatJournalRefusal(projectPath, journal), 1);
+      }
     }
 
     const now = dependencies.now();
-    const content = await dependencies.readFile(statePath, 'utf8');
-    const updatedContent = renderCompletedProjectState(content, {
+    // A CRLF freestyle state is rendered and validated as LF, then written
+    // back with its own line ending.
+    const lineEndings = freestyleStateLineEndings(content);
+    const updatedContent = renderCompletedProjectState(lineEndings.content, {
       archived: options.archived ?? false,
       nowUtc: now.toISOString(),
       today: now.toISOString().slice(0, 10),
@@ -77,7 +163,10 @@ async function runProjectCompleteState(
       filePath: statePath,
       projectPath: targetProjectPath,
     });
-    await dependencies.writeFile(statePath, updatedContent, 'utf8');
+    const writtenContent = lineEndings.restore(updatedContent);
+    if (writtenContent !== content) {
+      await dependencies.writeFile(statePath, writtenContent, 'utf8');
+    }
 
     if (context.json) {
       context.logger.json({
@@ -85,9 +174,15 @@ async function runProjectCompleteState(
         projectPath,
         statePath,
         archived: options.archived ?? false,
+        waivers,
       });
     } else {
-      context.logger.info(`Updated completed project state: ${projectPath}`);
+      context.logger.info(
+        [
+          `Updated completed project state: ${projectPath}`,
+          ...formatCloseoutWaivers(waivers),
+        ].join('\n'),
+      );
     }
 
     process.exitCode = 0;
@@ -114,6 +209,10 @@ export function createProjectCompleteStateCommand(
     .description('Update a project state.md to the completed lifecycle shape')
     .argument('<project-path>', 'Project path to update')
     .option('--archived', 'Mark the completed project as archived locally')
+    .option(
+      '--autonomous',
+      'Treat the closeout as autonomous (also implied by OAT_AUTONOMOUS=1)',
+    )
     .action(
       async (
         projectPath: string,

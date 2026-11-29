@@ -1,16 +1,21 @@
 ---
 name: oat-review-provide
-version: 1.2.2
 description: Use when you need an ad-hoc review outside an active OAT project lifecycle. Reviews code or artifacts without project phase state, unlike oat-project-review-provide.
 argument-hint: '[unstaged|staged|base_branch=<branch>|base_sha=<sha>|<sha1>..<sha2>|--files <path1,path2,...>] [--output <path>] [--mode auto|local|tracked|inline]'
 disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
+metadata:
+  version: 1.2.7
 ---
 
 # Ad-Hoc Review
 
 Request and execute a code/file review that is not tied to an OAT project lifecycle.
+
+## Hook-safe exact-path commits
+
+Before a parent-branch commit, verify `oat internal commit-paths --help` succeeds. If unavailable, stop and update the OAT CLI; never fall back to a staged-index or pathspec-only commit. Set `COMMIT_IDENTITY` to a unique operation/artifact identity before the first attempt and retain it for every retry; use a new identity for a new operation. Pass only the exact produced file list, including tracked removals and both names of a rename. A blocked/failed result stops the workflow; retain its receipt and follow its diagnostics. Hooks remain enabled. Synced project artifacts continue through `oat project push`.
 
 ## Prerequisites
 
@@ -151,18 +156,20 @@ If user asks for tracked `.oat/repo/reviews` and it is gitignored, warn and ask 
 
 Derive a **scope slug** from the resolved scope mode so that the filename indicates what was reviewed:
 
-| Scope mode             | Slug derivation                      | Example filename                              |
-| ---------------------- | ------------------------------------ | --------------------------------------------- |
-| `base_branch=<branch>` | Current branch name                  | `ad-hoc-review-2026-02-16-oat-repo.md`        |
-| `unstaged`             | Literal `unstaged`                   | `ad-hoc-review-2026-02-16-unstaged.md`        |
-| `staged`               | Literal `staged`                     | `ad-hoc-review-2026-02-16-staged.md`          |
-| `--files <paths>`      | First 2–3 basenames, joined with `-` | `ad-hoc-review-2026-02-16-auth-login.md`      |
-| `base_sha=<sha>`       | Short SHA (7 chars)                  | `ad-hoc-review-2026-02-16-abc1234.md`         |
-| `<sha1>..<sha2>`       | Both short SHAs joined with `-`      | `ad-hoc-review-2026-02-16-abc1234-def5678.md` |
+| Scope mode             | Slug derivation                      | Example filename                                      |
+| ---------------------- | ------------------------------------ | ----------------------------------------------------- |
+| `base_branch=<branch>` | Current branch name                  | `ad-hoc-review-2026-02-16T140322Z-oat-repo.md`        |
+| `unstaged`             | Literal `unstaged`                   | `ad-hoc-review-2026-02-16T140322Z-unstaged.md`        |
+| `staged`               | Literal `staged`                     | `ad-hoc-review-2026-02-16T140322Z-staged.md`          |
+| `--files <paths>`      | First 2–3 basenames, joined with `-` | `ad-hoc-review-2026-02-16T140322Z-auth-login.md`      |
+| `base_sha=<sha>`       | Short SHA (7 chars)                  | `ad-hoc-review-2026-02-16T140322Z-abc1234.md`         |
+| `<sha1>..<sha2>`       | Both short SHAs joined with `-`      | `ad-hoc-review-2026-02-16T140322Z-abc1234-def5678.md` |
 
 ```bash
 mkdir -p "$OUTPUT_DIR"
-TODAY=$(date +%Y-%m-%d)
+# Seconds-precision UTC token so same-scope same-day re-reviews never collide and
+# order by recency in `oat review latest`. The trailing Z (UTC) is mandatory.
+STAMP=$(date -u +%Y-%m-%dT%H%M%SZ)
 
 # Derive SCOPE_SLUG based on scope mode (examples):
 # base_branch → SCOPE_SLUG=$(git branch --show-current | tr '/' '-')
@@ -174,16 +181,19 @@ TODAY=$(date +%Y-%m-%d)
 # Sanitize: lowercase, replace non-alphanumeric with '-', collapse runs, trim to 40 chars
 SCOPE_SLUG=$(echo "$SCOPE_SLUG" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g; s/--*/-/g; s/^-//; s/-$//' | cut -c1-40)
 
-OUT_FILE="$OUTPUT_DIR/ad-hoc-review-${TODAY}-${SCOPE_SLUG}.md"
+OUT_FILE="$OUTPUT_DIR/ad-hoc-review-${STAMP}-${SCOPE_SLUG}.md"
 ```
 
-If the file already exists (same scope reviewed twice in one day), suffix with `-v2`, `-v3`, etc.
+Set `oat_generated_at` in the artifact frontmatter to the matching full UTC timestamp (`YYYY-MM-DDTHH:MM:SSZ`). Same-second collisions are effectively impossible for sequential runs; if one occurs, suffix with `-v2`, `-v3`, etc.
 
 ### Step 4: Run Review
 
 Use the same severity model and checklist as project reviews:
 
-- Critical / Important / Medium / Minor findings
+- Critical / High / Medium / Low findings
+- the same bar for a finding: raise what the change broke, made materially worse, or promised and did not deliver. Leave out an edge case that is not likely, unless its consequence is a security hole, data loss or a broken assurance contract
+- pre-existing defects: one the change did not worsen is a finding only when it stops the change from delivering what it promised, or has one of those three consequences; otherwise describe it in the summary, outside the severity sections, and only when it is likely to bite or plainly cheapest to fix now
+- proportion: flag machinery, defensive code and tests the change added with neither a requirement nor a credible failure behind them, and recommend the smallest fix
 - file:line references
 - actionable fix guidance
 - verification commands
@@ -204,8 +214,8 @@ If artifact is in tracked storage (e.g., `.oat/repo/reviews`), ask whether to co
 Suggested commit (when approved):
 
 ```bash
-git add "{artifact-path}"
-git commit -m "chore(oat): record ad-hoc review artifact"
+OWNED_COMMIT_PATHS=("{artifact-path}")
+oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-review-provide:1" --message "chore(oat): record ad-hoc review artifact" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 ```
 
 For local-active or inline modes, do not commit unless user explicitly requests.

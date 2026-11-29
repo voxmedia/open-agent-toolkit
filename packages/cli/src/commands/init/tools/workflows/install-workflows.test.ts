@@ -10,6 +10,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { installDocs } from '@commands/init/tools/docs/install-docs';
+import { inventoryScopedPack } from '@commands/tools/shared/pack-inventory';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
@@ -42,7 +44,7 @@ async function seedAssets(
     await mkdir(dir, { recursive: true });
     await writeFile(
       join(dir, 'SKILL.md'),
-      `---\nname: ${skill}\nversion: 1.0.0\n---\n`,
+      `---\nname: ${skill}\nmetadata:\n  version: 1.0.0\n---\n`,
       'utf8',
     );
   }
@@ -87,11 +89,143 @@ describe('installWorkflows', () => {
     const result = await installWorkflows({ assetsRoot, targetRoot });
 
     expect(result.copiedSkills).toHaveLength(WORKFLOW_SKILLS.length);
+    expect(result.copiedSkills).toContain('oat-explainer-kit');
+    expect(WORKFLOW_SKILLS).toContain('oat-project-retro');
+    expect(WORKFLOW_SKILLS).toContain('oat-project-retro-file');
     expect(result.outdatedSkills).toEqual([]);
     expect(result.copiedAgents).toHaveLength(WORKFLOW_AGENTS.length);
     expect(result.copiedTemplates).toHaveLength(WORKFLOW_TEMPLATES.length);
     expect(result.copiedScripts).toHaveLength(3);
     expect(result.projectsRootInitialized).toBe(true);
+    await expect(
+      readFile(
+        join(targetRoot, '.agents', 'skills', 'oat-explainer-kit', 'SKILL.md'),
+        'utf8',
+      ),
+    ).resolves.toContain('name: oat-explainer-kit');
+    expect(WORKFLOW_TEMPLATES).toContain('project-log.md');
+    expect(WORKFLOW_TEMPLATES).toContain('project-retro.md');
+    await expect(
+      readFile(join(targetRoot, '.oat', 'templates', 'project-log.md'), 'utf8'),
+    ).resolves.toBe('# project-log.md\n');
+  });
+
+  it('installs all four asset classes at user scope without project scaffolding', async () => {
+    const root = await makeTempDir();
+    const assetsRoot = join(root, 'assets');
+    const targetRoot = join(root, 'home');
+    await seedAssets(assetsRoot);
+
+    const result = await installWorkflows({
+      assetsRoot,
+      targetRoot,
+      scope: 'user',
+    });
+
+    expect(result.copiedSkills).toHaveLength(WORKFLOW_SKILLS.length);
+    expect(result.copiedAgents).toHaveLength(WORKFLOW_AGENTS.length);
+    expect(result.copiedTemplates).toHaveLength(WORKFLOW_TEMPLATES.length);
+    expect(result.copiedScripts).toHaveLength(WORKFLOW_SCRIPTS.length);
+    await expect(
+      stat(
+        join(targetRoot, '.agents', 'skills', WORKFLOW_SKILLS[0], 'SKILL.md'),
+      ),
+    ).resolves.toBeDefined();
+    await expect(
+      stat(join(targetRoot, '.agents', 'agents', WORKFLOW_AGENTS[0])),
+    ).resolves.toBeDefined();
+    await expect(
+      stat(join(targetRoot, '.oat', 'templates', WORKFLOW_TEMPLATES[0])),
+    ).resolves.toBeDefined();
+    const scriptPath = join(targetRoot, '.oat', 'scripts', WORKFLOW_SCRIPTS[0]);
+    await expect(stat(scriptPath)).resolves.toBeDefined();
+    expect((await stat(scriptPath)).mode & 0o111).not.toBe(0);
+
+    expect(result.projectsRootInitialized).toBe(false);
+    expect(result.projectsRootConfigInitialized).toBe(false);
+    expect(result.projectsDirsScaffolded).toBe(false);
+    expect(result.resolvedProjectsRoot).toBe('');
+    await expect(
+      stat(join(targetRoot, '.oat', 'projects-root')),
+    ).rejects.toThrow();
+    await expect(
+      stat(join(targetRoot, '.oat', 'config.json')),
+    ).rejects.toThrow();
+    await expect(stat(join(targetRoot, '.oat', 'projects'))).rejects.toThrow();
+    await expect(
+      inventoryScopedPack({
+        pack: 'workflows',
+        scope: 'user',
+        scopeRoot: targetRoot,
+        assetsRoot,
+      }),
+    ).resolves.toMatchObject({ completeness: 'complete' });
+  });
+
+  it.each(['docs-first', 'workflows-first'] as const)(
+    'retains the shared tracking script when installed %s',
+    async (order) => {
+      const root = await makeTempDir();
+      const assetsRoot = join(root, 'assets');
+      const targetRoot = join(root, 'home');
+      await seedAssets(assetsRoot);
+
+      if (order === 'docs-first') {
+        const docs = await installDocs({ assetsRoot, targetRoot, skills: [] });
+        const workflows = await installWorkflows({
+          assetsRoot,
+          targetRoot,
+          scope: 'user',
+        });
+        expect(docs.copiedScripts).toEqual(['resolve-tracking.sh']);
+        expect(workflows.skippedScripts).toContain('resolve-tracking.sh');
+      } else {
+        const workflows = await installWorkflows({
+          assetsRoot,
+          targetRoot,
+          scope: 'user',
+        });
+        const docs = await installDocs({ assetsRoot, targetRoot, skills: [] });
+        expect(workflows.copiedScripts).toContain('resolve-tracking.sh');
+        expect(docs.skippedScripts).toEqual(['resolve-tracking.sh']);
+      }
+
+      await expect(
+        readFile(
+          join(targetRoot, '.oat', 'scripts', 'resolve-tracking.sh'),
+          'utf8',
+        ),
+      ).resolves.toBe('#!/bin/sh\necho seeded\n');
+    },
+  );
+
+  it('makes mode-normalized scripts inside installed skills executable', async () => {
+    const root = await makeTempDir();
+    const assetsRoot = join(root, 'assets');
+    const targetRoot = join(root, 'target');
+    await seedAssets(assetsRoot);
+
+    const skill = WORKFLOW_SKILLS[0];
+    const nestedScriptsDir = join(assetsRoot, 'skills', skill, 'scripts');
+    await mkdir(nestedScriptsDir, { recursive: true });
+    const nestedScript = join(nestedScriptsDir, 'bootstrap-group.sh');
+    await writeFile(nestedScript, '#!/usr/bin/env bash\necho ok\n', 'utf8');
+    await chmod(nestedScript, 0o644);
+    expect((await stat(nestedScript)).mode & 0o111).toBe(0);
+
+    await installWorkflows({ assetsRoot, targetRoot });
+
+    const installedStat = await stat(
+      join(
+        targetRoot,
+        '.agents',
+        'skills',
+        skill,
+        'scripts',
+        'bootstrap-group.sh',
+      ),
+    );
+    expect(installedStat.mode & 0o111).not.toBe(0);
   });
 
   it('preserves script chmod 0o755', async () => {
@@ -150,6 +284,28 @@ describe('installWorkflows', () => {
     await expect(
       readFile(join(targetRoot, '.oat', 'config.json'), 'utf8'),
     ).resolves.toContain('.oat/projects/custom-config');
+  });
+
+  it('preserves defaultScope while backfilling the projects root', async () => {
+    const root = await makeTempDir();
+    const assetsRoot = join(root, 'assets');
+    const targetRoot = join(root, 'target');
+    await seedAssets(assetsRoot);
+    await mkdir(join(targetRoot, '.oat'), { recursive: true });
+    await writeFile(
+      join(targetRoot, '.oat', 'config.json'),
+      `${JSON.stringify({ version: 1, projects: { defaultScope: 'local' } })}\n`,
+      'utf8',
+    );
+
+    await installWorkflows({ assetsRoot, targetRoot });
+
+    await expect(
+      readFile(join(targetRoot, '.oat', 'config.json'), 'utf8'),
+    ).resolves.toContain('"defaultScope": "local"');
+    await expect(
+      readFile(join(targetRoot, '.oat', 'config.json'), 'utf8'),
+    ).resolves.toContain('"root": ".oat/projects/shared"');
   });
 
   it('scaffolds projects directories with .gitkeep files on fresh install', async () => {
@@ -241,16 +397,15 @@ describe('installWorkflows', () => {
     expect(second.projectsDirsScaffolded).toBe(false);
   });
 
-  it('gracefully skips missing source scripts', async () => {
+  it('fails forward when a required source script is missing', async () => {
     const root = await makeTempDir();
     const assetsRoot = join(root, 'assets');
     const targetRoot = join(root, 'target');
     await seedAssets(assetsRoot, false);
 
-    const result = await installWorkflows({ assetsRoot, targetRoot });
-
-    expect(result.copiedScripts).toEqual([]);
-    expect(result.skippedScripts).toHaveLength(3);
+    await expect(installWorkflows({ assetsRoot, targetRoot })).rejects.toThrow(
+      /required workflow script source is missing/i,
+    );
   });
 
   it('skips all items on idempotent re-run', async () => {
@@ -292,11 +447,12 @@ describe('installWorkflows', () => {
       force: true,
     });
 
-    expect(result.updatedSkills).toHaveLength(WORKFLOW_SKILLS.length);
+    expect(result.updatedSkills).toEqual(['oat-project-new']);
+    expect(result.skippedSkills).toHaveLength(WORKFLOW_SKILLS.length - 1);
     expect(result.outdatedSkills).toEqual([]);
-    expect(result.updatedAgents).toHaveLength(WORKFLOW_AGENTS.length);
-    expect(result.updatedTemplates).toHaveLength(WORKFLOW_TEMPLATES.length);
-    expect(result.updatedScripts).toHaveLength(3);
+    expect(result.updatedAgents).toEqual([]);
+    expect(result.updatedTemplates).toEqual([]);
+    expect(result.updatedScripts).toEqual([]);
   });
 
   it('tracks outdated skills without overwriting when not forced', async () => {
@@ -308,7 +464,7 @@ describe('installWorkflows', () => {
 
     await writeFile(
       join(assetsRoot, 'skills', 'oat-project-new', 'SKILL.md'),
-      '---\nname: oat-project-new\nversion: 1.1.0\n---\n',
+      '---\nname: oat-project-new\nmetadata:\n  version: 1.1.0\n---\n',
       'utf8',
     );
 
@@ -339,7 +495,7 @@ describe('installWorkflows', () => {
     );
     await writeFile(
       join(assetsRoot, 'skills', 'oat-project-new', 'SKILL.md'),
-      '---\nname: oat-project-new\nversion: 1.1.0\n---\n',
+      '---\nname: oat-project-new\nmetadata:\n  version: 1.1.0\n---\n',
       'utf8',
     );
 

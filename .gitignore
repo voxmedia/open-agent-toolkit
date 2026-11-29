@@ -5,10 +5,16 @@ node_modules
 
 # testing
 coverage
+tools/smoke/.runs/
+tools/smoke/recovery/
 
 # misc
 .DS_Store
 *.pem
+
+# OAT project dispatch writer lock. Held only while a dispatch record is being
+# published; a crashed writer leaves it behind until it is reclaimed.
+.dispatch-lock/
 
 # tsc
 *.tsbuildinfo
@@ -16,7 +22,13 @@ coverage
 # build outputs
 dist/
 build/
-packages/cli/assets/
+packages/cli/assets/*
+!packages/cli/assets/public-package-versions.json
+# Staging siblings of packages/cli/assets. The rule above ignores that
+# directory's contents, not siblings, so a build killed with SIGKILL or a
+# cancelled CI job would otherwise leave a ~400-file untracked tree behind.
+packages/cli/assets.staging.*
+packages/cli/assets.previous.*
 apps/oat-docs/site/
 
 # Next.js
@@ -59,6 +71,8 @@ yarn-error.log*
 .oat/state.md
 .oat/projects/local/**
 .oat/projects/archived/**
+.oat/projects/synced/*/
+/.oat/projects/shared/*/reviews/
 !.oat/projects/local/.gitkeep
 !.oat/projects/archived/.gitkeep
 # END OAT core
@@ -69,8 +83,14 @@ yarn-error.log*
 # OAT local paths
 .oat/**/analysis/
 .oat/**/pr/
-.oat/**/reviews/archived/
+.oat/projects/shared/*/reviews/
 .oat/repo/reviews/**
 .oat/brainstorm/
 .oat/ideas/
 # END OAT local paths
+
+# OAT gate partial-finalization receipts. Written when a gate appended to the
+# project log but could not commit it; deleted by the recovery command. The
+# rule is repository-wide rather than rooted at .oat/projects because the
+# receipt follows the resolved project, and projects.root is settable.
+**/gate-receipts/

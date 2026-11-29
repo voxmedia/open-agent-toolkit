@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { readDeclaredVersion } from '@test-support/skills/skill-version';
 import { describe, expect, it } from 'vitest';
 
 const REPO_ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], {
@@ -14,6 +15,43 @@ function repoFilePath(relativePath: string): string {
 }
 
 describe('agent instructions bundle contract', () => {
+  it('requires analysis artifact fill to include existing-rule validation', () => {
+    const analyzeSkill = readFileSync(
+      repoFilePath('.agents/skills/oat-agent-instructions-analyze/SKILL.md'),
+      'utf8',
+    );
+
+    expect(readDeclaredVersion(analyzeSkill)).toBe('1.13.1');
+    expect(analyzeSkill).toContain(
+      "Fill in all template sections with findings from Steps 2–7, including Step\n3.5's existing-rule validation.",
+    );
+  });
+
+  it('reports a blocked CLAUDE.md shim removal through its own finding', () => {
+    const analyzeSkill = readFileSync(
+      repoFilePath('.agents/skills/oat-agent-instructions-analyze/SKILL.md'),
+      'utf8',
+    );
+    const claude =
+      analyzeSkill
+        .split('\n')
+        .find((line) => line.startsWith('- **CLAUDE.md**:')) ?? '';
+
+    // While removal is blocked, `validate` omits the per-file warning for
+    // every kept file in `wouldRemove`, so the block item is what names them.
+    expect(claude).toContain('`claude_md_blocks_shim_removal`');
+    expect(claude).toMatch(/report its `paths`[^\n]*as the High finding/);
+    expect(claude).toMatch(
+      /`linkedBy`[^\n]*replace each linking AGENTS\.md with the file's content first[^\n]*then rerun `oat instructions sync`/,
+    );
+    expect(claude).toMatch(
+      /list its `wouldRemove` as the CLAUDE\.md files that sync then removes/,
+    );
+    expect(claude).toMatch(
+      /no `claude_md_hides_agents_md` warning of their own while the block holds/,
+    );
+  });
+
   it('requires recommendation packs to preserve behavioral and workflow guidance', () => {
     const packTemplate = readFileSync(
       repoFilePath(
@@ -23,6 +61,7 @@ describe('agent instructions bundle contract', () => {
     );
 
     expect(packTemplate).toContain('## Evidence');
+    expect(packTemplate).toContain('## Design Intent and Constraints');
     expect(packTemplate).toContain('## Structural Conventions');
     expect(packTemplate).toContain('## Behavioral Conventions');
     expect(packTemplate).toContain('## Counter-Examples');
@@ -88,5 +127,16 @@ describe('agent instructions bundle contract', () => {
       '### Step 5: Generate/Update Instruction Files',
     );
     expect(applySkill).toContain('matching pack');
+    expect(applySkill).toContain(
+      '"$(dirname "$APPLY_SKILL_DIR")/oat-agent-instructions-analyze"',
+    );
+    expect(applySkill).toContain(
+      '"${HOME}/.agents/skills/oat-agent-instructions-analyze"',
+    );
+    expect(applySkill).toContain(
+      '"$REPO_ROOT/.agents/skills/oat-agent-instructions-analyze"',
+    );
+    expect(applySkill).toContain('SCRIPT_DIR="$ANALYZE_SKILL_DIR/scripts"');
+    expect(applySkill).not.toContain('SCRIPT_DIR="$SKILL_DIR/scripts"');
   });
 });

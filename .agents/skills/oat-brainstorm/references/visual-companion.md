@@ -48,7 +48,9 @@ Every request to the companion server requires the session key. `start-server.sh
 
 - **First load:** the keyed URL bootstraps the browser and mirrors the key into an `HttpOnly` session cookie, so subsequent same-origin requests (page assets, `/files/*`, the WebSocket upgrade) authenticate via the cookie without repeating the key in the address bar.
 - **Unauthenticated requests** (missing/incorrect key and no valid cookie) get a `403` response — the server never serves content to an unkeyed request.
-- **Restarting the server** with the same `--project-dir` (or the same repo/user-scope context) reuses the previously bound port and session key, persisted at `.last-port` / `.last-token` under the resolved OAT root (see Persistence Paths above). If a browser tab from the prior session is still open, it reconnects automatically and does not need a new URL — see **Connection Status and Reconnection** below. Only give the user a new URL if the port or key actually changed (for example, a different `--project-dir` or a fresh user-scope session with no prior state).
+- **Restarting the server** with the same `--project-dir` (or the same repo/user-scope context) tries to reuse the port and key recorded in `.last-port` and `.last-token`. Check the returned URL after restart. An open tab reconnects automatically when the port and key stay the same. Share the new URL if either changes, for example when the recorded port is already in use.
+
+Use `/files/<filename>` for assets stored directly in `screen_dir`. The route accepts visible regular files and rejects subpaths, hidden files, and links. Relative URLs let the browser authenticate with the session cookie.
 
 ## Starting a Session
 
@@ -137,7 +139,7 @@ Because reconnection is automatic, you do not need to tell the user to refresh a
 ## The Loop
 
 1. **Pre-flight alive check**, then **write HTML** to a new file in `screen_dir`:
-   - Before each write, check that `$STATE_DIR/server-info` exists. If it doesn't (or `$STATE_DIR/server-stopped` exists), the server has shut down — restart it with `start-server.sh` before continuing. Restarting with the same `--project-dir`/repo context reuses the last bound port and session key (see Session Authentication above), so an already-open browser tab reconnects on its own — see Connection Status and Reconnection. The server auto-exits after 4 hours of inactivity by default (override with `--idle-timeout-minutes`).
+   - Before each write, check that `$STATE_DIR/server-info` exists and `$STATE_DIR/server-stopped` is absent. If the server stopped, restart it in the same project context. Use the new `screen_dir` and `state_dir` from its startup JSON and check whether the keyed URL changed. The server stops after 4 hours of inactivity by default (override with `--idle-timeout-minutes`).
    - Use semantic filenames: `platform.html`, `visual-style.html`, `layout.html`
    - **Never reuse filenames** — each screen gets a fresh file
    - Use Write tool — **never use cat/heredoc** (dumps noise into terminal)

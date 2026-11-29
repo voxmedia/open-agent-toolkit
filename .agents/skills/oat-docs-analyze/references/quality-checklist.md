@@ -4,7 +4,10 @@ Use this checklist when evaluating a docs surface.
 
 ## Structure
 
-- Every docs directory has an `index.md`.
+- Every non-excluded Markdown-bearing docs directory has an authored `index.md`.
+- Authored entrypoints preserve useful audience, scope, ownership, and context.
+- Authored pages have nonempty `title` and `description` metadata.
+- Configured excludes and existing local instructions are respected.
 - Every `index.md` includes a `## Contents` section.
 - `## Contents` is useful content, not a placeholder comment, empty list, or
   generic "add links here" scaffold.
@@ -12,7 +15,9 @@ Use this checklist when evaluating a docs surface.
 - Parent `## Contents` maps include immediate child directories that contain
   docs.
 - Single-page directories still expose a useful `index.md` entrypoint or local
-  section map.
+  section map. An index-only leaf may list same-page heading anchors in
+  `## Contents`; treat it as a flattening suggestion (`leaf-size` warning), not
+  a broken map.
 - Asset-only directories are exempt when they contain no Markdown content and
   are not linked as navigable docs sections.
 - `overview.md` is not used as the directory entrypoint.
@@ -22,7 +27,7 @@ Use this checklist when evaluating a docs surface.
 ## Links
 
 - Local relative Markdown links resolve from the page where they appear.
-- OAT/Fumadocs docs apps use `.md`-suffixed local links for docs pages,
+- Configured Markdown and OAT/Fumadocs docs apps use `.md`-suffixed local links for docs pages,
   including `subdir/index.md` for child directory maps.
 - Anchors on `.md` links are allowed, such as `page.md#section`.
 - Extensionless local docs links are flagged when local guidance follows the
@@ -35,8 +40,8 @@ Use this checklist when evaluating a docs surface.
 
 - Opening code fences have language identifiers.
 - Shell command examples follow the repo's documented fence convention; default
-  to `sh` unless local guidance uses `bash` or the block requires Bash-only
-  syntax.
+  to `bash` unless the example is POSIX-only (`sh`) or local guidance requires
+  another fence.
 - Headings are non-empty.
 - Each authored page has at most one document-level H1 unless the file is an
   intentional imported README or generated/imported artifact.
@@ -52,13 +57,41 @@ Use this checklist when evaluating a docs surface.
 - Referenced paths exist.
 - Tooling/setup instructions are current.
 
+## Conditional triad source assessments (P24)
+
+- Authored accepted IA and local section agree with the mirror's triad overlay;
+  other overlays are not applicable, missing/conflicting evidence unverified / ask_user.
+- Roles and feature subsets come from cited decisions/local guidance, including
+  renamed tracks, hybrid Engineering and flat applicability; no folder/order inference.
+- Slug parity compares only mapped feature keys, excluding support/domain pages.
+- Peer links resolve to the correct member and anchor; QA Scope links count.
+- Product/QA literals use `oat docs literals` with explicit pages, narrow source
+  roots and source exclusions. Scope, searched files and skipped reasons are reviewed.
+- Once-decoded, case-sensitive physical-line occurrences receive canonical-source
+  judgment; not-found remains unverified and explained concepts are distinguished.
+- Test IDs use exact membership in the actual registry; absent registry stays unverified.
+- Duplicate IDs and same scoped Given+When/different Then candidates are judged
+  with seed/platform/configuration evidence, never automatically contradicted.
+- Raw authored Contents links to templates are flagged despite reader/nav exclusions.
+- Existing severity, citations and recommendation approval classes are preserved.
+
 ## Discoverability
 
 - Important pages are reachable from a parent `index.md` or site nav.
 - Topic names are specific enough for agents to select the right page quickly.
 - Large sections summarize what each child page covers.
 
-## Docs App Contract
+## Documentation Surface Contract
+
+- For configured Markdown, `documentation.root` is the literal content root,
+  including when it contains a nested `docs` directory.
+- For Markdown, `documentation.index` is authored; optional generated manifests
+  live outside the full configured content tree and do not replace its entrypoint.
+- Markdown needs no app package, framework config, docs-root AGENTS, default
+  manifest, nav generation, installation, or site build. Use applicable existing
+  file/link/lint checks. Adoption alone is not proof of complete content conformity.
+- Managed root guidance, contributing guidance, and preserved local instructions
+  identify the root and authoring/audit/apply workflow.
 
 - For `mkdocs-app`, `mkdocs.yml` exists.
 - For `mkdocs-app`, navigation is consistent with the docs tree.

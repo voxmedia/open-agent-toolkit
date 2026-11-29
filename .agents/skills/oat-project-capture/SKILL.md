@@ -1,15 +1,20 @@
 ---
 name: oat-project-capture
-version: 1.0.0
 description: Use when work happened outside the OAT project workflow and needs retroactive project tracking. Creates a full project from an existing branch and conversation context.
 disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
+metadata:
+  version: 1.0.9
 ---
 
 # Capture Untracked Work
 
 Retroactively create an OAT project from work that happened outside the structured workflow. Populates `discovery.md` from conversation context and `implementation.md` from commit history, producing a tracked project ready for review or PR.
+
+## Hook-safe exact-path commits
+
+Before a parent-branch commit, verify `oat internal commit-paths --help` succeeds. If unavailable, stop and update the OAT CLI; never fall back to a staged-index or pathspec-only commit. Set `COMMIT_IDENTITY` to a unique operation/artifact identity before the first attempt and retain it for every retry; use a new identity for a new operation. Pass only the exact produced file list, including tracked removals and both names of a rename. A blocked/failed result stops the workflow; retain its receipt and follow its diagnostics. Hooks remain enabled. Synced project artifacts continue through `oat project push`.
 
 ## When to Use
 
@@ -24,7 +29,7 @@ Use when:
 Don't use when:
 
 - A project already exists for the current branch — use `oat-project-reconcile` instead
-- You haven't started any work yet — use `oat-project-quick-start` or `oat-project-new`
+- You haven't started any work yet — use `oat-project-lite` for single-sitting work, `oat-project-brief` for one delivery planned as a Project Brief, `oat-project-goal` for an outcome delivered over several milestones, `oat-project-freestyle` for a project with OAT's records and no lifecycle workflow, `oat-project-quick-start` for quick work, or `oat-project-spec-driven` for spec-driven work
 - You only need to map new commits to an existing plan — use `oat-project-reconcile`
 
 ## Prerequisites
@@ -74,13 +79,14 @@ When executing this skill, provide lightweight progress feedback so the user can
   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 - Before multi-step work, print step indicators with the `[N/N]` format:
-  - `[1/7] Resolving branch context…`
-  - `[2/7] Inferring project name…`
-  - `[3/7] Analyzing branch commits…`
-  - `[4/7] Scaffolding project…`
-  - `[5/7] Synthesizing discovery from conversation…`
-  - `[6/7] Capturing implementation from commits…`
-  - `[7/7] Setting lifecycle state + refreshing dashboard…`
+  - `[1/8] Resolving branch context…`
+  - `[2/8] Inferring project name…`
+  - `[3/8] Analyzing branch commits…`
+  - `[4/8] Scaffolding project…`
+  - `[5/8] Synthesizing discovery from conversation…`
+  - `[6/8] Capturing implementation from commits…`
+  - `[7/8] Persisting captured artifacts…`
+  - `[8/8] Refreshing dashboard and reporting…`
 
 ## Process
 
@@ -155,6 +161,9 @@ Then update `state.md` frontmatter to reflect capture-specific metadata:
 - `oat_phase_status: in_progress`
 - `oat_hill_checkpoints: []`
 - `oat_project_state_updated: "{ISO 8601 UTC timestamp}"`
+
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
 
 ### Step 4: Synthesize Discovery
 
@@ -235,6 +244,9 @@ Update `state.md`:
 - `oat_phase_status: complete`
 - `oat_project_state_updated: "{ISO 8601 UTC timestamp}"`
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 Update `implementation.md`:
 
 - `oat_status: complete`
@@ -248,11 +260,33 @@ Update `state.md`:
 - `oat_phase_status: in_progress`
 - `oat_project_state_updated: "{ISO 8601 UTC timestamp}"`
 
+After this state-frontmatter write, run `oat project check-state "$PROJECT_PATH"`.
+On nonzero, stop; repair and recheck before committing or continuing.
+
 Update `implementation.md`:
 
 - `oat_status: in_progress`
 
-### Step 7: Refresh Dashboard and Report
+### Step 7: Persist Captured Artifacts
+
+Resolve the created project's scope and fail closed before committing its
+captured artifact rewrites:
+
+```bash
+PROJECT_PATH=$(oat config get activeProject 2>/dev/null || true)
+PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || {
+  echo "oat: cannot resolve project scope for $PROJECT_PATH; refusing to commit artifacts" >&2
+  exit 1
+}
+if [ "$PROJECT_SCOPE" = "synced" ]; then
+  oat project push "$PROJECT_PATH" --message "chore(oat): capture existing work for {name}" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
+else
+  OWNED_COMMIT_PATHS=("$PROJECT_PATH/discovery.md" "$PROJECT_PATH/implementation.md" "$PROJECT_PATH/state.md")
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-capture:1" --message "chore(oat): capture existing work for {name}" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
+fi
+```
+
+### Step 8: Refresh Dashboard and Report
 
 ```bash
 oat state refresh

@@ -1,30 +1,51 @@
 import { basename, isAbsolute, join } from 'node:path';
 
 import { buildCommandContext, type CommandContext } from '@app/command-context';
+import { defaultGitRunner } from '@commands/project/sync/git';
+import { readSyncedRecord } from '@commands/project/sync/record';
+import { buildSyncTarget } from '@commands/project/sync/ref-sync';
 import { resolveProjectsRoot } from '@commands/shared/oat-paths';
+import {
+  resolveScopeRoot,
+  syncedRecordPath,
+  type ProjectScope,
+} from '@commands/shared/project-scope';
 import {
   readOatConfig,
   readOatLocalConfig,
+  type OatArchiveSettings,
   type OatConfig,
   type OatLocalConfig,
 } from '@config/oat-config';
+import { resolveArchiveSettings } from '@config/resolve';
 import { CliError } from '@errors/cli-error';
 import { resolveProjectRoot } from '@fs/paths';
 
 import {
+  ArchiveIdentityError,
   archiveProjectOnCompletion,
+  assertExactArchiveProjectRoot,
   assertDurableArchiveProjectTarget,
-  buildArchiveSnapshotName,
   buildProjectArchiveS3Uri,
+  evaluateArchiveRetryIdentity,
+  newGenerationReplayWarning,
   resolveArchiveProjectTarget,
+  resolveRecordlessSyncedArchiveIdentity,
   resolvePrimaryRepoRoot,
-  type ArchiveProjectTarget,
+  verifySelectedProjectRecapForArchive,
+  type ArchiveRetryIdentity,
+  type RecordlessSyncedArchiveIdentity,
   type ArchiveProjectOnCompletionOptions,
   type ArchiveProjectOnCompletionResult,
+  type ArchiveProjectRecapExportV1,
 } from './archive-utils';
 
 export interface ArchivePushOptions {
   dryRun?: boolean;
+  projectRecapRun?: string;
+  commit?: boolean;
+  /** `--new-generation <reason>`. */
+  newGeneration?: string;
 }
 
 export interface ProjectArchivePushCommandDependencies {
@@ -40,11 +61,20 @@ export interface ProjectArchivePushCommandDependencies {
   ) => Promise<string>;
   resolvePrimaryRepoRoot: typeof resolvePrimaryRepoRoot;
   resolveArchiveProjectTarget: typeof resolveArchiveProjectTarget;
+  readSyncedRecord: typeof readSyncedRecord;
+  verifySelectedProjectRecapForArchive: typeof verifySelectedProjectRecapForArchive;
   archiveProjectOnCompletion: (
     options: ArchiveProjectOnCompletionOptions,
   ) => Promise<ArchiveProjectOnCompletionResult>;
+  assertExactArchiveProjectRoot: typeof assertExactArchiveProjectRoot;
   processEnv: NodeJS.ProcessEnv;
   timestamp: () => string;
+  /** Recordless synced identity through the completed ref; defaults to the shared resolver. */
+  resolveRecordlessSyncedArchiveIdentity?: (options: {
+    repoRoot: string;
+    projectsRoot: string;
+    projectName: string;
+  }) => Promise<RecordlessSyncedArchiveIdentity>;
 }
 
 interface ResolvedArchiveTarget {
@@ -60,7 +90,17 @@ interface ArchivePushReport {
   archivePath: string;
   s3Path: string | null;
   summaryExportFile: string | null;
+  projectRecapExport?: ArchiveProjectRecapExportV1;
   warnings: string[];
+  lifecycleCommit: string | null;
+  recapExportPaths: string[];
+  snapshotId: string;
+  completedRef: string | null;
+  verifiedSourceSha: string | null;
+  activeAliasDisposition: 'retained' | 'removed' | null;
+  recordRetired: boolean;
+  generation?: number;
+  predecessorSnapshot?: string | null;
 }
 
 export function defaultProjectArchivePushCommandDependencies(): ProjectArchivePushCommandDependencies {
@@ -72,7 +112,10 @@ export function defaultProjectArchivePushCommandDependencies(): ProjectArchivePu
     resolveProjectsRoot,
     resolvePrimaryRepoRoot,
     resolveArchiveProjectTarget,
+    readSyncedRecord,
+    verifySelectedProjectRecapForArchive,
     archiveProjectOnCompletion,
+    assertExactArchiveProjectRoot,
     processEnv: process.env,
     timestamp: () => new Date().toISOString(),
   };
@@ -116,45 +159,49 @@ async function resolveArchiveTarget(
 
 function buildArchiveOptions(
   repoRoot: string,
-  config: OatConfig,
+  archive: OatArchiveSettings,
   projectsRoot: string,
   target: ResolvedArchiveTarget,
+  options: ArchivePushOptions,
 ): ArchiveProjectOnCompletionOptions {
   return {
     repoRoot,
     projectPath: target.projectPath,
     projectName: target.projectName,
     projectsRoot,
-    s3Uri: config.archive?.s3Uri,
-    s3SyncOnComplete: config.archive?.s3SyncOnComplete ?? false,
-    summaryExportPath: config.archive?.summaryExportPath,
-    awsProfile: config.archive?.awsProfile,
-    awsRegion: config.archive?.awsRegion,
+    s3Uri: archive.s3Uri,
+    s3SyncOnComplete: archive.s3SyncOnComplete ?? false,
+    summaryExportPath: archive.summaryExportPath,
+    projectRecapRun: options.projectRecapRun,
+    awsProfile: archive.awsProfile,
+    awsRegion: archive.awsRegion,
+    ...(options.commit === false ? { commit: false } : {}),
+    ...(options.newGeneration !== undefined
+      ? { newGenerationReason: options.newGeneration }
+      : {}),
   };
 }
 
 async function buildDryRunReport(
   dependencies: ProjectArchivePushCommandDependencies,
   repoRoot: string,
-  config: OatConfig,
+  archive: OatArchiveSettings,
   target: ResolvedArchiveTarget,
-  archiveTarget: ArchiveProjectTarget,
+  identity: ArchiveRetryIdentity,
+  projectScope: ProjectScope | null,
+  newGenerationReason?: string,
 ): Promise<ArchivePushReport> {
-  const snapshotName = buildArchiveSnapshotName(
-    target.projectName,
-    dependencies.timestamp(),
-  );
+  // Every reported destination comes from the shared retry-identity
+  // evaluator, so an identical retry previews the persisted snapshot it would
+  // reuse rather than a new identity derived from today's date.
+  const snapshotName = identity.snapshotName;
   const remoteRepoRoot = await dependencies.resolvePrimaryRepoRoot(repoRoot);
   const s3Path =
-    config.archive?.s3Uri && config.archive.s3SyncOnComplete === true
-      ? buildProjectArchiveS3Uri(
-          config.archive.s3Uri,
-          remoteRepoRoot,
-          snapshotName,
-        )
+    archive.s3Uri && archive.s3SyncOnComplete === true
+      ? buildProjectArchiveS3Uri(archive.s3Uri, remoteRepoRoot, snapshotName)
       : null;
-  const summaryExportFile = config.archive?.summaryExportPath
-    ? join(repoRoot, config.archive.summaryExportPath, `${snapshotName}.md`)
+  const summaryExportFile = archive.summaryExportPath
+    ? join(repoRoot, archive.summaryExportPath, `${snapshotName}.md`)
     : null;
 
   return {
@@ -162,10 +209,22 @@ async function buildDryRunReport(
     mode: 'dry-run',
     projectName: target.projectName,
     projectPath: target.projectPath,
-    archivePath: archiveTarget.archivePath,
+    archivePath: identity.archivePath,
     s3Path,
     summaryExportFile,
-    warnings: [],
+    warnings: [
+      newGenerationReplayWarning(identity, newGenerationReason),
+    ].filter((warning): warning is string => warning !== null),
+    lifecycleCommit: null,
+    recapExportPaths: [],
+    snapshotId:
+      projectScope === 'synced' ? snapshotName : basename(identity.archivePath),
+    completedRef: null,
+    verifiedSourceSha: null,
+    activeAliasDisposition: null,
+    recordRetired: false,
+    generation: identity.generation,
+    predecessorSnapshot: identity.predecessor,
   };
 }
 
@@ -182,6 +241,11 @@ function emitArchivePushText(
     logger.info(
       `Dry-run: would archive project \`${report.projectName}\` from \`${report.projectPath}\` to \`${report.archivePath}\`.`,
     );
+    if (report.predecessorSnapshot) {
+      logger.info(
+        `Generation ${report.generation} after \`${report.predecessorSnapshot}\`.`,
+      );
+    }
     if (report.s3Path) {
       logger.info(`S3 archive: ${report.s3Path}`);
     }
@@ -194,11 +258,24 @@ function emitArchivePushText(
   logger.info(
     `Archived project \`${report.projectName}\` to \`${report.archivePath}\`.`,
   );
+  if (report.predecessorSnapshot) {
+    logger.info(
+      `Generation ${report.generation} after \`${report.predecessorSnapshot}\`.`,
+    );
+  }
   if (report.s3Path) {
     logger.info(`S3 archive: ${report.s3Path}`);
   }
   if (report.summaryExportFile) {
     logger.info(`Summary export: ${report.summaryExportFile}`);
+  }
+  if (report.projectRecapExport) {
+    logger.info(
+      `Project recap export: ${report.projectRecapExport.exportRoot}`,
+    );
+    logger.info(
+      `Recap run: ${report.projectRecapExport.runId}; original ${report.projectRecapExport.page.originalSha256}; exported ${report.projectRecapExport.page.exportedSha256}; verified ${report.projectRecapExport.verifiedArtifactCount} immutable files.`,
+    );
   }
 }
 
@@ -223,7 +300,15 @@ export async function runArchivePushCommand(
 ): Promise<void> {
   try {
     const repoRoot = await dependencies.resolveProjectRoot(context.cwd);
-    const config = await dependencies.readOatConfig(repoRoot);
+    const archive = await resolveArchiveSettings(
+      repoRoot,
+      join(context.home, '.oat'),
+      dependencies.processEnv,
+      {
+        readOatConfig: dependencies.readOatConfig,
+        readOatLocalConfig: dependencies.readOatLocalConfig,
+      },
+    );
     const projectsRoot = await dependencies.resolveProjectsRoot(
       repoRoot,
       dependencies.processEnv,
@@ -233,35 +318,94 @@ export async function runArchivePushCommand(
       repoRoot,
       projectPathArg,
     );
-    const archiveTarget = await dependencies.resolveArchiveProjectTarget(
+    const { projectScope } = dependencies.assertExactArchiveProjectRoot({
+      repoRoot,
+      projectPath: target.projectPath,
+      projectName: target.projectName,
+      projectsRoot,
+    });
+    const syncedRecord =
+      projectScope === 'synced'
+        ? await dependencies.readSyncedRecord(
+            syncedRecordPath(
+              resolveScopeRoot(repoRoot, projectsRoot, 'synced'),
+              target.projectName,
+            ),
+          )
+        : null;
+    // A recordless synced project binds its snapshot through the completed
+    // ref, in dry-run exactly as in apply.
+    const recordless =
+      projectScope === 'synced' && syncedRecord === null
+        ? await (
+            dependencies.resolveRecordlessSyncedArchiveIdentity ??
+            ((resolverOptions) =>
+              resolveRecordlessSyncedArchiveIdentity(
+                resolverOptions,
+                buildSyncTarget(
+                  resolverOptions.repoRoot,
+                  resolverOptions.projectsRoot,
+                  resolverOptions.projectName,
+                ),
+                defaultGitRunner,
+                { env: dependencies.processEnv },
+              ))
+          )({ repoRoot, projectsRoot, projectName: target.projectName })
+        : null;
+    const persistedSnapshot =
+      syncedRecord?.archiveSnapshot ?? recordless?.metadata.snapshotName;
+    const persistedSourceRefSha =
+      syncedRecord?.archiveSourceRefSha ?? recordless?.metadata.sourceRefSha;
+    const identity = await evaluateArchiveRetryIdentity(
       {
         repoRoot,
         projectsRoot,
         projectName: target.projectName,
+        projectPath: target.projectPath,
+        scope: projectScope,
+        timestamp: dependencies.timestamp(),
+        ...(persistedSnapshot ? { persistedSnapshot } : {}),
+        ...(persistedSourceRefSha
+          ? { sourceRefSha: persistedSourceRefSha }
+          : {}),
+        ...(options.newGeneration !== undefined
+          ? { newGeneration: { reason: options.newGeneration } }
+          : {}),
       },
       {
+        resolveArchiveProjectTarget: dependencies.resolveArchiveProjectTarget,
         env: dependencies.processEnv,
         timestamp: dependencies.timestamp,
       },
     );
-    assertDurableArchiveProjectTarget(archiveTarget);
+    assertDurableArchiveProjectTarget(identity.target);
     const dryRun = options.dryRun === true || context.dryRun;
+    const recordlessSyncedApply =
+      projectScope === 'synced' && syncedRecord === null && !dryRun;
+    if (options.projectRecapRun?.trim() && !recordlessSyncedApply) {
+      await dependencies.verifySelectedProjectRecapForArchive(
+        target.projectPath,
+        options.projectRecapRun.trim(),
+      );
+    }
 
     if (dryRun) {
       const report = await buildDryRunReport(
         dependencies,
         repoRoot,
-        config,
+        archive,
         target,
-        archiveTarget,
+        identity,
+        projectScope,
+        options.newGeneration,
       );
-      emitArchivePushReport(report, config.archive?.summaryExportPath, context);
+      emitArchivePushReport(report, archive.summaryExportPath, context);
       process.exitCode = 0;
       return;
     }
 
     const result = await dependencies.archiveProjectOnCompletion(
-      buildArchiveOptions(repoRoot, config, projectsRoot, target),
+      buildArchiveOptions(repoRoot, archive, projectsRoot, target, options),
     );
     const report: ArchivePushReport = {
       status: 'ok',
@@ -271,15 +415,39 @@ export async function runArchivePushCommand(
       archivePath: result.archivePath,
       s3Path: result.s3Path,
       summaryExportFile: result.summaryExportFile,
+      ...(result.projectRecapExport
+        ? { projectRecapExport: result.projectRecapExport }
+        : {}),
       warnings: result.warnings,
+      lifecycleCommit: result.lifecycleCommit,
+      recapExportPaths: result.recapExportPaths,
+      snapshotId: result.snapshotId,
+      completedRef: result.terminalReceipt?.completedRef ?? null,
+      verifiedSourceSha: result.terminalReceipt?.verifiedSha ?? null,
+      activeAliasDisposition: result.terminalReceipt
+        ? result.terminalReceipt.activeAliasRetained
+          ? 'retained'
+          : 'removed'
+        : null,
+      recordRetired: result.recordRetired,
+      ...(result.generation !== undefined
+        ? {
+            generation: result.generation,
+            predecessorSnapshot: result.predecessorSnapshot ?? null,
+          }
+        : {}),
     };
 
-    emitArchivePushReport(report, config.archive?.summaryExportPath, context);
+    emitArchivePushReport(report, archive.summaryExportPath, context);
     process.exitCode = 0;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (context.json) {
-      context.logger.json({ status: 'error', message });
+      context.logger.json({
+        status: 'error',
+        ...(error instanceof ArchiveIdentityError ? { code: error.code } : {}),
+        message,
+      });
     } else {
       context.logger.error(message);
     }

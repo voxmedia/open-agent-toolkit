@@ -1,17 +1,8 @@
-import {
-  BRAINSTORM_SKILLS,
-  CORE_SKILLS,
-  DOCS_SKILLS,
-  IDEA_SKILLS,
-  PROJECT_MANAGEMENT_SKILLS,
-  RESEARCH_AGENTS,
-  RESEARCH_SKILLS,
-  UTILITY_SKILLS,
-  WORKFLOW_AGENTS,
-  WORKFLOW_SKILLS,
-} from '@commands/init/tools/shared/skill-manifest';
 import type { PackName } from '@commands/tools/shared/types';
 import type { Command } from 'commander';
+
+import { getPackDefinition } from './pack-manifest';
+import type { PackDefinition } from './types';
 
 const INSTALL_SYNC_CANONICAL_PATHS = Symbol('oat.installSyncCanonicalPaths');
 
@@ -31,31 +22,25 @@ export function canonicalAgentPaths(agentNames: readonly string[]): string[] {
   );
 }
 
-export function canonicalPathsForPack(pack: PackName): string[] {
-  switch (pack) {
-    case 'core':
-      return canonicalSkillPaths(CORE_SKILLS);
-    case 'ideas':
-      return canonicalSkillPaths(IDEA_SKILLS);
-    case 'docs':
-      return canonicalSkillPaths(DOCS_SKILLS);
-    case 'workflows':
-      return uniqueCanonicalPaths([
-        ...canonicalSkillPaths(WORKFLOW_SKILLS),
-        ...canonicalAgentPaths(WORKFLOW_AGENTS),
-      ]);
-    case 'utility':
-      return canonicalSkillPaths(UTILITY_SKILLS);
-    case 'project-management':
-      return canonicalSkillPaths(PROJECT_MANAGEMENT_SKILLS);
-    case 'research':
-      return uniqueCanonicalPaths([
-        ...canonicalSkillPaths(RESEARCH_SKILLS),
-        ...canonicalAgentPaths(RESEARCH_AGENTS),
-      ]);
-    case 'brainstorm':
-      return canonicalSkillPaths(BRAINSTORM_SKILLS);
-  }
+export function canonicalPathsForPack(
+  pack: PackName,
+  resolveDefinition: (pack: PackName) => PackDefinition = getPackDefinition,
+): string[] {
+  const definition = resolveDefinition(pack);
+  const direct = definition.assets
+    .filter(({ kind }) => kind === 'skill' || kind === 'agent')
+    .map(({ destination }) => destination);
+  const dependencies = (definition.dependencies ?? []).flatMap((dependency) => {
+    const owner = resolveDefinition(dependency.pack);
+    const selected = new Set(dependency.assets);
+    return owner.assets
+      .filter(
+        ({ id, kind }) =>
+          selected.has(id) && (kind === 'skill' || kind === 'agent'),
+      )
+      .map(({ destination }) => destination);
+  });
+  return uniqueCanonicalPaths([...direct, ...dependencies]);
 }
 
 export function canonicalPathsForPacks(packs: readonly PackName[]): string[] {

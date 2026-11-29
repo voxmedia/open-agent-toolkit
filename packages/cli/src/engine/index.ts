@@ -1,4 +1,7 @@
-export { computeSyncPlan } from './compute-plan';
+export {
+  classifyObsoleteMappingRetirement,
+  computeSyncPlan,
+} from './compute-plan';
 export {
   type EngineScope,
   type RemovalSyncPlanEntry,
@@ -30,5 +33,15 @@ export {
   OAT_MARKER_PREFIX,
   writeDirectorySentinel,
 } from './markers';
-export type { CanonicalEntry } from './scanner';
-export { scanCanonical } from './scanner';
+export { assertSafeProviderMutationPath } from './provider-path-safety';
+export type {
+  CanonicalEntry,
+  ScanBundledManagedAgentsOptions,
+} from './scanner';
+export {
+  materializationCanonicalPathAllowed,
+  mergeUserScopeMaterializationEntries,
+  scanBundledManagedAgents,
+  scanBundledManagedCodexAgents,
+  scanCanonical,
+} from './scanner';

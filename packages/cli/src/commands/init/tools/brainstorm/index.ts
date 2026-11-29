@@ -19,11 +19,6 @@ import {
   type ScanToolsOptions,
 } from '@commands/tools/shared/scan-tools';
 import type { ToolInfo } from '@commands/tools/shared/types';
-import {
-  type OatConfig,
-  readOatConfig as defaultReadOatConfig,
-  writeOatConfig as defaultWriteOatConfig,
-} from '@config/oat-config';
 import { resolveAssetsRoot } from '@fs/assets';
 import { resolveProjectRoot, resolveScopeRoot } from '@fs/paths';
 import { Command } from 'commander';
@@ -50,8 +45,6 @@ interface InitToolsBrainstormDependencies {
   ) => Promise<InstallBrainstormResult>;
   confirmAction: (message: string, ctx: PromptContext) => Promise<boolean>;
   scanTools: (options: ScanToolsOptions) => Promise<ToolInfo[]>;
-  readOatConfig: (repoRoot: string) => Promise<OatConfig>;
-  writeOatConfig: (repoRoot: string, config: OatConfig) => Promise<void>;
 }
 
 const DEFAULT_DEPENDENCIES: InitToolsBrainstormDependencies = {
@@ -62,8 +55,6 @@ const DEFAULT_DEPENDENCIES: InitToolsBrainstormDependencies = {
   installBrainstorm: defaultInstallBrainstorm,
   confirmAction,
   scanTools: defaultScanTools,
-  readOatConfig: defaultReadOatConfig,
-  writeOatConfig: defaultWriteOatConfig,
 };
 
 interface ResolvedScope {
@@ -73,7 +64,7 @@ interface ResolvedScope {
 
 async function resolveInstallScope(
   context: CommandContext,
-  projectRoot: string,
+  projectRoot: string | null,
   userRoot: string,
   assetsRoot: string,
   dependencies: InitToolsBrainstormDependencies,
@@ -91,11 +82,13 @@ async function resolveInstallScope(
   // defaultScope is consulted, so re-installing a pack already placed at
   // a particular scope never silently migrates the user across scopes.
   const [projectTools, userTools] = await Promise.all([
-    dependencies.scanTools({
-      scope: 'project',
-      scopeRoot: projectRoot,
-      assetsRoot,
-    }),
+    projectRoot
+      ? dependencies.scanTools({
+          scope: 'project',
+          scopeRoot: projectRoot,
+          assetsRoot,
+        })
+      : Promise.resolve([]),
     dependencies.scanTools({
       scope: 'user',
       scopeRoot: userRoot,
@@ -155,22 +148,20 @@ function reportSuccess(
   context.logger.info(`Run: oat sync --scope ${scope}`);
 }
 
-async function persistConfigAfterInstall(
-  projectRoot: string,
-  dependencies: InitToolsBrainstormDependencies,
-): Promise<void> {
-  const config = await dependencies.readOatConfig(projectRoot);
-  const tools = { ...(config.tools ?? {}), brainstorm: true };
-  await dependencies.writeOatConfig(projectRoot, { ...config, tools });
-}
-
 async function runInitToolsBrainstorm(
   context: CommandContext,
   options: InitToolsBrainstormOptions,
   dependencies: InitToolsBrainstormDependencies,
 ): Promise<boolean> {
   try {
-    const projectRoot = await dependencies.resolveProjectRoot(context.cwd);
+    let projectRoot: string | null = null;
+    if (context.scope !== 'user') {
+      try {
+        projectRoot = await dependencies.resolveProjectRoot(context.cwd);
+      } catch (error) {
+        if (context.scope === 'project') throw error;
+      }
+    }
     const userRoot = dependencies.resolveScopeRoot(
       'user',
       context.cwd,
@@ -185,7 +176,10 @@ async function runInitToolsBrainstorm(
       assetsRoot,
       dependencies,
     );
-    const targetRoot = scope === 'project' ? projectRoot : userRoot;
+    if (scope === 'project' && !projectRoot) {
+      throw new Error('Project scope is unavailable outside a repository');
+    }
+    const targetRoot = scope === 'project' ? projectRoot! : userRoot;
 
     if (options.force && context.interactive) {
       const confirmed = await dependencies.confirmAction(
@@ -206,11 +200,6 @@ async function runInitToolsBrainstorm(
       targetRoot,
       force: options.force,
     });
-
-    // Persist tools.brainstorm: true to .oat/config.json after a
-    // successful install so config-write semantics match the main
-    // installer flow used by `oat init tools`.
-    await persistConfigAfterInstall(projectRoot, dependencies);
 
     reportSuccess(context, scope, targetRoot, assetsRoot, result);
     process.exitCode = 0;

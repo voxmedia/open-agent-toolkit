@@ -1,1427 +1,988 @@
 {
-  "version": 1,
-  "oatVersion": "0.1.41",
+  "version": 2,
+  "oatVersion": "0.3.62",
   "entries": [
     {
       "canonicalPath": ".agents/agents/oat-codebase-mapper.md",
       "providerPath": ".claude/agents/oat-codebase-mapper.md",
       "provider": "claude",
       "contentType": "agent",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": true,
-      "lastSynced": "2026-02-18T03:14:26.691Z"
+      "lastSynced": "2026-02-18T03:14:26.691Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/agents/oat-reviewer.md",
       "providerPath": ".claude/agents/oat-reviewer.md",
       "provider": "claude",
       "contentType": "agent",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": true,
-      "lastSynced": "2026-02-18T03:14:26.692Z"
+      "lastSynced": "2026-02-18T03:14:26.692Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/agents/oat-codebase-mapper.md",
       "providerPath": ".cursor/agents/oat-codebase-mapper.md",
       "provider": "cursor",
       "contentType": "agent",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": true,
-      "lastSynced": "2026-02-18T03:14:26.704Z"
+      "lastSynced": "2026-02-18T03:14:26.704Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/agents/oat-reviewer.md",
       "providerPath": ".cursor/agents/oat-reviewer.md",
       "provider": "cursor",
       "contentType": "agent",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": true,
-      "lastSynced": "2026-02-18T03:14:26.704Z"
+      "lastSynced": "2026-02-18T03:14:26.704Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/codex-skill",
       "providerPath": ".claude/skills/codex-skill",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.268Z"
+      "lastSynced": "2026-02-21T19:45:11.268Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/create-oat-skill",
       "providerPath": ".claude/skills/create-oat-skill",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.269Z"
+      "lastSynced": "2026-02-21T19:45:11.269Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/create-pr-description",
       "providerPath": ".claude/skills/create-pr-description",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.269Z"
+      "lastSynced": "2026-02-21T19:45:11.269Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/create-ticket",
       "providerPath": ".claude/skills/create-ticket",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.269Z"
+      "lastSynced": "2026-02-21T19:45:11.269Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/docs-completed-projects-gap-review",
       "providerPath": ".claude/skills/docs-completed-projects-gap-review",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.270Z"
+      "lastSynced": "2026-02-21T19:45:11.270Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-agent-instructions-analyze",
       "providerPath": ".claude/skills/oat-agent-instructions-analyze",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.270Z"
+      "lastSynced": "2026-02-21T19:45:11.270Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-agent-instructions-apply",
       "providerPath": ".claude/skills/oat-agent-instructions-apply",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.270Z"
+      "lastSynced": "2026-02-21T19:45:11.270Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-idea-ideate",
       "providerPath": ".claude/skills/oat-idea-ideate",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.270Z"
+      "lastSynced": "2026-02-21T19:45:11.270Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-idea-new",
       "providerPath": ".claude/skills/oat-idea-new",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.270Z"
+      "lastSynced": "2026-02-21T19:45:11.270Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-idea-scratchpad",
       "providerPath": ".claude/skills/oat-idea-scratchpad",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.270Z"
+      "lastSynced": "2026-02-21T19:45:11.270Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-idea-summarize",
       "providerPath": ".claude/skills/oat-idea-summarize",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.270Z"
+      "lastSynced": "2026-02-21T19:45:11.270Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-clear-active",
       "providerPath": ".claude/skills/oat-project-clear-active",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.270Z"
+      "lastSynced": "2026-02-21T19:45:11.270Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-complete",
       "providerPath": ".claude/skills/oat-project-complete",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.270Z"
+      "lastSynced": "2026-02-21T19:45:11.270Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-design",
       "providerPath": ".claude/skills/oat-project-design",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.271Z"
+      "lastSynced": "2026-02-21T19:45:11.271Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-discover",
       "providerPath": ".claude/skills/oat-project-discover",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.271Z"
+      "lastSynced": "2026-02-21T19:45:11.271Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-implement",
       "providerPath": ".claude/skills/oat-project-implement",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.271Z"
+      "lastSynced": "2026-02-21T19:45:11.271Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-import-plan",
       "providerPath": ".claude/skills/oat-project-import-plan",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.271Z"
+      "lastSynced": "2026-02-21T19:45:11.271Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-new",
       "providerPath": ".claude/skills/oat-project-new",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.271Z"
+      "lastSynced": "2026-02-21T19:45:11.271Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-open",
       "providerPath": ".claude/skills/oat-project-open",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.271Z"
+      "lastSynced": "2026-02-21T19:45:11.271Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-plan",
       "providerPath": ".claude/skills/oat-project-plan",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.271Z"
+      "lastSynced": "2026-02-21T19:45:11.271Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-plan-writing",
       "providerPath": ".claude/skills/oat-project-plan-writing",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.271Z"
+      "lastSynced": "2026-02-21T19:45:11.271Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-pr-final",
       "providerPath": ".claude/skills/oat-project-pr-final",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.271Z"
+      "lastSynced": "2026-02-21T19:45:11.271Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-pr-progress",
       "providerPath": ".claude/skills/oat-project-pr-progress",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.272Z"
+      "lastSynced": "2026-02-21T19:45:11.272Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-progress",
       "providerPath": ".claude/skills/oat-project-progress",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.272Z"
+      "lastSynced": "2026-02-21T19:45:11.272Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-quick-start",
       "providerPath": ".claude/skills/oat-project-quick-start",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.272Z"
+      "lastSynced": "2026-02-21T19:45:11.272Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-review-provide",
       "providerPath": ".claude/skills/oat-project-review-provide",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.272Z"
+      "lastSynced": "2026-02-21T19:45:11.272Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-review-receive",
       "providerPath": ".claude/skills/oat-project-review-receive",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.272Z"
+      "lastSynced": "2026-02-21T19:45:11.272Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-spec",
       "providerPath": ".claude/skills/oat-project-spec",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.272Z"
+      "lastSynced": "2026-02-21T19:45:11.272Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-repo-knowledge-index",
       "providerPath": ".claude/skills/oat-repo-knowledge-index",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.272Z"
+      "lastSynced": "2026-02-21T19:45:11.272Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-review-provide",
       "providerPath": ".claude/skills/oat-review-provide",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.273Z"
+      "lastSynced": "2026-02-21T19:45:11.273Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-worktree-bootstrap",
       "providerPath": ".claude/skills/oat-worktree-bootstrap",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.273Z"
+      "lastSynced": "2026-02-21T19:45:11.273Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-worktree-bootstrap-auto",
       "providerPath": ".claude/skills/oat-worktree-bootstrap-auto",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.273Z"
+      "lastSynced": "2026-02-21T19:45:11.273Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/review-backlog",
       "providerPath": ".claude/skills/review-backlog",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.273Z"
+      "lastSynced": "2026-02-21T19:45:11.273Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/update-repo-reference",
       "providerPath": ".claude/skills/update-repo-reference",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.273Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/codex-skill",
-      "providerPath": ".cursor/skills/codex-skill",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.273Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/create-oat-skill",
-      "providerPath": ".cursor/skills/create-oat-skill",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.273Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/create-pr-description",
-      "providerPath": ".cursor/skills/create-pr-description",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.273Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/create-ticket",
-      "providerPath": ".cursor/skills/create-ticket",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.274Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/docs-completed-projects-gap-review",
-      "providerPath": ".cursor/skills/docs-completed-projects-gap-review",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.274Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-agent-instructions-analyze",
-      "providerPath": ".cursor/skills/oat-agent-instructions-analyze",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.274Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-agent-instructions-apply",
-      "providerPath": ".cursor/skills/oat-agent-instructions-apply",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.274Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-idea-ideate",
-      "providerPath": ".cursor/skills/oat-idea-ideate",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.274Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-idea-new",
-      "providerPath": ".cursor/skills/oat-idea-new",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.274Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-idea-scratchpad",
-      "providerPath": ".cursor/skills/oat-idea-scratchpad",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.274Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-idea-summarize",
-      "providerPath": ".cursor/skills/oat-idea-summarize",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.274Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-clear-active",
-      "providerPath": ".cursor/skills/oat-project-clear-active",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.274Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-complete",
-      "providerPath": ".cursor/skills/oat-project-complete",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.275Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-design",
-      "providerPath": ".cursor/skills/oat-project-design",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.275Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-discover",
-      "providerPath": ".cursor/skills/oat-project-discover",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.275Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-implement",
-      "providerPath": ".cursor/skills/oat-project-implement",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.275Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-import-plan",
-      "providerPath": ".cursor/skills/oat-project-import-plan",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.275Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-new",
-      "providerPath": ".cursor/skills/oat-project-new",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.275Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-open",
-      "providerPath": ".cursor/skills/oat-project-open",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.275Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-plan",
-      "providerPath": ".cursor/skills/oat-project-plan",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.275Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-plan-writing",
-      "providerPath": ".cursor/skills/oat-project-plan-writing",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.275Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-pr-final",
-      "providerPath": ".cursor/skills/oat-project-pr-final",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.276Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-pr-progress",
-      "providerPath": ".cursor/skills/oat-project-pr-progress",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.276Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-progress",
-      "providerPath": ".cursor/skills/oat-project-progress",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.276Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-quick-start",
-      "providerPath": ".cursor/skills/oat-project-quick-start",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.276Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-review-provide",
-      "providerPath": ".cursor/skills/oat-project-review-provide",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.276Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-review-receive",
-      "providerPath": ".cursor/skills/oat-project-review-receive",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.276Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-spec",
-      "providerPath": ".cursor/skills/oat-project-spec",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.276Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-repo-knowledge-index",
-      "providerPath": ".cursor/skills/oat-repo-knowledge-index",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.276Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-review-provide",
-      "providerPath": ".cursor/skills/oat-review-provide",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.277Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-worktree-bootstrap",
-      "providerPath": ".cursor/skills/oat-worktree-bootstrap",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.277Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-worktree-bootstrap-auto",
-      "providerPath": ".cursor/skills/oat-worktree-bootstrap-auto",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.277Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/review-backlog",
-      "providerPath": ".cursor/skills/review-backlog",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.277Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/update-repo-reference",
-      "providerPath": ".cursor/skills/update-repo-reference",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T19:45:11.277Z"
+      "lastSynced": "2026-02-21T19:45:11.273Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-promote-spec-driven",
       "providerPath": ".claude/skills/oat-project-promote-spec-driven",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T23:41:10.862Z"
+      "lastSynced": "2026-02-21T23:41:10.862Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-review-receive-remote",
       "providerPath": ".claude/skills/oat-project-review-receive-remote",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T23:51:52.644Z"
+      "lastSynced": "2026-02-21T23:51:52.644Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-review-receive",
       "providerPath": ".claude/skills/oat-review-receive",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T23:51:52.645Z"
+      "lastSynced": "2026-02-21T23:51:52.645Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-review-receive-remote",
       "providerPath": ".claude/skills/oat-review-receive-remote",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-02-21T23:51:52.645Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-promote-spec-driven",
-      "providerPath": ".cursor/skills/oat-project-promote-spec-driven",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T23:41:10.863Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-review-receive-remote",
-      "providerPath": ".cursor/skills/oat-project-review-receive-remote",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T23:51:52.646Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-review-receive",
-      "providerPath": ".cursor/skills/oat-review-receive",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T23:51:52.646Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-review-receive-remote",
-      "providerPath": ".cursor/skills/oat-review-receive-remote",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-02-21T23:51:52.646Z"
+      "lastSynced": "2026-02-21T23:51:52.645Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-docs-analyze",
       "providerPath": ".claude/skills/oat-docs-analyze",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-03-06T23:48:55.754Z"
+      "lastSynced": "2026-03-06T23:48:55.754Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-docs-apply",
       "providerPath": ".claude/skills/oat-docs-apply",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-03-06T23:48:55.755Z"
+      "lastSynced": "2026-03-06T23:48:55.755Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-repo-maintainability-review",
       "providerPath": ".claude/skills/oat-repo-maintainability-review",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-03-06T23:48:55.755Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-docs-analyze",
-      "providerPath": ".cursor/skills/oat-docs-analyze",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-03-06T23:48:55.755Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-docs-apply",
-      "providerPath": ".cursor/skills/oat-docs-apply",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-03-06T23:48:55.756Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-repo-maintainability-review",
-      "providerPath": ".cursor/skills/oat-repo-maintainability-review",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-03-06T23:48:55.756Z"
+      "lastSynced": "2026-03-06T23:48:55.755Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-reconcile",
       "providerPath": ".claude/skills/oat-project-reconcile",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-03-07T04:34:00.316Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-reconcile",
-      "providerPath": ".cursor/skills/oat-project-reconcile",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-03-07T04:34:00.317Z"
+      "lastSynced": "2026-03-07T04:34:00.316Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-document",
       "providerPath": ".claude/skills/oat-project-document",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-03-08T03:00:46.985Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-document",
-      "providerPath": ".cursor/skills/oat-project-document",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-03-08T03:00:46.988Z"
+      "lastSynced": "2026-03-08T03:00:46.985Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/create-agnostic-skill",
       "providerPath": ".claude/skills/create-agnostic-skill",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-03-09T17:44:45.667Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/create-agnostic-skill",
-      "providerPath": ".cursor/skills/create-agnostic-skill",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-03-09T17:44:45.669Z"
+      "lastSynced": "2026-03-09T17:44:45.667Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-capture",
       "providerPath": ".claude/skills/oat-project-capture",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-03-12T02:27:09.093Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-capture",
-      "providerPath": ".cursor/skills/oat-project-capture",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-03-12T02:27:09.096Z"
+      "lastSynced": "2026-03-12T02:27:09.093Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/skeptic",
       "providerPath": ".claude/skills/skeptic",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-03-14T00:19:54.688Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/skeptic",
-      "providerPath": ".cursor/skills/skeptic",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-03-14T00:19:54.689Z"
+      "lastSynced": "2026-03-14T00:19:54.688Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/analyze",
       "providerPath": ".claude/skills/analyze",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-03-14T20:01:51.129Z"
+      "lastSynced": "2026-03-14T20:01:51.129Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/compare",
       "providerPath": ".claude/skills/compare",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-03-14T20:01:51.130Z"
+      "lastSynced": "2026-03-14T20:01:51.130Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/deep-research",
       "providerPath": ".claude/skills/deep-research",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-03-14T20:01:51.130Z"
+      "lastSynced": "2026-03-14T20:01:51.130Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/synthesize",
       "providerPath": ".claude/skills/synthesize",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-03-14T20:01:51.130Z"
+      "lastSynced": "2026-03-14T20:01:51.130Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/agents/skeptical-evaluator.md",
       "providerPath": ".claude/agents/skeptical-evaluator.md",
       "provider": "claude",
       "contentType": "agent",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": true,
-      "lastSynced": "2026-03-14T20:01:51.130Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/analyze",
-      "providerPath": ".cursor/skills/analyze",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-03-14T20:01:51.131Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/compare",
-      "providerPath": ".cursor/skills/compare",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-03-14T20:01:51.131Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/deep-research",
-      "providerPath": ".cursor/skills/deep-research",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-03-14T20:01:51.131Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/synthesize",
-      "providerPath": ".cursor/skills/synthesize",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-03-14T20:01:51.132Z"
+      "lastSynced": "2026-03-14T20:01:51.130Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/agents/skeptical-evaluator.md",
       "providerPath": ".cursor/agents/skeptical-evaluator.md",
       "provider": "cursor",
       "contentType": "agent",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": true,
-      "lastSynced": "2026-03-14T20:01:51.132Z"
+      "lastSynced": "2026-03-14T20:01:51.132Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-docs",
       "providerPath": ".claude/skills/oat-docs",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-03-16T17:37:53.290Z"
+      "lastSynced": "2026-03-16T17:37:53.290Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-doctor",
       "providerPath": ".claude/skills/oat-doctor",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-03-16T17:37:53.296Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-docs",
-      "providerPath": ".cursor/skills/oat-docs",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-03-16T17:37:53.299Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-doctor",
-      "providerPath": ".cursor/skills/oat-doctor",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-03-16T17:37:53.299Z"
+      "lastSynced": "2026-03-16T17:37:53.296Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-pjm-add-backlog-item",
       "providerPath": ".claude/skills/oat-pjm-add-backlog-item",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-03-21T14:51:12.220Z"
+      "lastSynced": "2026-03-21T14:51:12.220Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-pjm-review-backlog",
       "providerPath": ".claude/skills/oat-pjm-review-backlog",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-03-21T14:51:12.221Z"
+      "lastSynced": "2026-03-21T14:51:12.221Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-pjm-update-repo-reference",
       "providerPath": ".claude/skills/oat-pjm-update-repo-reference",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-03-21T14:51:12.221Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-pjm-add-backlog-item",
-      "providerPath": ".cursor/skills/oat-pjm-add-backlog-item",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-03-21T14:51:12.221Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-pjm-review-backlog",
-      "providerPath": ".cursor/skills/oat-pjm-review-backlog",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-03-21T14:51:12.222Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-pjm-update-repo-reference",
-      "providerPath": ".cursor/skills/oat-pjm-update-repo-reference",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-03-21T14:51:12.222Z"
+      "lastSynced": "2026-03-21T14:51:12.221Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-revise",
       "providerPath": ".claude/skills/oat-project-revise",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-03-27T19:29:41.549Z"
+      "lastSynced": "2026-03-27T19:29:41.549Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-summary",
       "providerPath": ".claude/skills/oat-project-summary",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-03-27T19:29:41.550Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-revise",
-      "providerPath": ".cursor/skills/oat-project-revise",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-03-27T19:29:41.551Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-summary",
-      "providerPath": ".cursor/skills/oat-project-summary",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-03-27T19:29:41.551Z"
+      "lastSynced": "2026-03-27T19:29:41.550Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-next",
       "providerPath": ".claude/skills/oat-project-next",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-03-29T21:16:14.631Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-next",
-      "providerPath": ".cursor/skills/oat-project-next",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-03-29T21:16:14.632Z"
+      "lastSynced": "2026-03-29T21:16:14.631Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-wrap-up",
       "providerPath": ".claude/skills/oat-wrap-up",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-04-10T17:49:13.731Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-wrap-up",
-      "providerPath": ".cursor/skills/oat-wrap-up",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-04-10T17:49:13.733Z"
+      "lastSynced": "2026-04-10T17:49:13.731Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-docs-bootstrap",
       "providerPath": ".claude/skills/oat-docs-bootstrap",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-04-13T20:51:35.796Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-docs-bootstrap",
-      "providerPath": ".cursor/skills/oat-docs-bootstrap",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-04-13T20:51:35.799Z"
+      "lastSynced": "2026-04-13T20:51:35.796Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/agents/oat-phase-implementer.md",
       "providerPath": ".claude/agents/oat-phase-implementer.md",
       "provider": "claude",
       "contentType": "agent",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": true,
-      "lastSynced": "2026-04-17T19:51:00.333Z"
+      "lastSynced": "2026-04-17T19:51:00.333Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/agents/oat-phase-implementer.md",
       "providerPath": ".cursor/agents/oat-phase-implementer.md",
       "provider": "cursor",
       "contentType": "agent",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": true,
-      "lastSynced": "2026-04-17T19:51:00.334Z"
+      "lastSynced": "2026-04-17T19:51:00.334Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-brainstorm",
       "providerPath": ".claude/skills/oat-brainstorm",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-05-02T01:02:30.377Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-brainstorm",
-      "providerPath": ".cursor/skills/oat-brainstorm",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-05-02T01:02:30.379Z"
+      "lastSynced": "2026-05-02T01:02:30.377Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-split",
       "providerPath": ".claude/skills/oat-project-split",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-05-21T02:25:56.069Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-split",
-      "providerPath": ".cursor/skills/oat-project-split",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-05-21T02:25:56.070Z"
+      "lastSynced": "2026-05-21T02:25:56.069Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-project-review-provide-remote",
       "providerPath": ".claude/skills/oat-project-review-provide-remote",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-05-29T14:55:56.751Z"
+      "lastSynced": "2026-05-29T14:55:56.751Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-review-provide-remote",
       "providerPath": ".claude/skills/oat-review-provide-remote",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-05-29T14:55:56.752Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-project-review-provide-remote",
-      "providerPath": ".cursor/skills/oat-project-review-provide-remote",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-05-29T14:55:56.754Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-review-provide-remote",
-      "providerPath": ".cursor/skills/oat-review-provide-remote",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-05-29T14:55:56.755Z"
+      "lastSynced": "2026-05-29T14:55:56.752Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/authoring-docs",
       "providerPath": ".claude/skills/authoring-docs",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-06-06T00:07:57.846Z"
+      "lastSynced": "2026-06-06T00:07:57.846Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-docs-authoring",
       "providerPath": ".claude/skills/oat-docs-authoring",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-06-06T00:07:57.847Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/authoring-docs",
-      "providerPath": ".cursor/skills/authoring-docs",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-06-06T00:07:57.848Z"
-    },
-    {
-      "canonicalPath": ".agents/skills/oat-docs-authoring",
-      "providerPath": ".cursor/skills/oat-docs-authoring",
-      "provider": "cursor",
-      "contentType": "skill",
-      "strategy": "symlink",
-      "contentHash": null,
-      "isFile": false,
-      "lastSynced": "2026-06-06T00:07:57.848Z"
+      "lastSynced": "2026-06-06T00:07:57.847Z",
+      "strategy": "symlink"
     },
     {
       "canonicalPath": ".agents/skills/oat-pjm-decision",
       "providerPath": ".claude/skills/oat-pjm-decision",
       "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-06-23T03:28:27.725Z"
+      "lastSynced": "2026-06-23T03:28:27.725Z",
+      "strategy": "symlink"
     },
     {
-      "canonicalPath": ".agents/skills/oat-pjm-decision",
-      "providerPath": ".cursor/skills/oat-pjm-decision",
-      "provider": "cursor",
+      "canonicalPath": ".agents/skills/oat-repo-improve",
+      "providerPath": ".claude/skills/oat-repo-improve",
+      "provider": "claude",
       "contentType": "skill",
-      "strategy": "symlink",
       "contentHash": null,
       "isFile": false,
-      "lastSynced": "2026-06-23T03:28:27.726Z"
+      "lastSynced": "2026-07-12T14:39:29.327Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/oat-dispatch-subagents",
+      "providerPath": ".claude/skills/oat-dispatch-subagents",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-07-12T16:37:02.165Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/oat-project-dispatch-subagents",
+      "providerPath": ".claude/skills/oat-project-dispatch-subagents",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-07-12T16:37:02.167Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/oat-cursor-cloud-projects",
+      "providerPath": ".claude/skills/oat-cursor-cloud-projects",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-07-14T00:27:35.913Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/oat-project-autonomous",
+      "providerPath": ".claude/skills/oat-project-autonomous",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-07-14T00:27:35.913Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/oat-wave-execute",
+      "providerPath": ".claude/skills/oat-wave-execute",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-07-18T21:41:15.219Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/oat-wave-program",
+      "providerPath": ".claude/skills/oat-wave-program",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-07-18T21:41:15.220Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/explainer-kit",
+      "providerPath": ".claude/skills/explainer-kit",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-07-20T01:39:50.384Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/oat-explainer-kit",
+      "providerPath": ".claude/skills/oat-explainer-kit",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-07-20T01:39:50.385Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/subagent-orchestration",
+      "providerPath": ".claude/skills/subagent-orchestration",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-07-23T05:13:38.706Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/oat-project-retro",
+      "providerPath": ".claude/skills/oat-project-retro",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-08-06T02:04:21.258Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/oat-project-retro-file",
+      "providerPath": ".claude/skills/oat-project-retro-file",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-08-06T02:04:21.260Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/triage-oat-issues",
+      "providerPath": ".claude/skills/triage-oat-issues",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-08-27T01:35:23.287Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/recon",
+      "providerPath": ".claude/skills/recon",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-08-31T18:05:27.318Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/agents/recon-worker.md",
+      "providerPath": ".claude/agents/recon-worker.md",
+      "provider": "claude",
+      "contentType": "agent",
+      "contentHash": null,
+      "isFile": true,
+      "lastSynced": "2026-08-31T18:05:27.318Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/agents/recon-worker.md",
+      "providerPath": ".cursor/agents/recon-worker.md",
+      "provider": "cursor",
+      "contentType": "agent",
+      "contentHash": null,
+      "isFile": true,
+      "lastSynced": "2026-08-31T18:05:27.318Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/oat-pjm-remote",
+      "providerPath": ".claude/skills/oat-pjm-remote",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-09-07T03:11:15.651Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/oat-project-lite",
+      "providerPath": ".claude/skills/oat-project-lite",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-09-06T21:02:26.796Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/oat-project-complete-auto",
+      "providerPath": ".claude/skills/oat-project-complete-auto",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-10-02T21:51:32.876Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/oat-project-brief",
+      "providerPath": ".claude/skills/oat-project-brief",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-10-11T06:19:07.771Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/oat-project-goal",
+      "providerPath": ".claude/skills/oat-project-goal",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-10-11T14:37:43.558Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/oat-project-freestyle",
+      "providerPath": ".claude/skills/oat-project-freestyle",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-11-22T00:34:01.328Z",
+      "strategy": "symlink"
+    },
+    {
+      "canonicalPath": ".agents/skills/oat-project-spec-driven",
+      "providerPath": ".claude/skills/oat-project-spec-driven",
+      "provider": "claude",
+      "contentType": "skill",
+      "contentHash": null,
+      "isFile": false,
+      "lastSynced": "2026-11-29T03:51:27.958Z",
+      "strategy": "symlink"
     }
   ],
-  "lastUpdated": "2026-06-23T03:28:27.726Z"
+  "collections": [],
+  "lastUpdated": "2026-11-29T03:51:27.958Z"
 }

@@ -1,11 +1,12 @@
 ---
 name: oat-docs
-version: 1.0.1
 description: Use when a user asks questions about OAT workflows, CLI commands, skill authoring, configuration, or project lifecycle. Answers questions by reading locally-bundled OAT documentation.
 argument-hint: '[question]'
 disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Glob, Grep, AskUserQuestion
+metadata:
+  version: 1.0.9
 ---
 
 # OAT Docs
@@ -88,29 +89,15 @@ Read the user's question from `$ARGUMENTS`. If no question was provided or the q
 
 > "What would you like to know about OAT? I can help with workflows, CLI commands, skill authoring, configuration, project lifecycle, and more."
 
-Classify the question into one or more topic areas to guide the search:
+Read `DOCS_ROOT/index.md` and its `## Contents` section. Derive a temporary topic map from the installed labels, summaries, and link targets; do not assume OAT's repository layout or a fixed set of topic paths. Choose the entries that match the question and descend through their authored `index.md` Contents maps when needed. Resolve each link relative to its containing file and verify it exists before reading it.
 
-| Topic Area       | Docs Path                                   | Key Content                                  |
-| ---------------- | ------------------------------------------- | -------------------------------------------- |
-| Getting started  | `quickstart.md`, `guide/getting-started.md` | Installation, first project setup            |
-| Concepts         | `guide/concepts.md`                         | Core OAT concepts and terminology            |
-| CLI commands     | `guide/cli-reference.md`                    | Full CLI command reference                   |
-| Tool packs       | `guide/tool-packs.md`                       | Installing and managing skill packs          |
-| Skills           | `guide/skills/`                             | Skill authoring, SKILL.md format             |
-| Workflows        | `guide/workflow/`                           | Project lifecycle, state machine, artifacts  |
-| Ideas            | `guide/ideas/`                              | Idea capture and brainstorming               |
-| Provider sync    | `guide/provider-sync/`                      | Multi-provider sync, config, commands        |
-| Documentation    | `guide/documentation/`                      | Docs analysis and apply workflows            |
-| Contributing     | `contributing/`                             | Code contributions, design principles, hooks |
-| File locations   | `reference/file-locations.md`               | Where OAT puts things                        |
-| Directory layout | `reference/oat-directory-structure.md`      | `.oat/` and `.agents/` structure             |
-| Troubleshooting  | `reference/troubleshooting.md`              | Common issues and fixes                      |
+If the installed index has no usable Contents or a linked target is missing, report that specific stale or incomplete installation. Search within `DOCS_ROOT` for the requested terms to find existing evidence, and recommend updating the installed docs when appropriate. Never invent a replacement path or fall back to the repository.
 
 ### Step 3: Search and Read Documentation
 
 Based on the topic classification:
 
-1. **Read the most relevant docs file(s)** — start with the primary match from the topic table. All paths are relative to `DOCS_ROOT` (`~/.oat/docs/`).
+1. **Read the most relevant docs file(s)** — start with the primary match from the topic map derived in Step 2. All paths are relative to `DOCS_ROOT` (`~/.oat/docs/`).
 2. **Search for specific terms** — if the question mentions specific concepts, commands, or features, use Grep to find mentions across `~/.oat/docs/`.
 3. **Follow cross-references** — if the primary doc references other pages, read those for complete context.
 4. **Check the index** — read the `index.md` of relevant directories to discover additional relevant pages.
@@ -142,10 +129,10 @@ Frame these as suggestions, not automatic actions. Let the user decide.
 ```
 Based on the docs, here's how OAT project workflows work: [answer]
 
-You can read more in `guide/workflow/lifecycle.md`.
+Cite the installed workflow page discovered through Contents.
 
 Would you like me to:
-- Start a new project? (I'd invoke oat-project-quick-start)
+- Start a new project? (I'd invoke oat-project-lite for single-sitting work, oat-project-brief for one delivery planned as a Project Brief, oat-project-goal for an outcome delivered over several milestones, oat-project-freestyle for a project that keeps OAT's records and runs no lifecycle workflow, or oat-project-quick-start for a larger quick workflow)
 - Check your current project status? (I'd read your active project's state.md)
 ```
 
@@ -158,24 +145,42 @@ Would you like me to:
 **Response:**
 
 ```
-To create a new OAT project, you have two main approaches:
+To create a new OAT project, you have three main approaches:
 
-1. **Quick mode** (recommended for most tasks):
+1. **Lite mode** (recommended for single-sitting changes):
+   oat-project-lite <project-name> "project description"
+
+2. **Quick mode** (recommended for larger bounded work):
    oat-project-quick-start <project-name> "project description"
 
-2. **Spec-driven mode** (for complex features):
-   oat-project-new <project-name>
+3. **Spec-driven mode** (for complex features):
+   oat-project-spec-driven <project-name>
 
-Quick mode goes straight from discovery to plan. Spec-driven mode adds
-formal spec and design phases. If you invoke quick mode with only a
+Brief mode is a fourth option for one delivery whose design you can agree in
+conversation:
+   oat-project-brief <project-name> "project description"
+
+Goal mode is a fifth option for an outcome delivered over several milestones:
+   oat-project-goal <project-name> "project description"
+
+Freestyle mode keeps OAT's project structure and records with no lifecycle
+workflow; how the project runs is agreed in its shape.md:
+   oat-project-freestyle <project-name> "project description"
+
+Lite combines the interview and requirements contract in one plan for a
+single sitting. Brief writes one reviewed Project Brief whose phases carry
+intent and exit evidence instead of tasks; goal groups those phases into
+milestones that are delivered and re-aligned in turn. Quick mode goes straight from
+discovery to plan. Spec-driven mode adds formal spec and design phases. If you invoke quick mode with only a
 project name, it should ask you for the missing project description
 before discovery starts.
 
 Both create a project directory under your projects root
 (default: .oat/projects/shared/<project-name>/) with standard artifacts:
-state.md, discovery.md, plan.md, and implementation.md.
+state.md, plan.md, and implementation.md; quick and spec-driven modes also use
+discovery.md.
 
-See: guide/workflow/lifecycle.md, guide/getting-started.md
+See: the actual installed workflow and getting-started pages found through Contents.
 
 Would you like me to create a project for you?
 ```
@@ -188,20 +193,20 @@ Would you like me to create a project for you?
 
 ```
 Tool packs are bundles of related OAT skills that you install together.
-There are four packs:
+Describe the packs listed by the installed tool-pack documentation, for example:
 
-- **core** — Diagnostics and docs skills (oat-doctor, oat-docs).
-  Always installed at user level. 2 skills.
+- **core** — Diagnostics and docs skills.
+  Read the installed docs for scope and current membership.
 - **workflows** — Project lifecycle skills (discover, plan, implement,
-  review, PR). 26 skills total.
-- **ideas** — Brainstorming and idea capture skills. 4 skills.
+  review, PR).
+- **ideas** — Brainstorming and idea capture skills.
 - **utility** — Cross-cutting tools (docs analysis, code review,
-  skill creation). 9 skills.
+  skill creation).
 
 Install with: oat init tools
 Manage with: oat tools list, oat tools update, oat tools outdated
 
-See: guide/tool-packs.md
+See: the installed tool-pack page discovered through Contents.
 
 Would you like me to check which packs you have installed? (I'd run /oat-doctor --summary)
 ```

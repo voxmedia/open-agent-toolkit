@@ -1,10 +1,11 @@
 ---
 name: oat-agent-instructions-analyze
-version: 1.11.0
 description: Run when you need to evaluate agent instruction file coverage, quality, and drift. Produces a severity-rated analysis artifact. Run before oat-agent-instructions-apply to identify what needs improvement.
 disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash(git:*), Glob, Grep, AskUserQuestion, Task
+metadata:
+  version: 1.13.1
 ---
 
 # Agent Instructions Analysis
@@ -78,8 +79,10 @@ or fill in missing evidence gaps on its own.
 **Resolve providers:**
 
 ```bash
-SCRIPT_DIR=".agents/skills/oat-agent-instructions-analyze/scripts"
-TRACKING_SCRIPT=".oat/scripts/resolve-tracking.sh"
+# Set SKILL_DIR to the absolute directory containing this loaded SKILL.md.
+SCRIPT_DIR="$SKILL_DIR/scripts"
+SCOPE_ROOT="$(cd "$SKILL_DIR/../../.." && pwd)"
+TRACKING_SCRIPT="$SCOPE_ROOT/.oat/scripts/resolve-tracking.sh"
 PROVIDERS=$(bash "$SCRIPT_DIR/resolve-providers.sh" --non-interactive)
 # Or with explicit override:
 # PROVIDERS=$(bash "$SCRIPT_DIR/resolve-providers.sh" --providers claude,cursor)
@@ -107,7 +110,7 @@ Delta mode scoping:
 git diff --name-only "$STORED_HASH"..HEAD
 ```
 
-Use the changed file list to limit coverage gap assessment (Step 5) and drift detection (Step 7) to affected directories. Quality evaluation (Step 4) always runs on ALL instruction files regardless of mode.
+Use the changed file list to limit coverage gap assessment (Step 4) and drift detection (Step 6) to affected directories. Quality evaluation (Step 3) always runs on ALL instruction files regardless of mode.
 
 ### Step 1: Discover Instruction Files
 
@@ -232,7 +235,18 @@ not from repo-root `.agents/docs/`.
 - If a formatter or linter already enforces a rule, prefer recording the command and linking to the config/doc rather
   than restating tabs/spaces, quote style, import ordering, or similar trivia as prose instructions.
 - Numeric claims are held to a higher bar: any count, ratio, "only N files", or named split that appears in the
-  artifact or a generated rule must be backed by an exhaustive repo-wide count, not just a sample.
+  artifact must be backed by an exhaustive repo-wide count, not just a sample.
+- Counts, ratios, and line numbers are evidence, not instruction content. Recommendations must not ask for them, or
+  for exhaustive catalogs of routes, hooks, consumers, or files, to appear in a generated file. Shape each
+  recommendation around what stays true across normal merges: ask "Would a normal merge in this directory make this
+  line false?" and, if yes, omit it or point to a stable anchor (a symbol, function, config key, or glob). Versions
+  are allowed when the line names the config file that pins them.
+- Security, auth, deploy, and data-boundary claims require high confidence; otherwise mark them `ask_user`. Phrase
+  them as pointers to where the boundary is enforced ("auth is enforced in `middleware.ts`; read it before changing
+  routes"), never as claims that something is absent (e.g. "there is no server-side auth gate").
+- Design intent (why it is built this way, invariants that must hold, what not to change without asking) is the
+  highest-value content for instruction files, but only when evidenced by docs, decision records, comments, or
+  existing instructions. Unevidenced intent is `ask_user`, never inferred.
 
 **Documentation inventory integration:**
 
@@ -250,16 +264,25 @@ documentation inventory from Step 2 to:
 2. Read the local evidence sources needed to validate the file's claims.
 3. Check each applicable criterion from the quality checklist.
 4. Note findings with severity ratings, exact source refs, and a confidence rating.
-5. Record a disclosure decision for each recommendation: `inline`, `link_only`, `omit`, or `ask_user`.
+5. Record a disclosure decision for each recommendation: `inline`, `link_only`, `omit`, or `ask_user`. Use the
+   discovery-cost bar: `inline` what is non-obvious, spread across many files, or costly to get wrong. The essential
+   commands, entry points, and boundaries the templates require always stay inline. `omit` a fact only when an agent
+   finds it with one grep or `ls` and is unlikely to get it wrong without the instruction. Record the reason in the
+   pack's `Disclosure Reason`.
 6. Record line count and quality assessment (pass / minor issues / significant issues / major issues).
 
 **Provider-specific validation:**
 
 - **AGENTS.md**: Check section structure, command accuracy, size budget.
-- **CLAUDE.md**: Verify `@AGENTS.md` import if present, check for content duplication with AGENTS.md.
+- **CLAUDE.md**: Read the shim strategy with `oat config get instructions.claude.shims`. Under a shim strategy (`pointer`, `symlink`, or `copy`), verify the `@AGENTS.md` import if present and check for content duplication with AGENTS.md. Under `none` (the default), Claude Code reads AGENTS.md itself through its built-in `agents-md` plugin, which stands down while a `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` exists on the session's path: a root file affects the whole project, a nested file affects sessions started in its directory or below; record each such file as a High finding whose fix is to remove it or to configure a shim strategy and run `oat instructions sync`. Take the authoritative list from `oat instructions validate --json` `.warnings[]` (code `claude_md_hides_agents_md`), which covers the whole repository including `CLAUDE.local.md` (exact-case names only); the discovery script also lists `CLAUDE.local.md` under the claude provider. When a warning's `linkedBy` is non-empty, that file holds the only copy of the instructions behind those AGENTS.md links: the fix is to replace each linking AGENTS.md with the file's content first and only then remove the file; never recommend plain removal for it. When `.warnings[]` also holds a `claude_md_blocks_shim_removal` item, removal under `none` is all or nothing and is blocked: report its `paths` (the files with content of their own) as the High finding, whose fix is to move each file's content into an AGENTS.md or remove it (for a file its `linkedBy` maps to AGENTS.md links, replace each linking AGENTS.md with the file's content first) and then rerun `oat instructions sync`; list its `wouldRemove` as the CLAUDE.md files that sync then removes. Those files get no `claude_md_hides_agents_md` warning of their own while the block holds, so read them from the block item rather than reporting them as missing.
 - **Claude rules** (`.claude/rules/*.md`): Validate `paths` frontmatter if conditional.
 - **Cursor rules** (`.cursor/rules/*.mdc`): Validate frontmatter fields (`alwaysApply`, `globs`, `description`).
 - **Copilot instructions** (`.github/instructions/*.instructions.md`): Validate `applyTo` frontmatter.
+- **Placement rules (any provider):** Frontmatter shape is not enough. For any rule about where files go (test
+  layout, spec directories) and for a rule's own `globs`/`paths`/`applyTo`, verify the location against the runner or
+  tool config that consumes those files, as described in `references/file-type-discovery-checklist.md` ("Verify
+  Placement Rules Against Tool Config"). Cite the config key as evidence. On a mismatch, record a finding and drop
+  the placement rule rather than recommending it.
 - **Copilot shim** (`.github/copilot-instructions.md`): Verify it's a minimal pointer, not content duplication.
 
 **Instruction load budget assessment:**
@@ -292,6 +315,8 @@ At minimum, validate:
 - claims about which imports, wrappers, helpers, or setup APIs are preferred
 
 Record the outcome in the artifact's existing-rule validation section.
+When an existing rule carries a count, ratio, line number, or exhaustive catalog, the correction is to remove it or
+replace it with a stable anchor, not to update the number.
 Any discrepancy that would cause agents to follow the wrong pattern should be flagged as a High finding or higher.
 
 ### Step 4: Assess Coverage Gaps
@@ -303,7 +328,7 @@ These checks are mandatory even when the missing file does not appear in the dis
 
 Provider baseline examples:
 
-- **Claude**: if a directory has `AGENTS.md` and the claude provider is active but the matching `CLAUDE.md` shim is missing, record an explicit recommendation to create `CLAUDE.md` with the canonical `@AGENTS.md` import. This applies to **every** directory with an `AGENTS.md` — root and nested alike (e.g., `packages/cli/AGENTS.md` → `packages/cli/CLAUDE.md`).
+- **Claude**: only when a shim strategy is configured (`instructions.claude.shims` is `pointer`, `symlink`, or `copy`): if a directory has `AGENTS.md` and the claude provider is active but the matching `CLAUDE.md` shim is missing, record an explicit recommendation to create `CLAUDE.md` with the canonical `@AGENTS.md` import. This applies to **every** directory with an `AGENTS.md` — root and nested alike (e.g., `packages/cli/AGENTS.md` → `packages/cli/CLAUDE.md`). Under `none`, the default, recommend no `CLAUDE.md`: Claude Code loads AGENTS.md natively, and a shim in some directories but not others makes it ignore the AGENTS.md files that lack one.
 - **Copilot**: if the copilot provider is active but `.github/copilot-instructions.md` is missing, record an explicit recommendation to create the minimal Copilot shim.
 - **agents_md / codex**: no extra always-on shim beyond `AGENTS.md`.
 
@@ -311,7 +336,7 @@ Do not leave these as implied apply-time behavior. They must appear in the analy
 
 **Chained recommendations for new AGENTS.md files:**
 
-When a coverage-gap recommendation proposes creating a **new** `AGENTS.md` in a subdirectory, also emit the corresponding provider-baseline recommendations for that directory in the same artifact. For example, if the analysis recommends creating `packages/cli/AGENTS.md` and the claude provider is active, it must also recommend creating `packages/cli/CLAUDE.md` with `@AGENTS.md`. Do not defer these to a follow-up analysis — they belong in the same artifact so `oat-agent-instructions-apply` can generate both files in one pass.
+When a coverage-gap recommendation proposes creating a **new** `AGENTS.md` in a subdirectory, also emit the corresponding provider-baseline recommendations for that directory in the same artifact. For example, if the analysis recommends creating `packages/cli/AGENTS.md`, the claude provider is active, and a shim strategy is configured, it must also recommend creating `packages/cli/CLAUDE.md` with `@AGENTS.md`. Do not defer these to a follow-up analysis — they belong in the same artifact so `oat-agent-instructions-apply` can generate both files in one pass.
 
 **In delta mode:** Only assess directories that contain files changed since the last tracked commit. Skip unchanged directories.
 
@@ -405,7 +430,8 @@ PACKS_DIR="${BUNDLE_DIR}/packs"
 mkdir -p "$PACKS_DIR"
 ```
 
-Fill in all template sections with findings from Steps 2-7.
+Fill in all template sections with findings from Steps 2–7, including Step
+3.5's existing-rule validation.
 
 Write the human-readable markdown artifact to `$ARTIFACT_PATH`.
 
@@ -451,10 +477,10 @@ Use the `analysis` target:
 Follow the canonical loop exactly:
 
 1. Resolve `workflow.autoArtifactReview.analysis`; missing config means enabled, and only explicit `false` skips the loop.
-2. Resolve `oat_orchestration_retry_limit`; default to `2` if unavailable.
+2. Resolve the retry bound from `oat_orchestration_retry_limit` in the active OAT project's `state.md` frontmatter; it is not an `oat config` key. Default to `2` when no project is active or the value is absent or invalid.
 3. Dispatch `oat-reviewer` in structured mode via Tier 1 subagent when available, falling back to the same reviewer prompt inline when needed.
-4. Apply Critical and Important fixes when they are local to the analysis artifact, companion bundle, and unambiguous.
-5. Offer Medium and Minor fixes rather than applying them silently.
+4. Apply Critical and High fixes when they are local to the analysis artifact, companion bundle, and unambiguous.
+5. Offer Medium and Low fixes rather than applying them silently.
 6. Rewrite `$ARTIFACT_PATH` and any affected bundle files after applied fixes, then re-dispatch while retries remain.
 7. Stop when the reviewer is clean or the retry bound is exhausted.
 
@@ -467,7 +493,9 @@ If the loop is disabled, note `Auto artifact review: skipped (workflow.autoArtif
 **Update tracking:**
 
 ```bash
-TRACKING_SCRIPT=".oat/scripts/resolve-tracking.sh"
+# Set SKILL_DIR to the absolute directory containing this loaded SKILL.md.
+SCOPE_ROOT="$(cd "$SKILL_DIR/../../.." && pwd)"
+TRACKING_SCRIPT="$SCOPE_ROOT/.oat/scripts/resolve-tracking.sh"
 ROOT_TARGET=$(bash "$TRACKING_SCRIPT" root)
 ROOT_HASH=$(echo "$ROOT_TARGET" | jq -r '.commitHash')
 ROOT_BRANCH=$(echo "$ROOT_TARGET" | jq -r '.baseBranch')
@@ -525,6 +553,7 @@ Next step: Run oat-agent-instructions-apply to act on these findings.
 - Bundle summary template: `references/bundle-summary-template.md`
 - Bundle manifest template: `references/recommendations-manifest-template.yaml`
 - Recommendation pack template: `references/recommendation-pack-template.md`
-- Tracking script: `.oat/scripts/resolve-tracking.sh`
+- Tracking script: `$SCOPE_ROOT/.oat/scripts/resolve-tracking.sh`, where
+  `SCOPE_ROOT` is derived from this loaded skill's directory.
 - Provider resolution: `scripts/resolve-providers.sh`
 - File discovery: `scripts/resolve-instruction-files.sh`

@@ -1,0 +1,12 @@
+{
+  "title": "Provider Sync",
+  "pages": [
+    "pilot-with-a-team",
+    "commands",
+    "config",
+    "instruction-sync",
+    "manifest-and-drift",
+    "providers",
+    "scope-and-surface"
+  ]
+}

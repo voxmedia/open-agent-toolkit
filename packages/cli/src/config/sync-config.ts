@@ -17,7 +17,7 @@ export const SyncConfigSchema = z.object({
   version: z.literal(1),
   defaultStrategy: SyncStrategySchema,
   knownStrays: z.array(z.string()).optional(),
-  providers: z.record(ProviderConfigSchema).optional(),
+  providers: z.record(z.string(), ProviderConfigSchema).optional(),
 });
 
 export type ProviderSyncConfig = z.infer<typeof ProviderConfigSchema>;
@@ -34,6 +34,23 @@ export const DEFAULT_SYNC_CONFIG: SyncConfig = {
   providers: {},
 };
 
+/**
+ * Provider names reaching this family are guarded twice, so no own-key access
+ * is needed here even though `config/json.ts` preserves a key literally named
+ * `__proto__` as an own data property.
+ *
+ * 1. `SyncConfigSchema.providers` is a `z.record`, which drops that key during
+ *    parsing, including when its value would not match the record schema, so
+ *    it never reaches `merged[name]` below.
+ * 2. `commands/providers/set/index.ts` rejects any provider name outside
+ *    `knownProviders`, and the init and sync commands iterate adapter names
+ *    and detection results rather than raw user strings.
+ *
+ * Guard 1 is pinned by the `drops a \`__proto__\` provider during zod record
+ * parsing` case in `sync-config.test.ts`. If a future zod upgrade stops
+ * stripping the key that test fails, and this classification must be re-opened
+ * rather than assumed.
+ */
 function mergeProviderConfigs(
   base: Record<string, ProviderSyncConfig>,
   override: Record<string, ProviderSyncConfig>,
@@ -50,7 +67,7 @@ function mergeProviderConfigs(
   return merged;
 }
 
-function normalizeKnownStrayPath(pathValue: string): string | undefined {
+export function normalizeKnownStrayPath(pathValue: string): string | undefined {
   const trimmed = pathValue.trim();
   if (!trimmed) {
     return undefined;
@@ -63,12 +80,20 @@ function normalizeKnownStrayPath(pathValue: string): string | undefined {
   return normalized && normalized !== '.' ? normalized : undefined;
 }
 
-function normalizeKnownStrays(paths: string[] | undefined): string[] {
+export function normalizeKnownStrays(
+  paths: readonly string[] | undefined,
+): string[] {
   const normalized = paths
     ?.map((pathValue) => normalizeKnownStrayPath(pathValue))
     .filter((pathValue): pathValue is string => pathValue !== undefined);
 
   return [...new Set(normalized ?? [])].sort();
+}
+
+export function mergeKnownStrays(
+  ...pathSets: ReadonlyArray<readonly string[] | undefined>
+): string[] {
+  return normalizeKnownStrays(pathSets.flatMap((paths) => paths ?? []));
 }
 
 function normalizeConfig(
@@ -78,10 +103,7 @@ function normalizeConfig(
   return {
     version: 1,
     defaultStrategy: config.defaultStrategy ?? defaults.defaultStrategy,
-    knownStrays: normalizeKnownStrays([
-      ...defaults.knownStrays,
-      ...(config.knownStrays ?? []),
-    ]),
+    knownStrays: mergeKnownStrays(defaults.knownStrays, config.knownStrays),
     providers: mergeProviderConfigs(defaults.providers, config.providers ?? {}),
   };
 }
@@ -177,4 +199,23 @@ export async function setProviderEnabled(
   };
 
   return saveSyncConfig(configPath, next);
+}
+
+export async function appendKnownStray(
+  configPath: string,
+  pathValue: string,
+): Promise<SyncConfig> {
+  const current = await loadSyncConfig(configPath, DEFAULT_SYNC_CONFIG);
+  const knownStrays = mergeKnownStrays(current.knownStrays, [pathValue]);
+  if (
+    knownStrays.length === current.knownStrays.length &&
+    knownStrays.every((path, index) => path === current.knownStrays[index])
+  ) {
+    return current;
+  }
+
+  return saveSyncConfig(configPath, {
+    ...current,
+    knownStrays,
+  });
 }

@@ -1,256 +1,101 @@
 ---
 oat_generated: true
-oat_generated_at: 2026-05-17
-oat_source_head_sha: f3ea8f007f545638a6b9ad86712cf94df98e9758
-oat_source_main_merge_base_sha: f3ea8f007f545638a6b9ad86712cf94df98e9758
+oat_generated_at: 2026-08-30
+oat_source_head_sha: 5d684ba9746cd91006524eb5a82f18078a3196ef
+oat_source_main_merge_base_sha: 5d684ba9746cd91006524eb5a82f18078a3196ef
 oat_warning: 'GENERATED FILE - Do not edit manually. Regenerate with oat-repo-knowledge-index'
 ---
 
 # Codebase Concerns
 
-**Analysis Date:** 2026-05-17
+**Analysis Date:** 2026-08-30
 
 ## Tech Debt
 
-**Type Casting in ora Integration:**
+**Concentrated CLI command implementations:**
 
-- Issue: Spinner interface wrapping `ora` library requires `as unknown as Spinner` cast due to type mismatch
-- Files: `packages/cli/src/ui/spinner.ts` (line 73)
-- Impact: Type safety is compromised; breaks strict `noImplicitAny` compliance if enabled. The cast hides potential incompatibilities between ora's actual API and the custom Spinner interface
-- Fix approach: Either align Spinner interface with ora's actual types or create a proper adapter that delegates methods with explicit typing, avoiding the cast
-
-**MDX AST Type Casting in remark-tabs:**
-
-- Issue: `createTabsElement()` returns object cast `as unknown as RootContent` because the mdxJsxFlowElement shape isn't recognized by the MDAST type system
-- Files: `packages/cli/src/src/remark-tabs.ts` (line 40)
-- Impact: Potential type errors if MDAST schema changes; future maintainers may not understand why the cast is needed
-- Fix approach: Create a TypeScript type definition for mdxJsxFlowElement that extends RootContent, or wrap the element creation in a type-safe builder function
+- Issue: Several production command modules combine parsing, policy resolution, filesystem/Git coordination, process execution, and presentation in single files: `packages/cli/src/commands/gate/index.ts` (3,882 lines), `packages/cli/src/commands/project/dispatch-ceiling/index.ts` (3,049 lines), `packages/cli/src/commands/config/index.ts` (3,012 lines), and `packages/cli/src/commands/project/archive/archive-utils.ts` (2,071 lines).
+- Files: `packages/cli/src/commands/gate/index.ts`, `packages/cli/src/commands/project/dispatch-ceiling/index.ts`, `packages/cli/src/commands/config/index.ts`, `packages/cli/src/commands/project/archive/archive-utils.ts`
+- Impact: A change to one policy or command path can require reasoning across many unrelated helpers and increases review and regression-detection cost. This is a maintainability risk, not a confirmed functional defect.
+- Current mitigation: Same-path unit tests exist for each listed module (for example, `packages/cli/src/commands/gate/index.test.ts` and `packages/cli/src/commands/project/archive/archive-utils.test.ts`).
 
 ## Known Bugs
 
-**Manifest Validation and File Persistence:**
+**Archive path suffix can theoretically collide:**
 
-- Symptoms: Historical issue where manifest validation did not properly persist file classification (isFile field), potentially causing downstream discovery to misidentify file paths
-- Files: `packages/cli/src/validation/skills.ts`, `packages/cli/src/commands/init/tools/index.ts`
-- Trigger: Skill manifest validation followed by file discovery via agents directory scanning
-- Workaround: File discovery is now restricted to agents-tracked files only (as of commit 706894fe), eliminating unmanaged mutations
-
-**Project Creation Inadvertent Scaffolding:**
-
-- Symptoms: `oat project new --help` was triggering scaffolding instead of showing help text
-- Files: `packages/cli/src/commands/project/` command registration
-- Trigger: Running help command on project new
-- Workaround: Fixed in commit 8dd24611; help is now properly prioritized before action handlers
-
-**pnpm Argv Sentinel Normalization:**
-
-- Symptoms: CLI command execution could fail when pnpm passes argv with sentinel values (e.g., `--` delimiters)
-- Files: `packages/cli/src/app/` (argument parsing)
-- Trigger: Complex pnpm filter expressions or multi-package workflows
-- Workaround: Normalized sentinel handling in commit 0d391b7e with regression test added
+- Symptoms: A second archive path is formed by adding a timestamp-derived suffix, but the suffixed candidate is not checked for existence before it is returned.
+- Files: `packages/cli/src/commands/project/archive/archive-utils.ts`, `.oat/repo/reference/project-summaries/20260401-archive-sync-closeout-config.md`
+- Trigger: Two archive completions target an existing base archive directory and receive the same timestamp-derived suffix. `resolveUniqueArchivePath` only checks the base path, then returns `${archivePath}-${suffix}` at `packages/cli/src/commands/project/archive/archive-utils.ts`.
+- Workaround: The current project summary records this as a deferred, theoretical collision finding; no further current workaround is documented in repository source.
 
 ## Security Considerations
 
-**Configuration File Permissions:**
+**Dependency audit backlog:**
 
-- Risk: Local-only config files (`.claude/settings.local.json`, `.mcp.json`) are user-scoped but may contain sensitive provider tokens/auth
-- Files: Git-ignored files not tracked in repo (`.claude/` directory, `.mcp.json`)
-- Current mitigation: Files are gitignored; repository stores only template/example configs
-- Recommendations: Document that local config files should never be committed; add pre-commit hook verification if provider credentials need protection; consider encrypted config store for multi-user systems
+- Risk: `pnpm audit --json` run against the current lockfile reported 1 critical, 39 high, 50 moderate, and 9 low findings. The critical finding is Vitest arbitrary file read/execution when its UI server is listening; high findings include Next.js, Vite, Rollup, Sharp, PostCSS, and transitive parser/rendering packages.
+- Files: `packages/cli/package.json`, `apps/oat-docs/package.json`, `packages/docs-theme/package.json`, `pnpm-lock.yaml`
+- Current mitigation: Vitest is a development dependency in `packages/cli/package.json`; the affected Next.js and Fumadocs/Vite dependency chain belongs to the docs app in `apps/oat-docs/package.json`. The audited dependencies remain present in the current lockfile.
+- Current state: No dependency-audit or Dependabot configuration was detected in `.github/workflows/`, `package.json`, `pnpm-workspace.yaml`, or `tools/`. The risk of an individual advisory depends on whether the affected server or build tool is exposed and on its input trust boundary.
 
-**AWS S3 Archive Configuration:**
+**Mermaid SVG injection boundary depends on trusted content:**
 
-- Risk: S3 URI and AWS profile settings are stored in shared `.oat/oat.json` config, potentially exposing bucket names and AWS profile names
-- Files: `packages/cli/src/config/oat-config.ts` (lines 20-27), `packages/cli/src/commands/project/archive/index.ts`
-- Current mitigation: Credentials themselves are not stored, only profile/region names; AWS SDK uses local credentials chain
-- Recommendations: Encrypt S3 URI in config; document that sensitive credentials must reside in AWS credential files, not OAT config; add validation to warn if S3 URI is world-accessible
-
-**Provider Authentication Token Handling:**
-
-- Risk: Provider adapters (Claude, Codex, Copilot, Cursor, Gemini) receive API keys/tokens via environment variables; if process environment is dumped or logged, tokens could leak
-- Files: `packages/cli/src/commands/provider-interop/` (provider adapter integration)
-- Current mitigation: Config dump commands honor `--json` flag for structured output; tokens are not printed in normal output
-- Recommendations: Ensure `config dump` command excludes sensitive keys; audit all logger calls to prevent accidental token leakage; add secret redaction layer for error messages
+- Risk: The docs theme inserts Mermaid-generated SVG with `dangerouslySetInnerHTML`; the component explicitly assumes trusted chart definitions. If chart text becomes user-controlled, the trust boundary changes and the renderer's advisory history becomes directly relevant.
+- Files: `packages/docs-theme/src/mermaid.tsx`, `packages/docs-theme/package.json`, `apps/oat-docs/app/[[...slug]]/page.tsx`
+- Current mitigation: Charts originate from repository Markdown through `packages/docs-transforms/src/remark-mermaid.ts`, and the comment in `packages/docs-theme/src/mermaid.tsx` documents the trusted-content assumption.
+- Current state: No runtime sanitizer is applied to the generated SVG in `packages/docs-theme/src/mermaid.tsx`; the audit also reports multiple Mermaid and DOMPurify advisories through `packages/docs-theme/package.json`.
 
 ## Performance Bottlenecks
 
-**Large Configuration Files in CLI Commands:**
+**Client-side Mermaid rendering has no error or size boundary:**
 
-- Problem: `packages/cli/src/commands/config/index.ts` is 1354 lines, handling 50+ config keys across multiple surfaces with complex validation logic
-- Files: `packages/cli/src/commands/config/index.ts`
-- Cause: Single command handler manages read, write, set, get, list, and describe operations; lacks modularization
-- Improvement path: Refactor subcommands (set, get, list, etc.) into separate modules; extract validation and key metadata into a registry; move catalog logic to its own file
-
-**Monolithic Init Tools Command:**
-
-- Problem: `packages/cli/src/commands/init/tools/index.ts` is 1092 lines, orchestrating 8 tool pack installations sequentially with complex prompt flow
-- Files: `packages/cli/src/commands/init/tools/index.ts` (lines 1-1092)
-- Cause: Single handler owns tool selection, validation, installation, and output formatting
-- Improvement path: Create separate handler per tool pack; use a task orchestrator pattern; move prompt logic to UI layer; consolidate dependency injection
-
-**Project State Generation Complexity:**
-
-- Problem: `packages/cli/src/commands/state/generate.ts` is 614 lines, parsing frontmatter and computing project state with deeply nested logic
-- Files: `packages/cli/src/commands/state/generate.ts`
-- Cause: Frontmatter parsing, schema validation, state computation all in one module
-- Improvement path: Separate frontmatter parsing from state computation; create schema validator as standalone module; use pipeline pattern for state generation steps
-
-**Archive Utilities Size:**
-
-- Problem: `packages/cli/src/commands/project/archive/archive-utils.ts` is 596 lines, handling S3 sync, export, metadata, and cleanup operations
-- Files: `packages/cli/src/commands/project/archive/archive-utils.ts`
-- Cause: Multiple concerns bundled: filesystem operations, S3 interaction, manifest generation, cleanup
-- Improvement path: Extract S3 operations to `s3-client.ts`; create `archive-metadata.ts` for export formats; move cleanup to `cleanup.ts`
+- Problem: Each chart is dynamically imported and rendered in a React effect. Rendering is not guarded with `try/catch`, request cancellation cannot stop `mermaid.render`, and no chart-size or rendering-time limit is present.
+- Files: `packages/docs-theme/src/mermaid.tsx`, `packages/docs-transforms/src/remark-mermaid.ts`
+- Cause: The entire Mermaid source string is passed directly from the Markdown transform to `mermaid.render`, then the rendered SVG is retained in component state.
+- Current state: This is a fragile performance concern for unusually large or pathological diagrams, rather than evidence of a measured production slowdown. Current audit output includes Mermaid infinite-loop/DoS advisories affecting the dependency chain declared in `packages/docs-theme/package.json`.
 
 ## Fragile Areas
 
-**Instruction Sync with File Metadata:**
+**Docs Mermaid component:**
 
-- Files: `packages/cli/src/commands/instructions/sync/sync.ts` (434 lines), `packages/cli/src/commands/instructions/instructions.utils.ts` (564 lines)
-- Why fragile: Sync mechanism depends on accurate AGENTS.md location detection and file path normalization; cross-platform path handling (POSIX vs Windows) can cause mismatches; relies on gitignore logic that may be stale
-- Safe modification: Always test on both macOS and Windows; validate that path normalization matches the pattern used in `@fs/paths` module; add regression tests for edge cases (symlinks, nested AGENTS.md files)
-- Test coverage: `packages/cli/src/commands/instructions/sync/sync.test.ts` covers basic cases but lacks Windows path tests; no symlink handling tests
-
-**Project State Parser (control-plane):**
-
-- Files: `packages/control-plane/src/state/parser.ts`, `packages/control-plane/src/state/artifacts.ts`
-- Why fragile: Parser validates YAML frontmatter structure but has limited error recovery; if frontmatter is malformed, entire state file becomes unparseable; no schema versioning for breaking changes
-- Safe modification: Add schema version field to frontmatter; create migration layer for schema upgrades; improve error messages to point to exact parse failure location; add validation for required fields before deep parsing
-- Test coverage: `packages/control-plane/src/state/parser.test.ts` covers happy paths but lacks malformed YAML tests; no schema version migration tests
-
-**Config Resolution with Multiple Surfaces:**
-
-- Files: `packages/cli/src/config/resolve.ts` (file path resolution across user/shared/local configs), `packages/cli/src/config/oat-config.ts` (normalization logic)
-- Why fragile: Resolution order (user → shared → local) can be non-obvious; multiple config files with same key create ambiguity; no precedence conflict detection; path normalization uses both POSIX and OS-specific logic
-- Safe modification: Document resolution order clearly; add explicit precedence tests; warn when same key is set in multiple surfaces; always validate resolved value against schema after merging
-- Test coverage: `packages/cli/src/config/resolve.test.ts` exists but limited to basic cases; no conflict detection tests; Windows path normalization not tested
-
-**Skill Validation and Manifest Discovery:**
-
-- Files: `packages/cli/src/validation/skills.ts` (443 lines), `packages/cli/src/commands/init/tools/index.ts` (skill discovery)
-- Why fragile: Validation assumes predictable directory structure and manifest naming; if custom skills use non-standard layouts, validation may skip them; no support for versioned skill manifests
-- Safe modification: Extend validation to support multiple manifest naming conventions; add manifest discovery logging for debugging; create a skill registry abstraction to allow custom discovery logic
-- Test coverage: `packages/cli/src/validation/skills.test.ts` covers OAT-bundled skills but no tests for custom skill edge cases; missing tests for broken manifests
+- Files: `packages/docs-theme/src/mermaid.tsx`, `packages/docs-transforms/src/remark-mermaid.ts`, `apps/oat-docs/app/[[...slug]]/page.tsx`
+- Why fragile: The component uses module-level initialization state, reinitializes on theme changes, starts an async render through `void render()`, and inserts generated SVG. A render rejection is not handled locally, and async completion races are addressed only by suppressing `setSvg` after unmount.
+- Safe modification: Preserve the client-only rendering path and the trusted-chart assumption, and verify both theme-change and failed-render behavior because these mechanisms reside in `packages/docs-theme/src/mermaid.tsx`.
+- Test coverage: No `*.test.*` or `*.spec.*` files were detected under `packages/docs-theme/`; `packages/docs-transforms/src/remark-mermaid.ts` also has no same-module test, while sibling transforms have `packages/docs-transforms/src/remark-links.test.ts` and `packages/docs-transforms/src/remark-tabs.test.ts`.
 
 ## Scaling Limits
 
-**CLI Command Registry:**
+**Measured capacity limits:**
 
-- Current capacity: ~50 commands across init, config, project, sync, status, docs, tools, etc.
-- Limit: At 100+ commands, command lookup and help generation will slow; deeply nested subcommand trees become hard to navigate
-- Scaling path: Implement command lazy-loading (load subcommands on demand); create command groups with separate registries; add search/fuzzy matching for command discovery
-
-**Project State File Size:**
-
-- Current capacity: State files grow with implementation history (each task completion appends records); observed state files are typically 100-500 KB
-- Limit: At >10 MB, file parsing becomes slow; git diffs become unreadable; frequent updates become contentious in version control
-- Scaling path: Archive completed phases to separate history files; implement incremental state snapshots; add state compaction tool; consider database-backed state for large projects
-
-**Artifact Discovery in Archive Command:**
-
-- Current capacity: Archives handle projects with 50-100 artifacts (plans, specs, reviews, implementations)
-- Limit: Scanning and syncing 1000+ artifacts to S3 becomes slow; manifest serialization explodes; cleanup operations timeout
-- Scaling path: Implement lazy artifact loading; batch S3 operations; add progress reporting for long-running syncs; support incremental backups
+- Current capacity: Not detected. No throughput, concurrency, payload-size, or resource-limit benchmark/configuration was found in the inspected docs and CLI runtime paths: `apps/oat-docs/package.json`, `packages/docs-theme/src/mermaid.tsx`, and `packages/cli/src/commands/gate/index.ts`.
+- Limit: The absent measurements prevent quantifying the maximum safe diagram complexity or command/gate concurrency from repository evidence.
+- Current state: CI covers check, type-check, tests, builds, release validation, and docs build in `.github/workflows/ci.yml`; it does not establish runtime capacity bounds.
 
 ## Dependencies at Risk
 
-**@inquirer/prompts (^8.2.0):**
+**Docs-site runtime and build dependency chain:**
 
-- Risk: Package depends on Node.js TTY features that may not work in all environments (CI/CD, remote shells, websocket-based terminals)
-- Impact: Interactive prompts fail silently or hang in non-TTY environments; `oat init` becomes unusable in CI
-- Migration plan: Add environment detection for TTY support; provide JSON input mode for non-interactive workflows; add timeout to prevent indefinite hangs; or switch to a library with better non-TTY support (e.g., `@clack/prompts`)
-
-**ora (^9.0.0):**
-
-- Risk: TTY-dependent spinner library; version 9.x may have stricter TTY requirements than earlier versions
-- Impact: Spinners don't display in non-TTY environments; errors still work but user feedback is reduced
-- Migration plan: Already mitigated by `NoopSpinner` wrapper in `packages/cli/src/ui/spinner.ts`, but the wrapper's type casting (line 73) is fragile
-
-**Commander.js (^12.1.0):**
-
-- Risk: Commander heavily relies on process.argv and process.exit; incompatible with worker threads or alternative runtime environments
-- Impact: CLI cannot be embedded in web workers or alternative runtimes; process.exit calls may fail in some contexts
-- Migration plan: No immediate risk; but if embedding becomes requirement, would need to refactor exit semantics and argv handling
-
-**Turborepo (^2.7.6):**
-
-- Risk: Build cache can become corrupted; incremental builds may miss changes; build graph is opaque to developers
-- Impact: Developers may not trust local builds; CI builds may be stale despite being marked fresh; debugging build issues is hard
-- Migration plan: Current setup is stable for this codebase size; no urgent migration needed. If performance degrades, consider tightening cache keys or building a custom build orchestrator
+- Risk: The current audit identifies multiple high-severity advisories under the dependency trees rooted at `next`, `fumadocs-mdx`/Vite, and Mermaid/DOMPurify.
+- Files: `apps/oat-docs/package.json`, `packages/docs-theme/package.json`, `pnpm-lock.yaml`
+- Impact: The docs site is built and deployed from `apps/oat-docs/` by `.github/workflows/deploy-docs.yml`; vulnerabilities in its runtime, dev server, renderer, or build chain can affect local development and deployed-docs operations according to the advisory-specific exposure conditions.
+- Current state: Dependency ranges are declared with caret ranges in `apps/oat-docs/package.json` and `packages/docs-theme/package.json`; the lockfile selects the installed transitive set audited above.
 
 ## Missing Critical Features
 
-**Workspace Awareness in Config:**
+**Automated dependency-vulnerability gate:**
 
-- Problem: Config system doesn't understand workspace structure; identical config keys in different packages may not be resolved correctly
-- Blocks: Multi-package feature flagging; per-package build settings; package-specific provider configurations
-
-**Incremental State Snapshots:**
-
-- Problem: State files are rewritten entirely on each task update; no snapshots or compaction
-- Blocks: Large project state performance; meaningful git diffs; state history replay
-
-**CLI Plugin System:**
-
-- Problem: Custom commands can only be added via skill manifests; no runtime plugin loading mechanism
-- Blocks: Third-party provider support; user-defined workflows; extensible CLI in alternative runtimes
-
-**Schema Versioning for Project Artifacts:**
-
-- Problem: No schema version field in frontmatter; breaking changes to state format require manual migration
-- Blocks: Safe upgrades; rollback support; multi-version coexistence during transitions
+- Problem: A reproducible `pnpm audit --json` returns security findings, while repository CI only invokes quality, type, test, build, release-validation, and docs-build commands.
+- Files: `package.json`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/release-dry-run.yml`
+- Blocks: Current CI does not fail or report on the dependency-audit result; security finding disposition is therefore outside the checked workflow.
 
 ## Test Coverage Gaps
 
-**Windows Path Handling:**
+**Mermaid transform and browser rendering failure paths:**
 
-- What's not tested: File path normalization, symlink resolution, and relative path computation on Windows
-- Files: `packages/cli/src/commands/instructions/sync/sync.ts`, `packages/cli/src/fs/paths.ts`
-- Risk: CLI commands that work on macOS/Linux may fail on Windows due to path separator mismatches or case sensitivity differences
-- Priority: High (blocks CI/CD in Windows environments)
-
-**Non-TTY Interactive Prompts:**
-
-- What's not tested: Behavior of `@inquirer/prompts` in non-interactive terminals (CI, SSH, websocket-based terminals)
-- Files: `packages/cli/src/commands/init/index.ts`, `packages/cli/src/commands/init/tools/index.ts`
-- Risk: `oat init` and `oat init tools` hang or fail silently in CI pipelines without explicit JSON mode
-- Priority: High (impacts CI/CD integration)
-
-**Malformed Frontmatter Handling:**
-
-- What's not tested: State parser behavior when encountering invalid YAML, missing required fields, or corrupted metadata
-- Files: `packages/control-plane/src/state/parser.ts`
-- Risk: Corrupted project file causes entire `oat status` command to crash rather than reporting parse error
-- Priority: High (data integrity concern)
-
-**Config Conflict Resolution:**
-
-- What's not tested: Behavior when same config key is set in user, shared, and local configs with conflicting values
-- Files: `packages/cli/src/config/resolve.ts`
-- Risk: Unexpected precedence; users may not realize which config is being used
-- Priority: Medium (affects configuration debugging)
-
-**Custom Skill Validation Edge Cases:**
-
-- What's not tested: Validation behavior for skills with non-standard directory structures, missing manifest files, or invalid metadata
-- Files: `packages/cli/src/validation/skills.ts`
-- Risk: Custom skills are silently skipped during validation instead of reporting errors
-- Priority: Medium (impacts skill extension patterns)
-
-**Archive S3 Operation Errors:**
-
-- What's not tested: Network failures, S3 permission errors, and incomplete syncs during archive operations
-- Files: `packages/cli/src/commands/project/archive/archive-utils.ts`
-- Risk: Archive may succeed partially but report success; cleanup proceeds even if sync failed; exported manifests may be incomplete
-- Priority: Medium (data loss risk)
-
-**Large File Handling:**
-
-- What's not tested: CLI behavior with very large state files (>10 MB), artifact manifests, or config files
-- Files: State generation and config parsing throughout CLI
-- Risk: Memory exhaustion, timeout, or truncation of large projects
-- Priority: Low (affects edge case but important for mature projects)
+- What's not tested: No direct unit test is present for `remarkMermaid`, the `Mermaid` component's rejected dynamic import/render, theme reinitialization, or generated-SVG insertion behavior.
+- Files: `packages/docs-transforms/src/remark-mermaid.ts`, `packages/docs-theme/src/mermaid.tsx`, `packages/docs-transforms/src/remark-links.test.ts`, `packages/docs-transforms/src/remark-tabs.test.ts`
+- Risk: Regressions in Markdown-to-chart conversion, client render failure handling, or theme changes can pass the existing sibling-transform tests and the static docs build without exercising browser-side behavior.
+- Priority: Medium. This is verified as a direct-test gap; end-to-end coverage elsewhere was not detected during this audit.
 
 ---
 
-_Concerns audit: 2026-05-17_
+_Concerns audit: 2026-08-30_

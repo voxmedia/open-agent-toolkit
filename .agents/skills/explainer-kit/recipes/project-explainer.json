@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "explainer-kit.recipe/v2",
+  "id": "project-explainer",
+  "version": "1",
+  "sourceRoles": [
+    {
+      "role": "project",
+      "required": true,
+      "accepts": ["file", "directory", "git", "github"],
+      "minBindings": 1,
+      "maxBindings": 1
+    }
+  ],
+  "floor": [
+    {
+      "id": "project-explainer",
+      "type": "hub",
+      "template": "house-style",
+      "briefRef": "briefs/project-explainer.md",
+      "requiredNarrative": [
+        "planned-architecture",
+        "decisions",
+        "risks",
+        "phases",
+        "validation-approach"
+      ]
+    }
+  ]
+}

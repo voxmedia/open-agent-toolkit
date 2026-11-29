@@ -3,7 +3,9 @@ import { join } from 'node:path';
 
 import type { CanonicalEntry } from '@engine/index';
 import TOML from '@iarna/toml';
+import { isOatManagedCodexRoleFile } from '@providers/codex/codec/shared';
 import type { CodexExtensionPlan } from '@providers/codex/codec/sync-extension';
+import type { MaterializationPlan } from '@providers/shared';
 
 export interface CodexRoleStray {
   roleName: string;
@@ -22,6 +24,33 @@ export interface CodexRegenerationDependencies {
     scopeRoot: string,
     plan: CodexExtensionPlan,
   ) => Promise<unknown>;
+}
+
+interface ProviderStrayCandidate {
+  provider: string;
+  report: { providerPath: string };
+}
+
+export function filterMaterializationManagedStrays<
+  TCandidate extends ProviderStrayCandidate,
+>(
+  candidates: TCandidate[],
+  plans: readonly MaterializationPlan[],
+): TCandidate[] {
+  const managedPaths = new Set(
+    plans.flatMap((plan) =>
+      plan.operations.map(
+        (operation) =>
+          `${plan.provider}|${operation.path.replaceAll('\\', '/')}`,
+      ),
+    ),
+  );
+  return candidates.filter(
+    (candidate) =>
+      !managedPaths.has(
+        `${candidate.provider}|${candidate.report.providerPath.replaceAll('\\', '/')}`,
+      ),
+  );
 }
 
 function canonicalRoleNames(canonicalEntries: CanonicalEntry[]): Set<string> {
@@ -103,6 +132,10 @@ async function detectFromConfig(
     if (!(await fileExists(absoluteRolePath))) {
       continue;
     }
+    const roleContent = await readFile(absoluteRolePath, 'utf8');
+    if (isOatManagedCodexRoleFile(roleContent, roleName)) {
+      continue;
+    }
 
     strays.push({
       roleName,
@@ -147,10 +180,15 @@ async function detectFromAgentsDirectory(
     ) {
       continue;
     }
+    const providerPath = `.codex/agents/${entry.name}`;
+    const roleContent = await readFile(join(scopeRoot, providerPath), 'utf8');
+    if (isOatManagedCodexRoleFile(roleContent, roleName)) {
+      continue;
+    }
 
     strays.push({
       roleName,
-      providerPath: `.codex/agents/${entry.name}`,
+      providerPath,
     });
   }
 

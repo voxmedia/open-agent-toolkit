@@ -420,30 +420,29 @@ describe('visual-companion server v6 security hardening', () => {
     const key = keyFromServerUrl(info.url);
     const sessionDir = info.state_dir.replace(/\/state\/?$/, '');
 
-    // Real fixtures the guard would actually leak if it were absent: a
-    // marker one level above CONTENT_DIR (screen_dir) that a `..` traversal
-    // would reach, and a real dotfile *inside* CONTENT_DIR. Targeting files
-    // that never exist (e.g. `../server.cjs`, `.hidden`) 404s whether or
-    // not the guard exists and proves nothing — mirror the real-fixture
-    // technique the symlink-escape test below already uses.
-    const traversalMarker = join(sessionDir, 'sentinel.html');
-    writeFileSync(traversalMarker, 'traversal-should-be-blocked\n');
+    // A same-named file in each directory ensures the path is rejected
+    // before resolving it either outside the directory or to a basename.
+    writeFileSync(
+      join(sessionDir, 'sentinel.html'),
+      'outside content directory',
+    );
+    writeFileSync(join(info.screen_dir, 'sentinel.html'), 'visible asset');
     const dotfileMarker = join(info.screen_dir, '.hidden.html');
     writeFileSync(dotfileMarker, 'dotfile-should-be-hidden\n');
 
     try {
-      // http.request with an explicit `path` preserves the literal ".." —
-      // unlike fetch()/new URL(), it does not collapse dot-segments before
-      // the request is sent — so this exercises server.cjs's own
-      // path.basename()-based sandboxing of /files/ rather than relying on
-      // client-side URL normalization to do the job.
+      const asset = await rawHttpGet(
+        info.url,
+        `/files/sentinel.html?key=${key}`,
+      );
+      expect(asset.status).toBe(200);
+      expect(asset.body).toBe('visible asset');
+
       const traversal = await rawHttpGet(
         info.url,
         `/files/../sentinel.html?key=${key}`,
       );
-      expect(traversal.status).toBeGreaterThanOrEqual(400);
-      expect(traversal.status).toBeLessThan(500);
-      expect(traversal.body).not.toContain('traversal-should-be-blocked');
+      expect(traversal.status).toBe(404);
 
       const dotfile = await rawHttpGet(
         info.url,

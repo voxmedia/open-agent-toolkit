@@ -1,9 +1,18 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import type { CommandContext, GlobalOptions } from '@app/command-context';
 import {
   createLoggerCapture,
   type LoggerCapture,
 } from '@commands/__tests__/helpers';
+import type { SelectChoice } from '@commands/shared/shared.prompts';
 import { DEFAULT_SYNC_CONFIG, type SyncConfig } from '@config/index';
+import {
+  readOatConfig as readPersistedConfig,
+  writeOatConfig as writePersistedConfig,
+} from '@config/oat-config';
 import { createEmptyManifest } from '@manifest/index';
 import type { ProviderAdapter } from '@providers/shared';
 import type { Scope } from '@shared/types';
@@ -15,6 +24,9 @@ import { createInitCommand } from './index';
 
 function createGuidedSetupHarness(options: {
   interactive?: boolean;
+  repoRoot?: string;
+  realConfigIO?: boolean;
+  documentationChoice?: string;
   hookInstalled?: boolean;
   oatDirExists?: boolean;
   confirmResponses?: boolean[];
@@ -32,11 +44,13 @@ function createGuidedSetupHarness(options: {
   addLocalPaths: ReturnType<typeof vi.fn>;
   applyGitignore: ReturnType<typeof vi.fn>;
   runProviderSync: ReturnType<typeof vi.fn>;
+  selectManyWithAbort: ReturnType<typeof vi.fn>;
   writeOatConfig: ReturnType<typeof vi.fn>;
 } {
   const capture = createLoggerCapture();
   const confirmResponses = [...(options.confirmResponses ?? [])];
   const selectResponses = [...(options.selectResponses ?? [])];
+  const selectManyWithAbort = vi.fn(async () => selectResponses.shift() ?? []);
   const selectWithAbortResponses = [
     ...(options.selectWithAbortResponses ?? []),
   ];
@@ -55,7 +69,10 @@ function createGuidedSetupHarness(options: {
   );
   const applyGitignore = vi.fn(async () => ({ action: 'updated' }));
   const runProviderSync = vi.fn(async () => undefined);
-  const writeOatConfig = vi.fn(async () => undefined);
+  const writeOatConfig = vi.fn(
+    options.realConfigIO ? writePersistedConfig : async () => undefined,
+  );
+  const projectRoot = options.repoRoot ?? '/tmp/workspace';
 
   const adapters: ProviderAdapter[] = [
     {
@@ -76,13 +93,13 @@ function createGuidedSetupHarness(options: {
       dryRun: false,
       verbose: false,
       json: false,
-      cwd: '/tmp/workspace',
+      cwd: projectRoot,
       home: '/tmp/home',
       interactive: options.interactive ?? true,
       logger: capture.logger,
     }),
     resolveScopeRoot: vi.fn(async (scope: 'project' | 'user') =>
-      scope === 'project' ? '/tmp/workspace' : '/tmp/home',
+      scope === 'project' ? projectRoot : '/tmp/home',
     ),
     ensureCanonicalDirs: vi.fn(async () => undefined),
     loadManifest: vi.fn(async () => createEmptyManifest()),
@@ -90,7 +107,7 @@ function createGuidedSetupHarness(options: {
     scanCanonical: vi.fn(async () => []),
     collectStrays: vi.fn(async () => []),
     confirmAction: vi.fn(async () => confirmResponses.shift() ?? false),
-    selectManyWithAbort: vi.fn(async () => selectResponses.shift() ?? []),
+    selectManyWithAbort,
     selectProvidersWithAbort: vi.fn(
       async () => providerSelectResponses.shift() ?? [],
     ),
@@ -111,13 +128,19 @@ function createGuidedSetupHarness(options: {
       entries: [],
       stateDashboardIndexAction: 'not-tracked' as const,
     })),
-    dirExists: vi.fn(async () => options.oatDirExists ?? true),
-    readOatConfig: vi.fn(async () => ({
-      version: 1,
-      ...(existingDocsConfig
-        ? { documentation: existingDocsConfig }
-        : undefined),
+    applyOatCoreGitattributes: vi.fn(async () => ({
+      action: 'no-change' as const,
+      entries: [],
     })),
+    dirExists: vi.fn(async () => options.oatDirExists ?? true),
+    readOatConfig: options.realConfigIO
+      ? readPersistedConfig
+      : vi.fn(async () => ({
+          version: 1,
+          ...(existingDocsConfig
+            ? { documentation: existingDocsConfig }
+            : undefined),
+        })),
     resolveLocalPaths: vi.fn(() => [] as string[]),
     addLocalPaths,
     applyGitignore,
@@ -134,7 +157,33 @@ function createGuidedSetupHarness(options: {
       async () => inputWithDefaultResponses.shift() ?? null,
     ),
     selectWithAbort: vi.fn(
-      async () => selectWithAbortResponses.shift() ?? null,
+      async <T extends string>(
+        _message: string,
+        choices: SelectChoice<T>[],
+      ) => {
+        if (options.documentationChoice) {
+          expect(choices[0]?.value).toBe('fumadocs');
+          expect(choices.map((choice) => choice.value)).toEqual(
+            expect.arrayContaining([
+              'fumadocs',
+              'mkdocs',
+              'docusaurus',
+              'vitepress',
+              'nextra',
+            ]),
+          );
+          const selected = choices.find(
+            (choice) => choice.value === options.documentationChoice,
+          );
+          expect(
+            selected,
+            'Requested option must actually be offered',
+          ).toBeDefined();
+          expect(selected?.label).toBe('Plain Markdown');
+          return selected?.value ?? null;
+        }
+        return (selectWithAbortResponses.shift() ?? null) as T | null;
+      },
     ),
     runToolPacks,
     runProviderSync,
@@ -147,6 +196,7 @@ function createGuidedSetupHarness(options: {
     addLocalPaths,
     applyGitignore,
     runProviderSync,
+    selectManyWithAbort,
     writeOatConfig,
   };
 }
@@ -174,39 +224,61 @@ async function runInit(
 
 describe('guided setup integration', () => {
   it('full happy path: fresh init → guided setup → tools → local paths → docs (no detect, decline) → sync → summary', async () => {
-    const { command, capture, runToolPacks, addLocalPaths, runProviderSync } =
-      createGuidedSetupHarness({
-        interactive: true,
-        hookInstalled: true,
-        oatDirExists: false,
-        providerSelectResponses: [['claude']],
-        confirmResponses: [
-          true, // guided setup prompt
-          false, // "Do you have documentation?" — no
-          true, // provider sync
+    const {
+      command,
+      capture,
+      runToolPacks,
+      addLocalPaths,
+      runProviderSync,
+      selectManyWithAbort,
+    } = createGuidedSetupHarness({
+      interactive: true,
+      hookInstalled: true,
+      oatDirExists: false,
+      providerSelectResponses: [['claude']],
+      confirmResponses: [
+        true, // guided setup prompt
+        false, // "Do you have documentation?" — no
+        true, // provider sync
+      ],
+      selectResponses: [
+        [
+          '.oat/**/analysis',
+          '.oat/**/pr',
+          '.oat/projects/shared/*/reviews',
+          '.oat/ideas',
         ],
-        selectResponses: [
-          [
-            '.oat/**/analysis',
-            '.oat/**/pr',
-            '.oat/**/reviews/archived',
-            '.oat/ideas',
-          ],
-        ],
-      });
+      ],
+    });
 
     await runInit(command, { globalArgs: ['--scope', 'project'] });
 
-    expect(runToolPacks).toHaveBeenCalledTimes(1);
-    // Interactive guided setup defers the per-pack scope gate to the tools
-    // flow via the `gate` signal instead of prompting before pack selection.
-    expect(runToolPacks).toHaveBeenCalledWith(
-      expect.objectContaining({ scopeSelection: 'gate' }),
+    expect(selectManyWithAbort).toHaveBeenCalledWith(
+      'Select local paths to add',
+      expect.arrayContaining([
+        expect.objectContaining({
+          value: '.oat/**/reviews/archived',
+          checked: true,
+        }),
+        expect.objectContaining({
+          value: '.oat/projects/shared/*/reviews',
+          checked: true,
+        }),
+      ]),
+      expect.anything(),
     );
+
+    expect(runToolPacks).toHaveBeenCalledTimes(1);
+    // An explicit --scope project reaches the tools flow as an explicit
+    // selection, so no per-pack scope gate is deferred.
+    expect(runToolPacks).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: 'project' }),
+    );
+    expect(runToolPacks.mock.calls[0]?.[0]?.scopeSelection).toBeUndefined();
     expect(addLocalPaths).toHaveBeenCalledWith('/tmp/workspace', [
       '.oat/**/analysis',
       '.oat/**/pr',
-      '.oat/**/reviews/archived',
+      '.oat/projects/shared/*/reviews',
       '.oat/ideas',
     ]);
     expect(runProviderSync).toHaveBeenCalledTimes(1);
@@ -265,6 +337,28 @@ describe('guided setup integration', () => {
     ).toBe(true);
   });
 
+  it('passes accepted project guidance through guided setup without changing the setup sequence', async () => {
+    const { command, capture, runToolPacks } = createGuidedSetupHarness({
+      interactive: false,
+      hookInstalled: true,
+      oatDirExists: true,
+    });
+
+    await runInit(command, {
+      globalArgs: ['--scope', 'project'],
+      commandArgs: ['--setup', '--project-guidance'],
+    });
+
+    expect(runToolPacks).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: 'project' }),
+      true,
+    );
+    expect(runToolPacks.mock.calls[0]?.[0]?.scopeSelection).toBeUndefined();
+    expect(
+      capture.info.some((message) => message.includes('Guided setup complete')),
+    ).toBe(true);
+  });
+
   it('partial flow: user skips tools but configures local paths', async () => {
     const { command, runToolPacks, addLocalPaths, runProviderSync, capture } =
       createGuidedSetupHarness({
@@ -277,7 +371,7 @@ describe('guided setup integration', () => {
           false, // "Do you have documentation?" — no
           false, // provider sync — skip
         ],
-        selectResponses: [['.oat/**/reviews/archived']],
+        selectResponses: [['.oat/projects/shared/*/reviews']],
       });
 
     await runInit(command, {
@@ -287,7 +381,7 @@ describe('guided setup integration', () => {
 
     expect(runToolPacks).toHaveBeenCalledTimes(1);
     expect(addLocalPaths).toHaveBeenCalledWith('/tmp/workspace', [
-      '.oat/**/reviews/archived',
+      '.oat/projects/shared/*/reviews',
     ]);
     expect(runProviderSync).not.toHaveBeenCalled();
     expect(
@@ -313,7 +407,7 @@ describe('guided setup integration', () => {
     ).toBe(true);
   });
 
-  it('non-interactive: explicit setup skips prompts and applies tool defaults', async () => {
+  it('non-interactive: explicit setup skips prompts and passes the explicit scope to the tools flow', async () => {
     const { command, runToolPacks, capture } = createGuidedSetupHarness({
       interactive: false,
       hookInstalled: true,
@@ -326,10 +420,9 @@ describe('guided setup integration', () => {
     });
 
     expect(runToolPacks).toHaveBeenCalledWith(
-      expect.objectContaining({
-        scopeSelection: 'defaults',
-      }),
+      expect.objectContaining({ scope: 'project' }),
     );
+    expect(runToolPacks.mock.calls[0]?.[0]?.scopeSelection).toBeUndefined();
     expect(
       capture.info.some((msg) => msg.includes('Guided setup complete')),
     ).toBe(true);
@@ -432,6 +525,66 @@ describe('guided setup integration', () => {
         }),
       }),
     );
+  });
+
+  it('offers Plain Markdown and persists the actual choice/root through real config IO while preserving unrelated settings', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'oat-guided-markdown-'));
+    try {
+      await mkdir(join(root, '.oat'), { recursive: true });
+      await writeFile(
+        join(root, '.oat/config.json'),
+        JSON.stringify({
+          version: 1,
+          git: { defaultBranch: 'trunk' },
+          localPaths: ['private-notes'],
+          documentation: {
+            config: 'custom-docs.json',
+            index: 'docs/map.md',
+            excludes: ['drafts/**'],
+            requireForProjectCompletion: false,
+          },
+        }),
+      );
+      const { command, capture } = createGuidedSetupHarness({
+        interactive: true,
+        hookInstalled: true,
+        oatDirExists: true,
+        repoRoot: root,
+        realConfigIO: true,
+        documentationChoice: 'markdown',
+        providerSelectResponses: [['claude']],
+        detectedDocs: null,
+        confirmResponses: [true, false],
+        selectResponses: [[]],
+        inputWithDefaultResponses: [`${join(root, 'docs/manual')}/`],
+      });
+      await runInit(command, {
+        globalArgs: ['--scope', 'project'],
+        commandArgs: ['--setup'],
+      });
+      expect(
+        JSON.parse(await readFile(join(root, '.oat/config.json'), 'utf8')),
+      ).toMatchObject({
+        version: 1,
+        git: { defaultBranch: 'trunk' },
+        localPaths: ['private-notes'],
+        documentation: {
+          tooling: 'markdown',
+          root: 'docs/manual',
+          config: 'custom-docs.json',
+          index: 'docs/map.md',
+          excludes: ['drafts/**'],
+          requireForProjectCompletion: false,
+        },
+      });
+      expect(
+        capture.info.some((message) =>
+          message.includes('Stored docs config: markdown at docs/manual'),
+        ),
+      ).toBe(true);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 
   it('docs: manual entry when nothing detected and user says they have docs', async () => {

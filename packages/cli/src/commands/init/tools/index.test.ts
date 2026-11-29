@@ -1,18 +1,37 @@
 import type { CommandContext, GlobalOptions } from '@app/command-context';
 import { createLoggerCapture } from '@commands/__tests__/helpers';
+import { buildDecisionAgentsSectionBody } from '@commands/decision/agents-guidance';
 import type {
   MultiSelectChoice,
   SelectChoice,
 } from '@commands/shared/shared.prompts';
+import { createToolsInstallCommand } from '@commands/tools/install';
+import type { PackLifecycleRequest } from '@commands/tools/shared/pack-lifecycle';
+import { createToolsUpdateCommand } from '@commands/tools/update';
 import type { Scope } from '@shared/types';
 import { Command } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const configPersistence = vi.hoisted(() => ({
+  readOatConfig: vi.fn(async () => ({
+    version: 1 as const,
+    localPaths: [] as string[],
+  })),
+  writeOatConfig: vi.fn(async () => {}),
+}));
+
+vi.mock('@config/oat-config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@config/oat-config')>()),
+  readOatConfig: configPersistence.readOatConfig,
+  writeOatConfig: configPersistence.writeOatConfig,
+}));
 
 import {
   buildToolPacksSectionBody,
   createInitToolsCommand,
   formatReconcileSummary,
 } from './index';
+import { buildProjectManagementAgentsSectionBody } from './project-management/agents-guidance';
 import { PACK_METADATA } from './shared/skill-manifest';
 
 interface HarnessOptions {
@@ -21,6 +40,10 @@ interface HarnessOptions {
   interactive?: boolean;
   packSelection?: Array<string[] | null>;
   scopeSelection?: Array<string | null>;
+  projectRootUnavailable?: boolean;
+  useLifecycle?: boolean;
+  declaredPlacement?: Partial<Record<string, 'project' | 'user' | 'both'>>;
+  guidanceResponse?: boolean;
   toolsByScope?: Partial<
     Record<
       'project' | 'user',
@@ -103,6 +126,11 @@ function createHarness(options: HarnessOptions = {}) {
     ],
     user: [createScannedTool('oat-docs', 'core', 'user')],
   };
+  const realizedPlacements = new Set(
+    (['project', 'user'] as const).flatMap((scope) =>
+      (toolsByScope[scope] ?? []).map((tool) => `${tool.pack}:${scope}`),
+    ),
+  );
 
   const selectManyWithAbort = vi.fn(
     async (_message: string, _choices: MultiSelectChoice<string>[]) => {
@@ -128,6 +156,7 @@ function createHarness(options: HarnessOptions = {}) {
       return next === undefined ? (choices[0]?.value ?? null) : next;
     },
   );
+  const confirmAction = vi.fn(async () => options.guidanceResponse ?? false);
 
   const installCore = vi.fn(async () => ({
     copiedSkills: ['oat-docs', 'oat-doctor'],
@@ -169,6 +198,8 @@ function createHarness(options: HarnessOptions = {}) {
     updatedScripts: [],
     skippedScripts: [],
     projectsRootInitialized: false,
+    projectsRootConfigInitialized: false,
+    projectsDirsScaffolded: false,
     resolvedProjectsRoot: '.oat/projects/shared',
   }));
   const installUtility = vi.fn(async () => ({
@@ -211,11 +242,8 @@ function createHarness(options: HarnessOptions = {}) {
     all: paths,
   }));
   const applyGitignore = vi.fn(async () => ({ action: 'updated' }));
-  const readOatConfig = vi.fn(async () => ({
-    version: 1 as const,
-    localPaths: [] as string[],
-  }));
-  const writeOatConfig = vi.fn(async () => {});
+  const readOatConfig = configPersistence.readOatConfig;
+  const writeOatConfig = configPersistence.writeOatConfig;
   const resolveLocalPaths = vi.fn(
     (config: { localPaths?: string[] }) => config.localPaths ?? [],
   );
@@ -224,9 +252,147 @@ function createHarness(options: HarnessOptions = {}) {
       toolsByScope[scanOptions.scope] ?? [],
   );
   const upsertAgentsMdSection = vi.fn(async () => ({
-    action: 'updated' as const,
+    action: 'created' as const,
   }));
   const removeAgentsMdSection = vi.fn(async () => false);
+  const reconcilePacks = vi.fn(
+    async (requests: readonly PackLifecycleRequest[]) => {
+      for (const request of requests) {
+        realizedPlacements.add(`${request.pack}:${request.scope}`);
+      }
+      return requests.map((request) => {
+        const inventory = {
+          pack: request.pack,
+          scope: request.scope,
+          intent: {
+            pack: request.pack,
+            scope: request.scope,
+            enabled: true,
+            source: 'declared' as const,
+            configPath: `${request.scopeRoot}/.oat/config.json`,
+            diagnostics: [],
+          },
+          completeness: 'complete' as const,
+          assets: [
+            {
+              definition: {
+                id: `${request.pack}-fixture`,
+                kind: 'skill' as const,
+                destination: `.agents/skills/${request.pack}-fixture`,
+                scopes: [request.scope],
+                ownership: { [request.scope]: 'managed' as const },
+              },
+              path: `${request.scopeRoot}/.agents/skills/${request.pack}-fixture`,
+              status: 'current' as const,
+              installedVersion: '1.0.0',
+              bundledVersion: '1.0.0',
+            },
+          ],
+          diagnostics: [],
+        };
+        const operation = {
+          kind: 'write-intent' as const,
+          pack: request.pack,
+          scope: request.scope,
+          enabled: true,
+        };
+        const plan = {
+          pack: request.pack,
+          scope: request.scope,
+          action: request.action,
+          operations: [operation],
+          expectedCompleteness: 'complete' as const,
+          changedCanonicalPaths: [],
+          retainedAssets: [],
+        };
+        return {
+          request,
+          before: inventory,
+          plan,
+          apply: { applied: [operation], inventory, synced: false },
+        };
+      });
+    },
+  );
+  const inventoryPack = vi.fn(
+    async ({
+      pack,
+      projectRoot,
+      userRoot,
+    }: {
+      pack: string;
+      projectRoot?: string;
+      userRoot?: string;
+    }) => {
+      const scopes = (['project', 'user'] as const).flatMap((scope) => {
+        if (scope === 'project' && !projectRoot) return [];
+        if (scope === 'user' && !userRoot) return [];
+        if (pack === 'core' && scope === 'project') return [];
+        const declared = options.declaredPlacement?.[pack];
+        const isDeclared = declared === scope || declared === 'both';
+        const realized = realizedPlacements.has(`${pack}:${scope}`);
+        const enabled = isDeclared || realized;
+        return [
+          {
+            pack,
+            scope,
+            intent: {
+              pack,
+              scope,
+              enabled,
+              source: isDeclared
+                ? ('declared' as const)
+                : realized
+                  ? ('inferred-legacy' as const)
+                  : ('none' as const),
+              configPath: `/${scope}/.oat/config.json`,
+              diagnostics: [],
+            },
+            completeness: realized
+              ? ('complete' as const)
+              : ('absent' as const),
+            assets: realized
+              ? [
+                  {
+                    definition: {
+                      id: `${pack}-fixture`,
+                      kind: 'skill' as const,
+                      destination: `.agents/skills/${pack}-fixture`,
+                      scopes: [scope],
+                      ownership: { [scope]: 'managed' as const },
+                    },
+                    path: `/${scope}/.agents/skills/${pack}-fixture`,
+                    status: 'current' as const,
+                    installedVersion: '1.0.0',
+                    bundledVersion: '1.0.0',
+                  },
+                ]
+              : [],
+            diagnostics: [],
+          },
+        ];
+      });
+      const active = scopes.filter(({ intent }) => intent.enabled);
+      return {
+        pack,
+        placement:
+          active.length === 2
+            ? ('both' as const)
+            : active[0]?.scope === 'project'
+              ? ('project' as const)
+              : active[0]?.scope === 'user'
+                ? ('user' as const)
+                : ('unavailable' as const),
+        scopes,
+        diagnostics: [],
+      };
+    },
+  );
+  const syncAfterInstall = vi.fn(async (scopes: Array<'project' | 'user'>) => ({
+    synced: scopes.length > 0,
+    scopes,
+    error: null,
+  }));
 
   const command = createInitToolsCommand({
     buildCommandContext: (globalOptions: GlobalOptions): CommandContext => ({
@@ -240,12 +406,16 @@ function createHarness(options: HarnessOptions = {}) {
       scopeSelection: options.contextScopeSelection,
       logger: capture.logger,
     }),
-    resolveProjectRoot: vi.fn(async () => '/tmp/workspace'),
+    resolveProjectRoot: vi.fn(async () => {
+      if (options.projectRootUnavailable) throw new Error('not a repository');
+      return '/tmp/workspace';
+    }),
     resolveScopeRoot: vi.fn((_scope: 'project' | 'user', _cwd, home) => home),
     resolveAssetsRoot: vi.fn(async () => '/tmp/assets'),
     scanTools,
     selectManyWithAbort,
     selectWithAbort,
+    confirmAction,
     installCore,
     installDocs,
     installIdeas,
@@ -264,6 +434,9 @@ function createHarness(options: HarnessOptions = {}) {
     resolveLocalPaths,
     upsertAgentsMdSection,
     removeAgentsMdSection,
+    ...(options.useLifecycle
+      ? { reconcilePacks, inventoryPack, syncAfterInstall }
+      : {}),
   });
 
   return {
@@ -271,6 +444,7 @@ function createHarness(options: HarnessOptions = {}) {
     command,
     selectManyWithAbort,
     selectWithAbort,
+    confirmAction,
     installCore,
     installDocs,
     installIdeas,
@@ -289,6 +463,10 @@ function createHarness(options: HarnessOptions = {}) {
     resolveLocalPaths,
     scanTools,
     upsertAgentsMdSection,
+    removeAgentsMdSection,
+    reconcilePacks,
+    inventoryPack,
+    syncAfterInstall,
   };
 }
 
@@ -320,6 +498,12 @@ describe('createInitToolsCommand', () => {
   beforeEach(() => {
     originalExitCode = process.exitCode;
     process.exitCode = undefined;
+    configPersistence.readOatConfig.mockClear();
+    configPersistence.writeOatConfig.mockClear();
+    configPersistence.readOatConfig.mockResolvedValue({
+      version: 1,
+      localPaths: [],
+    });
   });
 
   afterEach(() => {
@@ -337,6 +521,41 @@ describe('createInitToolsCommand', () => {
     expect(subcommands).toContain('utility');
     expect(subcommands).toContain('research');
     expect(subcommands).toContain('brainstorm');
+  });
+
+  it('does not advertise force for any individual pack command', () => {
+    const { command } = createHarness({ useLifecycle: true });
+
+    for (const packCommand of command.commands) {
+      expect(packCommand.helpInformation()).not.toContain('--force');
+    }
+  });
+
+  it('rejects force for an individual pack install', async () => {
+    const { command, reconcilePacks } = createHarness({
+      interactive: false,
+      useLifecycle: true,
+    });
+    command.commands.forEach((packCommand) => packCommand.exitOverride());
+
+    await expect(
+      runCommand(command, ['docs', '--force'], ['--scope', 'project']),
+    ).rejects.toMatchObject({ code: 'commander.unknownOption' });
+    expect(reconcilePacks).not.toHaveBeenCalled();
+  });
+
+  it('retains the supported top-level update options', () => {
+    const updateCommand = createToolsUpdateCommand();
+    const optionFlags = updateCommand.options.map(({ flags }) => flags);
+
+    expect(optionFlags).toEqual(
+      expect.arrayContaining([
+        '--pack <pack>',
+        '--all',
+        '--dry-run',
+        '--no-sync',
+      ]),
+    );
   });
 
   it('bare oat init tools in interactive mode shows grouped pack list', async () => {
@@ -618,12 +837,11 @@ describe('createInitToolsCommand', () => {
     expect(removeFile).not.toHaveBeenCalled();
   });
 
-  it('deferred gate: not shown at all when no user-eligible pack is selected', async () => {
+  it('deferred gate includes project-management now that it supports user scope', async () => {
     const { command, selectWithAbort } = createHarness({
       interactive: true,
       contextScopeSelection: 'gate',
-      // Only project-only packs — no user-eligible packs in the selection.
-      packSelection: [['workflows', 'project-management']],
+      packSelection: [['project-management']],
       scopeSelection: [],
       toolsByScope: {
         project: [],
@@ -634,7 +852,7 @@ describe('createInitToolsCommand', () => {
     await runCommand(command, [], ['--scope', 'all']);
 
     const messages = selectWithAbort.mock.calls.map((call) => call[0]);
-    expect(messages).not.toContain('Customize per-pack scope? (y/N)');
+    expect(messages).toContain('Customize per-pack scope? (y/N)');
   });
 
   it('deferred gate (non-interactive): never prompts and applies additive defaults', async () => {
@@ -726,7 +944,31 @@ describe('createInitToolsCommand', () => {
     );
   });
 
-  it('handles scope conflicts for mixed project-only and user-eligible packs', async () => {
+  it('routes a fresh workflows aggregate install to user scope without touching projectRoot', async () => {
+    const { command, installWorkflows } = createHarness({
+      interactive: true,
+      packSelection: [['workflows']],
+      scopeSelection: ['user'],
+      toolsByScope: {
+        project: [],
+        user: [],
+      },
+    });
+
+    await runCommand(command, [], ['--scope', 'all']);
+
+    expect(installWorkflows).toHaveBeenCalledTimes(1);
+    expect(installWorkflows).toHaveBeenCalledWith({
+      assetsRoot: '/tmp/assets',
+      targetRoot: '/tmp/home',
+      scope: 'user',
+    });
+    expect(installWorkflows).not.toHaveBeenCalledWith(
+      expect.objectContaining({ targetRoot: '/tmp/workspace' }),
+    );
+  });
+
+  it('supports user scope for workflows alongside other user-eligible packs', async () => {
     const {
       command,
       selectManyWithAbort,
@@ -741,9 +983,8 @@ describe('createInitToolsCommand', () => {
         project: [],
         user: [],
       },
-      // Per-pack selectors for ideas/utility/research, then workflows
-      // local-paths prompt.
-      scopeSelection: ['user', 'user', 'user', 'local'],
+      // Per-pack selectors for ideas/workflows/utility/research.
+      scopeSelection: ['user', 'user', 'user', 'user'],
     });
 
     await runCommand(command, [], ['--scope', 'all']);
@@ -751,7 +992,10 @@ describe('createInitToolsCommand', () => {
     // Pack selection is the only multiselect.
     expect(selectManyWithAbort).toHaveBeenCalledTimes(1);
     expect(installWorkflows).toHaveBeenCalledWith(
-      expect.objectContaining({ targetRoot: '/tmp/workspace' }),
+      expect.objectContaining({
+        targetRoot: '/tmp/home',
+        scope: 'user',
+      }),
     );
     expect(installIdeas).toHaveBeenCalledWith(
       expect.objectContaining({ targetRoot: '/tmp/home' }),
@@ -865,12 +1109,12 @@ describe('createInitToolsCommand', () => {
     expect(capture.info.join('\n')).toContain('No sync needed.');
   });
 
-  it('batch-confirm gate: dropping user from a both-scope pack removes user on confirm', async () => {
+  it('interactive scope selection is additive for an existing both-scope pack', async () => {
     const { command, installResearch, removeDirectory, removeFile, capture } =
       createHarness({
         interactive: true,
         packSelection: [['research']],
-        // research selector → project (drops user); gate → yes
+        // A project selection cannot narrow the existing user placement.
         scopeSelection: ['project', 'yes'],
         toolsByScope: {
           project: [createScannedTool('analyze', 'research', 'project')],
@@ -880,30 +1124,47 @@ describe('createInitToolsCommand', () => {
 
     await runCommand(command, [], ['--scope', 'all']);
 
-    // The dropped user scope is removed exactly once (skills + agents under
-    // the user root).
-    expect(removeDirectory).toHaveBeenCalledWith(
-      '/tmp/home/.agents/skills/analyze',
-    );
-    expect(removeFile).toHaveBeenCalledWith(
-      '/tmp/home/.agents/agents/skeptical-evaluator.md',
-    );
-    // The change summary listed the removal.
-    expect(capture.info.join('\n')).toContain('- research@user');
-    // research stays at project (idempotent install), end-state project.
+    expect(removeDirectory).not.toHaveBeenCalled();
+    expect(removeFile).not.toHaveBeenCalled();
+    expect(capture.info.join('\n')).not.toContain('- research@user');
     expect(installResearch).toHaveBeenCalledWith(
       expect.objectContaining({ targetRoot: '/tmp/workspace' }),
     );
-    // user is the only changed scope surfaced for sync.
-    expect(capture.info.join('\n')).toContain('oat sync --scope user');
+    expect(installResearch).toHaveBeenCalledWith(
+      expect.objectContaining({ targetRoot: '/tmp/home' }),
+    );
+    expect(capture.info.join('\n')).toContain('No sync needed.');
   });
 
-  it('batch-confirm gate: declining applies no installs and no removals', async () => {
+  it('preserves every user-scope workflows asset class when project is selected', async () => {
+    const { command, installWorkflows, removeDirectory, removeFile } =
+      createHarness({
+        interactive: true,
+        packSelection: [['workflows']],
+        scopeSelection: ['project', 'yes'],
+        toolsByScope: {
+          project: [
+            createScannedTool('oat-project-new', 'workflows', 'project'),
+          ],
+          user: [createScannedTool('oat-project-new', 'workflows', 'user')],
+        },
+      });
+
+    await runCommand(command, [], ['--scope', 'all']);
+
+    expect(removeDirectory).not.toHaveBeenCalled();
+    expect(removeFile).not.toHaveBeenCalled();
+    expect(installWorkflows).toHaveBeenCalledWith(
+      expect.objectContaining({ targetRoot: '/tmp/home', scope: 'user' }),
+    );
+  });
+
+  it('does not offer a destructive confirmation when selection is narrower', async () => {
     const { command, installResearch, removeDirectory, removeFile, capture } =
       createHarness({
         interactive: true,
         packSelection: [['research']],
-        // research selector → project (drops user); gate → no
+        // The second queued answer is never consumed by a removal gate.
         scopeSelection: ['project', 'no'],
         toolsByScope: {
           project: [createScannedTool('analyze', 'research', 'project')],
@@ -915,8 +1176,8 @@ describe('createInitToolsCommand', () => {
 
     expect(removeDirectory).not.toHaveBeenCalled();
     expect(removeFile).not.toHaveBeenCalled();
-    expect(installResearch).not.toHaveBeenCalled();
-    expect(capture.info.join('\n')).toContain('No changes applied.');
+    expect(installResearch).toHaveBeenCalledTimes(2);
+    expect(capture.info.join('\n')).not.toContain('No changes applied.');
   });
 
   it('batch-confirm gate: a failed replacement add does not remove the preserved scope (review I1)', async () => {
@@ -953,9 +1214,7 @@ describe('createInitToolsCommand', () => {
   // project to user scope by removing project canonical content" and
   // "normalizes a both-scopes install to project by removing user canonical
   // content and agents") were retired here. Under the additive model, a
-  // scope is only ever removed via the explicit, batch-confirmed interactive
-  // path — covered by the per-pack selector (p01-t02) and confirmation gate
-  // (p01-t03) tests below.
+  // scope is never removed by install; Phase 3 owns explicit migration.
 
   it('bare oat init tools cancellation exits without installing packs', async () => {
     const {
@@ -1010,6 +1269,8 @@ describe('createInitToolsCommand', () => {
       updatedScripts: [],
       skippedScripts: [],
       projectsRootInitialized: false,
+      projectsRootConfigInitialized: false,
+      projectsDirsScaffolded: false,
       resolvedProjectsRoot: '.oat/projects/shared',
     });
 
@@ -1048,6 +1309,8 @@ describe('createInitToolsCommand', () => {
       updatedScripts: [],
       skippedScripts: [],
       projectsRootInitialized: false,
+      projectsRootConfigInitialized: false,
+      projectsDirsScaffolded: false,
       resolvedProjectsRoot: '.oat/projects/shared',
     });
 
@@ -1082,6 +1345,8 @@ describe('createInitToolsCommand', () => {
       updatedScripts: [],
       skippedScripts: [],
       projectsRootInitialized: false,
+      projectsRootConfigInitialized: false,
+      projectsDirsScaffolded: false,
       resolvedProjectsRoot: '.oat/projects/shared',
     });
 
@@ -1092,22 +1357,133 @@ describe('createInitToolsCommand', () => {
     );
   });
 
-  it('calls upsertAgentsMdSection with workflows key and selected packs', async () => {
+  it('does not write project guidance without an explicit accepted choice', async () => {
     const { command, upsertAgentsMdSection } = createHarness({
       interactive: false,
     });
 
     await runCommand(command, [], ['--scope', 'all']);
 
+    expect(upsertAgentsMdSection).not.toHaveBeenCalled();
+  });
+
+  it('prompts once for project guidance and defaults to decline', async () => {
+    const { command, confirmAction, upsertAgentsMdSection } = createHarness({
+      interactive: true,
+      guidanceResponse: false,
+    });
+
+    await runCommand(command, [], ['--scope', 'all']);
+
+    expect(confirmAction).toHaveBeenCalledTimes(1);
+    expect(confirmAction.mock.calls[0]?.[0]).toContain('AGENTS.md');
+    expect(upsertAgentsMdSection).not.toHaveBeenCalled();
+  });
+
+  it('rejects conflicting project guidance flags', async () => {
+    const { command } = createHarness({ interactive: false });
+
+    await expect(
+      runCommand(command, ['--project-guidance', '--no-project-guidance']),
+    ).rejects.toThrow('cannot be used together');
+  });
+
+  it('applies accepted guidance from complete realized pack evidence', async () => {
+    const {
+      command,
+      upsertAgentsMdSection,
+      removeAgentsMdSection,
+      writeOatConfig,
+    } = createHarness({
+      interactive: true,
+      useLifecycle: true,
+      packSelection: [['docs']],
+      scopeSelection: ['project'],
+      toolsByScope: {
+        project: [createScannedTool('oat-project-new', 'workflows', 'project')],
+        user: [createScannedTool('oat-docs', 'core', 'user')],
+      },
+    });
+
+    await runCommand(command, ['--project-guidance'], ['--scope', 'all']);
+
     expect(upsertAgentsMdSection).toHaveBeenCalledTimes(1);
     expect(upsertAgentsMdSection).toHaveBeenCalledWith(
       '/tmp/workspace',
       'tools',
-      expect.stringContaining('Tool Packs'),
+      expect.stringContaining('**docs**'),
+      { removeSectionKeys: ['workflows'] },
+    );
+    const body = upsertAgentsMdSection.mock.calls[0]?.[2] as string;
+    expect(body).toContain('**core**');
+    expect(body).toContain('**workflows**');
+    expect(removeAgentsMdSection).not.toHaveBeenCalled();
+    expect(writeOatConfig).not.toHaveBeenCalledWith(
+      '/tmp/workspace',
+      expect.objectContaining({ pjm: expect.anything() }),
     );
   });
 
-  it('records installed tool packs in shared config without rescanning scopes', async () => {
+  it('keeps a declined guidance choice independent from capability success', async () => {
+    const { command, capture, upsertAgentsMdSection } = createHarness({
+      interactive: false,
+      useLifecycle: true,
+    });
+
+    await runCommand(command, ['--no-project-guidance'], ['--scope', 'all']);
+
+    expect(upsertAgentsMdSection).not.toHaveBeenCalled();
+    expect(capture.info.join('\n')).toContain('Installed tool packs:');
+    expect(capture.info.join('\n')).toContain('Project guidance: declined');
+    expect(process.exitCode).toBe(0);
+  });
+
+  it.each([false, true])(
+    'reports appended guidance as a successful outcome in json=%s mode',
+    async (json) => {
+      const { command, capture, upsertAgentsMdSection } = createHarness({
+        interactive: false,
+        useLifecycle: true,
+      });
+      upsertAgentsMdSection.mockResolvedValueOnce({ action: 'appended' });
+
+      await runCommand(
+        command,
+        ['--project-guidance'],
+        json ? ['--json', '--scope', 'all'] : ['--scope', 'all'],
+      );
+
+      if (json) {
+        expect(capture.jsonPayloads.at(-1)).toMatchObject({
+          status: 'ok',
+          projectGuidance: { action: 'appended' },
+        });
+      } else {
+        expect(capture.info.join('\n')).toContain('Project guidance: appended');
+        expect(capture.warn.join('\n')).not.toContain('Project guidance');
+      }
+      expect(process.exitCode).toBe(0);
+    },
+  );
+
+  it('reports unsafe guidance as blocked without rewriting pack lifecycle evidence', async () => {
+    const { command, capture, upsertAgentsMdSection } = createHarness({
+      interactive: false,
+      useLifecycle: true,
+    });
+    upsertAgentsMdSection.mockRejectedValueOnce(
+      new Error('AGENTS.md identity changed before mutation.'),
+    );
+
+    await runCommand(command, ['--project-guidance'], ['--scope', 'all']);
+
+    expect(capture.info.join('\n')).toContain('Installed tool packs:');
+    expect(capture.warn.join('\n')).toContain('Project guidance: blocked');
+    expect(capture.warn.join('\n')).toContain('planned safely');
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('reconciles shared config from project scope after aggregate install', async () => {
     const { command, scanTools, writeOatConfig } = createHarness({
       interactive: true,
       packSelection: [['docs']],
@@ -1116,63 +1492,759 @@ describe('createInitToolsCommand', () => {
         user: [createScannedTool('oat-docs', 'core', 'user')],
       },
     });
+    scanTools
+      .mockResolvedValueOnce([
+        createScannedTool('oat-project-new', 'workflows', 'project'),
+      ])
+      .mockResolvedValueOnce([createScannedTool('oat-docs', 'core', 'user')])
+      .mockResolvedValueOnce([
+        createScannedTool('oat-project-new', 'workflows', 'project'),
+        createScannedTool('oat-docs-analyze', 'docs', 'project'),
+      ]);
 
     await runCommand(command, [], ['--scope', 'all']);
 
-    expect(scanTools).toHaveBeenCalledTimes(2);
+    // Initial placement, post-install project-config reconciliation, the
+    // complete project+user evidence refresh used by guidance planning, then
+    // the project scan that finds skills belonging to no pack.
+    expect(scanTools).toHaveBeenCalledTimes(6);
     expect(writeOatConfig).toHaveBeenCalledWith(
       '/tmp/workspace',
       expect.objectContaining({
         tools: {
-          core: true,
-          ideas: false,
           docs: true,
           workflows: true,
-          utility: false,
-          'project-management': false,
-          research: false,
-          brainstorm: false,
         },
       }),
     );
   });
 
-  it('logs AGENTS.md tool packs section update', async () => {
-    const { command, capture } = createHarness({ interactive: false });
+  it('reports aggregate project pack adoption in canonical order in one JSON document', async () => {
+    const { command, capture } = createHarness({
+      interactive: false,
+      useLifecycle: true,
+      toolsByScope: {
+        project: [
+          createScannedTool('analyze', 'research', 'project'),
+          createScannedTool('oat-docs-analyze', 'docs', 'project'),
+        ],
+        user: [],
+      },
+    });
 
-    await runCommand(command, [], ['--scope', 'all']);
+    await runCommand(command, [], ['--json', '--scope', 'all']);
 
-    expect(capture.info.join('\n')).toContain(
-      'AGENTS.md tool packs section updated.',
+    expect(capture.jsonPayloads).toHaveLength(1);
+    expect(capture.jsonPayloads[0]).toEqual(
+      expect.objectContaining({ adoptedPacks: ['docs', 'research'] }),
+    );
+    expect(configPersistence.writeOatConfig).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports each adopted pack once for a direct project install', async () => {
+    const { command, capture } = createHarness({
+      interactive: false,
+      useLifecycle: true,
+      toolsByScope: {
+        project: [createScannedTool('oat-docs-analyze', 'docs', 'project')],
+        user: [],
+      },
+    });
+
+    await runCommand(command, ['docs'], ['--scope', 'project']);
+
+    expect(capture.info).toContain('Adopted project tool pack: docs');
+    expect(
+      capture.info.filter((line) => line === 'Adopted project tool pack: docs'),
+    ).toHaveLength(1);
+  });
+
+  it('reports direct project pack adoption in one JSON document', async () => {
+    const { command, capture } = createHarness({
+      interactive: false,
+      useLifecycle: true,
+      toolsByScope: {
+        project: [createScannedTool('oat-docs-analyze', 'docs', 'project')],
+        user: [],
+      },
+    });
+
+    await runCommand(command, ['docs'], ['--json', '--scope', 'project']);
+
+    expect(capture.jsonPayloads).toHaveLength(1);
+    expect(capture.jsonPayloads[0]).toEqual(
+      expect.objectContaining({ adoptedPacks: ['docs'] }),
     );
   });
 
-  it('does not log AGENTS.md update when section is unchanged', async () => {
-    const { command, capture, upsertAgentsMdSection } = createHarness({
+  it('keeps a direct idempotent JSON result free of adoption fields', async () => {
+    configPersistence.readOatConfig.mockResolvedValue({
+      version: 1,
+      tools: { docs: true },
+    });
+    const { command, capture } = createHarness({
       interactive: false,
+      useLifecycle: true,
+      toolsByScope: {
+        project: [createScannedTool('oat-docs-analyze', 'docs', 'project')],
+        user: [],
+      },
     });
 
-    upsertAgentsMdSection.mockResolvedValueOnce({ action: 'no-change' });
+    await runCommand(command, ['docs'], ['--json', '--scope', 'project']);
 
-    await runCommand(command, [], ['--scope', 'all']);
-
-    expect(capture.info.join('\n')).not.toContain('AGENTS.md');
+    expect(capture.jsonPayloads).toHaveLength(1);
+    expect(capture.jsonPayloads[0]).not.toHaveProperty('adoptedPacks');
+    expect(capture.info).not.toContain('Adopted project tool pack: docs');
+    expect(configPersistence.writeOatConfig).not.toHaveBeenCalled();
   });
 
-  it('AGENTS.md section marks user-scoped packs when scope is user', async () => {
-    const { command, upsertAgentsMdSection } = createHarness({
+  // FR10 sibling preservation is covered by filesystem integration tests in
+  // `commands/tools/shared/project-tools-config.test.ts`. The tests that lived
+  // here mocked `readOatConfig` to return a `futureSibling` that production
+  // `readOatConfig` could never return, then asserted the mocked writer
+  // received it — so they passed while the field was being destroyed.
+
+  it('does not write shared config for a direct user-only brainstorm install', async () => {
+    const { command, installBrainstorm, scanTools, writeOatConfig } =
+      createHarness({
+        interactive: false,
+        toolsByScope: {
+          project: [],
+          user: [],
+        },
+      });
+
+    await runCommand(command, ['brainstorm'], ['--scope', 'user']);
+
+    expect(installBrainstorm).toHaveBeenCalledWith(
+      expect.objectContaining({ targetRoot: '/tmp/home' }),
+    );
+    expect(scanTools).not.toHaveBeenCalledWith(
+      expect.objectContaining({ scope: 'project' }),
+    );
+    expect(writeOatConfig).not.toHaveBeenCalled();
+  });
+
+  it('installs every selected pack at user scope without requiring Git', async () => {
+    const { command, installProjectManagement, upsertAgentsMdSection } =
+      createHarness({
+        interactive: true,
+        projectRootUnavailable: true,
+        packSelection: [['project-management']],
+        scopeSelection: ['user'],
+        toolsByScope: { user: [] },
+      });
+
+    await runCommand(command, [], ['--scope', 'user']);
+
+    expect(installProjectManagement).toHaveBeenCalledWith(
+      expect.objectContaining({ targetRoot: '/tmp/home' }),
+    );
+    expect(upsertAgentsMdSection).not.toHaveBeenCalled();
+    expect(process.exitCode).toBe(0);
+  });
+
+  it('routes the production aggregate install through one lifecycle batch outside Git', async () => {
+    const {
+      command,
+      reconcilePacks,
+      installCore,
+      installDocs,
+      installProjectManagement,
+    } = createHarness({
       interactive: false,
+      projectRootUnavailable: true,
+      useLifecycle: true,
+      toolsByScope: { project: [], user: [] },
     });
 
     await runCommand(command, [], ['--scope', 'user']);
 
-    expect(upsertAgentsMdSection).toHaveBeenCalledTimes(1);
-    const body = upsertAgentsMdSection.mock.calls[0]?.[2] as string;
-    expect(body).toContain('_(user scope)_');
-    expect(body).toContain('`~/.agents/skills/`');
+    expect(reconcilePacks).toHaveBeenCalledTimes(1);
+    const requests = reconcilePacks.mock.calls[0]![0];
+    expect(requests).toHaveLength(8);
+    expect(requests).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          pack: 'docs',
+          scope: 'user',
+          action: 'install',
+        }),
+        expect.objectContaining({
+          pack: 'project-management',
+          scope: 'user',
+          action: 'install',
+        }),
+      ]),
+    );
+    expect(requests.every((request) => request.scope === 'user')).toBe(true);
+    expect(installCore).not.toHaveBeenCalled();
+    expect(installDocs).not.toHaveBeenCalled();
+    expect(installProjectManagement).not.toHaveBeenCalled();
   });
 
-  it('marks core as user-scoped in AGENTS section and includes user sync instruction', async () => {
+  it.each([
+    { label: 'aggregate', args: [] as string[] },
+    { label: 'direct', args: ['docs'] },
+  ])(
+    'emits complete lifecycle evidence for $label installs',
+    async ({ args }) => {
+      const { command, capture } = createHarness({
+        interactive: true,
+        useLifecycle: true,
+        packSelection: [['docs']],
+        scopeSelection: ['user'],
+        toolsByScope: { project: [], user: [] },
+      });
+
+      await runCommand(command, args, ['--json', '--scope', 'user']);
+
+      const payload = capture.jsonPayloads.at(-1) as {
+        lifecycle: Array<{ status: string }> | { status: string };
+        providerVisibility: { state: string; source: string };
+      };
+      const outcomes = Array.isArray(payload.lifecycle)
+        ? payload.lifecycle
+        : [payload.lifecycle];
+      expect(outcomes).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ status: 'complete' }),
+        ]),
+      );
+      expect(payload.providerVisibility).toMatchObject({
+        state: 'not-reported',
+        source: 'runtime-observation',
+      });
+      expect(process.exitCode).toBe(0);
+    },
+  );
+
+  it.each([
+    { label: 'aggregate', args: [] as string[] },
+    { label: 'direct', args: ['docs'] },
+  ])(
+    'emits canonical failure lifecycle evidence for $label installs',
+    async ({ args }) => {
+      const { command, capture, reconcilePacks } = createHarness({
+        interactive: true,
+        useLifecycle: true,
+        packSelection: [['docs']],
+        scopeSelection: ['user'],
+        toolsByScope: { project: [], user: [] },
+      });
+      reconcilePacks.mockRejectedValueOnce(new Error('canonical failed'));
+
+      await runCommand(command, args, ['--json', '--scope', 'user']);
+
+      const payload = capture.jsonPayloads.at(-1) as {
+        status: string;
+        lifecycle:
+          | Array<{ canonical: { status: string } }>
+          | {
+              canonical: { status: string };
+            };
+      };
+      const outcomes = Array.isArray(payload.lifecycle)
+        ? payload.lifecycle
+        : [payload.lifecycle];
+      expect(payload.status).toBe('error');
+      expect(outcomes[0]?.canonical.status).toBe('failed');
+      expect(process.exitCode).toBe(1);
+    },
+  );
+
+  it.each([
+    { label: 'aggregate', args: [] as string[] },
+    { label: 'direct', args: ['docs'] },
+  ])(
+    'emits verification failure lifecycle evidence for $label installs',
+    async ({ args }) => {
+      const { command, capture, inventoryPack } = createHarness({
+        interactive: true,
+        useLifecycle: true,
+        packSelection: [['docs']],
+        scopeSelection: ['user'],
+        toolsByScope: { project: [], user: [] },
+      });
+      inventoryPack.mockResolvedValue({
+        pack: 'docs',
+        placement: 'unavailable',
+        scopes: [],
+        diagnostics: [],
+      });
+
+      await runCommand(command, args, ['--json', '--scope', 'user']);
+
+      const payload = capture.jsonPayloads.at(-1) as {
+        lifecycle:
+          | Array<{ canonical: { status: string } }>
+          | {
+              canonical: { status: string };
+            };
+      };
+      const outcomes = Array.isArray(payload.lifecycle)
+        ? payload.lifecycle
+        : [payload.lifecycle];
+      expect(outcomes[0]?.canonical.status).toBe('verification-failed');
+      expect(process.exitCode).toBe(1);
+    },
+  );
+
+  it.each([
+    { label: 'aggregate', args: [] as string[] },
+    { label: 'direct', args: ['docs'] },
+  ])(
+    'emits partial lifecycle evidence when provider sync fails for $label installs',
+    async ({ args }) => {
+      const { command, capture, syncAfterInstall } = createHarness({
+        interactive: true,
+        useLifecycle: true,
+        packSelection: [['docs']],
+        scopeSelection: ['user'],
+        toolsByScope: { project: [], user: [] },
+      });
+      syncAfterInstall.mockResolvedValue({
+        synced: false,
+        scopes: ['user'],
+        error: 'provider sync failed',
+      });
+
+      await runCommand(command, args, ['--json', '--scope', 'user']);
+
+      const payload = capture.jsonPayloads.at(-1) as {
+        lifecycle:
+          | Array<{ status: string; sync: { status: string } }>
+          | {
+              status: string;
+              sync: { status: string };
+            };
+      };
+      const outcomes = Array.isArray(payload.lifecycle)
+        ? payload.lifecycle
+        : [payload.lifecycle];
+      expect(outcomes[0]).toMatchObject({
+        status: 'partial',
+        sync: { status: 'failed' },
+      });
+      expect(process.exitCode).toBe(1);
+    },
+  );
+
+  it('does not preserve declared-only placement when repairing a fully missing aggregate pack', async () => {
+    const { command, reconcilePacks } = createHarness({
+      interactive: false,
+      useLifecycle: true,
+      declaredPlacement: { docs: 'project' },
+      toolsByScope: { project: [], user: [] },
+    });
+
+    await runCommand(command, [], ['--scope', 'all']);
+
+    const requests = reconcilePacks.mock.calls[0]![0];
+    expect(requests).toContainEqual(
+      expect.objectContaining({ pack: 'docs', scope: 'user' }),
+    );
+    expect(requests).not.toContainEqual(
+      expect.objectContaining({ pack: 'docs', scope: 'project' }),
+    );
+  });
+
+  it('routes a direct pack command through the production lifecycle adapter', async () => {
+    const { command, reconcilePacks, installDocs } = createHarness({
+      interactive: false,
+      useLifecycle: true,
+    });
+
+    await runCommand(command, ['docs'], ['--scope', 'user']);
+
+    // An explicit --scope user reconciles only user scope; the existing
+    // project placement is left as it is.
+    expect(reconcilePacks).toHaveBeenCalledWith([
+      expect.objectContaining({
+        pack: 'docs',
+        scope: 'user',
+        action: 'install',
+      }),
+    ]);
+    expect(installDocs).not.toHaveBeenCalled();
+  });
+
+  it('does not treat declared-only project intent as an existing direct placement', async () => {
+    // Upgrade path for every pre-user-scope install: the pack's defaultScope is
+    // now `user`, so a bare re-install must consult existing placement or it
+    // silently creates a second copy at the other scope.
+    const { command, reconcilePacks } = createHarness({
+      interactive: false,
+      useLifecycle: true,
+      declaredPlacement: { docs: 'project' },
+      toolsByScope: { project: [], user: [] },
+    });
+
+    await runCommand(command, ['docs']);
+
+    expect(reconcilePacks).toHaveBeenCalledWith([
+      expect.objectContaining({
+        pack: 'docs',
+        scope: 'user',
+        action: 'install',
+      }),
+    ]);
+    expect(reconcilePacks.mock.calls[0]![0]).toHaveLength(1);
+  });
+
+  it('honors an explicit scope over an existing direct pack placement', async () => {
+    const { command, reconcilePacks } = createHarness({
+      interactive: false,
+      useLifecycle: true,
+      declaredPlacement: { docs: 'project' },
+      toolsByScope: { project: [], user: [] },
+    });
+
+    await runCommand(command, ['docs'], ['--scope', 'user']);
+
+    expect(reconcilePacks).toHaveBeenCalledWith([
+      expect.objectContaining({
+        pack: 'docs',
+        scope: 'user',
+        action: 'install',
+      }),
+    ]);
+  });
+
+  it('falls back to the pack default scope for a direct install with no placement', async () => {
+    const { command, reconcilePacks } = createHarness({
+      interactive: false,
+      useLifecycle: true,
+      toolsByScope: { project: [], user: [] },
+    });
+
+    await runCommand(command, ['docs']);
+
+    expect(reconcilePacks).toHaveBeenCalledWith([
+      expect.objectContaining({
+        pack: 'docs',
+        scope: 'user',
+        action: 'install',
+      }),
+    ]);
+  });
+
+  it('fails closed when direct pack placement inventory is unavailable', async () => {
+    const { command, capture, inventoryPack, reconcilePacks } = createHarness({
+      interactive: false,
+      useLifecycle: true,
+      toolsByScope: { project: [], user: [] },
+    });
+    inventoryPack.mockRejectedValueOnce(new Error('inventory unavailable'));
+
+    await runCommand(command, ['docs']);
+
+    expect(process.exitCode).toBe(1);
+    expect(capture.error).toContain('inventory unavailable');
+    expect(reconcilePacks).not.toHaveBeenCalled();
+  });
+
+  it('does not write repository AGENTS guidance from the production project-scope PJM placement', async () => {
+    // Production registers `createReconciledPackCommand` (reconcilePacks is the
+    // default dependency); the legacy adapter is only wired when a caller
+    // injects legacy installer overrides. Assert against the command the CLI
+    // actually registers, so this guards a path users reach.
+    const { command, reconcilePacks, upsertAgentsMdSection } = createHarness({
+      interactive: false,
+      useLifecycle: true,
+    });
+
+    await runCommand(command, ['project-management'], ['--scope', 'project']);
+
+    expect(reconcilePacks).toHaveBeenCalledWith([
+      expect.objectContaining({ pack: 'project-management', scope: 'project' }),
+    ]);
+    expect(upsertAgentsMdSection).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      position: 'before',
+      scope: 'project' as const,
+      args: ['--project-guidance', 'workflows'],
+    },
+    {
+      position: 'after',
+      scope: 'project' as const,
+      args: ['workflows', '--project-guidance'],
+    },
+    {
+      position: 'before',
+      scope: 'user' as const,
+      args: ['--project-guidance', 'workflows'],
+    },
+    {
+      position: 'after',
+      scope: 'user' as const,
+      args: ['workflows', '--project-guidance'],
+    },
+  ])(
+    'applies registered workflows guidance with the option $position the subcommand at $scope scope',
+    async ({ args, scope }) => {
+      const {
+        command,
+        capture,
+        reconcilePacks,
+        upsertAgentsMdSection,
+        removeAgentsMdSection,
+      } = createHarness({
+        interactive: false,
+        useLifecycle: true,
+        toolsByScope: { project: [], user: [] },
+      });
+
+      await runCommand(command, args, ['--json', '--scope', scope]);
+
+      expect(reconcilePacks).toHaveBeenCalledWith([
+        expect.objectContaining({ pack: 'workflows', scope }),
+      ]);
+      expect(upsertAgentsMdSection).toHaveBeenCalledWith(
+        '/tmp/workspace',
+        'tools',
+        expect.stringContaining('**workflows**'),
+        { removeSectionKeys: ['workflows'] },
+      );
+      expect(removeAgentsMdSection).not.toHaveBeenCalled();
+      expect(capture.jsonPayloads.at(-1)).toMatchObject({
+        status: 'ok',
+        pack: 'workflows',
+        scopes: [scope],
+        projectGuidance: { action: 'create' },
+      });
+      expect(process.exitCode).toBe(0);
+    },
+  );
+
+  describe.each(['init tools', 'tools install'] as const)(
+    '--project-guidance on non-workflows pack commands via %s',
+    (entryPoint) => {
+      const nonWorkflowsPacks = [
+        'core',
+        'ideas',
+        'docs',
+        'project-management',
+        'utility',
+        'research',
+        'brainstorm',
+      ] as const;
+
+      async function runEntryPoint(
+        command: Command,
+        args: string[],
+        globalArgs: string[],
+      ): Promise<void> {
+        if (entryPoint === 'init tools') {
+          await runCommand(command, args, globalArgs);
+          return;
+        }
+        const program = new Command()
+          .name('oat')
+          .option('--json')
+          .option('--verbose')
+          .option('--scope <scope>')
+          .option('--cwd <path>')
+          .exitOverride();
+        const tools = new Command('tools');
+        tools.addCommand(
+          createToolsInstallCommand(undefined, {}, () => command),
+        );
+        program.addCommand(tools);
+        await program.parseAsync(
+          [...globalArgs, 'tools', 'install', ...args, '--no-sync'],
+          { from: 'user' },
+        );
+      }
+
+      it.each(nonWorkflowsPacks)(
+        'plans and writes the OAT tools guidance block for %s',
+        async (pack) => {
+          const { command, capture, upsertAgentsMdSection } = createHarness({
+            interactive: false,
+            useLifecycle: true,
+            toolsByScope: { project: [], user: [] },
+          });
+
+          await runEntryPoint(
+            command,
+            [pack, '--project-guidance'],
+            ['--json', '--scope', 'user'],
+          );
+
+          expect(upsertAgentsMdSection).toHaveBeenCalledTimes(1);
+          expect(upsertAgentsMdSection).toHaveBeenCalledWith(
+            '/tmp/workspace',
+            'tools',
+            expect.stringContaining(`**${pack}**`),
+            { removeSectionKeys: ['workflows'] },
+          );
+          expect(capture.jsonPayloads.at(-1)).toMatchObject({
+            status: 'ok',
+            pack,
+            projectGuidance: { action: 'create' },
+          });
+          expect(process.exitCode).toBe(0);
+        },
+      );
+
+      it.each(nonWorkflowsPacks)(
+        'honors --no-project-guidance for %s without writing',
+        async (pack) => {
+          const { command, capture, upsertAgentsMdSection } = createHarness({
+            interactive: false,
+            useLifecycle: true,
+            toolsByScope: { project: [], user: [] },
+          });
+
+          await runEntryPoint(
+            command,
+            [pack, '--no-project-guidance'],
+            ['--json', '--scope', 'user'],
+          );
+
+          expect(upsertAgentsMdSection).not.toHaveBeenCalled();
+          expect(capture.jsonPayloads.at(-1)).toMatchObject({
+            status: 'ok',
+            projectGuidance: { action: 'declined' },
+          });
+          expect(process.exitCode).toBe(0);
+        },
+      );
+
+      it('leaves guidance unplanned for a non-workflows pack without the flag', async () => {
+        const { command, capture, confirmAction, upsertAgentsMdSection } =
+          createHarness({
+            interactive: false,
+            useLifecycle: true,
+            toolsByScope: { project: [], user: [] },
+          });
+
+        await runEntryPoint(command, ['docs'], ['--json', '--scope', 'user']);
+
+        expect(upsertAgentsMdSection).not.toHaveBeenCalled();
+        expect(confirmAction).not.toHaveBeenCalled();
+        expect(capture.jsonPayloads.at(-1)).not.toHaveProperty(
+          'projectGuidance',
+        );
+        expect(process.exitCode).toBe(0);
+      });
+    },
+  );
+
+  it('reports registered workflows decline without changing capability success', async () => {
+    const { command, capture, reconcilePacks, upsertAgentsMdSection } =
+      createHarness({
+        interactive: false,
+        useLifecycle: true,
+        toolsByScope: { project: [], user: [] },
+      });
+
+    await runCommand(
+      command,
+      ['workflows', '--no-project-guidance'],
+      ['--scope', 'project'],
+    );
+
+    expect(reconcilePacks).toHaveBeenCalledTimes(1);
+    expect(upsertAgentsMdSection).not.toHaveBeenCalled();
+    expect(capture.info.join('\n')).toContain('Installed workflows tool pack');
+    expect(capture.info.join('\n')).toContain('Project guidance: declined');
+    expect(process.exitCode).toBe(0);
+  });
+
+  it('reports registered workflows non-interactive guidance default without writing', async () => {
+    const { command, capture, upsertAgentsMdSection } = createHarness({
+      interactive: false,
+      useLifecycle: true,
+      toolsByScope: { project: [], user: [] },
+    });
+
+    await runCommand(command, ['workflows'], ['--json', '--scope', 'project']);
+
+    expect(upsertAgentsMdSection).not.toHaveBeenCalled();
+    expect(capture.jsonPayloads.at(-1)).toMatchObject({
+      status: 'ok',
+      projectGuidance: { action: 'not-requested' },
+    });
+    expect(process.exitCode).toBe(0);
+  });
+
+  it('reports unsafe registered workflows guidance as partial after capability success', async () => {
+    const { command, capture, reconcilePacks, upsertAgentsMdSection } =
+      createHarness({
+        interactive: false,
+        useLifecycle: true,
+        toolsByScope: { project: [], user: [] },
+      });
+    upsertAgentsMdSection.mockRejectedValueOnce(
+      new Error('malformed legacy markers'),
+    );
+
+    await runCommand(
+      command,
+      ['workflows', '--project-guidance'],
+      ['--json', '--scope', 'project'],
+    );
+
+    expect(reconcilePacks).toHaveBeenCalledTimes(1);
+    expect(capture.jsonPayloads.at(-1)).toMatchObject({
+      status: 'partial',
+      pack: 'workflows',
+      lifecycle: { status: 'complete' },
+      projectGuidance: {
+        action: 'blocked',
+        reason: expect.stringContaining('planned safely'),
+      },
+    });
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('installs a direct user-eligible pack completely at both explicit scopes', async () => {
+    const { command, reconcilePacks } = createHarness({
+      interactive: false,
+      useLifecycle: true,
+    });
+
+    await runCommand(command, ['docs'], ['--scope', 'all']);
+
+    expect(reconcilePacks).toHaveBeenCalledWith([
+      expect.objectContaining({ pack: 'docs', scope: 'project' }),
+      expect.objectContaining({ pack: 'docs', scope: 'user' }),
+    ]);
+  });
+
+  it('prints an actionable non-interactive guidance notice', async () => {
+    const { command, capture, upsertAgentsMdSection } = createHarness({
+      interactive: false,
+    });
+
+    await runCommand(command, [], ['--scope', 'all']);
+
+    expect(capture.info.join('\n')).toContain('--project-guidance');
+    expect(upsertAgentsMdSection).not.toHaveBeenCalled();
+  });
+
+  it('does not report an AGENTS.md update when guidance was not requested', async () => {
+    const { command, capture, upsertAgentsMdSection } = createHarness({
+      interactive: false,
+    });
+
+    upsertAgentsMdSection.mockResolvedValue({ action: 'no-change' });
+
+    await runCommand(command, [], ['--scope', 'all']);
+
+    expect(capture.info.join('\n')).not.toContain(
+      'AGENTS.md tool packs section updated.',
+    );
+    expect(upsertAgentsMdSection).not.toHaveBeenCalled();
+  });
+
+  it('keeps user-only core installs out of repository AGENTS guidance', async () => {
     const { command, capture, upsertAgentsMdSection } = createHarness({
       interactive: true,
       packSelection: [['core']],
@@ -1180,9 +2252,7 @@ describe('createInitToolsCommand', () => {
 
     await runCommand(command, [], ['--scope', 'all']);
 
-    const body = upsertAgentsMdSection.mock.calls[0]?.[2] as string;
-    expect(body).toMatch(/\*\*core\*\*.*_\(user scope\)_/);
-    expect(body).toContain('`~/.agents/skills/`');
+    expect(upsertAgentsMdSection).not.toHaveBeenCalled();
     expect(capture.info.join('\n')).toContain('Run: oat sync --scope user');
   });
 
@@ -1280,7 +2350,7 @@ describe('createInitToolsCommand', () => {
   });
 });
 
-describe('additive non-interactive scope resolution', () => {
+describe('explicit non-interactive scope resolution', () => {
   let originalExitCode: number | undefined;
 
   beforeEach(() => {
@@ -1292,7 +2362,7 @@ describe('additive non-interactive scope resolution', () => {
     process.exitCode = originalExitCode;
   });
 
-  it('--scope project over a pack at user resolves to both and never removes user', async () => {
+  it('--scope project over a pack at user installs only project and leaves user untouched', async () => {
     const { command, installResearch, removeDirectory, removeFile, capture } =
       createHarness({
         interactive: false,
@@ -1304,19 +2374,19 @@ describe('additive non-interactive scope resolution', () => {
 
     await runCommand(command, [], ['--scope', 'project']);
 
-    // Additive: research now lives at project + user; the project scope
-    // received the new install and the preserved user scope is never removed.
+    // Only the requested project scope is written; the user install is
+    // neither reinstalled nor removed.
+    expect(installResearch).toHaveBeenCalledTimes(1);
     expect(installResearch).toHaveBeenCalledWith(
       expect.objectContaining({ targetRoot: '/tmp/workspace' }),
     );
     expect(removeDirectory).not.toHaveBeenCalled();
     expect(removeFile).not.toHaveBeenCalled();
-    // research becomes both — no longer surfaces only project; user is retained.
     const output = capture.info.join('\n');
-    expect(output).toContain('research (project + user)');
+    expect(output).toContain('research (project)');
   });
 
-  it('--scope user over a pack at project resolves to both and never removes project', async () => {
+  it('--scope user over a pack at project installs only user and leaves project untouched', async () => {
     const { command, installResearch, removeDirectory, removeFile, capture } =
       createHarness({
         interactive: false,
@@ -1328,13 +2398,14 @@ describe('additive non-interactive scope resolution', () => {
 
     await runCommand(command, [], ['--scope', 'user']);
 
+    expect(installResearch).toHaveBeenCalledTimes(1);
     expect(installResearch).toHaveBeenCalledWith(
       expect.objectContaining({ targetRoot: '/tmp/home' }),
     );
     expect(removeDirectory).not.toHaveBeenCalled();
     expect(removeFile).not.toHaveBeenCalled();
     const output = capture.info.join('\n');
-    expect(output).toContain('research (project + user)');
+    expect(output).toContain('research (user)');
   });
 
   it('default non-interactive set preserves existing placement (no removals)', async () => {
@@ -1397,8 +2468,7 @@ describe('PACK_METADATA-driven default scope (interactive picker)', () => {
     expect(choices?.[0]?.value).toBe('user');
   });
 
-  it('per-pack selector defaults to project scope when pack has no metadata entry', async () => {
-    // No PACK_METADATA entry for ideas → falls back to 'project' default.
+  it('per-pack selector uses the canonical manifest default', async () => {
     const { command, selectWithAbort } = createHarness({
       interactive: true,
       packSelection: [['ideas']],
@@ -1415,7 +2485,7 @@ describe('PACK_METADATA-driven default scope (interactive picker)', () => {
       (call) => call[0] === 'Where should ideas install?',
     );
     const choices = ideasCall?.[1] as Array<{ value: string; label: string }>;
-    expect(choices?.[0]?.value).toBe('project');
+    expect(choices?.[0]?.value).toBe('user');
   });
 });
 
@@ -1448,9 +2518,7 @@ describe('PACK_METADATA-driven default scope (non-interactive resolver)', () => 
     );
   });
 
-  it('non-interactive install defaults to project scope for packs without metadata', async () => {
-    // Sanity check that the existing project-default behavior is preserved
-    // for packs that have not opted in to PACK_METADATA.
+  it('non-interactive install uses the canonical manifest default', async () => {
     const { command, installDocs } = createHarness({
       interactive: false,
       toolsByScope: {
@@ -1462,7 +2530,7 @@ describe('PACK_METADATA-driven default scope (non-interactive resolver)', () => 
     await runCommand(command, [], ['--scope', 'all']);
 
     expect(installDocs).toHaveBeenCalledWith(
-      expect.objectContaining({ targetRoot: '/tmp/workspace' }),
+      expect.objectContaining({ targetRoot: '/tmp/home' }),
     );
   });
 
@@ -1652,6 +2720,35 @@ describe('buildToolPacksSectionBody', () => {
 
     expect(body).not.toContain('### Workflow Execution Continuation');
     expect(body).not.toContain('configured HiLL checkpoint');
+  });
+
+  it('builds independent project-management and decision guidance', () => {
+    const projectManagementBody = buildProjectManagementAgentsSectionBody();
+    const decisionBody = buildDecisionAgentsSectionBody();
+
+    expect(projectManagementBody).toContain('## Project Management');
+    expect(projectManagementBody).toContain('.oat/repo/AGENTS.md');
+    expect(projectManagementBody).toContain('`pjm/` for active state');
+    expect(projectManagementBody).toContain('`reference/` for durable records');
+    expect(projectManagementBody).toContain('oat pjm init');
+    expect(projectManagementBody).not.toContain('## Decision Records');
+
+    expect(decisionBody).toContain('## Decision Records');
+    expect(decisionBody).toContain('.oat/repo/reference/decisions/index.md');
+    expect(decisionBody).toContain('oat-pjm-decision');
+    expect(decisionBody).toContain('oat decision new');
+    expect(decisionBody).toContain('oat decision regenerate-index');
+  });
+
+  it('keeps PJM guidance out of the tool-pack listing section', () => {
+    const body = buildToolPacksSectionBody([
+      { pack: 'project-management', scope: 'project' },
+    ]);
+
+    expect(body).not.toContain('## Project Management');
+    expect(body).not.toContain('.oat/repo/AGENTS.md');
+    expect(body).not.toContain('## Decision Records');
+    expect(body).not.toContain('.oat/repo/reference/decisions/index.md');
   });
 
   it('marks core pack as user-scoped in AGENTS section', () => {

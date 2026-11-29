@@ -1,5 +1,5 @@
-import { execFile } from 'node:child_process';
-import { rm, unlink } from 'node:fs/promises';
+import { lstat, rm } from 'node:fs/promises';
+import { relative } from 'node:path';
 
 import { buildCommandContext } from '@app/command-context';
 import { withScopeOption } from '@commands/shared/scope-option';
@@ -8,19 +8,39 @@ import {
   resolveConcreteScopes,
 } from '@commands/shared/shared.utils';
 import {
+  type AutoSyncResult,
   type AutoSyncDependencies,
   autoSync,
 } from '@commands/tools/shared/auto-sync';
+import { inProcessSyncDependencies } from '@commands/tools/shared/in-process-sync';
+import { inventoryScopedPack } from '@commands/tools/shared/pack-inventory';
+import {
+  providerSyncOutcomeFromAutoSync,
+  type PackLifecycleOutcome,
+} from '@commands/tools/shared/pack-lifecycle-outcome';
+import { getPackDefinition } from '@commands/tools/shared/pack-manifest';
+import { withLifecycleProviderEvidence } from '@commands/tools/shared/pack-provider-evidence';
+import { resolveProviderScopeContexts } from '@commands/tools/shared/provider-context';
+import { applySyncEvidence } from '@commands/tools/shared/provider-reachability';
 import { scanTools } from '@commands/tools/shared/scan-tools';
+import {
+  hasScopedPackOwnershipEvidence,
+  writeScopedPackIntent,
+  writeScopedPackLease,
+} from '@commands/tools/shared/scoped-pack-intent';
 import type { PackName } from '@commands/tools/shared/types';
-import { readOatConfig, writeOatConfig } from '@config/oat-config';
 import { resolveAssetsRoot } from '@fs/assets';
 import { resolveProjectRoot, resolveScopeRoot } from '@fs/paths';
+import type { CliLogger } from '@ui/logger';
 import { Command } from 'commander';
 
 import {
   type RemoveTarget,
+  type RemoveResult,
   type RemoveToolsDependencies,
+  failedPostRemovalLifecycleOutcomes,
+  failedRemovalLifecycleOutcomes,
+  removalLifecycleOutcomes,
   removeTools,
 } from './remove-tools';
 
@@ -35,25 +55,31 @@ const defaultDependencies: RemoveToolsDependencies = {
     await rm(path, { recursive: true, force: true });
   },
   removeFile: async (path) => {
-    await unlink(path);
+    await rm(path, { force: true });
   },
+  pathExists: async (path) => {
+    try {
+      await lstat(path);
+      return true;
+    } catch (error) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 'ENOENT'
+      ) {
+        return false;
+      }
+      throw error;
+    }
+  },
+  hasPackOwnershipEvidence: async (pack, scope, scopeRoot) =>
+    hasScopedPackOwnershipEvidence({ pack, scope, scopeRoot }),
+  inventoryScopedPack,
+  writeScopedPackIntent,
 };
 
-const defaultSyncDependencies: AutoSyncDependencies = {
-  runSync: async ({ scope, cwd }) => {
-    await new Promise<void>((resolve, reject) => {
-      execFile(
-        process.execPath,
-        [...process.execArgv, process.argv[1]!, 'sync', '--scope', scope],
-        { cwd },
-        (error) => {
-          if (error) reject(error);
-          else resolve();
-        },
-      );
-    });
-  },
-};
+const defaultSyncDependencies: AutoSyncDependencies = inProcessSyncDependencies;
 
 const VALID_PACKS = [
   'core',
@@ -77,7 +103,7 @@ export function createToolsRemoveCommand(
       '--pack <pack>',
       'Remove all tools in a pack (core|ideas|docs|workflows|utility|project-management|research|brainstorm)',
     )
-    .option('--all', 'Remove all installed tools')
+    .option('--all', 'Remove all managed pack assets')
     .option('--dry-run', 'Preview removals without applying')
     .option('--no-sync', 'Skip auto-sync after removal')
     .action(async (name: string | undefined, opts, command) => {
@@ -94,47 +120,160 @@ export function createToolsRemoveCommand(
 
       const scopes = resolveConcreteScopes(context.scope);
       const dryRun = opts.dryRun ?? false;
-      const result = await removeTools(
-        target,
-        scopes,
-        context.cwd,
-        context.home,
-        dryRun,
-        dependencies,
-      );
+      let removal: RemoveResult;
+      try {
+        removal = await removeTools(
+          target,
+          scopes,
+          context.cwd,
+          context.home,
+          dryRun,
+          dependencies,
+        );
+      } catch (error) {
+        if (target.kind === 'name' || !context.json) throw error;
+        const lifecycle = failedRemovalLifecycleOutcomes(target, scopes, error);
+        logger.json({
+          target: describeTarget(target),
+          dryRun,
+          result: {
+            removed: [],
+            removedAssets: [],
+            retainedOwnerData: [],
+            packOutcomes: [],
+            notInstalled: [],
+          },
+          lifecycle,
+        });
+        process.exitCode = 1;
+        return;
+      }
+      const { plannedAssets, ...result } = removal;
 
-      if (!dryRun && result.removed.length > 0) {
-        const assetsRoot = await dependencies.resolveAssetsRoot();
-        const repoRoot = await resolveProjectRoot(context.cwd);
-        const config = await readOatConfig(repoRoot);
-        const installedPacks = new Set<PackName>();
-        const configScopes = resolveConcreteScopes('all');
-
-        for (const scope of configScopes) {
-          const scopeRoot = await dependencies.resolveScopeRoot(
-            scope,
-            context.cwd,
-            context.home,
-          );
-          const tools = await dependencies.scanTools({
-            scope,
-            scopeRoot,
-            assetsRoot,
-          });
-
-          for (const tool of tools) {
-            if (tool.pack !== 'custom') {
-              installedPacks.add(tool.pack);
+      if (!dryRun && target.kind !== 'name' && !dependencies.reconcilePacks) {
+        let stage: 'intent-write' | 'final-inventory' = 'intent-write';
+        let currentPack = result.packOutcomes[0]?.pack ?? VALID_PACKS[0];
+        let currentScope = scopes[0]!;
+        try {
+          for (const scope of scopes) {
+            currentScope = scope;
+            const scopeRoot = await dependencies.resolveScopeRoot(
+              scope,
+              context.cwd,
+              context.home,
+            );
+            for (const { pack, removed } of result.packOutcomes.filter(
+              (outcome) => outcome.scope === scope,
+            )) {
+              currentPack = pack;
+              // Durable scoped intent is what lets `oat tools update` restore a
+              // pack whose files are all missing, so it may only be cleared for a
+              // pack this run actually removed something for.
+              if (!removed) continue;
+              await (
+                dependencies.writeScopedPackIntent ?? writeScopedPackIntent
+              )({
+                pack,
+                scope,
+                scopeRoot,
+                enabled: false,
+              });
+              for (const dependency of getPackDefinition(pack).dependencies ??
+                []) {
+                await writeScopedPackLease({
+                  pack: dependency.pack,
+                  scope,
+                  scopeRoot,
+                  requiredBy: pack,
+                  enabled: false,
+                });
+              }
             }
           }
+          if (dependencies.inventoryScopedPack) {
+            stage = 'final-inventory';
+            const assetsRoot = await dependencies.resolveAssetsRoot();
+            const finalInventories: Awaited<
+              ReturnType<NonNullable<typeof dependencies.inventoryScopedPack>>
+            >[] = [];
+            for (const scope of scopes) {
+              currentScope = scope;
+              const scopeRoot = await dependencies.resolveScopeRoot(
+                scope,
+                context.cwd,
+                context.home,
+              );
+              for (const { pack } of result.packOutcomes.filter(
+                (outcome) => outcome.scope === scope,
+              )) {
+                currentPack = pack;
+                finalInventories.push(
+                  await dependencies.inventoryScopedPack({
+                    pack,
+                    scope,
+                    scopeRoot,
+                    assetsRoot,
+                  }),
+                );
+              }
+            }
+            result.lifecycle = removalLifecycleOutcomes(
+              target,
+              scopes,
+              result.packOutcomes,
+              false,
+              finalInventories,
+              await resolveProviderScopeContexts({
+                scopeRoots: Object.fromEntries(
+                  await Promise.all(
+                    scopes.map(
+                      async (scope) =>
+                        [
+                          scope,
+                          await dependencies.resolveScopeRoot(
+                            scope,
+                            context.cwd,
+                            context.home,
+                          ),
+                        ] as const,
+                    ),
+                  ),
+                ),
+              }),
+            );
+          }
+        } catch (error) {
+          const lifecycle = failedPostRemovalLifecycleOutcomes(
+            target,
+            scopes,
+            result.packOutcomes,
+            stage,
+            currentPack,
+            currentScope,
+            error,
+          );
+          const legacyResult = { ...result };
+          delete legacyResult.lifecycle;
+          if (context.json) {
+            logger.json({
+              target: describeTarget(target),
+              dryRun,
+              result: legacyResult,
+              lifecycle,
+            });
+          } else {
+            if (result.removed.length > 0 || result.removedAssets.length > 0) {
+              reportRemoval(logger, result, false);
+            }
+            for (const outcome of lifecycle) {
+              logger.warn(
+                outcome.recovery.map(({ message }) => message).join('; '),
+              );
+            }
+          }
+          process.exitCode = 1;
+          return;
         }
-
-        await writeOatConfig(repoRoot, {
-          ...config,
-          tools: Object.fromEntries(
-            VALID_PACKS.map((pack) => [pack, installedPacks.has(pack)]),
-          ),
-        });
       }
 
       if (result.notInstalled.length > 0) {
@@ -148,31 +287,167 @@ export function createToolsRemoveCommand(
       }
 
       // Auto-sync after mutations (before output so sync errors are captured)
-      if (result.removed.length > 0 && !dryRun && opts.sync !== false) {
-        const affectedScopes = [...new Set(result.removed.map((t) => t.scope))];
-        await autoSync(
-          affectedScopes,
-          context.cwd,
-          context.home,
-          logger,
-          syncDependencies,
-        );
+      const syncResults: AutoSyncResult[] = [];
+      if (!dryRun && opts.sync !== false) {
+        for (const scope of scopes) {
+          const scopeRoot = await dependencies.resolveScopeRoot(
+            scope,
+            context.cwd,
+            context.home,
+          );
+          const removedCanonicalPaths = canonicalRemovalPaths(
+            plannedAssets,
+            result.removed,
+            scope,
+            scopeRoot,
+          );
+          if (removedCanonicalPaths.length === 0) continue;
+          syncResults.push(
+            await autoSync(
+              [scope],
+              context.cwd,
+              context.home,
+              logger,
+              syncDependencies,
+              { removedCanonicalPaths },
+            ),
+          );
+        }
       }
+      const lifecycle = finalizeRemovalLifecycle(result.lifecycle, syncResults);
+      const legacyResult = { ...result };
+      delete legacyResult.lifecycle;
 
       if (context.json) {
-        logger.json({ target: describeTarget(target), dryRun, result });
+        logger.json({
+          target: describeTarget(target),
+          dryRun,
+          result: legacyResult,
+          ...(lifecycle ? { lifecycle } : {}),
+        });
+        if (lifecycle?.some(({ status }) => status !== 'complete')) {
+          process.exitCode = 1;
+        }
         return;
       }
 
-      if (result.removed.length > 0) {
-        const verb = dryRun ? 'Would remove' : 'Removed';
-        for (const tool of result.removed) {
-          logger.success(`${verb}: ${tool.name} (${tool.scope})`);
-        }
-      } else {
-        logger.info('No tools to remove.');
+      reportRemoval(logger, result, dryRun);
+      for (const outcome of lifecycle ?? []) {
+        if (outcome.status === 'complete') continue;
+        logger.warn(
+          `Pack ${outcome.selection.pack} removal ${outcome.status}: ${outcome.recovery.map(({ message }) => message).join('; ')}`,
+        );
+        process.exitCode = 1;
       }
     });
+}
+
+function finalizeRemovalLifecycle(
+  lifecycle: PackLifecycleOutcome[] | undefined,
+  syncResults: readonly AutoSyncResult[],
+): PackLifecycleOutcome[] | undefined {
+  if (!lifecycle || syncResults.length === 0) return lifecycle;
+  return lifecycle.map((outcome) => {
+    const relevant = syncResults.filter(({ scopes }) =>
+      scopes.some((scope) => outcome.selection.targetScopes.includes(scope)),
+    );
+    const merged: AutoSyncResult = {
+      synced: relevant.every(({ synced }) => synced),
+      scopes: [...new Set(relevant.flatMap(({ scopes }) => scopes))],
+      error: relevant.find((result) => result.error)?.error ?? null,
+      evidence: relevant.flatMap(({ evidence }) => evidence),
+    };
+    const providers = applySyncEvidence(outcome.sync.providers, {
+      syncRan: merged.evidence.some(({ ran }) => ran),
+      syncOperationResults: merged.evidence.flatMap(
+        ({ operationResults }) => operationResults,
+      ),
+      extensionResults: merged.evidence.flatMap(
+        ({ extensionResults }) => extensionResults,
+      ),
+    });
+    if (relevant.length === 0) return outcome;
+    // The status comes from the shared severity-matrix rule rather than from
+    // `synced` alone: a sync that returned successfully can still carry an
+    // observed provider materialization failure, which is a `partial`.
+    const sync = providerSyncOutcomeFromAutoSync(merged, providers);
+    const finalEvidence = withLifecycleProviderEvidence(
+      outcome.finalEvidence,
+      providers,
+    );
+    if (sync.status === 'complete') {
+      return { ...outcome, sync, finalEvidence };
+    }
+    const error = merged.error ?? undefined;
+    return {
+      ...outcome,
+      sync,
+      finalEvidence,
+      status: 'partial',
+      recovery: [
+        ...outcome.recovery,
+        {
+          code: 'provider-sync-incomplete',
+          message:
+            error ??
+            `Run oat sync for ${outcome.selection.targetScopes.join(', ')} scope`,
+        },
+      ],
+    };
+  });
+}
+
+function canonicalToolPath(tool: RemoveResult['removed'][number]): string {
+  return tool.type === 'skill'
+    ? `.agents/skills/${tool.name}`
+    : `.agents/agents/${tool.name}.md`;
+}
+
+function reportRemoval(
+  logger: CliLogger,
+  result: Pick<RemoveResult, 'removed' | 'removedAssets'>,
+  dryRun: boolean,
+): void {
+  if (result.removed.length === 0 && result.removedAssets.length === 0) {
+    logger.info('No tools to remove.');
+    return;
+  }
+  const verb = dryRun ? 'Would remove' : 'Removed';
+  for (const tool of result.removed) {
+    logger.success(`${verb}: ${tool.name} (${tool.scope})`);
+  }
+  for (const asset of result.removedAssets) {
+    const alreadyReported = result.removed.some(
+      (tool) =>
+        tool.scope === asset.scope &&
+        asset.path
+          .replaceAll('\\', '/')
+          .endsWith(`/${canonicalToolPath(tool)}`),
+    );
+    if (!alreadyReported) {
+      logger.success(`${verb}: ${asset.path} (${asset.scope})`);
+    }
+  }
+}
+
+function canonicalRemovalPaths(
+  plannedAssets: RemoveResult['plannedAssets'],
+  removedTools: RemoveResult['removed'],
+  scope: RemoveResult['removedAssets'][number]['scope'],
+  scopeRoot: string,
+): string[] {
+  const paths = plannedAssets
+    .filter((asset) => asset.scope === scope)
+    .map((asset) => relative(scopeRoot, asset.path).replaceAll('\\', '/'))
+    .filter((path) =>
+      /^\.agents\/(?:skills\/[^/]+|agents\/[^/]+\.md)$/.test(path),
+    );
+  paths.push(
+    ...removedTools
+      .filter((tool) => tool.scope === scope)
+      .map(canonicalToolPath),
+  );
+  return [...new Set(paths)];
 }
 
 function resolveTarget(

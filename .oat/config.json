@@ -4,12 +4,14 @@
     "root": ".worktrees"
   },
   "projects": {
-    "root": ".oat/projects/shared"
+    "root": ".oat/projects/shared",
+    "defaultScope": "shared"
   },
   "archive": {
     "s3Uri": "s3://vox-media-open-agent-toolkit/repositories",
     "s3SyncOnComplete": true,
-    "summaryExportPath": ".oat/repo/reference/project-summaries"
+    "summaryExportPath": ".oat/repo/reference/project-summaries",
+    "awsProfile": "voxmedia"
   },
   "tools": {
     "core": true,
@@ -21,24 +23,36 @@
     "research": true,
     "brainstorm": true
   },
+  "pjm": {
+    "initialized": true,
+    "schemaVersion": 1
+  },
   "documentation": {
     "root": "apps/oat-docs",
     "tooling": "fumadocs",
     "config": "apps/oat-docs/next.config.js",
     "index": "apps/oat-docs/index.md",
-    "requireForProjectCompletion": true
+    "requireForProjectCompletion": true,
+    "navOwner": "nav-sync"
   },
   "localPaths": [
     ".oat/**/analysis",
     ".oat/**/pr",
-    ".oat/**/reviews/archived",
+    ".oat/projects/shared/*/reviews",
     ".oat/brainstorm",
     ".oat/ideas",
     ".oat/repo/reviews"
   ],
   "workflow": {
     "archiveOnComplete": true,
-    "postImplementSequence": "docs-pr",
+    "postImplementSequence": {
+      "preApproval": [
+        "summary",
+        "document",
+        "pr"
+      ],
+      "postApproval": []
+    },
     "autoReviewAtHillCheckpoints": true
   }
 }

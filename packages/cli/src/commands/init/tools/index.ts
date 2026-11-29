@@ -1,4 +1,3 @@
-import { rm, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import {
@@ -7,15 +6,21 @@ import {
   type GlobalOptions,
   type ScopeSelectionMode,
 } from '@app/command-context';
+import { projectReviewsLocalPath } from '@commands/init/gitignore';
 import { copyDirWithStatus } from '@commands/init/tools/shared/copy-helpers';
 import { applyGitignore } from '@commands/local/apply';
 import { addLocalPaths } from '@commands/local/manage';
 import {
+  type AgentsMdMutationOptions,
   type UpsertSectionResult,
-  removeAgentsMdSection,
+  formatAgentsMdGuidanceResult,
+  formatAgentsMdMutationFailure,
   upsertAgentsMdSection,
 } from '@commands/shared/agents-md';
+import { resolveProjectsRoot } from '@commands/shared/oat-paths';
+import { withScopeOption } from '@commands/shared/scope-option';
 import {
+  confirmAction,
   type MultiSelectChoice,
   type PromptContext,
   type SelectChoice,
@@ -23,10 +28,42 @@ import {
   selectWithAbort,
 } from '@commands/shared/shared.prompts';
 import { readGlobalOptions } from '@commands/shared/shared.utils';
+import type { AutoSyncResult } from '@commands/tools/shared/auto-sync';
 import {
   canonicalPathsForPacks,
+  getInstalledCanonicalPaths,
   setInstalledCanonicalPaths,
 } from '@commands/tools/shared/install-sync-context';
+import {
+  packScopeFactsFromInventory,
+  projectPackEvidence,
+  type ToolPackEvidence,
+} from '@commands/tools/shared/pack-evidence';
+import {
+  inventoryPack,
+  type InventoryPackInput,
+  type PackInventory,
+} from '@commands/tools/shared/pack-inventory';
+import {
+  reconcilePackLifecycles,
+  type PackLifecycleRequest,
+  type PackLifecycleResult,
+} from '@commands/tools/shared/pack-lifecycle';
+import {
+  evaluatePackLifecycleOutcome,
+  notRunProviderSyncOutcome,
+  providerSyncOutcomeFromAutoSync,
+  resolveAdditivePackScopeSelection,
+  resolveExplicitPackScopeSelection,
+  type PackLifecycleOutcome,
+} from '@commands/tools/shared/pack-lifecycle-outcome';
+import { getPackDefinition } from '@commands/tools/shared/pack-manifest';
+import {
+  lifecycleProviderEvidence,
+  withLifecycleProviderEvidence,
+} from '@commands/tools/shared/pack-provider-evidence';
+import { reconcileProjectToolsConfig } from '@commands/tools/shared/project-tools-config';
+import { resolveProviderScopeContexts } from '@commands/tools/shared/provider-context';
 import { scanTools } from '@commands/tools/shared/scan-tools';
 import type { ScanToolsOptions } from '@commands/tools/shared/scan-tools';
 import type { ToolInfo } from '@commands/tools/shared/types';
@@ -38,6 +75,11 @@ import {
 } from '@config/oat-config';
 import { resolveAssetsRoot } from '@fs/assets';
 import { resolveProjectRoot, resolveScopeRoot } from '@fs/paths';
+import type { ProviderScopeContext } from '@providers/shared/registry';
+import {
+  adviseProviderRefresh,
+  type ProviderVisibilityEvidence,
+} from '@providers/shared/restart-adviser';
 import type { ConcreteScope } from '@shared/types';
 import { Command } from 'commander';
 
@@ -67,8 +109,18 @@ import {
 } from './ideas/install-ideas';
 import {
   buildPackInstallStateMap,
+  buildPackInstallStateMapFromEvidence,
   type PackInstallState,
 } from './install-state';
+import {
+  type AgentsGuidancePlan,
+  commandProjectGuidanceChoice,
+  type PlanProjectGuidanceInput,
+  planProjectGuidance,
+  type ProjectGuidancePack,
+  reportableProjectGuidance,
+  withProjectGuidanceOptions,
+} from './project-guidance';
 import { createInitToolsProjectManagementCommand } from './project-management';
 import {
   installProjectManagement as defaultInstallProjectManagement,
@@ -82,10 +134,7 @@ import {
   type InstallResearchResult,
 } from './research/install-research';
 import {
-  BRAINSTORM_SKILLS,
   DOCS_SKILLS,
-  IDEA_SKILLS,
-  RESEARCH_AGENTS,
   RESEARCH_SKILLS,
   UTILITY_SKILLS,
   resolvePackDefaultScope,
@@ -131,6 +180,8 @@ export interface InitToolsDependencies {
     choices: SelectChoice<T>[],
     ctx: PromptContext,
   ) => Promise<T | null>;
+  confirmAction: PlanProjectGuidanceInput['confirmAction'];
+  planProjectGuidance: typeof planProjectGuidance;
   installCore: (options: InstallCoreOptions) => Promise<InstallCoreResult>;
   installDocs: (options: InstallDocsOptions) => Promise<InstallDocsResult>;
   installIdeas: (options: InstallIdeasOptions) => Promise<InstallIdeasResult>;
@@ -154,8 +205,10 @@ export interface InitToolsDependencies {
     destination: string,
     force: boolean,
   ) => Promise<'copied' | 'updated' | 'skipped'>;
-  removeDirectory: (target: string) => Promise<void>;
-  removeFile: (target: string) => Promise<void>;
+  /** @deprecated Phase 2 installs are additive; retained for test-harness compatibility. */
+  removeDirectory?: (target: string) => Promise<void>;
+  /** @deprecated Phase 2 installs are additive; retained for test-harness compatibility. */
+  removeFile?: (target: string) => Promise<void>;
   addLocalPaths: (
     repoRoot: string,
     paths: string[],
@@ -171,8 +224,18 @@ export interface InitToolsDependencies {
     repoRoot: string,
     key: string,
     body: string,
+    options?: AgentsMdMutationOptions,
   ) => Promise<UpsertSectionResult>;
-  removeAgentsMdSection: (repoRoot: string, key: string) => Promise<boolean>;
+  reconcilePacks?: (
+    requests: readonly PackLifecycleRequest[],
+    options?: { dryRun?: boolean },
+  ) => Promise<PackLifecycleResult[]>;
+  inventoryPack?: (input: InventoryPackInput) => Promise<PackInventory>;
+  syncAfterInstall?: (
+    scopes: ConcreteScope[],
+    context: CommandContext,
+    installedCanonicalPaths: string[],
+  ) => Promise<AutoSyncResult>;
 }
 
 interface OutdatedSkillRecord {
@@ -185,6 +248,9 @@ interface OutdatedSkillRecord {
 
 interface InitToolsRunMetadata {
   affectedScopes: ConcreteScope[];
+  appliedScopes: ConcreteScope[];
+  adoptedPacks: ToolPack[];
+  syncHandled: boolean;
 }
 
 function formatVersionForDisplay(version: string | null): string {
@@ -202,38 +268,11 @@ const ALL_TOOL_PACKS = [
   'brainstorm',
 ] as const satisfies readonly ToolPack[];
 
-type UserEligiblePack = Extract<
-  ToolPack,
-  'ideas' | 'docs' | 'utility' | 'research' | 'brainstorm'
->;
-
-const USER_ELIGIBLE_PACK_MEMBERS: Record<
-  UserEligiblePack,
-  { skills: readonly string[]; agents: readonly string[] }
-> = {
-  ideas: {
-    skills: IDEA_SKILLS,
-    agents: [],
-  },
-  docs: {
-    skills: DOCS_SKILLS,
-    agents: [],
-  },
-  utility: {
-    skills: UTILITY_SKILLS,
-    agents: [],
-  },
-  research: {
-    skills: RESEARCH_SKILLS,
-    agents: RESEARCH_AGENTS,
-  },
-  brainstorm: {
-    skills: BRAINSTORM_SKILLS,
-    agents: [],
-  },
-};
+type UserEligiblePack = Exclude<ToolPack, 'core'>;
 
 let lastRunInitToolsMetadata: InitToolsRunMetadata | null = null;
+const appliedScopesByCommand = new WeakMap<Command, ConcreteScope[]>();
+const syncHandledByCommand = new WeakSet<Command>();
 
 const DEFAULT_DEPENDENCIES: InitToolsDependencies = {
   buildCommandContext,
@@ -243,6 +282,8 @@ const DEFAULT_DEPENDENCIES: InitToolsDependencies = {
   scanTools,
   selectManyWithAbort,
   selectWithAbort,
+  confirmAction,
+  planProjectGuidance,
   installCore: defaultInstallCore,
   installDocs: defaultInstallDocs,
   installIdeas: defaultInstallIdeas,
@@ -252,35 +293,22 @@ const DEFAULT_DEPENDENCIES: InitToolsDependencies = {
   installResearch: defaultInstallResearch,
   installBrainstorm: defaultInstallBrainstorm,
   copyDirWithStatus,
-  removeDirectory: async (target) => {
-    await rm(target, { recursive: true, force: true });
-  },
-  removeFile: async (target) => {
-    try {
-      await unlink(target);
-    } catch (error) {
-      if (
-        !(error instanceof Error) ||
-        !('code' in error) ||
-        error.code !== 'ENOENT'
-      ) {
-        throw error;
-      }
-    }
-  },
   addLocalPaths,
   applyGitignore,
   readOatConfig,
   writeOatConfig,
   resolveLocalPaths,
   upsertAgentsMdSection,
-  removeAgentsMdSection,
+  reconcilePacks: reconcilePackLifecycles,
+  inventoryPack,
 };
 
 const USER_ELIGIBLE_PACKS: ReadonlySet<ToolPack> = new Set([
   'ideas',
   'docs',
+  'workflows',
   'utility',
+  'project-management',
   'research',
   'brainstorm',
 ]);
@@ -290,11 +318,91 @@ type PackInstallStateMap = Record<ToolPack, PackInstallState>;
 
 interface ScopeReconcileResult {
   adds: ConcreteScope[];
-  removes: ConcreteScope[];
 }
 
 function isUserEligiblePack(pack: ToolPack): pack is UserEligiblePack {
   return USER_ELIGIBLE_PACKS.has(pack);
+}
+
+/**
+ * The concrete scope an aggregate install was explicitly limited to, or
+ * `null` when placement follows per-pack defaults (no flag, `--scope all`, or
+ * a guided-setup scope-selection mode).
+ */
+function explicitRequestedScope(context: CommandContext): InstallScope | null {
+  if (context.scopeSelection !== undefined) return null;
+  return context.scope === 'project' || context.scope === 'user'
+    ? context.scope
+    : null;
+}
+
+interface SkippedPack {
+  pack: ToolPack;
+  reason: string;
+}
+
+function scopeOnlyDescription(pack: ToolPack): string {
+  return `${pack} is ${getPackDefinition(pack).allowedScopes.join(' and ')}-scope only`;
+}
+
+/**
+ * Packs an explicit aggregate `--scope` cannot place, because the pack's
+ * manifest does not allow that scope.
+ */
+function packsSkippedForScope(scope: InstallScope | null): SkippedPack[] {
+  if (scope === null) return [];
+  return ALL_TOOL_PACKS.filter(
+    (pack) => !getPackDefinition(pack).allowedScopes.includes(scope),
+  ).map((pack) => ({
+    pack,
+    reason: `${scopeOnlyDescription(pack)}, so --scope ${scope} does not install it. Run \`oat tools install ${pack}\` to install it at ${getPackDefinition(pack).defaultScope} scope.`,
+  }));
+}
+
+class PackScopeNotAllowedError extends Error {
+  readonly command: string;
+
+  constructor(pack: ToolPack, requested: readonly ConcreteScope[]) {
+    const definition = getPackDefinition(pack);
+    const command = `oat tools install ${pack} --scope ${definition.defaultScope}`;
+    super(
+      `${scopeOnlyDescription(pack)}; nothing was installed for --scope ${requested.join(', ')}. Run \`${command}\` instead.`,
+    );
+    this.command = command;
+  }
+}
+
+async function loadPackEvidence(
+  pack: ToolPack,
+  projectRoot: string | null,
+  userRoot: string,
+  assetsRoot: string,
+  inventory: NonNullable<InitToolsDependencies['inventoryPack']>,
+): Promise<ToolPackEvidence> {
+  const canonical = await inventory({
+    pack,
+    assetsRoot,
+    ...(projectRoot ? { projectRoot } : {}),
+    userRoot,
+  });
+  return projectPackEvidence({
+    canonical,
+    scopes: canonical.scopes.map(packScopeFactsFromInventory),
+  });
+}
+
+function assertVerifiedPackScopes(
+  evidence: ToolPackEvidence,
+  expected: readonly ConcreteScope[],
+): void {
+  if (
+    evidence.unknownScopes.length > 0 ||
+    expected.some((scope) => !evidence.knownRealizedScopes.includes(scope))
+  ) {
+    throw new Error(
+      `Pack ${evidence.pack} placement verification failed for ${expected.join(', ')} scope`,
+    );
+  }
 }
 
 /**
@@ -342,10 +450,7 @@ function reconcilePackScope(
   const currentScopes = new Set(scopesForLocation(current));
   const desiredScopes = new Set(scopesForEndState(desired));
   const adds = [...desiredScopes].filter((scope) => !currentScopes.has(scope));
-  const removes = [...currentScopes].filter(
-    (scope) => !desiredScopes.has(scope),
-  );
-  return { adds, removes };
+  return { adds };
 }
 
 interface PackScopeChange {
@@ -392,17 +497,40 @@ function unionScopeWithCurrent(
 }
 
 async function loadInstalledPackStates(
-  projectRoot: string,
+  projectRoot: string | null,
   userRoot: string,
   assetsRoot: string,
   dependencies: InitToolsDependencies,
 ): Promise<PackInstallStateMap> {
+  if (dependencies.reconcilePacks && dependencies.inventoryPack) {
+    const inventories = await Promise.all(
+      ALL_TOOL_PACKS.map((pack) =>
+        dependencies.inventoryPack!({
+          pack,
+          assetsRoot,
+          ...(projectRoot ? { projectRoot } : {}),
+          userRoot,
+        }),
+      ),
+    );
+    return buildPackInstallStateMapFromEvidence(
+      ALL_TOOL_PACKS,
+      inventories.map((canonical) =>
+        projectPackEvidence({
+          canonical,
+          scopes: canonical.scopes.map(packScopeFactsFromInventory),
+        }),
+      ),
+    );
+  }
   const [projectTools, userTools] = await Promise.all([
-    dependencies.scanTools({
-      scope: 'project',
-      scopeRoot: projectRoot,
-      assetsRoot,
-    }),
+    projectRoot
+      ? dependencies.scanTools({
+          scope: 'project',
+          scopeRoot: projectRoot,
+          assetsRoot,
+        })
+      : Promise.resolve([]),
     dependencies.scanTools({
       scope: 'user',
       scopeRoot: userRoot,
@@ -451,12 +579,12 @@ function buildPackChoices(
       checked: true,
     },
     {
-      label: `Project Management [project]${installedPackStates['project-management'].location === 'not-installed' ? '' : ` (installed: ${formatInstalledLocation(installedPackStates['project-management'].location)})`}`,
+      label: `Project Management [project|user]${installedPackStates['project-management'].location === 'not-installed' ? '' : ` (installed: ${formatInstalledLocation(installedPackStates['project-management'].location)})`}`,
       value: 'project-management',
       checked: false,
     },
     {
-      label: `Workflows [project]${installedPackStates.workflows.location === 'not-installed' ? '' : ` (installed: ${formatInstalledLocation(installedPackStates.workflows.location)})`}`,
+      label: `Workflows [project|user]${installedPackStates.workflows.location === 'not-installed' ? '' : ` (installed: ${formatInstalledLocation(installedPackStates.workflows.location)})`}`,
       value: 'workflows',
       checked: true,
     },
@@ -484,20 +612,8 @@ export function consumeInitToolsRunMetadata(): InitToolsRunMetadata | null {
   return metadata;
 }
 
-async function removePackFromScope(
-  pack: UserEligiblePack,
-  root: string,
-  dependencies: InitToolsDependencies,
-): Promise<void> {
-  const members = USER_ELIGIBLE_PACK_MEMBERS[pack];
-
-  for (const skill of members.skills) {
-    await dependencies.removeDirectory(join(root, '.agents', 'skills', skill));
-  }
-
-  for (const agent of members.agents) {
-    await dependencies.removeFile(join(root, '.agents', 'agents', agent));
-  }
+export function wasInstallSyncHandled(command: Command): boolean {
+  return syncHandledByCommand.has(command);
 }
 
 /**
@@ -553,9 +669,9 @@ async function resolvePackScopes(
 ): Promise<PackScopeMap> {
   const scopes: Partial<PackScopeMap> = {};
 
-  // Workflows is always project-only
+  // Scope eligibility is release-owned by the canonical manifest.
   for (const pack of selections) {
-    if (!USER_ELIGIBLE_PACKS.has(pack)) {
+    if (!getPackDefinition(pack).allowedScopes.includes('user')) {
       scopes[pack] = 'project';
     }
   }
@@ -593,20 +709,13 @@ async function resolvePackScopes(
     return scopes as PackScopeMap;
   }
 
-  // Explicit --scope is additive for regular tools installs: union the
-  // requested scope with the pack's current placement so installing at one
-  // scope never removes another. Guided setup passes `scopeSelection`, which
-  // intentionally takes precedence over this global init scope.
-  if (
-    scopeSelection !== 'interactive' &&
-    (context.scope === 'project' || context.scope === 'user')
-  ) {
-    const requested: InstallScope = context.scope;
+  // An explicit --scope project|user limits writes to that scope. A placement
+  // in the other scope is neither reconciled nor removed. A guided-setup
+  // `scopeSelection` mode takes precedence over this scope.
+  const explicitScope = explicitRequestedScope(context);
+  if (explicitScope !== null) {
     for (const pack of eligiblePacks) {
-      scopes[pack] = unionScopeWithCurrent(
-        installedPackStates[pack].location,
-        requested,
-      );
+      scopes[pack] = explicitScope;
     }
     return scopes as PackScopeMap;
   }
@@ -641,19 +750,28 @@ async function resolvePackScopes(
       buildPackEndStateChoices(pack, currentLocation, defaultEndState),
       { interactive: context.interactive },
     );
-    scopes[pack] = selection ?? defaultEndState;
+    const requested = selection ?? defaultEndState;
+    scopes[pack] =
+      requested === 'both'
+        ? 'both'
+        : unionScopeWithCurrent(currentLocation, requested);
   }
 
   return scopes as PackScopeMap;
 }
 
 /**
- * Default end-state offered for a pack in the interactive selector: its
- * current placement when installed, or its configured default scope when not
- * yet present.
+ * Existing-placement precedence: a pack that is already installed keeps the
+ * placement it has, and only a pack that is not present anywhere falls back to
+ * its configured default scope.
+ *
+ * This is the single definition of that rule. It backs the interactive
+ * selector's offered default, non-interactive aggregate resolution, and the
+ * per-pack `oat tools install <pack>` subcommands, so a bare re-install can
+ * never silently migrate or duplicate an existing install across scopes.
  */
 function resolvePackDefaultEndState(
-  pack: UserEligiblePack,
+  pack: ToolPack,
   currentLocation: PackInstallState['location'],
 ): PackInstallTarget {
   switch (currentLocation) {
@@ -686,12 +804,18 @@ function buildPackEndStateChoices(
     {
       label: `Project scope (${pack})`,
       value: 'project',
-      description: 'Install at project scope only',
+      description:
+        currentLocation === 'user' || currentLocation === 'both'
+          ? 'Add or refresh project scope; keep user scope'
+          : 'Install at project scope',
     },
     {
       label: `User scope (${pack})`,
       value: 'user',
-      description: 'Install at user scope only',
+      description:
+        currentLocation === 'project' || currentLocation === 'both'
+          ? 'Add or refresh user scope; keep project scope'
+          : 'Install at user scope',
     },
     {
       label: `Project + user (${pack})`,
@@ -714,35 +838,50 @@ function buildPackEndStateChoices(
   return defaultChoice ? [defaultChoice, ...rest] : annotated;
 }
 
-function buildInstalledToolsConfig(
-  selectedPacks: ToolPack[],
-  installedPackStates: PackInstallStateMap,
-  existingTools: OatConfig['tools'],
-): OatConfig['tools'] {
-  const selectedPackSet = new Set(selectedPacks);
-  const tools = { ...existingTools };
-
-  for (const pack of ALL_TOOL_PACKS) {
-    tools[pack] =
-      selectedPackSet.has(pack) ||
-      installedPackStates[pack].location !== 'not-installed';
-  }
-
-  return tools;
-}
-
 function reportSuccess(
   context: CommandContext,
   packs: PackScopeInfo[],
   syncScopes: ConcreteScope[],
+  adoptedPacks: ToolPack[],
+  lifecycle: readonly PackLifecycleOutcome[],
+  projectGuidance: AgentsGuidancePlan,
+  skippedPacks: readonly SkippedPack[],
 ): void {
+  const providerVisibility = initProviderVisibility(syncScopes);
   if (context.json) {
+    const skipped = skippedPacks.length > 0 ? { skippedPacks } : {};
+    if (
+      projectGuidance.action === 'blocked' ||
+      projectGuidance.action === 'manual-required'
+    ) {
+      context.logger.json({
+        status: 'partial',
+        installedPacks: packs,
+        ...skipped,
+        syncScopes,
+        lifecycle: lifecycle.map(({ selection, status }) => ({
+          pack: selection.pack,
+          status,
+        })),
+        projectGuidance: reportableProjectGuidance(projectGuidance),
+      });
+      return;
+    }
     context.logger.json({
       status: 'ok',
       installedPacks: packs,
+      ...skipped,
       syncScopes,
+      ...(adoptedPacks.length > 0 ? { adoptedPacks } : {}),
+      lifecycle,
+      projectGuidance: reportableProjectGuidance(projectGuidance),
+      ...(providerVisibility ? { providerVisibility } : {}),
     });
     return;
+  }
+
+  for (const pack of adoptedPacks) {
+    context.logger.info(`Adopted project tool pack: ${pack}`);
   }
 
   context.logger.info(
@@ -755,7 +894,262 @@ function reportSuccess(
   });
   if (syncScopes.length === 0) {
     context.logger.info('No sync needed.');
+  } else if (providerVisibility) {
+    context.logger.info(
+      `Provider catalog visibility: ${providerVisibility.state} — ${providerVisibility.reason}`,
+    );
   }
+  for (const outcome of lifecycle) {
+    context.logger.info(
+      `Lifecycle ${outcome.selection.pack}: ${outcome.status} (${outcome.canonical.status})`,
+    );
+  }
+  const guidanceMessage = `Project guidance: ${projectGuidance.action} — ${projectGuidance.reason}`;
+  if (
+    projectGuidance.action === 'blocked' ||
+    projectGuidance.action === 'manual-required'
+  ) {
+    context.logger.warn(guidanceMessage);
+    if (projectGuidance.manualPatch) {
+      for (const line of formatAgentsMdGuidanceResult({
+        action: 'manual-required',
+        manualPatch: projectGuidance.manualPatch,
+      })) {
+        context.logger.info(line);
+      }
+    }
+  } else {
+    context.logger.info(guidanceMessage);
+  }
+}
+
+async function applyProjectGuidance(
+  plan: AgentsGuidancePlan,
+  dependencies: InitToolsDependencies,
+): Promise<AgentsGuidancePlan> {
+  if (plan.action !== 'create' || !plan.repoRoot) return plan;
+
+  try {
+    const sectionResult = await dependencies.upsertAgentsMdSection(
+      plan.repoRoot,
+      plan.sectionKey,
+      plan.body,
+      plan.legacySectionAction === 'remove'
+        ? { removeSectionKeys: ['workflows'] }
+        : undefined,
+    );
+    if (sectionResult.action === 'manual-required') {
+      return {
+        ...plan,
+        action: 'manual-required',
+        reason:
+          'Accepted project guidance requires the reported manual AGENTS.md patch. Capability placement and PJM adoption were unchanged.',
+        manualPatch: sectionResult.manualPatch,
+      };
+    }
+    if (sectionResult.action === 'blocked') {
+      return {
+        ...plan,
+        action: 'blocked',
+        reason:
+          `Accepted project guidance was blocked: ${sectionResult.blocked?.reason ?? 'AGENTS.md could not be planned safely.'} ${sectionResult.blocked?.action ?? ''}`.trim(),
+      };
+    }
+    return {
+      ...plan,
+      action:
+        sectionResult.action === 'created'
+          ? 'create'
+          : sectionResult.action === 'appended'
+            ? 'appended'
+            : 'no-change',
+      reason: `Accepted project guidance ${sectionResult.action}. Capability placement and PJM adoption were unchanged.`,
+    };
+  } catch (error) {
+    return {
+      ...plan,
+      action: 'blocked',
+      reason: `Accepted project guidance was blocked: ${formatAgentsMdMutationFailure(error)}`,
+    };
+  }
+}
+
+export interface RealizedGuidanceState {
+  packs: ProjectGuidancePack[];
+  /** Project skills that belong to no OAT pack, by name. */
+  otherProjectSkills: string[];
+}
+
+async function realizedGuidanceState(
+  context: CommandContext,
+  repoRoot: string | null,
+  assetsRoot: string,
+  dependencies: InitToolsDependencies,
+): Promise<RealizedGuidanceState> {
+  const userRoot = dependencies.resolveScopeRoot(
+    'user',
+    context.cwd,
+    context.home,
+  );
+  const finalPackStates = await loadInstalledPackStates(
+    repoRoot,
+    userRoot,
+    assetsRoot,
+    dependencies,
+  );
+  const packs = ALL_TOOL_PACKS.flatMap((pack) => {
+    const scope = finalPackStates[pack].location;
+    return scope === 'not-installed'
+      ? []
+      : [{ pack, scope } satisfies ProjectGuidancePack];
+  });
+  return {
+    packs,
+    otherProjectSkills: await otherProjectSkillNames(
+      repoRoot,
+      assetsRoot,
+      dependencies,
+    ),
+  };
+}
+
+/**
+ * Project skills whose names belong to no bundled pack. Pack membership, not
+ * directory existence, decides what is "other".
+ */
+async function otherProjectSkillNames(
+  repoRoot: string | null,
+  assetsRoot: string,
+  dependencies: InitToolsDependencies,
+): Promise<string[]> {
+  if (!repoRoot) return [];
+  const projectTools = await dependencies.scanTools({
+    scope: 'project',
+    scopeRoot: repoRoot,
+    assetsRoot,
+  });
+  return projectTools
+    .filter(({ type, pack }) => type === 'skill' && pack === 'custom')
+    .map(({ name }) => name)
+    .sort();
+}
+
+/**
+ * Reads the realized pack placement (and unrelated project skills) the OAT
+ * tools block describes. Read-only: it inventories and scans installed state
+ * and never installs, upgrades, or writes.
+ */
+export async function loadRealizedGuidanceState(
+  context: CommandContext,
+  projectRoot: string | null,
+  overrides: Partial<InitToolsDependencies> = {},
+): Promise<RealizedGuidanceState> {
+  const dependencies: InitToolsDependencies = {
+    ...DEFAULT_DEPENDENCIES,
+    ...overrides,
+  };
+  const assetsRoot = await dependencies.resolveAssetsRoot();
+  return realizedGuidanceState(context, projectRoot, assetsRoot, dependencies);
+}
+
+async function planAndApplyProjectGuidanceAfterInstall(
+  context: CommandContext,
+  assetsRoot: string,
+  installedProjectRoot: string | null,
+  explicitChoice: boolean | undefined,
+  dependencies: InitToolsDependencies,
+): Promise<AgentsGuidancePlan> {
+  const initialPlan = await dependencies.planProjectGuidance({
+    repoRoot: installedProjectRoot,
+    packs: [],
+    explicitChoice,
+    interactive: context.interactive,
+    confirmAction: dependencies.confirmAction,
+  });
+  if (initialPlan.choice.choice !== 'accepted') return initialPlan;
+
+  try {
+    const repoRoot =
+      installedProjectRoot ??
+      (await dependencies.resolveProjectRoot(context.cwd));
+    const realized = await realizedGuidanceState(
+      context,
+      repoRoot,
+      assetsRoot,
+      dependencies,
+    );
+    if (realized.packs.length === 0) {
+      // An empty block would be a stale placeholder that turns the first real
+      // pack install into a manual patch, so write nothing.
+      return {
+        ...initialPlan,
+        repoRoot,
+        target: join(repoRoot, 'AGENTS.md'),
+        action: 'skipped',
+        reason:
+          'No OAT tool pack is installed, so there is no OAT tools guidance to write; AGENTS.md was left unchanged. Run `oat tools install <pack> --project-guidance` or `oat init --setup --project-guidance` to install packs with guidance.',
+      };
+    }
+    const completePlan = await dependencies.planProjectGuidance({
+      repoRoot,
+      packs: realized.packs,
+      otherProjectSkills: realized.otherProjectSkills,
+      explicitChoice: true,
+      interactive: false,
+      confirmAction: dependencies.confirmAction,
+    });
+    return applyProjectGuidance(completePlan, dependencies);
+  } catch (error) {
+    return {
+      ...initialPlan,
+      action: 'blocked',
+      reason: `Accepted project guidance was blocked: ${formatAgentsMdMutationFailure(error)}`,
+    };
+  }
+}
+
+/**
+ * Plans and applies the OAT tools guidance block for the packs already
+ * installed, without installing or upgrading anything. `oat init` uses it to
+ * honor `--project-guidance` when guided setup does not run.
+ */
+export async function applyProjectGuidanceForInstalledPacks(
+  context: CommandContext,
+  projectRoot: string | null,
+  explicitChoice: boolean,
+  overrides: Partial<InitToolsDependencies> = {},
+): Promise<AgentsGuidancePlan> {
+  const dependencies: InitToolsDependencies = {
+    ...DEFAULT_DEPENDENCIES,
+    ...overrides,
+  };
+  const assetsRoot = await dependencies.resolveAssetsRoot();
+  return planAndApplyProjectGuidanceAfterInstall(
+    context,
+    assetsRoot,
+    projectRoot,
+    explicitChoice,
+    dependencies,
+  );
+}
+
+function initProviderVisibility(
+  syncScopes: readonly ConcreteScope[],
+): ProviderVisibilityEvidence | null {
+  if (syncScopes.length === 0) return null;
+  return adviseProviderRefresh({
+    policy: {
+      state: 'unknown',
+      reason:
+        'Init does not select one provider/content refresh contract for the aggregate sync',
+    },
+    materialization: 'unknown',
+    observation: {
+      state: 'not-reported',
+      reference:
+        'oat init records provider sync completion but does not query any active provider catalog',
+    },
+  });
 }
 
 function reportOutdatedSkills(
@@ -791,114 +1185,90 @@ async function updateOutdatedSkills(
   return updatedNames;
 }
 
-const PACK_DESCRIPTIONS: Record<ToolPack, string> = {
-  core: 'Diagnostics and documentation (oat-doctor, oat-docs)',
-  docs: 'Documentation and instruction governance workflows',
-  workflows:
-    'Project lifecycle (create, discover, plan, implement, review, complete)',
-  ideas: 'Idea capture and refinement',
-  'project-management':
-    'Local backlog, roadmap, and reference doc management (oat-pjm-* skills)',
-  utility:
-    'Standalone utilities (skill authoring, maintainability review, code reviews)',
-  research: 'Research, analysis, verification, and synthesis',
-  brainstorm: 'Always-on brainstorming entry point with visual companion',
-};
-
 interface PackScopeInfo {
   pack: ToolPack;
   scope: PackInstallTarget;
 }
 
-export function buildToolPacksSectionBody(packs: PackScopeInfo[]): string {
-  const userPacks = packs.filter(
-    (p) => p.scope === 'user' || p.scope === 'both',
-  );
-  const hasWorkflows = packs.some((p) => p.pack === 'workflows');
-
-  const lines = [
-    '## Tool Packs',
-    '',
-    '- **Skills directory:** `.agents/skills/`',
-    '- **Discover available skills:** scan `.agents/skills/*/SKILL.md`',
-    '- **Refresh provider views:** `oat sync --scope all`',
-    '- **Update skills to latest versions:** `oat tools update`',
-  ];
-
-  if (userPacks.length > 0) {
-    const userPackNames = userPacks.map((p) => p.pack).join(', ');
-    lines.push(
-      `- **User-scoped skills:** \`~/.agents/skills/\` (${userPackNames} packs installed at user scope)`,
-    );
-  }
-
-  lines.push('', '### Installed Packs', '');
-
-  for (const { pack, scope } of packs) {
-    const suffix =
-      scope === 'user'
-        ? ' _(user scope)_'
-        : scope === 'both'
-          ? ' _(project + user scope)_'
-          : '';
-    lines.push(`- **${pack}** — ${PACK_DESCRIPTIONS[pack]}${suffix}`);
-  }
-
-  if (hasWorkflows) {
-    lines.push(
-      '',
-      '### Workflow Execution Continuation',
-      '',
-      '- This guidance applies only to OAT project lifecycle execution, such as `oat-project-implement`, and OAT project review/receive flows. It does not apply to non-OAT tasks or ad-hoc work outside the OAT project workflow.',
-      '- When executing an OAT project implementation or OAT project review workflow, do not stop at task boundaries, phase boundaries, or other clean checkpoints unless the configured HiLL checkpoint has been reached, a real blocker exists, or explicit user input is required.',
-      '- Status summaries, completed bookkeeping, and "clean boundary" pauses are not valid stop reasons. After updating tracking artifacts, continue execution until an allowed stop condition applies.',
-    );
-  }
-
-  return lines.join('\n');
-}
+export { buildToolPacksSectionBody } from './project-guidance';
 
 export async function runInitTools(
   context: CommandContext,
   dependencies: InitToolsDependencies,
+  explicitProjectGuidance?: boolean,
+  nonInteractivePacks?: readonly ToolPack[],
 ): Promise<ToolPack[]> {
   lastRunInitToolsMetadata = null;
+  let attemptedPacks: ToolPack[] = [];
+  let attemptedSelections: PackLifecycleOutcome['selection'][] = [];
+  let lifecycleOutcomes: PackLifecycleOutcome[] = [];
+  // Resolved once and reused by every outcome in this run, including the
+  // failure path: activation and capability are knowable even when the
+  // canonical apply failed.
+  let providerContexts: ProviderScopeContext[] = [];
 
   try {
-    const projectRoot = await dependencies.resolveProjectRoot(context.cwd);
     const userRoot = dependencies.resolveScopeRoot(
       'user',
       context.cwd,
       context.home,
     );
     const assetsRoot = await dependencies.resolveAssetsRoot();
+    let projectRoot: string | null = null;
+    try {
+      projectRoot = await dependencies.resolveProjectRoot(context.cwd);
+    } catch (error) {
+      if (context.scope === 'project') throw error;
+    }
+    providerContexts = await resolveProviderScopeContexts({
+      scopeRoots: {
+        ...(projectRoot ? { project: projectRoot } : {}),
+        user: userRoot,
+      },
+    });
     const initialPackStates = await loadInstalledPackStates(
       projectRoot,
       userRoot,
       assetsRoot,
       dependencies,
     );
-    const selectedPacks: ToolPack[] = context.interactive
-      ? ((await dependencies.selectManyWithAbort(
-          'Select tool packs to install',
-          buildPackChoices(initialPackStates),
-          { interactive: context.interactive },
-        )) ?? [])
-      : [
-          'core',
-          'ideas',
-          'docs',
-          'workflows',
-          'utility',
-          'research',
-          'brainstorm',
-        ];
+    const skippedPacks = packsSkippedForScope(explicitRequestedScope(context));
+    const isSkipped = (pack: ToolPack): boolean =>
+      skippedPacks.some((skipped) => skipped.pack === pack);
+    const selectedPacks: ToolPack[] = (
+      context.interactive
+        ? ((await dependencies.selectManyWithAbort(
+            'Select tool packs to install',
+            buildPackChoices(initialPackStates).filter(
+              ({ value }) => !isSkipped(value),
+            ),
+            { interactive: context.interactive },
+          )) ?? [])
+        : (nonInteractivePacks ?? [
+            'core',
+            'ideas',
+            'docs',
+            'workflows',
+            'utility',
+            'research',
+            'brainstorm',
+            'project-management',
+          ])
+    ).filter((pack) => !isSkipped(pack));
 
-    if (!context.interactive) {
-      selectedPacks.push('project-management');
+    if (!context.json) {
+      for (const { pack, reason } of skippedPacks) {
+        context.logger.info(`Skipped ${pack}: ${reason}`);
+      }
     }
+    attemptedPacks = selectedPacks;
     if (selectedPacks.length === 0) {
-      lastRunInitToolsMetadata = { affectedScopes: [] };
+      lastRunInitToolsMetadata = {
+        affectedScopes: [],
+        appliedScopes: [],
+        adoptedPacks: [],
+        syncHandled: dependencies.syncAfterInstall !== undefined,
+      };
       if (!context.json) {
         context.logger.info('No tool packs selected.');
       }
@@ -912,334 +1282,405 @@ export async function runInitTools(
       initialPackStates,
       dependencies,
     );
+    const explicitScope = explicitRequestedScope(context);
+    attemptedSelections = selectedPacks.map((pack) => {
+      const knownRealizedScopes = scopesForLocation(
+        initialPackStates[pack].location,
+      );
+      return explicitScope !== null
+        ? resolveExplicitPackScopeSelection({
+            pack,
+            requested: explicitScope,
+            knownRealizedScopes,
+            unknownScopes: [],
+          })
+        : resolveAdditivePackScopeSelection({
+            pack,
+            requested: pack === 'core' ? 'user' : packScopes[pack],
+            knownRealizedScopes,
+            unknownScopes: [],
+          });
+    });
 
     function scopeRoot(scope: ConcreteScope): string {
-      return scope === 'user' ? userRoot : projectRoot;
-    }
-
-    // Reconcile current placement vs the desired end-state per user-eligible
-    // pack into adds/removes. Installs copy idempotently into the full desired
-    // end-state, but only the scopes that actually changed (an add or a
-    // confirmed remove) are recorded in `affectedScopes`, so auto-sync never
-    // prunes a preserved scope.
-    const reconciliationByPack = new Map<
-      UserEligiblePack,
-      ScopeReconcileResult
-    >();
-    for (const pack of selectedPacks) {
-      if (!isUserEligiblePack(pack)) {
-        continue;
+      if (scope === 'user') return userRoot;
+      if (!projectRoot) {
+        throw new Error('Project scope is unavailable outside a repository');
       }
-      reconciliationByPack.set(
-        pack,
-        reconcilePackScope(initialPackStates[pack].location, packScopes[pack]),
-      );
+      return projectRoot;
     }
 
-    // Scopes a pack should install into (its full desired end-state for
-    // user-eligible packs; the resolved scope otherwise). Re-installing an
-    // already-present scope is an idempotent copy.
-    function packTargets(pack: ToolPack): string[] {
-      return packScopes[pack] === 'both'
-        ? [projectRoot, userRoot]
-        : [packScopes[pack] === 'user' ? userRoot : projectRoot];
-    }
-
-    // Only scopes that received a new add for this pack should be auto-synced.
-    function addedScopes(pack: ToolPack): Set<ConcreteScope> {
-      return new Set(reconciliationByPack.get(pack as UserEligiblePack)?.adds);
-    }
     const outdatedSkills: OutdatedSkillRecord[] = [];
     const affectedScopes = new Set<ConcreteScope>();
 
-    // Collect all staged removals across packs. Removals are interactive-only
-    // and gated behind a single batch confirmation (added in p01-t03);
-    // non-interactive paths are strictly additive and can never remove.
-    const stagedRemovals: Array<{
-      pack: UserEligiblePack;
-      scope: ConcreteScope;
-    }> = [];
-    for (const [pack, reconciliation] of reconciliationByPack) {
-      for (const scope of reconciliation.removes) {
-        stagedRemovals.push({ pack, scope });
-      }
-    }
-
-    if (stagedRemovals.length > 0 && !context.interactive) {
-      // Strictly-additive guard: removals must never be applied
-      // non-interactively. This should be unreachable because non-interactive
-      // resolution unions with current placement, but we fail loud rather than
-      // silently delete a user's install.
-      throw new Error(
-        'Non-interactive install attempted to remove a pack from a scope; ' +
-          'install is strictly additive in non-interactive mode.',
-      );
-    }
-
-    // Interactive removal gate: if any pack would lose a scope, surface one
-    // batch change summary and require a single confirmation before mutating
-    // anything. Declining aborts with zero changes (no installs, no removals).
-    if (stagedRemovals.length > 0 && context.interactive) {
-      const stagedAdds: PackScopeChange[] = [];
-      for (const [pack, reconciliation] of reconciliationByPack) {
-        for (const scope of reconciliation.adds) {
-          stagedAdds.push({ pack, scope });
-        }
-      }
-
-      context.logger.info(formatReconcileSummary(stagedAdds, stagedRemovals));
-      const confirmation = await dependencies.selectWithAbort(
-        'Apply these changes? Removals will delete the listed scoped installs.',
-        [
-          {
-            label: 'No, cancel (recommended)',
-            value: 'no',
-            description: 'Make no changes',
-          },
-          {
-            label: 'Yes, apply adds and removals',
-            value: 'yes',
-            description: 'Install adds and delete the listed removals',
-          },
-        ],
-        { interactive: context.interactive },
-      );
-
-      if (confirmation !== 'yes') {
-        lastRunInitToolsMetadata = { affectedScopes: [] };
-        if (!context.json) {
-          context.logger.info('No changes applied.');
-        }
-        process.exitCode = 0;
-        return [];
-      }
-    }
-
-    // Removals are deferred until after the add phase below: for a confirmed
-    // move (e.g. user -> project), the replacement install must succeed before
-    // the preserved scope is deleted. If any installer throws, the catch
-    // handler aborts and these removals never run, so the pack is never left
-    // installed in neither scope (review I1; design.md:86/114).
-
-    if (selectedPacks.includes('core')) {
-      // Core pack always installs at user scope, regardless of userEligibleScope
-      affectedScopes.add('user');
-      const coreResult = await dependencies.installCore({
-        assetsRoot,
-        targetRoot: userRoot,
-      });
-      for (const skill of coreResult.outdatedSkills) {
-        outdatedSkills.push({
-          ...skill,
-          targetRoot: userRoot,
-          selectionKey: `${skill.name}:${userRoot}`,
-        });
-      }
-    }
-
-    if (selectedPacks.includes('ideas')) {
-      const ideasAdded = addedScopes('ideas');
-      for (const targetRoot of packTargets('ideas')) {
-        const targetScope: ConcreteScope =
-          targetRoot === userRoot ? 'user' : 'project';
-        if (ideasAdded.has(targetScope)) {
-          affectedScopes.add(targetScope);
-        }
-        const ideasResult = await dependencies.installIdeas({
-          assetsRoot,
-          targetRoot,
-        });
-        for (const skill of ideasResult.outdatedSkills) {
-          outdatedSkills.push({
-            ...skill,
-            targetRoot,
-            selectionKey: `${skill.name}:${targetRoot}`,
+    if (dependencies.reconcilePacks) {
+      const requests: PackLifecycleRequest[] = [];
+      for (const pack of selectedPacks) {
+        const targets =
+          pack === 'core'
+            ? [{ scope: 'user' as const, root: userRoot }]
+            : scopesForEndState(packScopes[pack]).map((scope) => ({
+                scope,
+                root: scopeRoot(scope),
+              }));
+        for (const target of targets) {
+          requests.push({
+            pack,
+            scope: target.scope,
+            scopeRoot: target.root,
+            assetsRoot,
+            action: 'install',
           });
         }
       }
-    }
-
-    if (selectedPacks.includes('docs')) {
-      const docsAdded = addedScopes('docs');
-      for (const targetRoot of packTargets('docs')) {
-        const targetScope: ConcreteScope =
-          targetRoot === userRoot ? 'user' : 'project';
-        if (docsAdded.has(targetScope)) {
-          affectedScopes.add(targetScope);
-        }
-        const docsResult = await dependencies.installDocs({
-          assetsRoot,
-          targetRoot,
-          skills: [...DOCS_SKILLS],
-        });
-        for (const skill of docsResult.outdatedSkills) {
-          outdatedSkills.push({
-            ...skill,
-            targetRoot,
-            selectionKey: `${skill.name}:${targetRoot}`,
+      const lifecycle = await dependencies.reconcilePacks(requests);
+      for (const { plan } of lifecycle) {
+        if (plan.operations.length > 0) affectedScopes.add(plan.scope);
+      }
+      if (dependencies.inventoryPack) {
+        const finalEvidence = await Promise.all(
+          selectedPacks.map((pack) =>
+            loadPackEvidence(
+              pack,
+              projectRoot,
+              userRoot,
+              assetsRoot,
+              dependencies.inventoryPack!,
+            ),
+          ),
+        );
+        lifecycleOutcomes = finalEvidence.map((evidence) => {
+          const packResults = lifecycle.filter(
+            ({ request }) => request.pack === evidence.pack,
+          );
+          const selection = attemptedSelections.find(
+            ({ pack }) => pack === evidence.pack,
+          )!;
+          const providers = lifecycleProviderEvidence({
+            pack: evidence.pack,
+            scopedInventories: evidence.canonical?.scopes ?? [],
+            providerContexts,
+            scopes: selection.targetScopes,
           });
-        }
-      }
-    }
-
-    if (selectedPacks.includes('workflows')) {
-      affectedScopes.add('project');
-      const workflowsResult = await dependencies.installWorkflows({
-        assetsRoot,
-        targetRoot: projectRoot,
-      });
-      for (const skill of workflowsResult.outdatedSkills) {
-        outdatedSkills.push({
-          ...skill,
-          targetRoot: projectRoot,
-          selectionKey: `${skill.name}:${projectRoot}`,
+          return evaluatePackLifecycleOutcome({
+            selection,
+            lifecycle: packResults,
+            sync: notRunProviderSyncOutcome(
+              providers,
+              'Auto-sync has not run for this operation',
+            ),
+            finalEvidence: withLifecycleProviderEvidence(evidence, providers),
+          });
         });
-      }
-
-      const resolvedRoot =
-        workflowsResult.resolvedProjectsRoot || '.oat/projects/shared';
-      const projectsBase = resolvedRoot.replace(/\/[^/]+$/, '');
-      const PR_ARCHIVE_LOCAL_PATHS = [
-        `${projectsBase}/**/pr`,
-        `${projectsBase}/**/reviews/archived`,
-      ];
-
-      const existingConfig = await dependencies.readOatConfig(projectRoot);
-      const existingLocalPaths = new Set(
-        dependencies.resolveLocalPaths(existingConfig),
-      );
-      const alreadyConfigured = PR_ARCHIVE_LOCAL_PATHS.every((p) =>
-        existingLocalPaths.has(p),
-      );
-
-      if (!alreadyConfigured) {
-        let makeLocal = true;
-        if (context.interactive) {
-          const selected = await dependencies.selectWithAbort(
-            'Should shared-project PR directories and archived review history be local-only (gitignored) or version-controlled?',
-            [
-              {
-                label: 'Local only (recommended)',
-                value: 'local',
-                description:
-                  'PR artifacts and archived reviews stay local; active reviews remain tracked until received',
-              },
-              {
-                label: 'Version controlled',
-                value: 'tracked',
-                description:
-                  'PR artifacts and archived reviews are committed to the repo too',
-              },
-            ],
-            { interactive: context.interactive },
-          );
-          makeLocal = selected !== 'tracked';
+        for (const evidence of finalEvidence) {
+          const target =
+            evidence.pack === 'core'
+              ? (['user'] as const)
+              : scopesForEndState(packScopes[evidence.pack]);
+          assertVerifiedPackScopes(evidence, target);
         }
-
-        if (makeLocal) {
-          const addResult = await dependencies.addLocalPaths(
-            projectRoot,
-            PR_ARCHIVE_LOCAL_PATHS,
-          );
+      }
+      if (
+        requests.some(
+          ({ pack, scope }) => pack === 'workflows' && scope === 'project',
+        )
+      ) {
+        const repoRoot = scopeRoot('project');
+        const existingConfig = await dependencies.readOatConfig(repoRoot);
+        const projectsRoot = await resolveProjectsRoot(
+          repoRoot,
+          process.env,
+          async () => existingConfig,
+        );
+        const reviews = projectReviewsLocalPath(repoRoot, projectsRoot);
+        const paths = ['.oat/projects/**/pr', ...(reviews ? [reviews] : [])];
+        const existing = new Set(
+          dependencies.resolveLocalPaths(existingConfig),
+        );
+        if (!paths.every((path) => existing.has(path))) {
+          const addResult = await dependencies.addLocalPaths(repoRoot, paths);
           if (addResult.added.length > 0) {
-            const config = await dependencies.readOatConfig(projectRoot);
-            const allPaths = dependencies.resolveLocalPaths(config);
-            await dependencies.applyGitignore(projectRoot, allPaths);
+            const config = await dependencies.readOatConfig(repoRoot);
+            await dependencies.applyGitignore(
+              repoRoot,
+              dependencies.resolveLocalPaths(config),
+            );
           }
         }
       }
-    }
-
-    if (selectedPacks.includes('utility')) {
-      const utilityAdded = addedScopes('utility');
-      for (const targetRoot of packTargets('utility')) {
-        const targetScope: ConcreteScope =
-          targetRoot === userRoot ? 'user' : 'project';
-        if (utilityAdded.has(targetScope)) {
-          affectedScopes.add(targetScope);
+    } else {
+      // Reconcile current placement vs the desired end-state per user-eligible
+      // pack into adds/removes. Installs copy idempotently into the full desired
+      // end-state, but only the scopes that actually changed (an add or a
+      // confirmed remove) are recorded in `affectedScopes`, so auto-sync never
+      // prunes a preserved scope.
+      const reconciliationByPack = new Map<
+        UserEligiblePack,
+        ScopeReconcileResult
+      >();
+      for (const pack of selectedPacks) {
+        if (!isUserEligiblePack(pack)) {
+          continue;
         }
-        const utilityResult = await dependencies.installUtility({
+        reconciliationByPack.set(
+          pack,
+          reconcilePackScope(
+            initialPackStates[pack].location,
+            packScopes[pack],
+          ),
+        );
+      }
+
+      // Scopes a pack should install into (its full desired end-state for
+      // user-eligible packs; the resolved scope otherwise). Re-installing an
+      // already-present scope is an idempotent copy.
+      function packTargets(pack: ToolPack): string[] {
+        return packScopes[pack] === 'both'
+          ? [scopeRoot('project'), userRoot]
+          : [scopeRoot(packScopes[pack] === 'user' ? 'user' : 'project')];
+      }
+
+      // Only scopes that received a new add for this pack should be auto-synced.
+      function addedScopes(pack: ToolPack): Set<ConcreteScope> {
+        return new Set(
+          reconciliationByPack.get(pack as UserEligiblePack)?.adds,
+        );
+      }
+      if (selectedPacks.includes('core')) {
+        // Core pack always installs at user scope, regardless of userEligibleScope
+        affectedScopes.add('user');
+        const coreResult = await dependencies.installCore({
           assetsRoot,
-          targetRoot,
-          skills: [...UTILITY_SKILLS],
+          targetRoot: userRoot,
         });
-        for (const skill of utilityResult.outdatedSkills) {
+        for (const skill of coreResult.outdatedSkills) {
           outdatedSkills.push({
             ...skill,
-            targetRoot,
-            selectionKey: `${skill.name}:${targetRoot}`,
+            targetRoot: userRoot,
+            selectionKey: `${skill.name}:${userRoot}`,
           });
         }
       }
-    }
 
-    if (selectedPacks.includes('project-management')) {
-      const targetRoot = projectRoot;
-      affectedScopes.add('project');
-      const projectManagementResult =
-        await dependencies.installProjectManagement({
-          assetsRoot,
-          targetRoot,
-        });
-      for (const skill of projectManagementResult.outdatedSkills) {
-        outdatedSkills.push({
-          ...skill,
-          targetRoot,
-          selectionKey: `${skill.name}:${targetRoot}`,
-        });
-      }
-    }
-
-    if (selectedPacks.includes('research')) {
-      const researchAdded = addedScopes('research');
-      for (const targetRoot of packTargets('research')) {
-        const targetScope: ConcreteScope =
-          targetRoot === userRoot ? 'user' : 'project';
-        if (researchAdded.has(targetScope)) {
-          affectedScopes.add(targetScope);
-        }
-        const researchResult = await dependencies.installResearch({
-          assetsRoot,
-          targetRoot,
-          skills: [...RESEARCH_SKILLS],
-        });
-        for (const skill of researchResult.outdatedSkills) {
-          outdatedSkills.push({
-            ...skill,
+      if (selectedPacks.includes('ideas')) {
+        const ideasAdded = addedScopes('ideas');
+        for (const targetRoot of packTargets('ideas')) {
+          const targetScope: ConcreteScope =
+            targetRoot === userRoot ? 'user' : 'project';
+          if (ideasAdded.has(targetScope)) {
+            affectedScopes.add(targetScope);
+          }
+          const ideasResult = await dependencies.installIdeas({
+            assetsRoot,
             targetRoot,
-            selectionKey: `${skill.name}:${targetRoot}`,
           });
+          for (const skill of ideasResult.outdatedSkills) {
+            outdatedSkills.push({
+              ...skill,
+              targetRoot,
+              selectionKey: `${skill.name}:${targetRoot}`,
+            });
+          }
         }
       }
-    }
 
-    if (selectedPacks.includes('brainstorm')) {
-      const brainstormAdded = addedScopes('brainstorm');
-      for (const targetRoot of packTargets('brainstorm')) {
-        const targetScope: ConcreteScope =
-          targetRoot === userRoot ? 'user' : 'project';
-        if (brainstormAdded.has(targetScope)) {
-          affectedScopes.add(targetScope);
-        }
-        const brainstormResult = await dependencies.installBrainstorm({
-          assetsRoot,
-          targetRoot,
-        });
-        for (const skill of brainstormResult.outdatedSkills) {
-          outdatedSkills.push({
-            ...skill,
+      if (selectedPacks.includes('docs')) {
+        const docsAdded = addedScopes('docs');
+        for (const targetRoot of packTargets('docs')) {
+          const targetScope: ConcreteScope =
+            targetRoot === userRoot ? 'user' : 'project';
+          if (docsAdded.has(targetScope)) {
+            affectedScopes.add(targetScope);
+          }
+          const docsResult = await dependencies.installDocs({
+            assetsRoot,
             targetRoot,
-            selectionKey: `${skill.name}:${targetRoot}`,
+            skills: [...DOCS_SKILLS],
           });
+          for (const skill of docsResult.outdatedSkills) {
+            outdatedSkills.push({
+              ...skill,
+              targetRoot,
+              selectionKey: `${skill.name}:${targetRoot}`,
+            });
+          }
         }
       }
-    }
 
-    // Apply confirmed removals only after every add has succeeded, so a failed
-    // replacement install can never leave a pack uninstalled in both scopes.
-    for (const { pack, scope } of stagedRemovals) {
-      await removePackFromScope(pack, scopeRoot(scope), dependencies);
-      affectedScopes.add(scope);
+      if (selectedPacks.includes('workflows')) {
+        const workflowsAdded = addedScopes('workflows');
+        for (const targetRoot of packTargets('workflows')) {
+          const targetScope: ConcreteScope =
+            targetRoot === userRoot ? 'user' : 'project';
+          if (workflowsAdded.has(targetScope)) {
+            affectedScopes.add(targetScope);
+          }
+
+          const workflowsResult = await dependencies.installWorkflows({
+            assetsRoot,
+            targetRoot,
+            scope: targetScope,
+          });
+          for (const skill of workflowsResult.outdatedSkills) {
+            outdatedSkills.push({
+              ...skill,
+              targetRoot,
+              selectionKey: `${skill.name}:${targetRoot}`,
+            });
+          }
+
+          if (targetScope === 'project') {
+            const resolvedRoot =
+              workflowsResult.resolvedProjectsRoot || '.oat/projects/shared';
+            const repoRoot = scopeRoot('project');
+            const projectsBase = resolvedRoot.replace(/\/[^/]+$/, '');
+            const prPath = `${projectsBase}/**/pr`;
+            const existingConfig = await dependencies.readOatConfig(repoRoot);
+            const projectsRoot = await resolveProjectsRoot(
+              repoRoot,
+              process.env,
+              async () => ({
+                ...existingConfig,
+                projects: { ...existingConfig.projects, root: resolvedRoot },
+              }),
+            );
+            const reviews = projectReviewsLocalPath(repoRoot, projectsRoot);
+            const existingLocalPaths = new Set(
+              dependencies.resolveLocalPaths(existingConfig),
+            );
+            const paths =
+              reviews && !existingLocalPaths.has(reviews) ? [reviews] : [];
+            if (!existingLocalPaths.has(prPath)) {
+              let makePrLocal = true;
+              if (context.interactive) {
+                const selected = await dependencies.selectWithAbort(
+                  'Should shared-project PR directories be local-only (gitignored) or version-controlled?',
+                  [
+                    {
+                      label: 'Local only (recommended)',
+                      value: 'local',
+                      description: 'PR artifacts stay local',
+                    },
+                    {
+                      label: 'Version controlled',
+                      value: 'tracked',
+                      description: 'PR artifacts are committed to the repo too',
+                    },
+                  ],
+                  { interactive: context.interactive },
+                );
+                makePrLocal = selected !== 'tracked';
+              }
+              if (makePrLocal) paths.push(prPath);
+            }
+
+            if (paths.length > 0) {
+              const addResult = await dependencies.addLocalPaths(
+                repoRoot,
+                paths,
+              );
+              if (addResult.added.length > 0) {
+                const config = await dependencies.readOatConfig(repoRoot);
+                await dependencies.applyGitignore(
+                  repoRoot,
+                  dependencies.resolveLocalPaths(config),
+                );
+              }
+            }
+          }
+        }
+      }
+
+      if (selectedPacks.includes('utility')) {
+        const utilityAdded = addedScopes('utility');
+        for (const targetRoot of packTargets('utility')) {
+          const targetScope: ConcreteScope =
+            targetRoot === userRoot ? 'user' : 'project';
+          if (utilityAdded.has(targetScope)) {
+            affectedScopes.add(targetScope);
+          }
+          const utilityResult = await dependencies.installUtility({
+            assetsRoot,
+            targetRoot,
+            skills: [...UTILITY_SKILLS],
+          });
+          for (const skill of utilityResult.outdatedSkills) {
+            outdatedSkills.push({
+              ...skill,
+              targetRoot,
+              selectionKey: `${skill.name}:${targetRoot}`,
+            });
+          }
+        }
+      }
+
+      if (selectedPacks.includes('project-management')) {
+        const projectManagementAdded = addedScopes('project-management');
+        for (const targetRoot of packTargets('project-management')) {
+          const targetScope: ConcreteScope =
+            targetRoot === userRoot ? 'user' : 'project';
+          if (projectManagementAdded.has(targetScope)) {
+            affectedScopes.add(targetScope);
+          }
+          const projectManagementResult =
+            await dependencies.installProjectManagement({
+              assetsRoot,
+              targetRoot,
+            });
+          for (const skill of projectManagementResult.outdatedSkills) {
+            outdatedSkills.push({
+              ...skill,
+              targetRoot,
+              selectionKey: `${skill.name}:${targetRoot}`,
+            });
+          }
+        }
+      }
+
+      if (selectedPacks.includes('research')) {
+        const researchAdded = addedScopes('research');
+        for (const targetRoot of packTargets('research')) {
+          const targetScope: ConcreteScope =
+            targetRoot === userRoot ? 'user' : 'project';
+          if (researchAdded.has(targetScope)) {
+            affectedScopes.add(targetScope);
+          }
+          const researchResult = await dependencies.installResearch({
+            assetsRoot,
+            targetRoot,
+            skills: [...RESEARCH_SKILLS],
+          });
+          for (const skill of researchResult.outdatedSkills) {
+            outdatedSkills.push({
+              ...skill,
+              targetRoot,
+              selectionKey: `${skill.name}:${targetRoot}`,
+            });
+          }
+        }
+      }
+
+      if (selectedPacks.includes('brainstorm')) {
+        const brainstormAdded = addedScopes('brainstorm');
+        for (const targetRoot of packTargets('brainstorm')) {
+          const targetScope: ConcreteScope =
+            targetRoot === userRoot ? 'user' : 'project';
+          if (brainstormAdded.has(targetScope)) {
+            affectedScopes.add(targetScope);
+          }
+          const brainstormResult = await dependencies.installBrainstorm({
+            assetsRoot,
+            targetRoot,
+          });
+          for (const skill of brainstormResult.outdatedSkills) {
+            outdatedSkills.push({
+              ...skill,
+              targetRoot,
+              selectionKey: `${skill.name}:${targetRoot}`,
+            });
+          }
+        }
+      }
     }
 
     if (outdatedSkills.length > 0) {
@@ -1284,41 +1725,146 @@ export async function runInitTools(
       pack,
       scope: packScopes[pack],
     }));
-    const sectionBody = buildToolPacksSectionBody(packScopeInfo);
-    const sectionResult = await dependencies.upsertAgentsMdSection(
-      projectRoot,
-      'tools',
-      sectionBody,
-    );
-    // Migrate: remove legacy <!-- OAT workflows --> section if present
-    await dependencies.removeAgentsMdSection(projectRoot, 'workflows');
-
-    if (!context.json && sectionResult.action !== 'no-change') {
-      context.logger.info(
-        `AGENTS.md tool packs section ${sectionResult.action}.`,
-      );
-    }
-
-    const config = await dependencies.readOatConfig(projectRoot);
-    const tools = buildInstalledToolsConfig(
-      selectedPacks,
-      initialPackStates,
-      config.tools,
-    );
-    await dependencies.writeOatConfig(projectRoot, { ...config, tools });
-
     const affectedScopesList = [...affectedScopes];
+    const appliedScopes = [
+      ...new Set(
+        packScopeInfo.flatMap(({ scope }) => scopesForEndState(scope)),
+      ),
+    ];
+    const adoptedPacks =
+      projectRoot && appliedScopes.includes('project')
+        ? (
+            await reconcileProjectToolsConfig(
+              {
+                repoRoot: projectRoot,
+                cwd: context.cwd,
+                home: context.home,
+              },
+              dependencies,
+            )
+          ).adoptedPacks
+        : [];
+    const finalPackStates = await loadInstalledPackStates(
+      projectRoot,
+      userRoot,
+      assetsRoot,
+      dependencies,
+    );
+    const realizedPacks = ALL_TOOL_PACKS.flatMap((pack) => {
+      const scope = finalPackStates[pack].location;
+      return scope === 'not-installed'
+        ? []
+        : [{ pack, scope } satisfies ProjectGuidancePack];
+    });
+    const plannedGuidance = await dependencies.planProjectGuidance({
+      repoRoot: projectRoot,
+      packs: realizedPacks,
+      otherProjectSkills: await otherProjectSkillNames(
+        projectRoot,
+        assetsRoot,
+        dependencies,
+      ),
+      explicitChoice: explicitProjectGuidance,
+      interactive: context.interactive,
+      confirmAction: dependencies.confirmAction,
+    });
+    const guidancePlan = await applyProjectGuidance(
+      plannedGuidance,
+      dependencies,
+    );
+    if (dependencies.syncAfterInstall) {
+      const sync = await dependencies.syncAfterInstall(
+        affectedScopesList,
+        context,
+        canonicalPathsForPacks(selectedPacks),
+      );
+      lifecycleOutcomes = lifecycleOutcomes.map((outcome) => {
+        const providers = lifecycleProviderEvidence({
+          pack: outcome.selection.pack,
+          scopedInventories: outcome.finalEvidence?.canonical?.scopes ?? [],
+          providerContexts,
+          scopes: outcome.selection.targetScopes,
+          sync,
+        });
+        return evaluatePackLifecycleOutcome({
+          selection: outcome.selection,
+          lifecycle: outcome.canonical.results,
+          sync: providerSyncOutcomeFromAutoSync(
+            {
+              ...sync,
+              scopes: sync.scopes.filter((scope) =>
+                outcome.selection.targetScopes.includes(scope),
+              ),
+            },
+            providers,
+          ),
+          finalEvidence: withLifecycleProviderEvidence(
+            outcome.finalEvidence,
+            providers,
+          ),
+        });
+      });
+    }
     lastRunInitToolsMetadata = {
       affectedScopes: affectedScopesList,
+      appliedScopes,
+      adoptedPacks,
+      syncHandled: dependencies.syncAfterInstall !== undefined,
     };
-    reportSuccess(context, packScopeInfo, affectedScopesList);
-    process.exitCode = 0;
+    reportSuccess(
+      context,
+      packScopeInfo,
+      affectedScopesList,
+      adoptedPacks,
+      lifecycleOutcomes,
+      guidancePlan,
+      skippedPacks,
+    );
+    process.exitCode =
+      lifecycleOutcomes.some(({ status }) => status !== 'complete') ||
+      guidancePlan.action === 'blocked' ||
+      guidancePlan.action === 'manual-required'
+        ? 1
+        : 0;
     return selectedPacks;
   } catch (error) {
     lastRunInitToolsMetadata = null;
     const message = error instanceof Error ? error.message : String(error);
     if (context.json) {
-      context.logger.json({ status: 'error', message });
+      context.logger.json({
+        status: 'error',
+        message,
+        ...(attemptedPacks.length > 0
+          ? {
+              lifecycle:
+                lifecycleOutcomes.length > 0
+                  ? lifecycleOutcomes
+                  : attemptedPacks.map((pack) => ({
+                      schemaVersion: 1,
+                      selection: attemptedSelections.find(
+                        (selection) => selection.pack === pack,
+                      ) ?? {
+                        pack,
+                        requested: 'user' as const,
+                        retainedRealizedScopes: [],
+                        targetScopes: [],
+                      },
+                      canonical: { status: 'failed' as const, results: [] },
+                      sync: notRunProviderSyncOutcome(
+                        lifecycleProviderEvidence({
+                          pack,
+                          scopedInventories: [],
+                          providerContexts,
+                        }),
+                        'Canonical apply failed before auto-sync',
+                      ),
+                      finalEvidence: null,
+                      status: 'failed' as const,
+                      recovery: [{ code: 'canonical-apply-failed', message }],
+                    })),
+            }
+          : {}),
+      });
     } else {
       context.logger.error(message);
     }
@@ -1329,38 +1875,516 @@ export async function runInitTools(
 
 export async function runInitToolsWithDefaults(
   context: CommandContext,
+  explicitProjectGuidance?: boolean,
 ): Promise<ToolPack[]> {
-  return runInitTools(context, { ...DEFAULT_DEPENDENCIES });
+  return runInitTools(
+    context,
+    { ...DEFAULT_DEPENDENCIES },
+    explicitProjectGuidance,
+  );
+}
+
+/**
+ * Scopes a bare `oat tools install <pack>` (no explicit `--scope`) should
+ * target.
+ *
+ * Delegates to `resolvePackDefaultEndState`, the same existing-placement rule
+ * the aggregate installer uses, so a pack already installed at project scope
+ * stays at project scope instead of gaining a second copy at the pack's
+ * `defaultScope`. Falls back to the configured default only when placement
+ * cannot be observed (no inventory dependency, or an inventory failure).
+ *
+ * An explicit `--scope project|user` targets only that scope; `--scope all`
+ * targets both scopes the pack allows.
+ */
+async function resolvePackCommandSelection(
+  pack: ToolPack,
+  context: CommandContext,
+  assetsRoot: string,
+  dependencies: InitToolsDependencies,
+  requested?: ConcreteScope | 'both',
+): Promise<PackLifecycleOutcome['selection']> {
+  const definition = getPackDefinition(pack);
+  const inventory = dependencies.inventoryPack;
+  if (!inventory) {
+    const fallback = requested ?? definition.defaultScope;
+    const fallbackScopes: ConcreteScope[] =
+      fallback === 'both' ? ['project', 'user'] : [fallback];
+    return {
+      pack,
+      requested: fallback,
+      retainedRealizedScopes: [],
+      targetScopes: fallbackScopes.filter((scope) =>
+        definition.allowedScopes.includes(scope),
+      ),
+    };
+  }
+
+  const userRoot = dependencies.resolveScopeRoot(
+    'user',
+    context.cwd,
+    context.home,
+  );
+  const projectRoot = definition.allowedScopes.includes('project')
+    ? await dependencies.resolveProjectRoot(context.cwd).catch(() => undefined)
+    : undefined;
+  const canonical = await inventory({
+    pack,
+    assetsRoot,
+    ...(projectRoot ? { projectRoot } : {}),
+    userRoot,
+  });
+  const evidence = projectPackEvidence({
+    canonical,
+    scopes: canonical.scopes.map(packScopeFactsFromInventory),
+  });
+  const defaultRequest =
+    evidence.knownRealizedScopes.length === 2
+      ? 'both'
+      : (evidence.knownRealizedScopes[0] ?? definition.defaultScope);
+  const scopeInput = {
+    pack,
+    knownRealizedScopes: evidence.knownRealizedScopes,
+    unknownScopes: evidence.unknownScopes,
+  };
+  const selection =
+    requested === 'project' || requested === 'user'
+      ? resolveExplicitPackScopeSelection({ ...scopeInput, requested })
+      : resolveAdditivePackScopeSelection({
+          ...scopeInput,
+          requested: requested ?? defaultRequest,
+        });
+  return {
+    ...selection,
+    targetScopes: selection.targetScopes.filter((scope) =>
+      definition.allowedScopes.includes(scope),
+    ),
+  };
+}
+
+function createReconciledPackCommand(
+  pack: ToolPack,
+  dependencies: InitToolsDependencies,
+): Command {
+  const definition = getPackDefinition(pack);
+  const descriptions: Record<ToolPack, string> = {
+    core: 'Install OAT core skills (diagnostics, docs)',
+    ideas: 'Install OAT ideas skills, templates, and idea workflow files',
+    docs: 'Install OAT docs workflow skills',
+    'project-management': 'Install OAT project-management skills and templates',
+    workflows: 'Install OAT workflows skills, agents, templates, and scripts',
+    utility: 'Install OAT utility skills',
+    research: 'Install OAT research skills',
+    brainstorm:
+      'Install OAT brainstorm skill (always-on entry point with visual companion)',
+  };
+  const base = new Command(pack).description(descriptions[pack]);
+  const scopedCommand = pack === 'core' ? base : withScopeOption(base);
+  // Every pack command acts on --project-guidance: the OAT tools block
+  // describes every installed pack, so any pack install can plan it.
+  const packCommand = withProjectGuidanceOptions(scopedCommand);
+  return packCommand
+    .allowUnknownOption(false)
+    .action(async (_options: unknown, command: Command) => {
+      const context = dependencies.buildCommandContext(
+        readGlobalOptions(command),
+      );
+      let lifecycleOutcome: PackLifecycleOutcome | null = null;
+      let selection: PackLifecycleOutcome['selection'] | null = null;
+      let providerContexts: ProviderScopeContext[] = [];
+      try {
+        const explicitProjectGuidance = commandProjectGuidanceChoice(command);
+        const assetsRoot = await dependencies.resolveAssetsRoot();
+        const explicitScope =
+          command.getOptionValueSourceWithGlobals('scope') === 'cli';
+        const requestedScope =
+          context.scope === 'project' || context.scope === 'user'
+            ? context.scope
+            : null;
+        selection = await resolvePackCommandSelection(
+          pack,
+          context,
+          assetsRoot,
+          dependencies,
+          explicitScope && context.scope === 'all'
+            ? 'both'
+            : explicitScope && requestedScope
+              ? requestedScope
+              : undefined,
+        );
+        const requestedScopes: ConcreteScope[] =
+          selection.requested === 'both'
+            ? ['project', 'user']
+            : [selection.requested];
+        if (
+          !requestedScopes.some((scope) =>
+            definition.allowedScopes.includes(scope),
+          )
+        ) {
+          selection = { ...selection, targetScopes: [] };
+          throw new PackScopeNotAllowedError(pack, requestedScopes);
+        }
+        const scopes = [...selection.targetScopes];
+        for (const scope of scopes) {
+          if (!definition.allowedScopes.includes(scope)) {
+            throw new Error(`Pack ${pack} does not allow ${scope} scope`);
+          }
+        }
+        const requests = await Promise.all(
+          scopes.map(
+            async (scope): Promise<PackLifecycleRequest> => ({
+              pack,
+              scope,
+              scopeRoot:
+                scope === 'project'
+                  ? await dependencies.resolveProjectRoot(context.cwd)
+                  : dependencies.resolveScopeRoot(
+                      'user',
+                      context.cwd,
+                      context.home,
+                    ),
+              assetsRoot,
+              action: 'install',
+            }),
+          ),
+        );
+        const results = await dependencies.reconcilePacks!(requests);
+        providerContexts = await resolveProviderScopeContexts({
+          scopeRoots: Object.fromEntries(
+            requests.map(({ scope, scopeRoot }) => [scope, scopeRoot]),
+          ),
+        });
+        let finalEvidence: ToolPackEvidence | null = null;
+        if (dependencies.inventoryPack) {
+          finalEvidence = await loadPackEvidence(
+            pack,
+            requests.some(({ scope }) => scope === 'project')
+              ? await dependencies.resolveProjectRoot(context.cwd)
+              : null,
+            dependencies.resolveScopeRoot('user', context.cwd, context.home),
+            assetsRoot,
+            dependencies.inventoryPack,
+          );
+        }
+        lifecycleOutcome = evaluatePackLifecycleOutcome({
+          selection,
+          lifecycle: results,
+          sync: notRunProviderSyncOutcome(
+            lifecycleProviderEvidence({
+              pack,
+              scopedInventories: finalEvidence?.canonical?.scopes ?? [],
+              providerContexts,
+              scopes,
+            }),
+            'Auto-sync has not run for this operation',
+          ),
+          finalEvidence,
+        });
+        if (finalEvidence) assertVerifiedPackScopes(finalEvidence, scopes);
+        appliedScopesByCommand.set(
+          command,
+          results
+            .filter(({ plan }) => plan.operations.length > 0)
+            .map(({ request }) => request.scope),
+        );
+        setInstalledCanonicalPaths(command, canonicalPathsForPacks([pack]));
+        if (dependencies.syncAfterInstall) {
+          syncHandledByCommand.add(command);
+          const changedScopes = results
+            .filter(({ plan }) => plan.operations.length > 0)
+            .map(({ request }) => request.scope);
+          const sync = await dependencies.syncAfterInstall(
+            changedScopes,
+            context,
+            canonicalPathsForPacks([pack]),
+          );
+          const providers = lifecycleProviderEvidence({
+            pack,
+            scopedInventories: finalEvidence?.canonical?.scopes ?? [],
+            providerContexts,
+            scopes,
+            sync,
+          });
+          lifecycleOutcome = evaluatePackLifecycleOutcome({
+            selection,
+            lifecycle: results,
+            sync: providerSyncOutcomeFromAutoSync(sync, providers),
+            finalEvidence: withLifecycleProviderEvidence(
+              finalEvidence,
+              providers,
+            ),
+          });
+        }
+
+        // Project-scope placement installs capability only. The
+        // project-management and decisions AGENTS sections are written by the
+        // explicit adoption action (`oat pjm init`), never by pack placement.
+
+        const adoptedPacks = scopes.includes('project')
+          ? (
+              await reconcileProjectToolsConfig(
+                {
+                  repoRoot: await dependencies.resolveProjectRoot(context.cwd),
+                  cwd: context.cwd,
+                  home: context.home,
+                },
+                dependencies,
+              )
+            ).adoptedPacks
+          : [];
+
+        const providerVisibility = initProviderVisibility(
+          results
+            .filter(({ plan }) => plan.operations.length > 0)
+            .map(({ request }) => request.scope),
+        );
+        // `workflows` offers guidance on every run (prompting when
+        // interactive); other packs plan it only when the flag is given.
+        const projectGuidance =
+          pack === 'workflows' || explicitProjectGuidance !== undefined
+            ? await planAndApplyProjectGuidanceAfterInstall(
+                context,
+                assetsRoot,
+                requests.find(({ scope }) => scope === 'project')?.scopeRoot ??
+                  null,
+                explicitProjectGuidance,
+                dependencies,
+              )
+            : null;
+        if (context.json) {
+          const guidanceIncomplete =
+            projectGuidance?.action === 'blocked' ||
+            projectGuidance?.action === 'manual-required';
+          context.logger.json({
+            status: guidanceIncomplete ? 'partial' : 'ok',
+            pack,
+            scopes,
+            results,
+            lifecycle: lifecycleOutcome,
+            ...(projectGuidance
+              ? {
+                  projectGuidance: reportableProjectGuidance(projectGuidance),
+                }
+              : {}),
+            ...(providerVisibility ? { providerVisibility } : {}),
+            ...(adoptedPacks.length > 0 ? { adoptedPacks } : {}),
+          });
+        } else {
+          for (const adoptedPack of adoptedPacks) {
+            context.logger.info(`Adopted project tool pack: ${adoptedPack}`);
+          }
+          context.logger.info(`Installed ${pack} tool pack.`);
+          context.logger.info(
+            `Lifecycle: ${lifecycleOutcome.status} (${lifecycleOutcome.canonical.status})`,
+          );
+          if (providerVisibility) {
+            context.logger.info(
+              `Provider catalog visibility: ${providerVisibility.state} — ${providerVisibility.reason}`,
+            );
+          }
+          if (projectGuidance) {
+            const guidanceMessage = `Project guidance: ${projectGuidance.action} — ${projectGuidance.reason}`;
+            if (
+              projectGuidance.action === 'blocked' ||
+              projectGuidance.action === 'manual-required'
+            ) {
+              context.logger.warn(guidanceMessage);
+              if (projectGuidance.manualPatch) {
+                for (const line of formatAgentsMdGuidanceResult({
+                  action: 'manual-required',
+                  manualPatch: projectGuidance.manualPatch,
+                })) {
+                  context.logger.info(line);
+                }
+              }
+            } else {
+              context.logger.info(guidanceMessage);
+            }
+          }
+          for (const result of results) {
+            context.logger.info(`Scope: ${result.request.scope}`);
+            context.logger.info(`Target root: ${result.request.scopeRoot}`);
+            context.logger.info(
+              `Reconciled operations: ${result.apply!.applied.length}`,
+            );
+            context.logger.info(
+              `Run: oat sync --scope ${result.request.scope}`,
+            );
+          }
+        }
+        process.exitCode =
+          lifecycleOutcome.status === 'complete' &&
+          projectGuidance?.action !== 'blocked' &&
+          projectGuidance?.action !== 'manual-required'
+            ? 0
+            : 1;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        const scopeRefused = error instanceof PackScopeNotAllowedError;
+        lifecycleOutcome ??= {
+          schemaVersion: 1,
+          selection: selection ?? {
+            pack,
+            requested: 'user',
+            retainedRealizedScopes: [],
+            targetScopes: [],
+          },
+          canonical: {
+            status: scopeRefused ? 'unchanged' : 'failed',
+            results: [],
+          },
+          sync: notRunProviderSyncOutcome(
+            lifecycleProviderEvidence({
+              pack,
+              scopedInventories: [],
+              providerContexts,
+            }),
+            scopeRefused
+              ? 'The requested scope is not allowed for this pack'
+              : 'Canonical apply failed before auto-sync',
+          ),
+          finalEvidence: null,
+          status: 'failed',
+          recovery: [
+            scopeRefused
+              ? { code: 'scope-not-allowed', command: error.command, message }
+              : { code: 'canonical-apply-failed', message },
+          ],
+        };
+        if (context.json)
+          context.logger.json({
+            status: 'error',
+            message,
+            lifecycle: lifecycleOutcome,
+          });
+        else context.logger.error(message);
+        process.exitCode = 1;
+      }
+    });
 }
 
 export function createInitToolsCommand(
   overrides: Partial<InitToolsDependencies> = {},
+  options: { nonInteractivePacksWithoutScope?: readonly ToolPack[] } = {},
 ): Command {
   const dependencies: InitToolsDependencies = {
     ...DEFAULT_DEPENDENCIES,
     ...overrides,
   };
+  const hasLegacyInstallerOverrides = [
+    'installCore',
+    'installIdeas',
+    'installDocs',
+    'installWorkflows',
+    'installUtility',
+    'installProjectManagement',
+    'installResearch',
+    'installBrainstorm',
+  ].some((key) => Object.prototype.hasOwnProperty.call(overrides, key));
+  if (
+    hasLegacyInstallerOverrides &&
+    !Object.prototype.hasOwnProperty.call(overrides, 'reconcilePacks')
+  ) {
+    dependencies.reconcilePacks = undefined;
+  }
 
-  return new Command('tools')
-    .description(
+  async function reconcileAfterInstall(actionCommand: Command): Promise<void> {
+    if (process.exitCode !== undefined && process.exitCode !== 0) {
+      return;
+    }
+    if (getInstalledCanonicalPaths(actionCommand).length === 0) {
+      return;
+    }
+
+    const context = dependencies.buildCommandContext(
+      readGlobalOptions(actionCommand),
+    );
+    const appliedScopes =
+      appliedScopesByCommand.get(actionCommand) ??
+      (dependencies.reconcilePacks
+        ? []
+        : context.scope === 'user'
+          ? ['user']
+          : ['project']);
+    if (!appliedScopes.includes('project')) return;
+    const repoRoot = await dependencies.resolveProjectRoot(context.cwd);
+    await reconcileProjectToolsConfig(
+      {
+        repoRoot,
+        cwd: context.cwd,
+        home: context.home,
+      },
+      dependencies,
+    );
+  }
+
+  const packCommands = dependencies.reconcilePacks
+    ? (
+        [
+          'core',
+          'ideas',
+          'docs',
+          'project-management',
+          'workflows',
+          'utility',
+          'research',
+          'brainstorm',
+        ] as const
+      ).map((pack) => createReconciledPackCommand(pack, dependencies))
+    : [
+        createInitToolsCoreCommand(),
+        createInitToolsIdeasCommand(),
+        createInitToolsDocsCommand(),
+        createInitToolsProjectManagementCommand(),
+        createInitToolsWorkflowsCommand(),
+        createInitToolsUtilityCommand(),
+        createInitToolsResearchCommand(),
+        createInitToolsBrainstormCommand({
+          buildCommandContext: dependencies.buildCommandContext,
+          resolveProjectRoot: dependencies.resolveProjectRoot,
+          resolveScopeRoot: dependencies.resolveScopeRoot,
+          resolveAssetsRoot: dependencies.resolveAssetsRoot,
+          installBrainstorm: dependencies.installBrainstorm,
+          scanTools: dependencies.scanTools,
+        }),
+      ];
+  if (!dependencies.reconcilePacks) {
+    for (const packCommand of packCommands) {
+      packCommand.hook('postAction', async (_thisCommand, actionCommand) => {
+        await reconcileAfterInstall(actionCommand);
+      });
+    }
+  }
+
+  const command = withProjectGuidanceOptions(
+    new Command('tools').description(
       'Install OAT tool packs (core, ideas, docs, workflows, utility, project-management, research, brainstorm)',
-    )
-    .addCommand(createInitToolsCoreCommand())
-    .addCommand(createInitToolsIdeasCommand())
-    .addCommand(createInitToolsDocsCommand())
-    .addCommand(createInitToolsProjectManagementCommand())
-    .addCommand(createInitToolsWorkflowsCommand())
-    .addCommand(createInitToolsUtilityCommand())
-    .addCommand(createInitToolsResearchCommand())
-    .addCommand(createInitToolsBrainstormCommand())
-    .action(async (_options: unknown, command: Command) => {
-      const context = dependencies.buildCommandContext(
-        readGlobalOptions(command),
-      );
-      const selectedPacks = await runInitTools(context, dependencies);
-      setInstalledCanonicalPaths(
-        command,
-        canonicalPathsForPacks(selectedPacks),
-      );
-    });
+    ),
+  );
+  for (const packCommand of packCommands) {
+    command.addCommand(packCommand);
+  }
+  command.action(async (_options: unknown, actionCommand: Command) => {
+    const context = dependencies.buildCommandContext(
+      readGlobalOptions(actionCommand),
+    );
+    const hasExplicitScope =
+      actionCommand.getOptionValueSourceWithGlobals('scope') === 'cli';
+    const selectedPacks = await runInitTools(
+      context,
+      dependencies,
+      commandProjectGuidanceChoice(actionCommand),
+      hasExplicitScope ? undefined : options.nonInteractivePacksWithoutScope,
+    );
+    appliedScopesByCommand.set(
+      actionCommand,
+      lastRunInitToolsMetadata?.appliedScopes ?? [],
+    );
+    setInstalledCanonicalPaths(
+      actionCommand,
+      canonicalPathsForPacks(selectedPacks),
+    );
+  });
+
+  return command;
 }

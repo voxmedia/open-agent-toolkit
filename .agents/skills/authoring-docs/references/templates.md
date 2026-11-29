@@ -547,3 +547,77 @@ docs/
 
 - <Explicitly out-of-scope docs>
 ```
+
+## IA Proposal
+
+Use for bootstrap or an existing-tree `--ia` analysis. This proposes structure;
+it neither persists an IA decision nor materializes a preset. Use the copyable
+page assets below and the page-type guidance to
+plan their content.
+
+````markdown
+# IA Proposal: {surface}
+
+## Evidence and guidance
+
+- Resolved sources, in order: {path/URL, provenance: explicit/conversation/shared/user/builtin}
+- Local authority: {AGENTS/contributing paths and relevant rules}
+- Repo signals: {manifests, navigators, bin, routers, IaC, e2e, docs, units}
+- Readers and work contexts: {who must succeed at what}
+- Entry key per track: {task/domain/capability/unit/command/page type}
+- Page purposes: {one primary job per representative page}
+- Verification overlay: {triad/agent-only/none and evidence}
+- Size gate: {page count and amount of structure justified}
+- Canonical facts elsewhere and links to preserve: {paths/URLs}
+- Unresolved conflicts: {ask_user finding with source citations, or none}
+
+## Candidate A: {reader-facing name}
+
+Nearest preset: {approved label}. Choose when: {signals and tradeoffs}.
+
+```text
+{track-or-section}/
+  {page.md} — {page's one job}
+  {page.md} — {page's one job}
+{track-or-section}/
+  {page.md} — {page's one job}
+  {page.md} — {page's one job}
+  {page.md} — {page's one job}
+```
+
+Use a two-level tree and 5–8 representative page placements. For Flat Small,
+first-level labels are grouped headings in one index, not new directories.
+
+## Candidate B: {alternative reader-facing name}
+
+Nearest preset: {approved label}. Choose when: {different plausible signals}.
+
+{Second two-level tree with 5–8 representative page placements and page jobs.}
+
+## Recommendation and open decisions
+
+{Preferred candidate, evidence and tradeoffs. Ask only decision-changing
+questions. Record an explicit choice before replacement or a second app.
+Existing docs default to analyze → apply of approved recommendations.
+No private exemplar text, copied external contents or unapproved moves.}
+````
+
+## Copyable page assets
+
+These Markdown bodies are the canonical source for approved preset scaffolds under
+`contributing/templates/`. They are drafts, excluded from reader navigation and
+manifest inventories through `documentation.nonReaderPaths`. Prefer local templates
+when present; remove prompts and unneeded sections before publishing a reader page.
+A Solution record captures an incident diagnosis, unlike the solution page type; a
+Decisions pointer routes to records and never substitutes for an ADR.
+
+- [Product feature](page-templates/product-feature.md) - Intended behavior and reader-visible boundaries for one feature or journey.
+- [Engineering feature](page-templates/engineering-feature.md) - Implementation contracts and testing seams for one feature.
+- [QA validation](page-templates/qa-validation.md) - Reproducible behavioral validation for one feature or journey.
+- [Screen spec](page-templates/screen-spec.md) - Shared visible-state contract only for screens serving several journeys.
+- [Alert runbook](page-templates/alert-runbook.md) - Triage, recovery and verification for a specific operational alert.
+- [Solution record](page-templates/solution-record.md) - An incident diagnosis and fix, distinct from a capability solution guide.
+- [Command reference](page-templates/command-reference.md) - Verified command inputs, outputs and mutation boundaries.
+- [Skill or command guide](page-templates/skill-command-guide.md) - A reader task guide for invoking one skill or command.
+- [Decisions pointer](page-templates/decisions-pointer.md) - A curated guide to consequential decisions, not a ledger or an ADR.
+- [Per-area AGENTS](page-templates/per-area-agents.md) - Local authoring instructions excluded from reader navigation.

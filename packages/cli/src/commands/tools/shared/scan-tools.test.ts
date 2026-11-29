@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterEach, describe, expect, it } from 'vitest';
 
 import type { ScanToolsDependencies } from './scan-tools';
 import { scanTools } from './scan-tools';
@@ -178,10 +182,12 @@ describe('scanTools', () => {
     );
   });
 
-  it('skips agents in user scope', async () => {
+  it('finds agents in user scope', async () => {
     const deps = createMockDeps({
       readdir: async () => [],
+      readdirFiles: async () => ['skeptical-evaluator.md'],
       dirExists: async () => true,
+      fileExists: async () => true,
       getAgentVersion: async () => '1.0.0',
     });
 
@@ -192,8 +198,13 @@ describe('scanTools', () => {
       dependencies: deps,
     });
 
-    // No agents should appear even though dirExists returns true for all
-    expect(result.filter((t) => t.type === 'agent')).toEqual([]);
+    expect(result.filter((t) => t.type === 'agent')).toEqual([
+      expect.objectContaining({
+        name: 'skeptical-evaluator',
+        scope: 'user',
+        pack: 'research',
+      }),
+    ]);
   });
 
   it('handles missing bundled asset gracefully (not-bundled)', async () => {
@@ -270,11 +281,11 @@ describe('scanTools', () => {
   it('detects utility skills pack membership', async () => {
     const deps = createMockDeps({
       readdir: async (path: string) => {
-        if (path.includes('.agents/skills')) return ['create-agnostic-skill'];
+        if (path.includes('.agents/skills')) return ['subagent-orchestration'];
         return [];
       },
       dirExists: async (path: string) => {
-        if (path.includes('assets/skills/create-agnostic-skill')) return true;
+        if (path.includes('assets/skills/subagent-orchestration')) return true;
         return false;
       },
       getSkillVersion: async () => '1.0.0',
@@ -313,6 +324,24 @@ describe('scanTools', () => {
     expect(result[0]!.pack).toBe('research');
   });
 
+  it('detects recon skill membership in the research pack', async () => {
+    const deps = createMockDeps({
+      readdir: async (path: string) =>
+        path.includes('.agents/skills') ? ['recon'] : [],
+      dirExists: async (path: string) => path.includes('assets/skills/recon'),
+      getSkillVersion: async () => '1.0.0',
+    });
+
+    const [recon] = await scanTools({
+      scope: 'user',
+      scopeRoot: '/home/user',
+      assetsRoot: '/assets',
+      dependencies: deps,
+    });
+
+    expect(recon!.pack).toBe('research');
+  });
+
   it('detects research agents pack membership', async () => {
     const deps = createMockDeps({
       dirExists: async (path: string) => {
@@ -341,5 +370,91 @@ describe('scanTools', () => {
     const agents = result.filter((t) => t.type === 'agent');
     expect(agents).toHaveLength(1);
     expect(agents[0]!.pack).toBe('research');
+  });
+});
+
+describe('scanTools version resolution with real dependencies', () => {
+  const tempDirs: string[] = [];
+
+  afterEach(async () => {
+    await Promise.all(
+      tempDirs.map((dir) => rm(dir, { recursive: true, force: true })),
+    );
+    tempDirs.length = 0;
+  });
+
+  async function writeSkill(
+    root: string,
+    relativeSkillsDir: readonly string[],
+    skillName: string,
+    versionLines: readonly string[],
+  ): Promise<void> {
+    const skillDir = join(root, ...relativeSkillsDir, skillName);
+    await mkdir(skillDir, { recursive: true });
+    await writeFile(
+      join(skillDir, 'SKILL.md'),
+      [
+        '---',
+        `name: ${skillName}`,
+        ...versionLines,
+        '---',
+        '',
+        '# Demo',
+        '',
+      ].join('\n'),
+      'utf8',
+    );
+  }
+
+  it('reports installed alias-only skills as outdated without a version', async () => {
+    // No injected `getSkillVersion`: this exercises the default dependency, so
+    // the production resolver is what reads these files.
+    const root = await mkdtemp(join(tmpdir(), 'oat-scan-tools-'));
+    tempDirs.push(root);
+    const scopeRoot = join(root, 'scope');
+    const assetsRoot = join(root, 'assets');
+
+    await writeSkill(scopeRoot, ['.agents', 'skills'], 'oat-mixed-forms', [
+      'version: 1.1.0',
+    ]);
+    await writeSkill(assetsRoot, ['skills'], 'oat-mixed-forms', [
+      'metadata:',
+      '  version: 1.2.0',
+    ]);
+    await writeSkill(scopeRoot, ['.agents', 'skills'], 'oat-metadata-only', [
+      'metadata:',
+      '  version: 2.0.0',
+    ]);
+    await writeSkill(assetsRoot, ['skills'], 'oat-metadata-only', [
+      'metadata:',
+      '  version: 2.0.0',
+    ]);
+
+    const result = await scanTools({
+      scope: 'project',
+      scopeRoot,
+      assetsRoot,
+    });
+
+    expect(result).toEqual([
+      {
+        name: 'oat-metadata-only',
+        type: 'skill',
+        scope: 'project',
+        version: '2.0.0',
+        bundledVersion: '2.0.0',
+        pack: 'custom',
+        status: 'current',
+      },
+      {
+        name: 'oat-mixed-forms',
+        type: 'skill',
+        scope: 'project',
+        version: null,
+        bundledVersion: '1.2.0',
+        pack: 'custom',
+        status: 'outdated',
+      },
+    ]);
   });
 });

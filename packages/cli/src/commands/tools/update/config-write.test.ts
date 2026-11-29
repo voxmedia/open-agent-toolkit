@@ -4,13 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
   readOatConfig,
+  readOatLocalConfig,
+  readUserConfig,
   writeOatConfig,
   resolveProjectRoot,
   resolveScopeRoot,
   buildCommandContext,
   loggerCapture,
 } = vi.hoisted(() => {
-  const loggerCapture = {
+  const capture = {
     info: [] as string[],
     warn: [] as string[],
     error: [] as string[],
@@ -21,6 +23,8 @@ const {
 
   return {
     readOatConfig: vi.fn(async () => ({ version: 1 as const })),
+    readOatLocalConfig: vi.fn(async () => ({ version: 1 as const })),
+    readUserConfig: vi.fn(async () => ({ version: 1 as const })),
     writeOatConfig: vi.fn(async () => {}),
     resolveProjectRoot: vi.fn(async (cwd: string) => cwd),
     resolveScopeRoot: vi.fn(
@@ -37,26 +41,26 @@ const {
       interactive: false,
       logger: {
         debug(message: string) {
-          loggerCapture.debug.push(message);
+          capture.debug.push(message);
         },
         info(message: string) {
-          loggerCapture.info.push(message);
+          capture.info.push(message);
         },
         warn(message: string) {
-          loggerCapture.warn.push(message);
+          capture.warn.push(message);
         },
         error(message: string) {
-          loggerCapture.error.push(message);
+          capture.error.push(message);
         },
         success(message: string) {
-          loggerCapture.success.push(message);
+          capture.success.push(message);
         },
         json(payload: unknown) {
-          loggerCapture.jsonPayloads.push(payload);
+          capture.jsonPayloads.push(payload);
         },
       },
     })),
-    loggerCapture,
+    loggerCapture: capture,
   };
 });
 
@@ -64,8 +68,14 @@ vi.mock('@app/command-context', () => ({
   buildCommandContext,
 }));
 
-vi.mock('@config/oat-config', () => ({
+// Built on the real module so its other exports (for example
+// DEFAULT_INSTRUCTION_SYNC_STRATEGY, read by config/resolve.ts at import)
+// still resolve; only the config readers and writer are replaced.
+vi.mock('@config/oat-config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@config/oat-config')>()),
   readOatConfig,
+  readOatLocalConfig,
+  readUserConfig,
   writeOatConfig,
 }));
 
@@ -135,7 +145,7 @@ describe('createToolsUpdateCommand config writes', () => {
     process.exitCode = originalExitCode;
   });
 
-  it('preserves packs still installed in another scope after project update', async () => {
+  it('records only packs installed in project scope after project update', async () => {
     const toolsByScope: Record<string, ToolInfo[]> = {
       project: [
         createTool(),
@@ -162,6 +172,7 @@ describe('createToolsUpdateCommand config writes', () => {
       copyDirWithStatus: vi.fn(async () => 'updated' as const),
       copyFileWithStatus: vi.fn(async () => 'updated' as const),
       fileExists: vi.fn(async () => true),
+      chmod: vi.fn(async () => {}),
       applyOatCoreGitignore: vi.fn(async () => ({
         action: 'updated' as const,
         entries: ['.oat/state.md'],
@@ -182,14 +193,8 @@ describe('createToolsUpdateCommand config writes', () => {
     expect(writeOatConfig).toHaveBeenCalledWith('/tmp/workspace', {
       version: 1,
       tools: {
-        core: false,
-        ideas: false,
-        docs: true,
         workflows: true,
-        utility: false,
         'project-management': true,
-        research: false,
-        brainstorm: false,
       },
     });
     expect(process.exitCode).toBeUndefined();
@@ -200,6 +205,10 @@ describe('createToolsUpdateCommand config writes', () => {
       action: 'updated' as const,
       entries: ['.oat/state.md'],
       stateDashboardIndexAction: 'untracked' as const,
+    }));
+    const applyOatCoreGitattributes = vi.fn(async () => ({
+      action: 'updated' as const,
+      entries: ['.oat/projects/shared/** linguist-generated=true'],
     }));
     const dependencies: UpdateToolsDependencies = {
       scanTools: vi.fn(async (options) =>
@@ -219,7 +228,9 @@ describe('createToolsUpdateCommand config writes', () => {
       copyDirWithStatus: vi.fn(async () => 'updated' as const),
       copyFileWithStatus: vi.fn(async () => 'updated' as const),
       fileExists: vi.fn(async () => true),
+      chmod: vi.fn(async () => {}),
       applyOatCoreGitignore,
+      applyOatCoreGitattributes,
     };
 
     const command = createToolsUpdateCommand(dependencies, {
@@ -233,13 +244,92 @@ describe('createToolsUpdateCommand config writes', () => {
     );
 
     expect(applyOatCoreGitignore).toHaveBeenCalledWith('/tmp/workspace');
+    expect(applyOatCoreGitattributes).toHaveBeenCalledWith('/tmp/workspace');
     expect(loggerCapture.info).toContain(
       'Updated .gitignore OAT core section (1 entries).',
     );
     expect(loggerCapture.info).toContain(
       'Untracked generated dashboard from git index: .oat/state.md.',
     );
+    expect(loggerCapture.info).toContain(
+      'Updated .gitattributes OAT core section (1 entries).',
+    );
     expect(process.exitCode).toBeUndefined();
+  });
+
+  it('does not repair managed Git files for declared-only workflows intent', async () => {
+    const applyOatCoreGitignore = vi.fn(async () => ({
+      action: 'updated' as const,
+      entries: ['.oat/projects/synced/*/'],
+      stateDashboardIndexAction: 'not-tracked' as const,
+    }));
+    const applyOatCoreGitattributes = vi.fn(async () => ({
+      action: 'updated' as const,
+      entries: ['.oat/projects/shared/** linguist-generated=true'],
+    }));
+    const inventory = {
+      pack: 'workflows' as const,
+      scope: 'project' as const,
+      intent: {
+        pack: 'workflows' as const,
+        scope: 'project' as const,
+        enabled: true,
+        direct: true,
+        requiredBy: [],
+        state: 'direct' as const,
+        source: 'declared' as const,
+        configPath: '/tmp/workspace/.oat/config.json',
+        diagnostics: [],
+      },
+      completeness: 'complete' as const,
+      assets: [],
+      diagnostics: [],
+    };
+    const dependencies: UpdateToolsDependencies = {
+      scanTools: vi.fn(async () => []),
+      resolveScopeRoot: vi.fn(async () => '/tmp/workspace'),
+      resolveAssetsRoot: vi.fn(async () => '/assets'),
+      copyDirWithStatus: vi.fn(async () => 'no-change' as const),
+      copyFileWithStatus: vi.fn(async () => 'no-change' as const),
+      fileExists: vi.fn(async () => true),
+      chmod: vi.fn(async () => {}),
+      applyOatCoreGitignore,
+      applyOatCoreGitattributes,
+      inventoryScopedPack: vi.fn(async () => inventory),
+      reconcilePacks: vi.fn(async (requests) =>
+        requests.map((request) => ({
+          request,
+          before: inventory,
+          plan: {
+            pack: 'workflows' as const,
+            scope: 'project' as const,
+            action: 'update' as const,
+            operations: [],
+            expectedCompleteness: 'complete' as const,
+            changedCanonicalPaths: [],
+            retainedAssets: [],
+          },
+          apply: {
+            applied: [],
+            skipped: [],
+          },
+        })),
+      ),
+    };
+    const command = createToolsUpdateCommand(dependencies, {
+      runSync: vi.fn(async () => {}),
+    });
+
+    await runCommand(
+      command,
+      ['--pack', 'workflows', '--no-sync'],
+      ['--scope', 'project', '--cwd', '/tmp/workspace'],
+    );
+
+    expect(dependencies.reconcilePacks).not.toHaveBeenCalled();
+    expect(applyOatCoreGitignore).not.toHaveBeenCalled();
+    expect(applyOatCoreGitattributes).not.toHaveBeenCalled();
+    expect(process.exitCode).toBe(1);
   });
 
   it('still checks tracking when the OAT core section is already current', async () => {
@@ -266,6 +356,7 @@ describe('createToolsUpdateCommand config writes', () => {
       copyDirWithStatus: vi.fn(async () => 'updated' as const),
       copyFileWithStatus: vi.fn(async () => 'updated' as const),
       fileExists: vi.fn(async () => true),
+      chmod: vi.fn(async () => {}),
       applyOatCoreGitignore,
     };
 
@@ -313,6 +404,7 @@ describe('createToolsUpdateCommand config writes', () => {
       copyDirWithStatus: vi.fn(async () => 'updated' as const),
       copyFileWithStatus: vi.fn(async () => 'updated' as const),
       fileExists: vi.fn(async () => true),
+      chmod: vi.fn(async () => {}),
       applyOatCoreGitignore,
     };
 

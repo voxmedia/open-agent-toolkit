@@ -1,15 +1,20 @@
 ---
 name: oat-brainstorm
-version: 1.2.0
 description: Use when the user explicitly invokes the `brainstorm` verb, including `/oat-brainstorm`, "let's brainstorm", "brainstorm this", "can we brainstorm X", or "help me brainstorm X". For ambiguous exploratory phrasing ("I've been thinking", "what if", "help me think through"), do NOT auto-enter; respond conversationally and offer mode only after ≥2 sustained exploratory turns. Do NOT use for review, debug, PR, status, implementation, or active-workflow questions.
 disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
+metadata:
+  version: 1.5.0
 ---
 
 # Brainstorm
 
 Project-independent brainstorming dispatcher. Owns the explicit activation gate (see `## Activation Contract`), the Superpowers-style conversational cadence, the visual-need assessment and conditional visual-companion offer, the destination identification, and the per-destination handoff to existing OAT skills.
+
+## Hook-safe exact-path commits
+
+Before a parent-branch commit, verify `oat internal commit-paths --help` succeeds. If unavailable, stop and update the OAT CLI; never fall back to a staged-index or pathspec-only commit. Set `COMMIT_IDENTITY` to a unique operation/artifact identity before the first attempt and retain it for every retry; use a new identity for a new operation. Pass only the exact produced file list, including tracked removals and both names of a rename. A blocked/failed result stops the workflow; retain its receipt and follow its diagnostics. Hooks remain enabled. Synced project artifacts continue through `oat project push`.
 
 ## Activation Contract
 
@@ -89,18 +94,18 @@ These messages get a direct response, not a workflow takeover. If the model has 
 - No formal requirements / specs / architectural designs (the design phase belongs to `oat-project-design`, not here).
 - No auto-routing to a destination before convergence — the destination is identified at the end of the conversation, not the beginning. Opportunistic surfacing on a clear trigger phrase is allowed; pre-emptively forcing a destination is not.
 - Visual-companion offer must run only when the topic is visual-likely OR the user has explicitly asked for it. Never offer when the topic is text-likely; never skip when the topic is visual-likely.
-- No fold-back commit on a dirty working tree without running the preflight `git status` check first (see Process step 9 active-project branches).
-- No `git add -A` and no directory globs for the fold-back commit. Staging is always scoped: `git add -- "$ARTIFACT_PATH"`.
-- No printing the fold-back handoff prompt before `git commit` actually succeeds. The prompt references a hash; a missing commit makes the prompt misleading.
+- No fold-back persistence on a dirty artifact, or from a synced checkout with any dirty project file, without running the preflight `git status` check first (see Process step 9 active-project branches).
+- For shared/local fold-back, no `git add -A` or directory globs: stage only `git add -- "$ARTIFACT_PATH"`. For synced fold-back, never stage on the parent branch; use the validated `oat project push --json` receipt.
+- No printing the fold-back handoff prompt before the scope-appropriate branch commit or synced push succeeds. The prompt references a hash; a missing persistence receipt makes it misleading.
 
 **ALLOWED Activities:**
 
 - Free-form exploratory conversation, one question at a time, multiple-choice when possible, 2-3 distinct approaches with a recommendation.
 - Per-question visual-companion routing (browser for visual content, terminal for text).
-- Pack and active-project detection at convergence time (`oat config get tools.<pack>` / `oat config get activeProject`).
+- Pack and active-project detection at convergence time (`oat tools has <pack>` / `oat config get activeProject`).
 - Reading downstream skill files (`oat-idea-*`, `oat-pjm-add-backlog-item`, `oat-project-*`) and following their process inline using the synthesized payload as pre-filled answers.
 - Rendering the doc-to-path artifact from `templates/brainstorm-doc.md`.
-- Active-project fold-back: appending synthesis to the chosen upstream artifact and committing — only after the safety contract (preflight, scoped staging, conditional handoff print) is satisfied.
+- Active-project fold-back: appending synthesis to the chosen upstream artifact and persisting by scope — exact-path branch commit for shared/local, validated project-ref push for synced — only after the safety contract is satisfied.
 
 **Self-Correction Protocol:**
 If you catch yourself:
@@ -110,9 +115,9 @@ If you catch yourself:
 - Forcing a destination before convergence → STOP. Return to free brainstorming and let convergence happen via trigger phrase or natural soft cue.
 - Skipping the visual-companion offer when visual content is coming → STOP. Print the offer as its own message before continuing.
 - Offering the visual companion before a text-likely brainstorm has any visual need → STOP. Set `VISUAL_COMPANION = "deferred"` and continue text-only.
-- Running the fold-back commit on a dirty working tree without preflight → STOP. Re-route through the dirty-tree handler (three-option picker) before any artifact mutation.
-- Staging with `-A` or a directory glob during fold-back → STOP. The fold-back commit must be `git add -- "$ARTIFACT_PATH"` only.
-- Printing the fold-back handoff prompt before the commit succeeds → STOP. Surface the commit error and let the user resolve it before the prompt is emitted.
+- Running fold-back persistence on a dirty artifact without preflight → STOP. Re-route through the dirty-tree handler (three-option picker) before any artifact mutation.
+- For shared/local scope, staging with `-A` or a directory glob during fold-back → STOP; use `git add -- "$ARTIFACT_PATH"` only. For synced scope, any parent-branch staging → STOP; use `oat project push`.
+- Printing the fold-back handoff prompt before the branch commit or synced push succeeds → STOP. Surface the persistence error and let the user resolve it before the prompt is emitted.
 
 **Recovery:**
 
@@ -135,7 +140,7 @@ These indicators apply only on Hard Activation (see `## Activation Contract`). O
   - `Activating brainstorm mode…`
   - `Asserting mode (blocked / allowed)…`
   - `Assessing visual need…`
-  - `Detecting installed packs and active project…`
+  - `Detecting available packs and active project…`
   - `Free brainstorming (Superpowers cadence)…`
   - `Watching for destination signals…`
   - `Satisfaction check…`
@@ -156,7 +161,7 @@ Apply the **Activation Contract**. The full Process flow (Steps 2-9) only runs o
 
 When Hard Activation triggers, the user has not already named a destination skill or artifact type. Do not route those blank-slate brainstorms to `oat-idea-ideate` merely because they may later become an idea, backlog item, project, or document.
 
-There are no preconditions to check at activation — pack detection and active-project detection happen at step 4, after visual-need assessment, so this skill works in any repo regardless of which OAT packs are installed.
+There are no preconditions to check at activation — pack detection and active-project detection happen at step 4, after visual-need assessment, so this skill works in any repo regardless of which OAT packs are available.
 
 **Soft Exploratory Path** (per Activation Contract): respond conversationally with brainstorm-quality structure (options, tradeoffs, open questions, no premature implementation, no destination guess). Do not print the banner, assert mode, run pack detection, or offer the visual companion. Track an exploratory-turn counter for the thread; on the 2nd+ consecutive exploratory turn with no concrete action requested, append the soft offer once: "If you want, I can switch into structured brainstorm mode for this." If the user accepts, transition to Hard Activation and re-enter Step 2.
 
@@ -191,18 +196,14 @@ Classify the opening brainstorm topic before running the Node preflight or print
 command -v node >/dev/null 2>&1 && echo "available" || echo "missing"
 ```
 
-- If `node` is **missing**: skip the offer entirely. Do not print the offer message. Log a one-line note in the conversation that the visual companion is unavailable in this environment (a state `oat-doctor` can pick up later: "visual companion suppressed — node not on PATH"). Proceed with `VISUAL_COMPANION = "unavailable"`.
+- If `node` is **missing**: skip the offer entirely. Do not print the offer message. Log a one-line note in the conversation for this session only: "visual companion suppressed — node not on PATH". Nothing persists that note, so no later diagnostic run can report it. Proceed with `VISUAL_COMPANION = "unavailable"`.
 - If `node` is **available**: print the offer as its own message. Suggested wording (adapt freely; the constraint is "own message, no other content"):
 
   > "Some of what we're working on might be easier to explain if I can show it in a local web browser — mockups, diagrams, side-by-side comparisons. The visual companion is bundled with this skill (a small Node-based local server). Want me to start it? (Requires opening a `localhost` URL.)"
 
 Wait for the user's response.
 
-- **Accept** → start the visual companion via `${SKILL_DIR}/scripts/start-server.sh --open` (pass `--open` now that the user has explicitly approved the companion — it auto-opens the keyed URL in their browser on the first screen) and read `${SKILL_DIR}/references/visual-companion.md` for the detailed usage guide before serving any content. Set `VISUAL_COMPANION = "active"`. Persistence paths follow the bundled `start-server.sh` resolution (repo-scope `.oat/brainstorm/<session>/`, user-scope `~/.oat/brainstorm/<session>/`, or `--project-dir <path>` override).
-
-  **Preserve the keyed URL.** The startup JSON's `url` field carries the session key as `?key=...`. Always hand the user that exact `url` value — never strip the query string — and re-share the full keyed URL any time you remind them where to look; a bare `http://localhost:<port>/` is rejected by the server. See `references/visual-companion.md` for the full usage loop.
-
-  **Restart semantics.** If the server needs to restart mid-session (it exited, was stopped, or the idle timeout fired — 4 hours by default), re-invoke `start-server.sh` with the **same** `--project-dir`/repo-context path resolution used the first time. That reuses the previously bound port and session key, so an already-open browser tab reconnects on its own and no new URL needs to be issued. `--open` is not required on a mid-session restart; only pass it again if you need to force the browser open.
+- **Accept** → start the visual companion via `${SKILL_DIR}/scripts/start-server.sh --open` and read `${SKILL_DIR}/references/visual-companion.md` before serving content. `--open` opens the browser when the first screen is ready on a local bind. Set `VISUAL_COMPANION = "active"`. Persistence paths follow the bundled `start-server.sh` resolution (repo-scope `.oat/brainstorm/<session>/`, user-scope `~/.oat/brainstorm/<session>/`, or `--project-dir <path>` override).
 
   **Resolving `${SKILL_DIR}`:** the brainstorm pack defaults to user scope, so a fresh install puts the bundled scripts under `~/.agents/skills/oat-brainstorm/`, not the current repo. Resolve the loaded skill directory before invoking any script. In order:
   1. If your provider exposes the loaded skill's resolved path (for example via a `${SKILL_DIR}` environment variable, `Skill` invocation context, or equivalent), use it directly.
@@ -210,6 +211,8 @@ Wait for the user's response.
   3. Fall back to the project-scope path: `<repo-root>/.agents/skills/oat-brainstorm/` (set when the pack is explicitly installed at project scope).
 
   Probe each candidate for the presence of `scripts/start-server.sh` before invoking it. Treat the first match as `${SKILL_DIR}`.
+
+  Share the full startup JSON `url` with the user, including `?key=...`, whenever you point them to the companion. On restart, use the same `--project-dir` or working directory and check whether the returned port or key changed. An open tab can reconnect automatically if both stay the same. The default idle timeout is four hours.
 
 - **Decline** → set `VISUAL_COMPANION = "declined"`. Continue text-only.
 
@@ -220,9 +223,13 @@ The `active`, `declined`, and `unavailable` decisions apply for the rest of the 
 Run pack-detection and active-project resolution **once** per session, before the conversation starts. Mirrors the convention used by `oat-project-document`.
 
 ```bash
-IDEAS_INSTALLED=$(oat config get tools.ideas 2>/dev/null || echo "false")
-PJM_INSTALLED=$(oat config get tools.project-management 2>/dev/null || echo "false")
-WORKFLOWS_INSTALLED=$(oat config get tools.workflows 2>/dev/null || echo "false")
+IDEAS_INSTALLED=$(oat tools has ideas 2>/dev/null || echo "false")
+PJM_CAPABILITY=$(oat tools has project-management 2>/dev/null || echo "false")
+PJM_ADOPTION_STATE=""
+if [ "$PJM_CAPABILITY" = "true" ]; then
+  PJM_ADOPTION_STATE=$(oat pjm doctor --json 2>/dev/null | jq -r '.adoption.state // ""')
+fi
+WORKFLOWS_INSTALLED=$(oat tools has workflows 2>/dev/null || echo "false")
 ACTIVE_PROJECT=$(oat config get activeProject 2>/dev/null || echo "")
 
 ACTIVE_PROJECT_VALID="false"
@@ -233,7 +240,7 @@ ACTIVE_PROJECT_PR_STATUS=""
 if [ -n "$ACTIVE_PROJECT" ] && [ -f "$ACTIVE_PROJECT/state.md" ]; then
   ACTIVE_PROJECT_VALID="true"
   # Read state.md frontmatter — extract:
-  #   oat_workflow_mode → ACTIVE_PROJECT_MODE        (e.g., "spec-driven", "quick")
+  #   oat_workflow_mode → ACTIVE_PROJECT_MODE        (e.g., "spec-driven", "quick", "import", "lite", "brief", "goal", "freestyle")
   #   oat_phase         → ACTIVE_PROJECT_PHASE       (e.g., "discovery", "design", "plan", "implement")
   #   oat_pr_status     → ACTIVE_PROJECT_PR_STATUS   (e.g., "none", "open", "closed")
 fi
@@ -294,12 +301,29 @@ If "keep going", return to step 5. If "wrap up", surface the **pack-filtered ter
 2. Filter by pack:
    - Always-available: `Inline only`, `Doc-to-path`.
    - Gated by `IDEAS_INSTALLED == "true"`: `Capture as new idea`, `Extend existing idea`, `Summarize idea directly`.
-   - Gated by `PJM_INSTALLED == "true"`: `Scoped backlog item`.
+   - Gated by `PJM_CAPABILITY == "true"` **and** `PJM_ADOPTION_STATE` equal to
+     `declared` or `inferred-legacy`: `Scoped backlog item`. Capability without
+     repository adoption never enables this write destination; for `none` or
+     `partial-initialization`, explain that `oat pjm init` is required.
    - Gated by `WORKFLOWS_INSTALLED == "true"` AND `ACTIVE_PROJECT_VALID != "true"`: `Promote to new OAT project`.
-   - Gated by `WORKFLOWS_INSTALLED == "true"` AND `ACTIVE_PROJECT_VALID == "true"`: `Active project: fold-back` and `Active project: brainstorming reference file`. When this branch fires, present the **3-way active-project router first** (see step 9 active-project branches) — its outcome controls whether the rest of the picker is even surfaced.
+   - Gated by `WORKFLOWS_INSTALLED == "true"` AND `ACTIVE_PROJECT_VALID == "true"`: `Active project: fold-back` and `Active project: brainstorming reference file` (a freestyle project offers only the reference file). When this branch fires, present the **3-way active-project router first** (see step 9 active-project branches) — its outcome controls whether the rest of the picker is even surfaced.
 3. Evaluate whether the accumulated brainstorm scope is large enough to offer a split destination. Track the same four split signals used by discovery and evaluate them through the installed CLI:
 
+   Define this fail-closed parser once before any synced persistence below. If
+   it rejects a receipt, print the complete CLI JSON, run
+   `oat project pull "$ACTIVE_PROJECT"`, resolve any reported conflict, and
+   retry the original push; never infer a commit from local Git state.
+
    ```bash
+   parse_synced_push_receipt() {
+     node -e '
+   let value;
+   try { value = JSON.parse(process.argv[1]); } catch { process.exit(1); }
+   if (!["pushed", "up-to-date"].includes(value.status) || !/^[0-9a-f]{40}$/.test(value.sha)) process.exit(1);
+   process.stdout.write(value.sha);
+   ' "$1"
+   }
+
    oat project split evaluate-signals --fired "<comma-list>"
    ```
 
@@ -379,8 +403,8 @@ The payload is staged in memory only — it is not persisted between conversatio
   - Capture as new idea → confirm slug.
   - Extend existing idea → confirm which idea (slug or path).
   - Doc-to-path → confirm path.
-  - Promote to new project → confirm slug + workflow mode (`quick` vs `spec-driven`, with skill proposing a default based on the chosen direction and scope signals).
-  - Active-project fold-back → confirm which artifact (`design.md` if exists, else `discovery.md`; user signal can override toward `discovery.md` for foundational changes).
+  - Promote to new project → confirm slug + workflow mode (`lite`, `brief`, `goal`, `quick`, or `spec-driven`, with skill proposing a default based on the chosen direction and scope signals; propose `goal` when the direction needs several deliveries over time).
+  - Active-project fold-back → for lite, brief, and goal confirm `plan.md`; for import confirm `design.md` or `discovery.md` when present, else `plan.md`; otherwise confirm which artifact (`design.md` if exists, else `discovery.md`; user signal can override toward `discovery.md` for foundational changes).
   - Active-project reference file → confirm filename (default `YYYY-MM-DD-<topic>.md`).
 
 - **`none`** (currently `Inline only` and `Summarize idea directly`): no per-field confirmation at this layer. For `Inline only`, write the closing summary directly. For `Summarize idea directly`, hand off — the downstream `oat-idea-summarize` surfaces its own summary for accept/refine review.
@@ -389,7 +413,33 @@ After confirmation succeeds, proceed to step 9 (handoff).
 
 ### Step 9: Handoff
 
-Branch on the destination. Each branch executes its handoff inline using the confirmed payload. The non-fold-back destinations are listed first; the active-project router and fold-back commit safety contract are detailed at the end of this step.
+Branch on the destination. Each branch executes its handoff inline using the confirmed payload. The non-fold-back destinations are listed first; the active-project router and scope-aware fold-back persistence contract are detailed at the end of this step.
+
+**Resolving `${SKILLS_ROOT}` for chained skills.** The `ideas` and
+`project-management` packs default to user scope just as `brainstorm` does, so a
+chained sibling skill normally lives at `~/.agents/skills/<name>/SKILL.md` and
+**not** in the current repository. Never read a bare repo-relative
+`.agents/skills/<name>/SKILL.md`. Resolve the skills root before every chained
+read, in order:
+
+1. Derive it from the loaded skill directory: `${SKILL_DIR}/..` (with
+   `${SKILL_DIR}` resolved per the rule in step 3). This is
+   `<scope-root>/.agents/skills`.
+2. Otherwise try the user-scope root first: `${HOME}/.agents/skills` (matches
+   the pack default).
+3. Fall back to the project-scope root: `<repo-root>/.agents/skills` (set when
+   the pack is explicitly installed at project scope).
+
+Probe each candidate for `<name>/SKILL.md` and treat the first match as
+`${SKILLS_ROOT}`. If no candidate resolves, tell the user the chained skill is
+not installed and name its pack: `ideas` for `oat-idea-*`,
+`project-management` for `oat-pjm-*`, and `workflows` for `oat-project-*`.
+At the intended scope, run `oat tools install <pack> --scope <user|project>` or
+`oat tools update --pack <pack> --scope <user|project>`, then stop that branch
+instead of improvising its process.
+Operational handoffs in `references/destinations.md` inherit this resolver;
+resolve `${SKILLS_ROOT}` with this contract before executing any sibling read
+specified there.
 
 #### 9a — Inline only
 
@@ -408,7 +458,7 @@ When validation passes, render `${SKILL_DIR}/templates/brainstorm-doc.md` (resol
 
 #### 9c — Capture as new idea
 
-Read `.agents/skills/oat-idea-new/SKILL.md` and execute its **Steps 3 through 7** inline using the confirmed slug as the idea name:
+Read `${SKILLS_ROOT}/oat-idea-new/SKILL.md` (resolve `${SKILLS_ROOT}` per the rule at the top of step 9) and execute its **Steps 3 through 7** inline using the confirmed slug as the idea name:
 
 - Step 3: initialize ideas directory (`mkdir -p` for the idea root, copy `ideas-backlog.md` and `ideas-scratchpad.md` from templates if missing).
 - Step 4: scaffold `discovery.md` from the `idea-discovery.md` template.
@@ -425,14 +475,14 @@ Then **seed the scaffolded `discovery.md`** with the synthesized payload — fil
 
 After the seed write, offer the user two options:
 
-- **Chain into ideation** → read `.agents/skills/oat-idea-ideate/SKILL.md` and continue from its Step 4 (Start New Session).
+- **Chain into ideation** → read `${SKILLS_ROOT}/oat-idea-ideate/SKILL.md` and continue from its Step 4 (Start New Session).
 - **Stop here** → end mode assertion; report the idea path.
 
 Do not invoke `oat-idea-ideate` automatically. The handoff is offered, not forced.
 
 #### 9d — Extend existing idea
 
-The "which idea" was confirmed at step 8. Read `.agents/skills/oat-idea-ideate/SKILL.md` and **jump directly to its Step 4 (Start New Session)** with the resolved idea path. Append `transcriptSessionNote` from the payload as the new session's body. Include `chosenDirection`, `openQuestions`, and `nextSteps` in the session entry if they surfaced during convergence (they often do when the user wants the new session to record decisions, not just notes).
+The "which idea" was confirmed at step 8. Read `${SKILLS_ROOT}/oat-idea-ideate/SKILL.md` and **jump directly to its Step 4 (Start New Session)** with the resolved idea path. Append `transcriptSessionNote` from the payload as the new session's body. Include `chosenDirection`, `openQuestions`, and `nextSteps` in the session entry if they surfaced during convergence (they often do when the user wants the new session to record decisions, not just notes).
 
 End mode assertion when ideation hands control back.
 
@@ -441,13 +491,13 @@ End mode assertion when ideation hands control back.
 Two-step inline execution, run silently from the user's point of view:
 
 1. **Capture as new idea silently** — execute branch 9c above (Steps 3-7 of `oat-idea-new` plus seed). Do not surface progress detail; this is plumbing for the summary that's coming next.
-2. **Summarize end-to-end** — read `.agents/skills/oat-idea-summarize/SKILL.md` and run its full process. The downstream skill surfaces its own summary for accept/refine review — that is the user's gate.
+2. **Summarize end-to-end** — read `${SKILLS_ROOT}/oat-idea-summarize/SKILL.md` and run its full process. The downstream skill surfaces its own summary for accept/refine review — that is the user's gate.
 
 End mode assertion when `oat-idea-summarize` hands control back.
 
 #### 9f — Scoped backlog item
 
-Read `.agents/skills/oat-pjm-add-backlog-item/SKILL.md` and execute its process **from Step 1**. Pre-fill its early-prompt answers from the confirmed payload:
+Read `${SKILLS_ROOT}/oat-pjm-add-backlog-item/SKILL.md` (resolve `${SKILLS_ROOT}` per the rule at the top of step 9) and execute its process **from Step 1**. Pre-fill its early-prompt answers from the confirmed payload:
 
 - `Title` → payload field-by-field title (already user-confirmed at step 8).
 - `Description / context` → user-confirmed description.
@@ -462,13 +512,70 @@ End mode assertion when the backlog-add hands control back.
 
 #### 9g — Promote to new OAT project
 
-The slug and workflow mode (`quick` vs `spec-driven`) were confirmed at step 8. Run:
+The slug and workflow mode (`lite`, `brief`, `goal`, `quick`, or `spec-driven`) were confirmed at
+step 8. Run:
 
 ```bash
 oat project new <slug> --mode <mode>
 ```
 
-This scaffolds the project directory under `.oat/projects/<scope>/<slug>/` with the standard core files (state.md, discovery.md, etc.).
+This scaffolds the project directory under `.oat/projects/<scope>/<slug>/` with
+the files owned by the selected mode.
+
+**Lite branch:** When mode is `lite`, use and preserve `<project>/plan.md` as
+the canonical artifact. Fill its `Summary`, `Decisions`, `Assumptions`, `Out of
+Scope`, and `Validation Criteria` sections from the synthesized payload without
+replacing an already populated section or the scaffolded `## Phase 1`. Do not
+create, write, or complete `discovery.md` or `design.md`. Set the project state
+to plan/in-progress with `oat_ready_for: oat-project-lite`. Then run
+`oat project check-state "$PROMOTED_PROJECT"`; on nonzero, stop, repair and recheck
+before committing or continuing. Print the `oat-project-lite` handoff, and stop.
+
+Use this branch contract to validate the lite scaffold before the handoff:
+
+```bash
+# BEGIN LITE PROJECT PROMOTION CONTRACT
+if [ "$PROMOTION_MODE" = "lite" ]; then
+  LITE_PLAN_PATH="$PROMOTED_PROJECT/plan.md"
+  if [ ! -f "$LITE_PLAN_PATH" ]; then
+    mkdir -p "$PROMOTED_PROJECT"
+    printf '%s\n' '# Plan' '' '## Summary' '' '## Decisions' '' \
+      '## Assumptions' '' '## Out of Scope' '' '## Validation Criteria' '' \
+      '## Phase 1' > "$LITE_PLAN_PATH"
+  fi
+  if [ -e "$PROMOTED_PROJECT/discovery.md" ]; then
+    echo "oat: lite promotion must not create discovery.md" >&2
+    exit 64
+  fi
+  NEXT_SKILL="oat-project-lite"
+else
+  LITE_PLAN_PATH=""
+  NEXT_SKILL="oat-project-quick-start-or-design"
+fi
+# END LITE PROJECT PROMOTION CONTRACT
+```
+
+**Brief branch:** When mode is `brief`, the scaffold holds `plan.md` (the
+`plan-brief` template), `implementation.md`, and `references/research/`, and
+no `discovery.md`. Write the synthesized payload (`summary`, `motivation`,
+`approachesConsidered`, `chosenDirection`, key decisions, `openQuestions`) to
+`<project>/references/research/brainstorm-YYYY-MM-DD.md` and leave `plan.md`
+as scaffolded: `oat-project-brief` authors the brief through its interview,
+reading that research first. Do not create `discovery.md` or `design.md`.
+Leave the project state at plan/in-progress, print the `oat-project-brief`
+handoff, and stop.
+
+**Goal branch:** When mode is `goal`, arrive exactly as the brief branch does:
+the goal scaffold holds the same files (its `plan.md` carries
+`oat_plan_source: goal` and the canonical Milestones table header). Write the
+synthesized payload to `<project>/references/research/brainstorm-YYYY-MM-DD.md`,
+leave `plan.md` as scaffolded for `oat-project-goal` to author through its
+interview (including the milestone split), do not create `discovery.md` or
+`design.md`, leave the project state at plan/in-progress, print the
+`oat-project-goal` handoff, and stop.
+
+**Quick/spec-driven branch:** Only for those two modes, continue with the
+discovery flow below.
 
 Then **write a field-filled `discovery.md`** at `<project>/discovery.md` using the synthesized payload:
 
@@ -486,6 +593,7 @@ Mark the discovery frontmatter:
 - `oat_ready_for: oat-project-quick-start` (when mode is `quick`) or `oat-project-design` (when mode is `spec-driven`)
 
 Update the project's `state.md` (phase=discovery, status=complete) so the project is recognized as ready for the next phase.
+Then run `oat project check-state "$PROMOTED_PROJECT"`; on nonzero, stop, repair and recheck before committing or continuing.
 
 Print a pointer to the next skill, e.g.:
 
@@ -493,7 +601,7 @@ Print a pointer to the next skill, e.g.:
 
 **Stop here. Do NOT inline-execute the next phase.** The deliberate transition is the point — the user runs the next skill at their own pace.
 
-End mode assertion.
+End mode assertion after the selected branch stops.
 
 #### 9h — Active-project router (3-way picker)
 
@@ -505,7 +613,7 @@ Ask one question:
 
 Three answers, three branches:
 
-1. **Related** → fold-back. Proceed to branch 9i below.
+1. **Related** → fold-back. Proceed to branch 9i below. For a freestyle project (`ACTIVE_PROJECT_MODE == "freestyle"`) there is no fold-back: proceed to branch 9j instead.
 2. **Independent** → the active project is acknowledged but ignored from this point. Route through the **standard pack-filtered terminal-state picker** as if no active project existed. The picker still includes `Promote to new OAT project` even though there is an active project — independence means the active project doesn't constrain the destination.
 3. **Related but supplementary** → brainstorming reference file. Proceed to branch 9j below.
 
@@ -513,25 +621,59 @@ The 3-way router fires once per session. After convergence resumes (e.g., the us
 
 #### 9i — Active project: fold-back to upstream artifact
 
-Uniform across spec-driven and quick modes. Differs only in which plan-authoring skill the handoff prompt addresses (resolved by `ACTIVE_PROJECT_MODE` and `ACTIVE_PROJECT_PR_STATUS`).
+Uniform across spec-driven, quick, import, lite, brief, and goal modes; freestyle has no fold-back (branch 9h routes a related freestyle brainstorm to 9j). Differs only in which plan-authoring skill the handoff prompt addresses (resolved by `ACTIVE_PROJECT_MODE` and `ACTIVE_PROJECT_PR_STATUS`).
 
 **Step 1 — Pick upstream artifact.** Prefer the most-specific existing one:
 
+- For lite, always select `<ACTIVE_PROJECT>/plan.md`. Append `## Brainstorming Update` immediately above `## Phase 1`; lite has no discovery or design artifact.
+- For brief, always select `<ACTIVE_PROJECT>/plan.md` (the Project Brief). Append `## Brainstorming Update` immediately above the first `## Phase` heading; brief has no discovery or design artifact, and the receiving skill folds the update into the brief's sections.
+- For goal, select `<ACTIVE_PROJECT>/plan.md` exactly as for brief; the update never edits the `## Milestones` table, which the receiving skill amends.
+- For import, use `design.md` or `discovery.md` when present (the rules below); otherwise `<ACTIVE_PROJECT>/plan.md`, because the import scaffold has neither.
 - `<ACTIVE_PROJECT>/design.md` if it exists (any mode — quick lightweight design counts).
 - Otherwise `<ACTIVE_PROJECT>/discovery.md`.
 - The user's signal during the conversation can override toward `discovery.md` even when `design.md` exists ("this is foundational" → discovery; "this is a design refinement" → design).
 
-Confirm the chosen artifact with the user (minimal confirmation per `references/destinations.md`). Set `ARTIFACT_PATH` to the absolute path.
-
-**Step 2 — Preflight `git status` check.** Run **before** any artifact mutation, scoped to the chosen artifact only:
+Use this executable artifact-selection contract before confirming the path:
 
 ```bash
-git status --porcelain -- "$ARTIFACT_PATH"
+# BEGIN LITE FOLD-BACK CONTRACT
+if [ "$ACTIVE_PROJECT_MODE" = "lite" ]; then
+  ARTIFACT_PATH="$ACTIVE_PROJECT/plan.md"
+fi
+# END LITE FOLD-BACK CONTRACT
+```
+
+Confirm the chosen artifact with the user (minimal confirmation per `references/destinations.md`). Set `ARTIFACT_PATH` to the absolute path.
+
+**Persistence invariant:** shared and local project artifacts remain ordinary
+parent-checkout files and use exact-path branch commits. Synced project
+artifacts live only in the nested project checkout and become durable only
+through a validated `oat project push --json` receipt on
+`refs/oat/projects/<slug>`; never stage a synced artifact on the parent branch.
+This invariant applies equally to clean fold-back, both dirty fold-back choices,
+and the brainstorming reference-file route.
+
+**Step 2 — Preflight `git status` check.** Run **before** any artifact mutation.
+For shared/local projects, scope the check to the chosen artifact. For synced
+projects, inspect the full nested checkout because `oat project push` persists
+every pending project file:
+
+```bash
+PROJECT_SCOPE=$(oat project scope "$ACTIVE_PROJECT" --format value) || { echo "oat: cannot resolve project scope for $ACTIVE_PROJECT; refusing to commit artifacts" >&2; exit 1; }
+# fail closed: never fall back to branch bookkeeping when scope resolution fails
+if [ "$PROJECT_SCOPE" = "synced" ]; then
+  git -C "$ACTIVE_PROJECT" status --porcelain
+else
+  git status --porcelain -- "$ARTIFACT_PATH"
+fi
 ```
 
 The check happens before any append, so the skill can route around the dirty case without having half-written the synthesis.
 
-**Step 3 — If the artifact is clean** (no entry in the porcelain output): this is the happy path.
+**Step 3 — If the artifact is clean** (no entry in the porcelain output): this
+is the happy path. For synced projects, "artifact is clean" additionally
+requires the entire project checkout to be clean; a clean chosen artifact
+beside another dirty project file must take Step 4.
 
 1. Append the synthesis as a clearly-marked section to `ARTIFACT_PATH`:
 
@@ -539,35 +681,92 @@ The check happens before any append, so the skill can route around the dirty cas
    ## Brainstorming Update: YYYY-MM-DD — <topic>
    ```
 
-   Section body contains: `chosenDirection` (with rationale), key decisions (extracted from the conversation), and a transcript appendix (`transcriptSessionNote`). Optionally include `openQuestions` and `nextSteps` if surfaced.
+   Section body contains: `chosenDirection` (with rationale), key decisions (extracted from the conversation), and a transcript appendix (`transcriptSessionNote`). Optionally include `openQuestions` and `nextSteps` if surfaced. In lite mode, insert this section above `## Phase 1` in `plan.md` rather than appending after the task plan.
 
-2. Stage **only** the artifact:
-
-   ```bash
-   git add -- "$ARTIFACT_PATH"
-   ```
-
-   Use the explicit `--` filename form. **Never `git add -A`. Never directory globs.** Other working-tree paths are not touched by this commit.
-
-3. Commit with the canonical message:
+2. Persist **only** the artifact under the scope guard:
 
    ```bash
-   git commit -m "chore(oat): integrate brainstorm into <artifact-basename> for <project-name>"
+   PROJECT_SCOPE=$(oat project scope "$ACTIVE_PROJECT" --format value) || { echo "oat: cannot resolve project scope for $ACTIVE_PROJECT; refusing to commit artifacts" >&2; exit 1; }
+   # fail closed: never fall back to branch bookkeeping when scope resolution fails
+   if [ "$PROJECT_SCOPE" = "synced" ]; then
+     FOLD_BACK_PUSH=$(oat project push "$ACTIVE_PROJECT" --message "chore(oat): integrate brainstorm into <artifact-basename> for <project-name>" --json) || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
+     FOLD_BACK_COMMIT_SHA=$(parse_synced_push_receipt "$FOLD_BACK_PUSH") || { printf '%s\n' "$FOLD_BACK_PUSH" >&2; echo "Recovery: run oat project pull \"$ACTIVE_PROJECT\", resolve conflicts, then retry this push." >&2; exit 1; }
+   else
+     OWNED_COMMIT_PATHS=("$ARTIFACT_PATH")
+     oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-brainstorm:1" --message "chore(oat): integrate brainstorm into <artifact-basename> for <project-name>" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
+     FOLD_BACK_COMMIT_SHA=$(git rev-parse HEAD)
+   fi
    ```
 
-   `<artifact-basename>` is `design.md` or `discovery.md` depending on which was chosen. `<project-name>` is the active project's slug.
+   For non-synced projects, use the explicit `--` filename form. **Never `git add -A`. Never directory globs.** Other working-tree paths are not touched by this commit. For synced projects, `FOLD_BACK_COMMIT_SHA` comes from the push JSON rather than the parent branch.
 
-4. If `git commit` succeeded → proceed to step 5 (handoff prompt).
+3. `<artifact-basename>` is `plan.md` for lite, brief, and goal (and for import when it has no `design.md` or `discovery.md`), otherwise `design.md` or `discovery.md` depending on which was chosen. `<project-name>` is the active project's slug.
 
-**Step 4 — If the artifact is dirty** (any entry in the porcelain output): pause the fold-back, present the user with three options before any artifact mutation occurs:
+4. If the guarded persistence succeeded → proceed to step 5 (handoff prompt).
 
-- **Option A — Commit current artifact changes first** (recommended when prior changes are unrelated to the brainstorm). Skill commits the existing artifact state with a separate, user-described commit message (ask the user for a one-line subject), then proceeds with fold-back as a new scoped commit on top.
-- **Option B — Include current changes in the fold-back commit.** Skill warns explicitly: "The fold-back commit will mix prior unrelated edits with the brainstorm synthesis. The handoff prompt's commit hash will reference both. Confirm?" If user accepts, append synthesis, then `git add -- "$ARTIFACT_PATH"`, then commit with an adjusted message acknowledging the mix (e.g., `chore(oat): integrate brainstorm + prior edits into <artifact> for <project-name>`).
+**Step 4 — If the artifact is dirty** (any entry in the porcelain output):
+pause the fold-back, present the user with three options before any artifact
+mutation occurs. For synced projects, any dirty project file makes this branch
+apply; name other dirty project files in the warning so the user knows
+`oat project push` would include them. Carry the scope resolved by the preflight
+into the selected branch and resolve it again inside every persistence block so
+failures remain fail-closed.
+
+- **Option A — Commit current artifact changes first** (recommended when prior changes are unrelated to the brainstorm). Ask the user for a one-line subject and persist the existing artifact state before appending the synthesis:
+
+  ```bash
+  PROJECT_SCOPE=$(oat project scope "$ACTIVE_PROJECT" --format value) || { echo "oat: cannot resolve project scope for $ACTIVE_PROJECT; refusing to commit artifacts" >&2; exit 1; }
+  if [ "$PROJECT_SCOPE" = "synced" ]; then
+    CURRENT_ARTIFACT_PUSH=$(oat project push "$ACTIVE_PROJECT" --message "$CURRENT_ARTIFACT_SUBJECT" --json) || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
+    CURRENT_ARTIFACT_COMMIT_SHA=$(parse_synced_push_receipt "$CURRENT_ARTIFACT_PUSH") || { printf '%s\n' "$CURRENT_ARTIFACT_PUSH" >&2; echo "Recovery: run oat project pull \"$ACTIVE_PROJECT\", resolve conflicts, then retry this push." >&2; exit 1; }
+  else
+    OWNED_COMMIT_PATHS=("$ARTIFACT_PATH")
+    oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-brainstorm:2" --message "$CURRENT_ARTIFACT_SUBJECT" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
+    CURRENT_ARTIFACT_COMMIT_SHA=$(git rev-parse HEAD)
+  fi
+  ```
+
+  Only after that succeeds, append the synthesis. Persist the fold-back as a
+  second commit on the same scope:
+
+  ```bash
+  PROJECT_SCOPE=$(oat project scope "$ACTIVE_PROJECT" --format value) || { echo "oat: cannot resolve project scope for $ACTIVE_PROJECT; refusing to commit artifacts" >&2; exit 1; }
+  if [ "$PROJECT_SCOPE" = "synced" ]; then
+    FOLD_BACK_PUSH=$(oat project push "$ACTIVE_PROJECT" --message "chore(oat): integrate brainstorm into <artifact-basename> for <project-name>" --json) || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
+    FOLD_BACK_COMMIT_SHA=$(parse_synced_push_receipt "$FOLD_BACK_PUSH") || { printf '%s\n' "$FOLD_BACK_PUSH" >&2; echo "Recovery: run oat project pull \"$ACTIVE_PROJECT\", resolve conflicts, then retry this push." >&2; exit 1; }
+  else
+    OWNED_COMMIT_PATHS=("$ARTIFACT_PATH")
+    oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-brainstorm:3" --message "chore(oat): integrate brainstorm into <artifact-basename> for <project-name>" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
+    FOLD_BACK_COMMIT_SHA=$(git rev-parse HEAD)
+  fi
+  ```
+
+  For synced projects, the two returned project-ref SHAs prove that the prior
+  dirty state was pushed before the fold-back.
+
+- **Option B — Include current changes in the fold-back persistence.** Warn explicitly: "The persisted fold-back will mix prior unrelated edits with the brainstorm synthesis. The handoff prompt's receipt SHA will reference both. Confirm?" If the user accepts, append the synthesis and persist the combined state once:
+
+  ```bash
+  PROJECT_SCOPE=$(oat project scope "$ACTIVE_PROJECT" --format value) || { echo "oat: cannot resolve project scope for $ACTIVE_PROJECT; refusing to commit artifacts" >&2; exit 1; }
+  if [ "$PROJECT_SCOPE" = "synced" ]; then
+    MIXED_FOLD_BACK_PUSH=$(oat project push "$ACTIVE_PROJECT" --message "chore(oat): integrate brainstorm + prior edits into <artifact-basename> for <project-name>" --json) || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
+    FOLD_BACK_COMMIT_SHA=$(parse_synced_push_receipt "$MIXED_FOLD_BACK_PUSH") || { printf '%s\n' "$MIXED_FOLD_BACK_PUSH" >&2; echo "Recovery: run oat project pull \"$ACTIVE_PROJECT\", resolve conflicts, then retry this push." >&2; exit 1; }
+  else
+    OWNED_COMMIT_PATHS=("$ARTIFACT_PATH")
+    oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-brainstorm:4" --message "chore(oat): integrate brainstorm + prior edits into <artifact-basename> for <project-name>" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
+    FOLD_BACK_COMMIT_SHA=$(git rev-parse HEAD)
+  fi
+  ```
+
+  The `--only` path commit retains the existing non-synced Git route while
+  preserving unrelated staged state. A synced dirty branch never runs parent
+  `git add` for the project artifact.
+
 - **Option C — Abort fold-back; capture as reference file instead.** Switch the destination to **branch 9j** (active-project brainstorming reference file). Upstream artifact is left untouched.
 
-After the user picks A or B and the resulting commit succeeds, proceed to step 5. After option C, jump to branch 9j.
+After the user picks A or B and the resulting branch commit or synced push succeeds, proceed to step 5. After option C, jump to branch 9j.
 
-**Step 5 — Handoff prompt.** Print **only after the scoped commit succeeds.** If `git commit` failed (pre-commit hooks rejected, signing failed, anything else), surface the error verbatim and **do NOT print the handoff prompt** — the prompt references a commit hash, and a missing commit makes the prompt actively misleading. The user resolves the failure (or re-routes via option C above) before fold-back can complete.
+**Step 5 — Handoff prompt.** Print **only after the scoped commit or synced push succeeds.** If persistence failed (pre-commit hooks rejected, signing failed, push failed, anything else), surface the error verbatim and **do NOT print the handoff prompt** — the prompt references a commit hash, and a missing commit makes the prompt actively misleading. The user resolves the failure (or re-routes via option C above) before fold-back can complete.
 
 Resolve the handoff target by `ACTIVE_PROJECT_MODE` and `ACTIVE_PROJECT_PR_STATUS`:
 
@@ -575,9 +774,37 @@ Resolve the handoff target by `ACTIVE_PROJECT_MODE` and `ACTIVE_PROJECT_PR_STATU
 | ----------- | ---------------------------- | ------------------------- |
 | spec-driven | none / closed                | `oat-project-plan`        |
 | quick       | none / closed                | `oat-project-quick-start` |
-| either      | open (`oat_pr_status: open`) | `oat-project-revise`      |
+| lite        | none / closed                | `oat-project-lite`        |
+| import      | none / closed                | `oat-project-import-plan` |
+| brief       | none / closed                | `oat-project-brief`       |
+| goal        | none / closed                | `oat-project-goal`        |
+| any mode    | open (`oat_pr_status: open`) | `oat-project-revise`      |
 
-Print the handoff prompt template, substituting `<skill-name>`, `<artifact>`, `<hash>`, and `<subject>` from the actual commit:
+For brief, `oat-project-brief` is the target while the brief is still in
+planning (`oat_phase: plan`); once implementation has started
+(`oat_phase: implement`), the target is `oat-project-implement`, which
+integrates the update as new or amended phases and stops for the brief's
+focused realignment when the update changes an Outcome, a Constraint, a
+Decision, the authority, the endpoint, or the agreed Approach. For brief, the
+prompt's last two sentences read "Integrate the new content into the brief as
+new or amended phases. Don't refresh the brief — preserve the review table and
+the journal." instead.
+
+For goal, `oat-project-goal` is the target: it folds the update into the
+brief as an amendment through its review ladder, during authoring or at the
+next re-alignment (`delivered`). While a milestone is active, an update that
+stays inside that milestone's approved Outcomes and Approach goes to
+`oat-project-implement` instead, which adds the new phases to the active
+milestone's `## Milestones` row; anything else waits for re-alignment. The
+prompt's last two sentences read as for brief.
+
+With an open PR in goal mode the open PR is a registered delivery, and
+`oat-project-revise` requires an explicit target. Name it in the prompt: add
+"Target: <mNN>/<dNN> (the open delivery)." after its first sentence, with the
+milestone and delivery IDs read from the `oat_deliveries` entry whose member
+URL is `oat_pr_url`.
+
+Print the handoff prompt template, substituting `<skill-name>`, `<artifact>`, `<hash>`, and `<subject>` from the actual branch commit or synced push receipt:
 
 ```
 Run `<skill-name>` with this context:
@@ -593,7 +820,7 @@ After printing the prompt, **stop**. End mode assertion. The user runs the plan-
 
 #### 9j — Active project: brainstorming reference file
 
-Available regardless of project phase or PR status. The reference file is a **durable tracked artifact** — after writing it, the skill commits it on the active branch so the working tree is clean when the skill exits and the reference travels with the project.
+Available regardless of project phase or PR status. The reference file is a **durable tracked artifact** — after writing it, the skill commits it on the active branch so the working tree is clean when the skill exits and the reference travels with the project. A freestyle project is the exception: its `shape.md` decides whether the file is committed (see **Freestyle projects** below).
 
 The filename was confirmed at step 8 (default `YYYY-MM-DD-<topic>.md`). Resolve the target path:
 
@@ -603,16 +830,78 @@ The filename was confirmed at step 8 (default `YYYY-MM-DD-<topic>.md`). Resolve 
 
 If `<ACTIVE_PROJECT>/brainstorming/` does not exist, create it (`mkdir -p`). The `brainstorming/` subdirectory is parallel to existing `pr/` and `reviews/` subdirectories — explicit purpose, naturally discoverable.
 
-Render `${SKILL_DIR}/templates/brainstorm-doc.md` (resolve `${SKILL_DIR}` per the rule in step 3) with the synthesized payload (same shape as the doc-to-path destination) and write to the resolved path.
+Set `REFERENCE_PATH` to the exact resolved file path before writing. Render `${SKILL_DIR}/templates/brainstorm-doc.md` (resolve `${SKILL_DIR}` per the rule in step 3) with the synthesized payload (same shape as the doc-to-path destination) and write to `REFERENCE_PATH`. Retain that produced filename for commit/retry.
 
-After writing, commit the file with scoped staging (mirror the discipline of the active-project fold-back commit safety contract):
+**Freestyle projects.** When `ACTIVE_PROJECT_MODE == "freestyle"`, the
+project's `shape.md` decides whether the reference file is committed, not this
+branch. Read its `## Commits, PRs and merges` section:
+
+- While that section still reads `_Not yet shaped._`, or its agreement is
+  deferred (`Deferred:`, with an entry under `## Undecided`), write the file and
+  skip the persistence block below: commit and push nothing, and tell the user
+  the absolute path of the uncommitted file.
+- Once it holds an agreement, follow it: run the persistence block below only
+  when the agreement says records are committed at this point, and otherwise
+  leave the file uncommitted and say so. A local project never commits.
+- Committing and publishing are separate permissions. Set
+  `REFERENCE_PUBLISH=no` before the block when the agreement commits records
+  now but does not publish them now. A synced project then commits in its own
+  checkout through `oat internal commit-paths --cwd`, and its
+  `refs/oat/projects/<slug>` stays unchanged until a later `oat project push`.
+  Tell the user the commit is not yet published. Leave `REFERENCE_PUBLISH`
+  unset only when the agreement also publishes now. Only a freestyle project
+  (`ACTIVE_PROJECT_MODE == "freestyle"`) reads it: every other synced project
+  publishes through `oat project push` whatever `REFERENCE_PUBLISH` holds.
+
+Otherwise (every other mode, or a freestyle agreement that commits now), after
+writing, persist the file with the same fail-closed scope guard:
 
 ```bash
-git add -- "<active-project-relative-path>"
-git commit -m "chore(oat): capture brainstorming reference for <project-name>"
+PROJECT_SCOPE=$(oat project scope "$ACTIVE_PROJECT" --format value) || { echo "oat: cannot resolve project scope for $ACTIVE_PROJECT; refusing to commit artifacts" >&2; exit 1; }
+# fail closed: never fall back to branch bookkeeping when scope resolution fails
+# Every run except a freestyle commit-only agreement publishes: REFERENCE_PUBLISH defaults to yes,
+# and only a freestyle project reads it, so a value left in the shell never stops another mode's push.
+REFERENCE_PUBLISH="${REFERENCE_PUBLISH:-yes}"
+if [ "$PROJECT_SCOPE" = "synced" ] && { [ "$ACTIVE_PROJECT_MODE" != "freestyle" ] || [ "$REFERENCE_PUBLISH" != "no" ]; }; then
+  REFERENCE_PUSH=$(oat project push "$ACTIVE_PROJECT" --message "chore(oat): capture brainstorming reference for <project-name>" --json) || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
+  REFERENCE_COMMIT_SHA=$(parse_synced_push_receipt "$REFERENCE_PUSH") || { printf '%s\n' "$REFERENCE_PUSH" >&2; echo "Recovery: run oat project pull \"$ACTIVE_PROJECT\", resolve conflicts, then retry this push." >&2; exit 1; }
+elif [ "$PROJECT_SCOPE" = "synced" ]; then
+  # Commit in the project's own checkout without publishing; a later oat project push publishes it.
+  OWNED_COMMIT_PATHS=("${REFERENCE_PATH#"$ACTIVE_PROJECT"/}")
+  oat --cwd "$ACTIVE_PROJECT" internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-brainstorm:5" --message "chore(oat): capture brainstorming reference for <project-name>" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
+  REFERENCE_COMMIT_SHA=$(git -C "$ACTIVE_PROJECT" rev-parse HEAD)
+else
+  OWNED_COMMIT_PATHS=("$REFERENCE_PATH")
+  oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-brainstorm:5" --message "chore(oat): capture brainstorming reference for <project-name>" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
+  REFERENCE_COMMIT_SHA=$(git rev-parse HEAD)
+fi
 ```
 
-Use only `git add -- <path>` so unrelated working-tree changes are not swept into the commit. After the commit succeeds, capture the short hash via `git rev-parse --short HEAD` and report it alongside the absolute path written (for example: "Wrote `<absolute-path>` and committed as `<hash>`."). End mode assertion.
+For shared/local scope, commit only the exact produced path through `oat internal commit-paths` with the retained operation identity, stop on a nonzero result, then capture `git rev-parse --short HEAD`. For synced scope, use the validated push receipt SHA and never stage the artifact on the parent branch. Report the resulting SHA alongside the absolute path written, then end mode assertion.
+
+For synced projects, the preceding short-hash sentence is superseded by the
+full `REFERENCE_COMMIT_SHA` returned from `oat project push --json`; no parent
+branch artifact commit occurs.
+With `REFERENCE_PUBLISH=no`, a synced freestyle project reports the full
+`REFERENCE_COMMIT_SHA` of its own checkout instead, says it is not yet
+published, and still makes no parent branch artifact commit.
+
+**Freestyle hand-back.** For a freestyle project, once the file is written (and
+persisted only when the agreement said so), hand back to the shaping skill
+instead of ending at the report. Print this prompt, substituting the path, the
+commit when one was made, and the topic named on `shape.md`'s
+`**Shaping resumes at:**` line (or the first topic still `_Not yet shaped._`):
+
+```
+Return to `oat-project-freestyle` with this context:
+
+"The brainstorm is captured in <reference-path> (<committed at <hash> |
+uncommitted>). Resume shaping at <topic> as recorded in shape.md; record
+the reference path in the Brainstorm or discovery section."
+```
+
+After printing the prompt, end mode assertion. The brainstorming skill never
+edits `shape.md` and never runs the shaping skill itself.
 
 #### 9k — Promote to N projects
 
@@ -630,15 +919,16 @@ End mode assertion when the split handoff completes or reports its own blocker.
 - ✅ Phase banner `OAT ▸ BRAINSTORM` is printed exactly once at activation; mode assertion follows immediately.
 - ✅ Visual-companion offer is conditional on visual need, not Node availability alone. Text-likely brainstorms set `VISUAL_COMPANION = "deferred"` and continue without mentioning the companion.
 - ✅ When a visual-companion offer is made, it is its own message with no other content. The offer is suppressed entirely (no message printed) when `node` is not on PATH.
-- ✅ Pack and active-project detection (`oat config get tools.<pack>` and `oat config get activeProject`) runs once per session at step 4, before the conversation starts.
+- ✅ Pack and active-project detection (`oat tools has <pack>` and `oat config get activeProject`) runs once per session at step 4, before the conversation starts.
 - ✅ Conversation cadence holds the Superpowers contract: one question at a time, multiple-choice preferred, 2-3 distinct approaches with a recommendation, per-question visual-companion routing.
 - ✅ Destination is identified via either trigger-phrase opportunistic surfacing (loose substring + paraphrase tolerance, not regex; ambiguity → ask) or convergence cue (pack-filtered terminal-state picker).
 - ✅ The terminal-state picker conditionally includes `Promote to N projects` only when `oat project split evaluate-signals` reports `triggered: true`; small-scope convergence keeps the option hidden.
 - ✅ Synthesis payload is built per the design Data Models `SynthesizedPayload` schema: `title`, `summary`, `motivation`, `vision`, `approachesConsidered[]`, `chosenDirection`, `openQuestions[]`, `nextSteps[]`, `transcriptSessionNote`.
 - ✅ Confirmation pattern matches `references/destinations.md`: `full` for scoped backlog item (field-by-field with example wording), `minimal` for slug/path/artifact destinations, `none` for inline-only and summarize-idea-directly.
-- ✅ Each handoff branch (9a-9k) reads the correct downstream `SKILL.md` path and enters at the documented step. Project promotion writes `discovery.md` only — never `design.md` — and does not auto-chain into the next phase.
+- ✅ Each handoff branch (9a-9k) reads the correct downstream `SKILL.md` path and enters at the documented step. Project promotion writes `discovery.md` for quick/spec-driven, `plan.md` for lite, and a `references/research/` note for brief and goal — never `design.md` — and does not auto-chain into the next phase.
 - ✅ Doc-to-path validation handles all four cases: path-is-directory, parent-missing (with explicit out-of-repo confirmation), file-already-exists (overwrite or rename), unwritable (surface OS error).
-- ✅ Fold-back commit safety contract honored: preflight `git status --porcelain -- "$ARTIFACT_PATH"` runs before any artifact mutation; clean → append + `git add -- "$ARTIFACT_PATH"` (explicit `--`, never `-A`, never globs) + scoped commit; dirty → three-option picker (commit-prior-first / mix / abort-to-reference-file); handoff prompt prints only after `git commit` succeeds.
-- ✅ Handoff target for fold-back resolves correctly per `oat_workflow_mode` + `oat_pr_status`: `oat-project-plan` (spec-driven, no/closed PR) / `oat-project-quick-start` (quick, no/closed PR) / `oat-project-revise` (either mode, open PR).
+- ✅ Fold-back persistence safety contract honored: preflight `git status --porcelain -- "$ARTIFACT_PATH"` runs before any artifact mutation; clean → append + exact-path branch commit for shared/local or validated `oat project push --json` for synced; dirty → three-option picker (persist-prior-first / mix / abort-to-reference-file); handoff prompt prints only after the scope-appropriate receipt succeeds.
+- ✅ Handoff target for fold-back resolves correctly per `oat_workflow_mode` + `oat_pr_status`: `oat-project-plan` (spec-driven, no/closed PR) / `oat-project-quick-start` (quick, no/closed PR) / `oat-project-lite` (lite, no/closed PR) / `oat-project-import-plan` (import, no/closed PR) / `oat-project-brief` or `oat-project-implement` (brief, no/closed PR, by phase) / `oat-project-goal` or `oat-project-implement` (goal, no/closed PR, by milestone state) / `oat-project-revise` (any lifecycle mode, open PR; goal names the target delivery). A freestyle project has no fold-back: its brainstorm becomes a reference file and hands back to `oat-project-freestyle`.
+- ✅ A freestyle active project gets no fold-back: related and supplementary brainstorms both write a branch 9j reference file, commit and push nothing while `shape.md`'s commit agreement is not yet shaped or deferred, follow that agreement once it is shaped, and hand back to `oat-project-freestyle` at the topic `shape.md` records.
 - ✅ Active-project 3-way router (related / independent / supplementary) fires before the standard pack-filtered picker when both `WORKFLOWS_INSTALLED == "true"` and `ACTIVE_PROJECT_VALID == "true"`.
 - ✅ Skill validates cleanly under `pnpm oat:validate-skills` (frontmatter contract, allowed-tools, mode-assertion structure).

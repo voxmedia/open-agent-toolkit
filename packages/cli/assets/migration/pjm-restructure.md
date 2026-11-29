@@ -22,6 +22,7 @@
 > when the installed CLI lacks the support; the JUDGMENT gates (STEP 4-6) always need you.
 >
 > **Non-negotiable safety rules — read before doing anything:**
+>
 > 1. **Dry-run first, always.** Produce the full plan and the two judgment proposals BEFORE
 >    any write. Do not write/move/delete until the user explicitly approves.
 > 2. **Idempotent.** If the repo is already in the new shape, report that and stop.
@@ -231,6 +232,7 @@ Decision / Consequences exactly as they appeared>
 ```
 
 Rules:
+
 - **Preserve the body byte-for-byte** (minus the heading line, which becomes `title`/the
   frontmatter). Do not summarize or reformat.
 - `legacy_id` keeps the original `ADR-NNN`/`DR-NNN` so inbound references still resolve.
@@ -270,6 +272,7 @@ proposals, operator-steps, profile-baselines, rollouts, wrap-ups, technical`, pl
 non-canonical `*.md` in the reference root.
 
 For each, infer a classification by skimming its contents:
+
 - **Project-scoped** (content is about one specific project/feature) → propose moving into
   that project's reference dir: `.oat/projects/<scope>/<project>/reference/`.
 - **Repo-wide / durable** → propose the canonical destination:
@@ -291,6 +294,7 @@ For each, infer a classification by skimming its contents:
 ```
 
 Rules:
+
 - Ambiguous/unknown → default to **"leave in place, flag"**, never guess.
 - After the user confirms, `git mv` each approved row. Skip rows the user rejects.
 - Optional canonical folders (`research/`, `brainstorms/`, `external-plans/`, `decks/`) are
@@ -389,6 +393,7 @@ optional folders are created on demand, not pre-created.
   be left, refreshed for the two-layer layout, or archived under `reference/archive/`.
 
 ## IDs
+
 - Decisions: `DR-YYMMDD-slug`. Backlog: `BL-YYMMDD-slug`. **ID == filename stem.** The `YYMMDD`
   prefix gives chronological + file-explorer ordering. Allocator-free (no scan, no counter):
   collision only on same-day + same-slug. Migrated records keep their original id in `legacy_id:`.
@@ -396,14 +401,17 @@ optional folders are created on demand, not pre-created.
   (`a, an, the, of, for, and, to, in, on, as, with`) trimmed, so choose concise, meaningful titles.
 
 ## Skill / content DESTINATIONS
+
 - `oat-brainstorm` → `reference/brainstorms/`
 - `oat project import-plan` → `reference/external-plans/` (already its target)
 - research / deep-research → `reference/research/`
 
 ## Generated indexes — regenerate on conflict
+
 `pjm/backlog/index.md` and `reference/decisions/index.md` are generated and COMMITTED (not
 gitignored, no merge driver). They render deterministically from the record files. On a merge
 conflict: run the regenerate command, then `git add`:
+
 - backlog: `oat backlog regenerate-index`
 - decisions: `oat decision regenerate-index`
 
@@ -470,6 +478,7 @@ test -f .oat/repo/README.md && echo "present: README.md (allowed by doctor; leav
 > (see STEP 4.5) — report it, don't flag it as broken.
 
 **Print the final migration report** covering:
+
 - files moved (old → new), backlog items re-id'd (old id → new id, any date fallback used),
 - decisions split (old ADR/DR → new `DR-YYMMDD-slug`, count parity),
 - ad-hoc folders reconciled (confirmed destinations),
@@ -497,4 +506,7 @@ test -f .oat/repo/README.md && echo "present: README.md (allowed by doctor; leav
 - Treat `.oat/projects/**` writes (project-scoped folder moves) as confirmed-only.
 - This prompt is safe to re-run: STEP 0's idempotency probe short-circuits an
   already-migrated repo.
+
+```
+
 ```

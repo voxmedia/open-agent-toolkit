@@ -9,11 +9,20 @@ import {
 import {
   getFrontmatterBlock,
   getFrontmatterField,
+  parseGeneratedTime,
 } from '@commands/shared/frontmatter';
 import { readGlobalOptions } from '@commands/shared/shared.utils';
 import { readOatLocalConfig, type OatLocalConfig } from '@config/oat-config';
 import { normalizeToPosixPath, resolveProjectRoot } from '@fs/paths';
+import {
+  markSupersededReviews,
+  parseReviewTable,
+  resolveReviewHeadAncestry,
+  type ReviewHeadAncestryResolver,
+} from '@open-agent-toolkit/control-plane';
 import { Command } from 'commander';
+
+import { createGitReviewHeadAncestryResolver } from './head-ancestry';
 
 export type ReviewLatestKind = 'project' | 'adhoc';
 
@@ -27,6 +36,7 @@ export interface LatestReview {
 }
 
 interface ReviewCandidate extends LatestReview {
+  reviewType: string;
   generatedTime: number;
   lifecycleRank: number;
   priority: number;
@@ -35,6 +45,12 @@ interface ReviewCandidate extends LatestReview {
 export interface FindLatestReviewOptions {
   repoRoot: string;
   projectPath?: string | null;
+  actionableProjectOnly?: boolean;
+  /**
+   * Resolves head ancestry for descendant-head supersession. Without one,
+   * only same-head supersession applies.
+   */
+  resolveReviewHeadAncestry?: ReviewHeadAncestryResolver;
 }
 
 interface ReviewLatestDependencies {
@@ -139,16 +155,19 @@ async function readReviewCandidate(
     return null;
   }
 
-  const generatedTime = Date.parse(generatedAt);
+  const generatedTime = parseGeneratedTime(generatedAt);
   if (Number.isNaN(generatedTime)) {
     return null;
   }
 
   const scope = getFrontmatterField(frontmatter, 'oat_review_scope') ?? '';
+  const reviewType =
+    getFrontmatterField(frontmatter, 'oat_review_type') ?? 'code';
 
   return {
     path: relativePath,
     scope,
+    reviewType,
     generatedAt,
     kind,
     archived,
@@ -157,6 +176,149 @@ async function readReviewCandidate(
     lifecycleRank: reviewLifecycleRank(scope),
     priority,
   };
+}
+
+interface ReviewLedgerEvent {
+  scope: string;
+  type: string;
+  status: string;
+  artifact: string;
+}
+
+function parseReviewLedgerEvents(planContent: string): ReviewLedgerEvent[] {
+  const heading = /^## Reviews[ \t]*\r?$/m.exec(planContent);
+  if (!heading) {
+    return [];
+  }
+
+  const remaining = planContent.slice(heading.index + heading[0].length);
+  const nextHeadingIndex = remaining.search(/^##(?!#)[ \t]+\S.*\r?$/m);
+  const section =
+    nextHeadingIndex === -1 ? remaining : remaining.slice(0, nextHeadingIndex);
+
+  const rows = section
+    .split('\n')
+    .filter((line) => line.trim().startsWith('|'))
+    .map((line) =>
+      line
+        .split('|')
+        .slice(1, -1)
+        .map((cell) => cell.trim()),
+    );
+  const headers = rows[0];
+  if (!headers) {
+    return [];
+  }
+
+  const normalizedHeaders = headers.map((header) => header.toLowerCase());
+  const scopeIndex = normalizedHeaders.indexOf('scope');
+  const typeIndex = normalizedHeaders.indexOf('type');
+  const statusIndex = normalizedHeaders.indexOf('status');
+  const artifactIndex = normalizedHeaders.indexOf('artifact');
+  if (
+    scopeIndex === -1 ||
+    typeIndex === -1 ||
+    statusIndex === -1 ||
+    artifactIndex === -1
+  ) {
+    return [];
+  }
+
+  return rows.slice(2).map((cells) => ({
+    scope: cells[scopeIndex] ?? '',
+    type: cells[typeIndex] ?? '',
+    status: cells[statusIndex] ?? '',
+    artifact: cells[artifactIndex] ?? '',
+  }));
+}
+
+function ledgerEventKey(scope: string, type: string, artifact: string): string {
+  return [
+    scope.trim().toLowerCase(),
+    type.trim().toLowerCase(),
+    normalizeToPosixPath(artifact.trim()),
+  ].join('\u0000');
+}
+
+/**
+ * Event keys of the `received` rows a later recorded round supersedes (same
+ * Scope, Type and Invocation class, same or descendant Reviewed Head). Their
+ * artifacts are never actionable.
+ */
+async function supersededLedgerEvents(
+  planContent: string,
+  resolver: ReviewHeadAncestryResolver | undefined,
+): Promise<Set<string>> {
+  const rows = parseReviewTable(planContent);
+  const marked = markSupersededReviews(
+    rows,
+    await resolveReviewHeadAncestry(rows, resolver),
+  );
+  return new Set(
+    marked
+      .filter((row) => row.superseded === true)
+      .map((row) => ledgerEventKey(row.scope, row.type, row.artifact)),
+  );
+}
+
+async function correlateProjectActionability(
+  repoRoot: string,
+  projectPath: string,
+  candidates: ReviewCandidate[],
+  resolver: ReviewHeadAncestryResolver | undefined,
+): Promise<ReviewCandidate[]> {
+  let planContent: string;
+  try {
+    planContent = await readFile(
+      join(repoRoot, projectPath, 'plan.md'),
+      'utf8',
+    );
+  } catch (error) {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'ENOENT'
+    ) {
+      return candidates;
+    }
+    throw error;
+  }
+
+  const events = parseReviewLedgerEvents(planContent);
+  if (events.length === 0) {
+    return candidates;
+  }
+  const superseded = await supersededLedgerEvents(planContent, resolver);
+
+  return candidates.map((candidate) => {
+    if (candidate.kind !== 'project' || candidate.archived) {
+      return candidate;
+    }
+
+    const artifact = normalizeToPosixPath(
+      relative(projectPath, candidate.path),
+    );
+    const matchingEvent = events.find(
+      (event) =>
+        event.scope.toLowerCase() === candidate.scope.toLowerCase() &&
+        event.type.toLowerCase() === candidate.reviewType.toLowerCase() &&
+        normalizeToPosixPath(event.artifact) === artifact,
+    );
+
+    return {
+      ...candidate,
+      actionable:
+        matchingEvent?.status.toLowerCase() === 'received' &&
+        !superseded.has(
+          ledgerEventKey(
+            matchingEvent.scope,
+            matchingEvent.type,
+            matchingEvent.artifact,
+          ),
+        ),
+    };
+  });
 }
 
 function sortReviewCandidates(a: ReviewCandidate, b: ReviewCandidate): number {
@@ -169,6 +331,9 @@ function sortReviewCandidates(a: ReviewCandidate, b: ReviewCandidate): number {
   if (a.lifecycleRank !== b.lifecycleRank) {
     return b.lifecycleRank - a.lifecycleRank;
   }
+  // Same scope, same generated time: fall back to a stable path order. Review
+  // artifacts carry a seconds-precision `oat_generated_at`, so distinct re-gate
+  // rounds differ on generatedTime above and never reach this branch.
   return a.path.localeCompare(b.path);
 }
 
@@ -188,42 +353,44 @@ export async function findLatestReview(
   }> = [];
 
   if (projectPath) {
-    scanTargets.push(
-      {
-        dir: `${projectPath}/reviews`,
-        kind: 'project',
-        priority: 0,
-        archived: false,
-        actionable: true,
-      },
-      {
+    scanTargets.push({
+      dir: `${projectPath}/reviews`,
+      kind: 'project',
+      priority: 0,
+      archived: false,
+      actionable: true,
+    });
+    if (!options.actionableProjectOnly) {
+      scanTargets.push({
         dir: `${projectPath}/reviews/archived`,
         kind: 'project',
         priority: 1,
         archived: true,
         actionable: false,
+      });
+    }
+  }
+
+  if (!options.actionableProjectOnly) {
+    scanTargets.push(
+      {
+        dir: '.oat/repo/reviews',
+        kind: 'adhoc',
+        priority: 2,
+        archived: false,
+        actionable: true,
+      },
+      {
+        dir: '.oat/projects/local/orphan-reviews',
+        kind: 'adhoc',
+        priority: 3,
+        archived: false,
+        actionable: true,
       },
     );
   }
 
-  scanTargets.push(
-    {
-      dir: '.oat/repo/reviews',
-      kind: 'adhoc',
-      priority: 2,
-      archived: false,
-      actionable: true,
-    },
-    {
-      dir: '.oat/projects/local/orphan-reviews',
-      kind: 'adhoc',
-      priority: 3,
-      archived: false,
-      actionable: true,
-    },
-  );
-
-  const candidates = (
+  let candidates = (
     await Promise.all(
       scanTargets.map(async (target) => {
         const files = await listMarkdownFiles(options.repoRoot, target.dir);
@@ -243,8 +410,20 @@ export async function findLatestReview(
     )
   )
     .flat()
-    .filter((candidate): candidate is ReviewCandidate => candidate !== null)
-    .sort(sortReviewCandidates);
+    .filter((candidate): candidate is ReviewCandidate => candidate !== null);
+
+  if (projectPath) {
+    candidates = await correlateProjectActionability(
+      options.repoRoot,
+      projectPath,
+      candidates,
+      options.resolveReviewHeadAncestry,
+    );
+  }
+  if (options.actionableProjectOnly) {
+    candidates = candidates.filter((candidate) => candidate.actionable);
+  }
+  candidates.sort(sortReviewCandidates);
 
   const latest = candidates[0];
   if (!latest) {
@@ -276,7 +455,7 @@ async function resolveProjectPath(
 
 async function runReviewLatest(
   context: CommandContext,
-  options: { project?: string },
+  options: { project?: string; actionableProject?: boolean },
   dependencies: ReviewLatestDependencies,
 ): Promise<void> {
   try {
@@ -286,7 +465,12 @@ async function runReviewLatest(
       options.project,
       dependencies,
     );
-    const result = await findLatestReview({ repoRoot, projectPath });
+    const result = await findLatestReview({
+      repoRoot,
+      projectPath,
+      actionableProjectOnly: options.actionableProject,
+      resolveReviewHeadAncestry: createGitReviewHeadAncestryResolver(repoRoot),
+    });
 
     if (context.json) {
       context.logger.json(result ?? EMPTY_RESULT);
@@ -320,10 +504,19 @@ export function createReviewLatestCommand(
       '--project <path>',
       'Project path to scan in addition to ad-hoc review locations',
     )
-    .action(async (options: { project?: string }, command: Command) => {
-      const context = dependencies.buildCommandContext(
-        readGlobalOptions(command),
-      );
-      await runReviewLatest(context, options, dependencies);
-    });
+    .option(
+      '--actionable-project',
+      'Scan only active project reviews, excluding archived and ad-hoc history',
+    )
+    .action(
+      async (
+        options: { project?: string; actionableProject?: boolean },
+        command: Command,
+      ) => {
+        const context = dependencies.buildCommandContext(
+          readGlobalOptions(command),
+        );
+        await runReviewLatest(context, options, dependencies);
+      },
+    );
 }

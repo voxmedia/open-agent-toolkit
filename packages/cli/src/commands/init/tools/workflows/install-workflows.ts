@@ -14,6 +14,8 @@ import {
 import { readOatConfig, writeOatConfig } from '@config/oat-config';
 import { dirExists, ensureDir, fileExists } from '@fs/io';
 
+export type InstallWorkflowsScope = 'project' | 'user';
+
 export {
   WORKFLOW_AGENTS,
   WORKFLOW_SCRIPTS,
@@ -24,6 +26,7 @@ export {
 export interface InstallWorkflowsOptions {
   assetsRoot: string;
   targetRoot: string;
+  scope?: InstallWorkflowsScope;
   force?: boolean;
 }
 
@@ -55,6 +58,7 @@ export async function installWorkflows(
   options: InstallWorkflowsOptions,
 ): Promise<InstallWorkflowsResult> {
   const force = options.force ?? false;
+  const scope = options.scope ?? 'project';
 
   const result: InstallWorkflowsResult = {
     copiedSkills: [],
@@ -131,11 +135,8 @@ export async function installWorkflows(
   for (const script of WORKFLOW_SCRIPTS) {
     const source = join(options.assetsRoot, 'scripts', script);
     const destination = join(options.targetRoot, '.oat', 'scripts', script);
-    const sourceExists = await fileExists(source);
-
-    if (!sourceExists) {
-      result.skippedScripts.push(script);
-      continue;
+    if (!(await fileExists(source))) {
+      throw new Error(`Required workflow script source is missing: ${source}`);
     }
 
     const copyStatus = await copyFileWithStatus(source, destination, force);
@@ -152,6 +153,10 @@ export async function installWorkflows(
     }
   }
 
+  if (scope === 'user') {
+    return result;
+  }
+
   const projectsRootPath = join(options.targetRoot, '.oat', 'projects-root');
   const hasProjectsRoot = await fileExists(projectsRootPath);
   if (!hasProjectsRoot) {
@@ -164,7 +169,7 @@ export async function installWorkflows(
   if (!config.projects?.root?.trim()) {
     await writeOatConfig(options.targetRoot, {
       ...config,
-      projects: { root: '.oat/projects/shared' },
+      projects: { ...config.projects, root: '.oat/projects/shared' },
     });
     result.projectsRootConfigInitialized = true;
   }

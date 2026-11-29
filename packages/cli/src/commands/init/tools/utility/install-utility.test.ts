@@ -19,14 +19,28 @@ async function seedAssets(assetsRoot: string): Promise<void> {
     recursive: true,
   });
   await mkdir(join(assetsRoot, 'skills', 'other-skill'), { recursive: true });
+  await mkdir(join(assetsRoot, 'skills', 'explainer-kit'), { recursive: true });
+  await mkdir(join(assetsRoot, 'skills', 'subagent-orchestration'), {
+    recursive: true,
+  });
   await writeFile(
     join(assetsRoot, 'skills', 'oat-review-provide', 'SKILL.md'),
-    '---\nname: oat-review-provide\nversion: 1.0.0\n---\n',
+    '---\nname: oat-review-provide\nmetadata:\n  version: 1.0.0\n---\n',
     'utf8',
   );
   await writeFile(
     join(assetsRoot, 'skills', 'other-skill', 'SKILL.md'),
-    '---\nname: other-skill\nversion: 1.0.0\n---\n',
+    '---\nname: other-skill\nmetadata:\n  version: 1.0.0\n---\n',
+    'utf8',
+  );
+  await writeFile(
+    join(assetsRoot, 'skills', 'explainer-kit', 'SKILL.md'),
+    '---\nname: explainer-kit\nmetadata:\n  version: 1.0.0\n---\n',
+    'utf8',
+  );
+  await writeFile(
+    join(assetsRoot, 'skills', 'subagent-orchestration', 'SKILL.md'),
+    '---\nname: subagent-orchestration\nmetadata:\n  version: 1.0.0\n---\n',
     'utf8',
   );
 }
@@ -61,6 +75,54 @@ describe('installUtility', () => {
         'utf8',
       ),
     ).resolves.toContain('oat-review-provide');
+  });
+
+  it('installs the canonical explainer core from the utility pack', async () => {
+    const root = await makeTempDir();
+    const assetsRoot = join(root, 'assets');
+    const targetRoot = join(root, 'user-target');
+    await seedAssets(assetsRoot);
+
+    const result = await installUtility({
+      assetsRoot,
+      targetRoot,
+      skills: ['explainer-kit'],
+    });
+
+    expect(result.copiedSkills).toEqual(['explainer-kit']);
+    await expect(
+      readFile(
+        join(targetRoot, '.agents', 'skills', 'explainer-kit', 'SKILL.md'),
+        'utf8',
+      ),
+    ).resolves.toContain('version: 1.0.0');
+  });
+
+  it('installs orchestration guidance independently from the utility pack', async () => {
+    const root = await makeTempDir();
+    const assetsRoot = join(root, 'assets');
+    const targetRoot = join(root, 'user-target');
+    await seedAssets(assetsRoot);
+
+    const result = await installUtility({
+      assetsRoot,
+      targetRoot,
+      skills: ['subagent-orchestration'],
+    });
+
+    expect(result.copiedSkills).toEqual(['subagent-orchestration']);
+    await expect(
+      readFile(
+        join(
+          targetRoot,
+          '.agents',
+          'skills',
+          'subagent-orchestration',
+          'SKILL.md',
+        ),
+        'utf8',
+      ),
+    ).resolves.toContain('name: subagent-orchestration');
   });
 
   it('copies oat-review-provide at user scope', async () => {
@@ -186,7 +248,7 @@ describe('installUtility', () => {
 
     await writeFile(
       join(assetsRoot, 'skills', 'oat-review-provide', 'SKILL.md'),
-      '---\nname: oat-review-provide\nversion: 1.1.0\n---\n',
+      '---\nname: oat-review-provide\nmetadata:\n  version: 1.1.0\n---\n',
       'utf8',
     );
 

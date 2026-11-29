@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import {
   mkdir,
   mkdtemp,
@@ -92,6 +93,7 @@ function createHarness(
     interactive?: boolean;
     json?: boolean;
     processEnv?: NodeJS.ProcessEnv;
+    projectsRoot?: string;
     confirmResponses?: boolean[];
   } = {},
 ): {
@@ -115,7 +117,8 @@ function createHarness(
       logger: capture.logger,
     }),
     resolveProjectRoot: async () => repoRoot,
-    resolveProjectsRoot: async () => '.oat/projects/shared',
+    resolveProjectsRoot: async () =>
+      overrides.projectsRoot ?? '.oat/projects/shared',
     refreshDashboard: async () => {},
     confirmAction,
     processEnv: overrides.processEnv ?? {},
@@ -212,6 +215,37 @@ describe('oat project split run', () => {
     ).resolves.toBe(true);
   });
 
+  it('inherits local scope from a single-segment configured root', async () => {
+    const repoRoot = await mkdtemp(join(tmpdir(), 'oat-split-run-'));
+    tempDirs.push(repoRoot);
+    execFileSync('git', ['init', '-q'], { cwd: repoRoot });
+    await seedTemplates(repoRoot);
+    await mkdir(join(repoRoot, '.oat'), { recursive: true });
+    await writeFile(
+      join(repoRoot, '.oat', 'config.local.json'),
+      `${JSON.stringify({ version: 1, activeProject: 'local/source' })}\n`,
+      'utf8',
+    );
+    const planFile = await writePlanFile(repoRoot, document());
+    const { capture, command } = createHarness(repoRoot, {
+      projectsRoot: 'projects',
+      processEnv: { OAT_PROJECTS_ROOT: 'projects' },
+    });
+
+    await runCommand(command, ['--plan-file', planFile]);
+
+    expect(capture.error).toEqual([]);
+    expect(process.exitCode).toBe(0);
+    const localConfig = JSON.parse(
+      await readFile(join(repoRoot, '.oat', 'config.local.json'), 'utf8'),
+    ) as { activeProject: string };
+    expect(localConfig.activeProject).toBe('local/foundation');
+    await expect(exists(join(repoRoot, 'local', 'umbrella'))).resolves.toBe(
+      true,
+    );
+    await expect(exists(join(repoRoot, 'local', 'docs'))).resolves.toBe(true);
+  });
+
   it('seeds the active child with quick routing state for project status', async () => {
     const repoRoot = await mkdtemp(join(tmpdir(), 'oat-split-run-'));
     tempDirs.push(repoRoot);
@@ -231,7 +265,7 @@ describe('oat project split run', () => {
         phase: 'discovery',
         workflowMode: 'quick',
         recommendation: {
-          skill: 'oat-project-plan',
+          skill: 'oat-project-quick-start',
         },
       },
     });
@@ -291,6 +325,33 @@ describe('oat project split run', () => {
     await expect(
       readFile(join(activeRoot, 'discovery.md'), 'utf8'),
     ).resolves.toContain('## Detected Split Recommendation');
+  });
+
+  it('does not create discovery.md when recording a detected split recommendation without one', async () => {
+    const repoRoot = await mkdtemp(join(tmpdir(), 'oat-split-run-'));
+    tempDirs.push(repoRoot);
+    await seedTemplates(repoRoot);
+    const activeRoot = join(repoRoot, '.oat', 'projects', 'shared', 'active');
+    await mkdir(activeRoot, { recursive: true });
+    await mkdir(join(repoRoot, '.oat'), { recursive: true });
+    await writeFile(
+      join(repoRoot, '.oat', 'config.local.json'),
+      `${JSON.stringify({ version: 1, activeProject: '.oat/projects/shared/active' })}\n`,
+      'utf8',
+    );
+    const planFile = await writePlanFile(
+      repoRoot,
+      document({ origin: 'detected-mid-stream', interactive: false }),
+    );
+    const { capture, command } = createHarness(repoRoot);
+
+    await runCommand(command, ['--plan-file', planFile, '--non-interactive']);
+
+    expect(process.exitCode).toBe(1);
+    await expect(exists(join(activeRoot, 'discovery.md'))).resolves.toBe(false);
+    expect(capture.info).toEqual([
+      'skipped split recommendation: no discovery.md for this project',
+    ]);
   });
 
   it('fails fast for detected origins when OAT_NON_INTERACTIVE=1', async () => {
@@ -404,6 +465,85 @@ describe('oat project split run', () => {
     ) as { activeProject: string };
     expect(localConfig.activeProject).toBe('.oat/projects/shared/foundation');
   });
+
+  // The mode is read as `oat project status` reads it, so a padded value is
+  // freestyle here too. CRLF is not a case here: split's existing state
+  // validation refuses a CRLF parent for every mode before the freestyle
+  // check and before any write, so the check cannot be reached with one.
+  it.each([
+    [
+      'plain',
+      'oat_workflow_mode: freestyle',
+      '\n',
+      'umbrella is a freestyle project; split cannot convert it',
+    ],
+    [
+      'padded',
+      'oat_workflow_mode: " freestyle "',
+      '\n',
+      'umbrella is a freestyle project; split cannot convert it',
+    ],
+  ])(
+    'refuses to convert an active detected freestyle project and leaves it untouched (%s)',
+    async (_label, modeLine, eol, refusal) => {
+      // Converting a freestyle parent would rewrite it as a quick coordination
+      // project and delete its files: a promotion from freestyle.
+      const repoRoot = await mkdtemp(join(tmpdir(), 'oat-split-run-'));
+      tempDirs.push(repoRoot);
+      await seedTemplates(repoRoot);
+      const parentRoot = join(
+        repoRoot,
+        '.oat',
+        'projects',
+        'shared',
+        'umbrella',
+      );
+      await mkdir(parentRoot, { recursive: true });
+      const freestyleState = [
+        '---',
+        modeLine,
+        '---',
+        '',
+        '# Project State: umbrella',
+      ].join(eol);
+      await writeFile(join(parentRoot, 'state.md'), freestyleState, 'utf8');
+      await writeFile(join(parentRoot, 'AGENTS.md'), '# Rules\n', 'utf8');
+      await writeFile(join(parentRoot, 'shape.md'), '# Shape\n', 'utf8');
+      await writeFile(join(parentRoot, 'plan.md'), '# Adopted plan\n', 'utf8');
+      await mkdir(join(repoRoot, '.oat'), { recursive: true });
+      const config = `${JSON.stringify({ version: 1, activeProject: '.oat/projects/shared/umbrella' })}\n`;
+      await writeFile(
+        join(repoRoot, '.oat', 'config.local.json'),
+        config,
+        'utf8',
+      );
+      const planFile = await writePlanFile(
+        repoRoot,
+        document({ origin: 'detected-mid-stream', interactive: true }),
+      );
+      const { capture, command } = createHarness(repoRoot);
+
+      await runCommand(command, ['--plan-file', planFile]);
+
+      expect(process.exitCode).toBe(1);
+      expect(capture.error.join('\n')).toContain(refusal);
+      await expect(
+        readFile(join(parentRoot, 'state.md'), 'utf8'),
+      ).resolves.toBe(freestyleState);
+      await expect(readFile(join(parentRoot, 'plan.md'), 'utf8')).resolves.toBe(
+        '# Adopted plan\n',
+      );
+      await expect(exists(join(parentRoot, 'discovery.md'))).resolves.toBe(
+        false,
+      );
+      await expect(
+        exists(join(repoRoot, '.oat', 'projects', 'shared', 'foundation')),
+      ).resolves.toBe(false);
+      await expect(
+        readFile(join(repoRoot, '.oat', 'config.local.json'), 'utf8'),
+      ).resolves.toBe(config);
+    },
+  );
 
   it('emits JSON result under --json when convertActiveDetectedParent path succeeds', async () => {
     // This test exercises the second JSON emission branch inside `run.ts`:

@@ -2,7 +2,7 @@
 
 Agent Skills ecosystem research and notes across providers.
 
-_Last updated: February 2026_
+_Last updated: September 2026_
 
 ---
 
@@ -55,7 +55,7 @@ license: MIT # License name or reference to bundled file
 compatibility:
   | # Max 500 chars — intended product, system packages, network needs
   Requires Node.js 18+
-allowed-tools: Read Grep Glob # Space-delimited tool list (experimental)
+allowed-tools: Read Grep Glob # Spec example: space-delimited. OAT writes commas and never parses the separator — see the separator note below
 metadata: # Arbitrary key-value pairs
   author: my-org
   version: '1.0'
@@ -64,7 +64,20 @@ metadata: # Arbitrary key-value pairs
 
 ### Spec Constraints
 
-- SKILL.md should be **under 500 lines / ~5,000 tokens**
+The size budget in the first bullet is **OAT's authoring guidance**, not a published
+specification limit — no spec text in this document's sources imposes either number
+(checked against https://agentskills.io/specification on 2026-09-09).
+The remaining bullets restate the spec's own file-layout guidance.
+
+**Separator note:** the spec's `allowed-tools` example is space-delimited. OAT writes
+the value comma-separated, and OAT never parses the separator — `validateOatSkills` in
+`packages/cli/src/validation/skills.ts` only checks that the key is present, and `getToolDetail` in
+`packages/cli/src/commands/tools/info/index.ts` reads the raw scalar. The comma form is therefore an
+authoring convention, not a runtime contract. Backstop:
+`it('declares allowed-tools as a comma-separated list in every canonical skill')` in
+`packages/cli/src/validation/skills.test.ts`.
+
+- SKILL.md should be **under 500 lines / ~5,000 tokens** (OAT authoring budget)
 - Use **relative paths** from skill root: `See [guide](references/REFERENCE.md)`
 - Keep file references **one level deep** from SKILL.md
 - Scripts should be **self-contained** or clearly document dependencies
@@ -79,12 +92,13 @@ If you want a skill to work across Claude Code, Cursor, Codex CLI, and Gemini CL
 1. Follow the Agent Skills spec folder layout and constraints
 2. Keep frontmatter minimal and conservative:
    - `name`: lowercase letters + numbers + hyphens, max 64 chars, must match folder name, no leading/trailing hyphen
-   - `description`: **single line**, ≤ 500 chars (Codex enforces this), describes _when to use_ + _what_
+   - `description`: **single line**, ≤ 500 chars, describes _when to use_ + _what_. This is OAT's house rule, not a provider requirement: `validateOatSkills` in `packages/cli/src/validation/skills.ts` enforces it only for skills whose directory name starts with `oat-`; elsewhere it is an unenforced authoring convention for portability. Backstops in `packages/cli/src/validation/skills.test.ts`: `it('reports description longer than 500 characters')` and `it('does not report a description longer than 500 characters for a non-oat-* skill')`. The spec allows 1024
 3. Put detailed instructions in the Markdown body (and/or `references/`), not in `description`
 4. Treat extra frontmatter keys as **best-effort extensions**:
    - Claude Code supports many optional frontmatter keys
-   - Codex CLI explicitly **ignores unknown keys** (safe to include, won't break, won't be used)
    - Cursor + Gemini support a subset; some keys are undocumented
+   - An unread key is inert rather than guaranteed harmless. See the Frontmatter Compatibility Matrix
+     below for the per-provider picture and for which entries are verified rather than inherited
 
 ### Cross-Provider Safe Template
 
@@ -129,6 +143,10 @@ Provider-specific fields can be layered on top but should be treated as non-port
 
 ## Frontmatter Compatibility Matrix
 
+This is the **single canonical frontmatter matrix** for this repository, verified against
+provider documentation on **2026-09-08** (re-verified 2026-09-09). Where any other table —
+including the third-party `npx skills` matrix below — disagrees with it, this table governs.
+
 Legend: ✅ documented support | ⚠️ provider-specific semantics | 💤 ignored (documented) | ❓ not documented / unknown
 
 | Field                          | Agent Skills Spec | Cursor      | Claude Code     | Codex CLI       | Copilot             | Gemini CLI    |
@@ -151,7 +169,22 @@ Legend: ✅ documented support | ⚠️ provider-specific semantics | 💤 ignor
 ² Claude Code uses first paragraph of body if `description` omitted
 ³ Copilot may require `license` in practice (see https://github.com/github/copilot-cli/issues/894)
 
-**Key takeaway:** Codex's "ignores extra keys" means you can include Claude/Cursor-only fields without breaking Codex, but you cannot depend on them affecting Codex behavior. `name` + `description` are the only truly portable interface.
+**Consolidation note (2026-09-08).** This table absorbed the shorter 5-column matrix that
+`create-agnostic-skill/SKILL.md` used to carry. Every field row from that table survives here. Two cells
+were deliberately changed rather than dropped silently: the old table asserted Cursor `❌` for
+`context` / `agent` and for `hooks`, and no current Cursor documentation substantiates a positive claim of
+non-support, so both are recorded here as `❓ not documented` instead. The old table carried no footnote or
+caveat that is missing above.
+
+**Key takeaway:** `name` + `description` are the only truly portable interface. Layer provider-specific
+fields on top of that baseline, but treat an unread key as inert rather than guaranteed harmless.
+
+**Codex and unknown keys — unverified as of 2026-09-08.** This document previously stated that Codex CLI
+explicitly ignores unknown frontmatter keys. That statement is retained here as an inherited claim, not a
+checked one: the current Codex skills documentation at https://learn.chatgpt.com/docs/build-skills carries no
+statement about unknown or extra frontmatter keys (checked 2026-09-08, re-checked 2026-09-09). The `💤 ignored`
+Codex cells above rest on that earlier, no-longer-restated documentation. Do not depend on a Claude-only or
+Cursor-only field having any effect under Codex, and do not treat its inertness there as documented.
 
 ---
 
@@ -194,15 +227,20 @@ Legend: ✅ documented support | ⚠️ provider-specific semantics | 💤 ignor
 **Skill locations:**
 
 - Project:
+  - `.agents/skills/<skill-name>/SKILL.md` (**portable canonical path**)
   - `.cursor/skills/<skill-name>/SKILL.md`
   - `.claude/skills/<skill-name>/SKILL.md` (**Claude compatibility**)
   - `.codex/skills/<skill-name>/SKILL.md` (**Codex compatibility**)
 - Personal:
+  - `~/.agents/skills/<skill-name>/SKILL.md` (**portable canonical path**)
   - `~/.cursor/skills/<skill-name>/SKILL.md`
   - `~/.claude/skills/<skill-name>/SKILL.md` (**Claude compatibility**)
   - `~/.codex/skills/<skill-name>/SKILL.md` (**Codex compatibility**)
 
-**Notable:** Cursor explicitly reads from `.claude/skills/` and `.codex/skills/` for cross-tool compatibility. This means skills authored in `.claude/skills/` are automatically available in Cursor without symlinking.
+**Notable:** Cursor reads `.agents/skills/` natively at project and user scope, so
+portable canonical skills need no Cursor mirror. `.cursor/skills/` remains a
+supported home for Cursor-only skills. Cursor also reads `.claude/skills/` and
+`.codex/skills/` for compatibility.
 
 **Documented frontmatter fields:**
 
@@ -217,7 +255,7 @@ Legend: ✅ documented support | ⚠️ provider-specific semantics | 💤 ignor
 
 ### Codex CLI (OpenAI)
 
-**Docs:** https://developers.openai.com/codex/skills
+**Docs:** https://learn.chatgpt.com/docs/build-skills
 
 **Skill locations (by precedence, high → low):**
 
@@ -233,11 +271,10 @@ Legend: ✅ documented support | ⚠️ provider-specific semantics | 💤 ignor
 **Codex-specific behaviors:**
 
 - **Uses `.agents/skills/` natively at all scopes** — Codex scans `.agents/skills/` from CWD up to repo root, plus `$HOME/.agents/skills` for user-level
-- **Ignores unknown frontmatter keys** — you can include Claude/Cursor-specific fields without breaking Codex, but they won't affect behavior
 - **Does NOT deduplicate** same-named skills — multiple can appear in selectors
-- `name`: ≤ 100 chars, **single line** (spec says 64; use 64 for max portability)
-- `description`: ≤ 500 chars, **single line** (spec says 1024; use 500 for max portability)
-- Markdown body stays on disk and **is not injected unless explicitly invoked**
+- **Skill-list context budget (verified 2026-09-08 against https://learn.chatgpt.com/docs/build-skills, re-verified 2026-09-09):** the initial skills list — each skill's name, description, and file path — uses at most 2% of the model's context window, or 8,000 characters when the context window is unknown. If many skills are installed, Codex shortens skill descriptions first, and for large skill sets it may omit skills from the list and show a warning. The budget applies only to the initial list; the full `SKILL.md` is read once a skill is selected. The page states **no** single-line requirement and **no** character limit for `description`
+- `description`: OAT's own house rule — not a Codex rule — is a single-line scalar of at most 500 characters. `validateOatSkills` in `packages/cli/src/validation/skills.ts` enforces it **only for skills whose directory name starts with `oat-`**; for every other skill it is an unenforced repository authoring convention. Backstops in `packages/cli/src/validation/skills.test.ts`: `it('reports description longer than 500 characters')` and `it('does not report a description longer than 500 characters for a non-oat-* skill')`. Because implicit matching depends on `description`, front-load trigger keywords so the skill still matches when a host shortens it
+- Codex reads the full `SKILL.md` when a skill is selected through explicit or implicit invocation. ([Codex skills docs](https://learn.chatgpt.com/docs/build-skills#how-codex-uses-skills), verified 2026-11-28)
 - Built-in `$skill-creator` and `$skill-installer` skills
 - `/skills` slash command or `$` prefix for explicit invocation
 
@@ -274,13 +311,24 @@ Legend: ✅ documented support | ⚠️ provider-specific semantics | 💤 ignor
 **Skill locations:**
 
 - Project:
-  - `.github/skills/<skill-name>/SKILL.md`
+  - `.agents/skills/<skill-name>/SKILL.md` (**native canonical path**)
+  - `.github/skills/<skill-name>/SKILL.md` (**legacy/adoption path**)
   - `.claude/skills/<skill-name>/SKILL.md` (**Claude compatibility**)
 - Personal:
-  - `~/.copilot/skills/<skill-name>/SKILL.md` (Copilot coding agent and GitHub Copilot CLI only)
+  - `~/.agents/skills/<skill-name>/SKILL.md` (**native canonical path**)
+  - `~/.copilot/skills/<skill-name>/SKILL.md` (**legacy/adoption path**)
   - `~/.claude/skills/<skill-name>/SKILL.md` (**Claude compatibility**; Copilot coding agent and GitHub Copilot CLI only)
 
-**Notable:** Like Cursor, Copilot reads from `.claude/skills/` for cross-tool compatibility at both project and personal scopes. Organization-level and enterprise-level skill support is coming soon.
+**Notable:** Like Cursor, Copilot reads canonical `.agents/skills/` at project
+and personal scope. OAT does not generate `.github/skills` or
+`~/.copilot/skills` views; existing packages there remain adoption inputs.
+Copilot agents and project rules still use `.github/agents`,
+`~/.copilot/agents`, and `.github/instructions`.
+
+OAT asks whether to adopt each unresolved legacy Copilot skill into canonical
+storage or keep it Copilot-only as an exact known stray. Same-name canonical
+collisions block keep-local. Legacy cleanup removes only verified clean managed
+views and preserves changed or unverifiable content.
 
 **Notes:** The `license` field may be required in practice even though the spec marks it optional (see https://github.com/github/copilot-cli/issues/894).
 
@@ -304,11 +352,13 @@ When multiple skills share the same name, providers differ:
 
 ### Who Can Invoke?
 
-| Control                    | Spec    | Cursor                           | Claude Code                      | Codex                    | Copilot | Gemini               |
-| -------------------------- | ------- | -------------------------------- | -------------------------------- | ------------------------ | ------- | -------------------- |
-| Agent auto-invokes         | Default | Default                          | Default                          | Implicit                 | Default | Via `activate_skill` |
-| User explicit only         | ❌      | `disable-model-invocation: true` | `disable-model-invocation: true` | Explicit `$` / `/skills` | ❓      | Confirmation prompt  |
-| Hide from user, agent-only | ❌      | ❓                               | `user-invocable: false`          | ❌                       | ❌      | ❌                   |
+| Control                    | Spec    | Cursor                           | Claude Code                      | Codex                                                 | Copilot | Gemini               |
+| -------------------------- | ------- | -------------------------------- | -------------------------------- | ----------------------------------------------------- | ------- | -------------------- |
+| Agent auto-invokes         | Default | Default                          | Default                          | Implicit                                              | Default | Via `activate_skill` |
+| User explicit only         | ❌      | `disable-model-invocation: true` | `disable-model-invocation: true` | `policy.allow_implicit_invocation: false` (see below) | ❓      | Confirmation prompt  |
+| Hide from user, agent-only | ❌      | ❓                               | `user-invocable: false`          | ❌                                                    | ❌      | ❌                   |
+
+In Codex, set `policy.allow_implicit_invocation: false` in `agents/openai.yaml` to disable implicit selection while keeping explicit `$skill` invocation available. ([Codex skills docs](https://learn.chatgpt.com/docs/build-skills#optional-metadata), verified 2026-11-28)
 
 **Guidance for workflow-heavy skills:** Default to `disable-model-invocation: true` for skills that edit files, run commands, or have side effects — prevents accidental triggers.
 
@@ -338,37 +388,48 @@ Installs skills from GitHub repos, local paths, or GitLab URLs to any supported 
 
 ### Symlink Approach (Recommended)
 
-Author skills in `.agents/skills/` (canonical) and distribute to provider-specific directories:
+Author skills in `.agents/skills/` (canonical) and distribute only to providers
+that require a provider-specific directory:
 
 ```bash
-# Claude Code + Cursor (Cursor reads .claude/skills/ natively)
+# Claude Code
 ln -s ../../.agents/skills/my-skill .claude/skills/my-skill
 
-# GitHub Copilot
-ln -s ../../.agents/skills/my-skill .github/skills/my-skill
-
-# Codex reads .agents/skills/ natively at project level — no symlink needed
+# Cursor, Copilot, Codex, and Gemini read .agents/skills/ natively — no symlink needed
 ```
 
 For automated distribution, use **OAT sync** (for local/internal skills) or **`npx skills add`** (for remote/community skills):
 
 ```bash
 # OAT sync — manages local canonical → provider distribution with manifest tracking
+# --scope all is correct here: this section is about user-level distribution.
+# --scope project writes only this repository's provider views; --scope user writes only
+# the invoking user's home-scope views; --scope all writes both and is the default when
+# the flag is omitted. Inside a repository, prefer --scope project. Owner: computePlans in
+# packages/cli/src/commands/sync/index.ts (the project/user mapping split); backstop:
+# packages/cli/src/commands/sync/index.test.ts.
 oat sync --scope all
 
 # npx skills — installs remote skills from GitHub or skills.sh
 npx skills add github-user/skill-repo -a claude-code -a github-copilot
 ```
 
-**Result: one canonical source, two symlinks, four tools.**
+**Result: one canonical source, one symlink, five tools.**
 
-**Note:** Cursor already reads `.claude/skills/` natively, so the Claude Code symlink covers both. Codex reads `.agents/skills/` at project level (per Vercel skills docs), eliminating its symlink entirely.
+**Note:** Cursor, Copilot, Codex, and Gemini read `.agents/skills/` directly at
+project and user scope. Keep `.cursor/skills/` for intentionally Cursor-only
+skills, not as a generated mirror of canonical content. Treat `.github/skills/`
+and `~/.copilot/skills/` as legacy Copilot adoption inputs, not mirrors.
 
 ---
 
 ## Cross-Tool Compatibility (npx skills Matrix)
 
-From the `npx skills` CLI compatibility matrix:
+This is a **third-party, vendor-published claim** from the `npx skills` CLI compatibility matrix,
+reproduced as published (retrieved 2026-09-08, re-checked 2026-09-09), not independently verified here.
+Where it disagrees with the canonical Frontmatter Compatibility Matrix above — notably on `allowed-tools`,
+which it marks supported everywhere while the canonical matrix records `💤 ignored` for Codex and `❓` for
+Cursor — **the canonical matrix governs**.
 
 | Feature         | Claude Code | Codex | Cursor | Copilot | Gemini CLI | Amp | Roo | OpenCode | Cline |
 | --------------- | ----------- | ----- | ------ | ------- | ---------- | --- | --- | -------- | ----- |
@@ -403,7 +464,7 @@ At startup, agents load _only_ `name` + `description` across potentially 100+ sk
 
 1. **Lead with triggering conditions**: "Use when…" / "Run this when…" / "Triggers when…"
 2. **Include keywords for disambiguation**: nouns + verbs that differentiate from similar skills
-3. **Keep it single-line**: Codex enforces single-line ≤ 500 chars
+3. **Keep it single-line**: OAT's house rule is a single-line scalar of at most 500 characters — `validateOatSkills` in `packages/cli/src/validation/skills.ts` enforces it only for skills whose directory name starts with `oat-`, backstopped by `it('reports description longer than 500 characters')` and `it('does not report a description longer than 500 characters for a non-oat-* skill')` in `packages/cli/src/validation/skills.test.ts`. No provider is documented as requiring it; the spec allows 1024
 4. **Don't summarize the workflow**: providers route on description without reading the body
 
 Examples:
@@ -435,7 +496,7 @@ Examples:
 - Skill directory: kebab-case (`agents-md-audit`)
 - `SKILL.md`: Always uppercase, always this exact filename
 - Scripts: kebab-case.sh (`validate-commands.sh`)
-- Name field: max 64 chars (use 64 for portability, even though Codex allows 100)
+- Name field: max 64 characters for portability ([Agent Skills specification](https://agentskills.io/specification#name-field), verified 2026-11-28)
 
 ---
 
@@ -464,7 +525,7 @@ Examples:
 
 Same-named skills at a more specific scope overwrite those from a less specific scope. This mirrors the AGENTS.md "nearest file wins" pattern and is well-suited for monorepos where packages need different conventions.
 
-**Source:** https://developers.openai.com/codex/skills, https://developers.openai.com/codex/config-advanced/, https://github.com/vercel-labs/skills
+**Source:** https://learn.chatgpt.com/docs/build-skills, https://learn.chatgpt.com/docs/config-file/config-advanced (verified 2026-11-28), https://github.com/vercel-labs/skills
 
 ### Q: What's the practical token cost of skills via progressive disclosure vs. same content in AGENTS.md?
 
@@ -516,59 +577,49 @@ The proposal has community interest but no official timeline or maintainer respo
 
 **Source:** https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices, https://github.com/agentskills/agentskills/tree/main/skills-ref
 
-### Q: Cursor reads `.claude/skills/` natively — does this make `.agents/skills/` + symlinks unnecessary?
+### Q: Do native `.agents/skills/` mappings eliminate all provider views?
 
-**Answer:** No. While Cursor reading `.claude/skills/` is convenient, it only covers two of four required tools:
+**Answer:** No. Cursor, Copilot, Codex, and Gemini need no skill mirror, but
+Claude Code still uses a provider-specific path. Provider-specific agent and
+rule views also remain where those runtimes require them:
 
 | Tool           | Native Path       | Reads `.claude/skills/`? | Reads `.agents/skills/`? |
 | -------------- | ----------------- | ------------------------ | ------------------------ |
 | Claude Code    | `.claude/skills/` | ✅ (native)              | ❌                       |
-| Cursor         | `.cursor/skills/` | ✅ (cross-compat)        | ❌                       |
+| Cursor         | `.agents/skills/` | ✅ (compatibility)       | ✅ (native)              |
 | Codex CLI      | `.agents/skills/` | ❌                       | ✅ (native)              |
-| GitHub Copilot | `.github/skills/` | ✅ (cross-compat)        | ❌                       |
-| Gemini CLI     | `.gemini/skills/` | ❌                       | ✅ (native alias)        |
+| GitHub Copilot | `.agents/skills/` | ✅ (compatibility)       | ✅ (native)              |
+| Gemini CLI     | `.agents/skills/` | ❌                       | ✅ (native alias)        |
 
-**Recommended approach:** Author skills in `.agents/skills/` (tool-agnostic canonical source), then symlink only where needed:
+**Recommended approach:** Author skills in `.agents/skills/` (tool-agnostic
+canonical source), then symlink only where needed:
 
 ```bash
-# Two symlinks needed:
-ln -s ../../.agents/skills/my-skill .claude/skills/my-skill    # Claude Code + Cursor + Copilot
-ln -s ../../.agents/skills/my-skill .github/skills/my-skill    # GitHub Copilot (native path)
-# Codex reads .agents/skills/ natively — no symlink needed
-# Gemini reads .agents/skills/ natively — no symlink needed
+# One symlink needed:
+ln -s ../../.agents/skills/my-skill .claude/skills/my-skill    # Claude Code + Copilot compatibility
+# Cursor, Copilot, Codex, and Gemini read .agents/skills/ natively — no symlink needed
 ```
 
-**One canonical source, two symlinks, five tools.** (Copilot reads `.claude/skills/` cross-compat, so the `.github/skills` symlink is optional but recommended for explicitness.)
+**One canonical source, one symlink, five tools.** Legacy `.github/skills` and
+`~/.copilot/skills` entries are migration candidates, not recommended mirrors.
 
-**Note (updated Feb 2026):** Codex now reads `.agents/skills/` natively at both project level (`$CWD/.agents/skills` up to `$REPO_ROOT/.agents/skills`) and user level (`$HOME/.agents/skills`). Gemini CLI also reads `.agents/skills/` natively at both workspace and user scopes. No symlinks needed for Codex or Gemini at any scope.
+**Note (updated August 2026):** Cursor, Copilot, Codex, and Gemini read
+`.agents/skills/` natively at project and user scope. No skill symlinks are
+needed for those providers.
 
-**Source:** https://cursor.com/docs/context/skills, https://code.visualstudio.com/docs/copilot/customization/agent-skills, https://developers.openai.com/codex/skills, https://github.com/vercel-labs/skills
+**Source:** https://cursor.com/docs/context/skills, https://code.visualstudio.com/docs/copilot/customization/agent-skills, https://learn.chatgpt.com/docs/build-skills, https://github.com/vercel-labs/skills
 
 ### Q: How does Claude Code's skill description character budget interact with many installed skills?
 
-**Answer:** This is a real constraint with specific numbers:
+Claude Code budgets 1% of the model’s context window for the skill listing. When the listing grows past the budget, Claude Code keeps all skill names and drops descriptions for the least-used skills first. A debug-log warning is visible with `--debug`. Run `/doctor` for a cost estimate and `/context` for the size of the listing after Claude Code applies the budget. Set `SLASH_COMMAND_TOOL_CHAR_BUDGET` to use a fixed character count. ([Claude Code skills docs](https://code.claude.com/docs/en/skills#skill-descriptions-are-cut-short), verified 2026-11-28)
 
-- **Budget:** ~16,000 characters (scales dynamically at 2% of context window, fallback 16,000 chars)
-- **Per-skill overhead:** ~109 characters of XML structure + description length
-- **At 63 skills:** One user reported only 42 of 63 skills were visible (33% hidden)
-- **No warning by default** — skills silently disappear. Run `/context` to check for a warning about excluded skills.
-- **Override:** Set `SLASH_COMMAND_TOOL_CHAR_BUDGET` environment variable to increase the limit.
-
-**Practical guidelines for description length based on skill count:**
-
-- 60+ skills: Keep descriptions ≤ 130 characters
-- 40-60 skills: Keep descriptions ≤ 150 characters
-- <40 skills: Standard ≤ 500 character limit is fine
-
-**Front-load trigger keywords in the first 50 characters** since truncation may occur.
-
-**Source:** https://github.com/anthropics/claude-code/issues/13099, https://code.claude.com/docs/en/skills
+**Front-load trigger keywords in the first 50 characters** so the most relevant information appears first.
 
 ### Q: Does Cursor actually support `allowed-tools` or just not error on it?
 
 **Answer:** Uncertain. The `npx skills` compatibility matrix marks `allowed-tools` as ✅ for Cursor, but Cursor's own documentation does not explicitly document the field. Their docs only list `name`, `description`, `license`, `compatibility`, `metadata`, and `disable-model-invocation` as supported frontmatter.
 
-The safe assumption: Cursor likely doesn't error on `allowed-tools` (similar to Codex's "ignore unknown keys" behavior), but whether it actually restricts tool access based on the field is unconfirmed. Treat `allowed-tools` as **Claude Code-specific for enforcement** and include it as a documentation signal for other tools.
+The safe assumption: Cursor likely doesn't error on `allowed-tools`, but whether it actually restricts tool access based on the field is unconfirmed. (The comparable Codex "ignores unknown keys" behavior is itself an inherited, unverified claim — see the note under the Frontmatter Compatibility Matrix.) Treat `allowed-tools` as **Claude Code-specific for enforcement** and include it as a documentation signal for other tools.
 
 **Source:** https://cursor.com/docs/context/skills, https://github.com/vercel-labs/skills#compatibility
 
@@ -576,7 +627,7 @@ The safe assumption: Cursor likely doesn't error on `allowed-tools` (similar to 
 
 **Answer:** Treat this as a two-layer pattern: frontmatter hinting for discovery, then provider-native interaction at runtime.
 
-- **Layer 1 (discovery UX):** Use `argument-hint` when a provider supports it (for slash/autocomplete discoverability), but do not treat it as input collection. Codex ignores unknown frontmatter keys, so `argument-hint` is non-functional there.
+- **Layer 1 (discovery UX):** Use `argument-hint` when a provider supports it (for slash/autocomplete discoverability), but do not treat it as input collection. `argument-hint` is not documented as functional under Codex; see the unknown-key note under the Frontmatter Compatibility Matrix for how far that claim is verified.
 - **Layer 2 (runtime clarification):** Use the provider's native user-question mechanism when available:
   - **Claude Agent SDK:** Handle `AskUserQuestion` in `canUseTool`. If you restrict tools with a `tools` array, include `AskUserQuestion` explicitly. Parse `questions[]` (`question`, `header`, `options`, `multiSelect`) and return `answers` mapped by question text.
   - **Codex:** Use `request_user_input` when the runtime exposes it. As of PR #12735 (Feb 25, 2026), Codex app-server behavior was expanded so Default mode can use `request_user_input`, with guidance to prefer assumptions first and ask only when unavoidable; rollout can still be mode/config dependent in host environments.

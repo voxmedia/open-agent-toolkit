@@ -1,11 +1,18 @@
 import { resolve } from 'node:path';
 
 import { buildCommandContext, type CommandContext } from '@app/command-context';
+import { resolvePjmAdoption } from '@commands/pjm/adoption';
+import {
+  formatAgentsMdGuidanceResult,
+  formatAgentsMdMutationFailure,
+} from '@commands/shared/agents-md';
 import { readGlobalOptions } from '@commands/shared/shared.utils';
+import { CliError } from '@errors/index';
 import { resolveAssetsRoot } from '@fs/assets';
 import { resolveProjectRoot } from '@fs/paths';
 import { Command } from 'commander';
 
+import { initializeDecisionAgentsGuidance } from './agents-guidance';
 import { initializeDecisionRecords } from './init';
 import { migrateDecisionRecords } from './migrate';
 import { createDecisionRecord } from './new';
@@ -23,6 +30,8 @@ interface NewOptions {
   decisionsRoot?: string;
   status?: string;
   context?: string;
+  decision?: string;
+  consequences?: string;
   createdAt?: string;
 }
 
@@ -36,6 +45,8 @@ interface DecisionCommandDependencies {
   buildCommandContext: typeof buildCommandContext;
   resolveProjectRoot: typeof resolveProjectRoot;
   resolveAssetsRoot: typeof resolveAssetsRoot;
+  resolvePjmAdoption: typeof resolvePjmAdoption;
+  initializeDecisionAgentsGuidance: typeof initializeDecisionAgentsGuidance;
   initializeDecisionRecords: typeof initializeDecisionRecords;
   regenerateDecisionIndex: typeof regenerateDecisionIndex;
   createDecisionRecord: typeof createDecisionRecord;
@@ -46,6 +57,8 @@ const DEFAULT_DEPENDENCIES: DecisionCommandDependencies = {
   buildCommandContext,
   resolveProjectRoot,
   resolveAssetsRoot,
+  resolvePjmAdoption,
+  initializeDecisionAgentsGuidance,
   initializeDecisionRecords,
   regenerateDecisionIndex,
   createDecisionRecord,
@@ -86,6 +99,25 @@ function reportError(context: CommandContext, error: unknown): void {
   process.exitCode = 1;
 }
 
+async function requireRepositoryPjm(
+  context: CommandContext,
+  dependencies: DecisionCommandDependencies,
+): Promise<string> {
+  const projectRoot = await dependencies.resolveProjectRoot(context.cwd);
+  const repoRoot = resolve(projectRoot, '.oat', 'repo');
+  const adoption = await dependencies.resolvePjmAdoption({
+    projectRoot,
+    repoRoot,
+  });
+  if (adoption.state !== 'declared' && adoption.state !== 'inferred-legacy') {
+    throw new CliError(
+      `PJM is not initialized for repository ${repoRoot}. Run \`oat pjm init\` before writing PJM state.`,
+      1,
+    );
+  }
+  return projectRoot;
+}
+
 export function createDecisionCommand(
   overrides: Partial<DecisionCommandDependencies> = {},
 ): Command {
@@ -110,7 +142,7 @@ export function createDecisionCommand(
         readGlobalOptions(command),
       );
       try {
-        const projectRoot = await dependencies.resolveProjectRoot(context.cwd);
+        const projectRoot = await requireRepositoryPjm(context, dependencies);
         const decisionsRoot = await resolveDecisionsRoot(
           context,
           projectRoot,
@@ -118,12 +150,40 @@ export function createDecisionCommand(
         );
         const result =
           await dependencies.initializeDecisionRecords(decisionsRoot);
+        let guidance;
+        try {
+          guidance = await dependencies.initializeDecisionAgentsGuidance({
+            projectRoot,
+            decisionsRoot,
+          });
+        } catch (error) {
+          throw new Error(
+            `Decision scaffold completed, but AGENTS.md guidance could not be written: ${formatAgentsMdMutationFailure(error)} Fix the guidance write error and rerun \`oat decision init\`.`,
+            { cause: error },
+          );
+        }
+
+        const guidanceIncomplete = [guidance.root, guidance.scoped].some(
+          ({ action }) => action === 'manual-required' || action === 'blocked',
+        );
 
         if (context.json) {
-          context.logger.json({ status: 'ok', ...result });
+          context.logger.json(
+            guidanceIncomplete
+              ? {
+                  status: 'partial',
+                  scaffold: { status: 'complete' },
+                  created: result.created,
+                  skipped: result.skipped,
+                  guidance,
+                }
+              : { status: 'ok', ...result, guidance },
+          );
         } else {
           context.logger.info(
-            `Initialized decision scaffold at ${result.decisionsRoot}`,
+            guidanceIncomplete
+              ? 'Initialized decision scaffold.'
+              : `Initialized decision scaffold at ${result.decisionsRoot}`,
           );
           if (result.created.length > 0) {
             context.logger.info(`Created: ${result.created.join(', ')}`);
@@ -133,8 +193,21 @@ export function createDecisionCommand(
               `Skipped existing: ${result.skipped.join(', ')}`,
             );
           }
+          context.logger.info(
+            `AGENTS.md guidance: root=${guidance.root.action}, decisions=${guidance.scoped.action}`,
+          );
+          if (guidanceIncomplete) {
+            context.logger.warn(
+              'Decision scaffold completed; AGENTS.md guidance requires manual action.',
+            );
+            for (const guidanceResult of [guidance.root, guidance.scoped]) {
+              for (const line of formatAgentsMdGuidanceResult(guidanceResult)) {
+                context.logger.info(line);
+              }
+            }
+          }
         }
-        process.exitCode = 0;
+        process.exitCode = guidanceIncomplete ? 1 : 0;
       } catch (error) {
         reportError(context, error);
       }
@@ -152,7 +225,7 @@ export function createDecisionCommand(
         readGlobalOptions(command),
       );
       try {
-        const projectRoot = await dependencies.resolveProjectRoot(context.cwd);
+        const projectRoot = await requireRepositoryPjm(context, dependencies);
         const decisionsRoot = await resolveDecisionsRoot(
           context,
           projectRoot,
@@ -181,16 +254,18 @@ export function createDecisionCommand(
     )
     .option('--status <status>', 'Decision status', 'proposed')
     .option('--context <text>', 'Initial context body text')
+    .option('--decision <text>', 'Initial decision body text')
+    .option('--consequences <text>', 'Initial consequences body text')
     .option(
       '--created-at <timestamp>',
-      'Creation timestamp seed for reproducible ID generation',
+      'Creation timestamp (the UTC calendar date determines the ID and record date)',
     )
     .action(async (title: string, options: NewOptions, command: Command) => {
       const context = dependencies.buildCommandContext(
         readGlobalOptions(command),
       );
       try {
-        const projectRoot = await dependencies.resolveProjectRoot(context.cwd);
+        const projectRoot = await requireRepositoryPjm(context, dependencies);
         const decisionsRoot = await resolveDecisionsRoot(
           context,
           projectRoot,
@@ -201,9 +276,12 @@ export function createDecisionCommand(
           decisionsRoot,
           assetsRoot,
           templatesRoot: resolve(projectRoot, '.oat', 'templates'),
+          home: context.home,
           title,
           status: options.status,
           context: options.context,
+          decision: options.decision,
+          consequences: options.consequences,
           createdAt: options.createdAt,
         });
 

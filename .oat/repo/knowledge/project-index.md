@@ -1,8 +1,8 @@
 ---
 oat_generated: true
-oat_generated_at: 2026-05-17
-oat_source_head_sha: f3ea8f007f545638a6b9ad86712cf94df98e9758
-oat_source_main_merge_base_sha: f3ea8f007f545638a6b9ad86712cf94df98e9758
+oat_generated_at: 2026-08-30
+oat_source_head_sha: 5d684ba9746cd91006524eb5a82f18078a3196ef
+oat_source_main_merge_base_sha: 5d684ba9746cd91006524eb5a82f18078a3196ef
 oat_index_type: full
 oat_warning: 'GENERATED FILE - Do not edit manually. Regenerate with oat-repo-knowledge-index'
 ---
@@ -11,137 +11,128 @@ oat_warning: 'GENERATED FILE - Do not edit manually. Regenerate with oat-repo-kn
 
 ## Overview
 
-The Open Agent Toolkit (OAT) is a TypeScript ESM monorepo that provides a
-provider-agnostic CLI for managing AI coding-agent skills, agents, and
-structured project workflows across multiple providers (Claude Code, Codex,
-Copilot, Cursor, Gemini). Its core capability is a sync engine that distributes
-canonical skill/agent definitions to provider-specific locations, detects drift,
-and tracks multi-session "OAT projects" through a discovery → design → plan →
-implement lifecycle.
+Open Agent Toolkit (OAT) is a TypeScript monorepo for managing portable agent
+assets and file-backed engineering workflows across multiple AI coding
+providers. It ships a command-line interface, a read-only project-state control
+plane, reusable documentation packages, and a statically exported documentation
+site.
 
 ## Purpose
 
-OAT exists to keep AI agent capabilities consistent across the many CLI tools
-and IDEs a team might use. Rather than maintaining separate skill copies per
-provider, teams author skills once in `.agents/skills/` and let OAT sync them
-out, applying provider-specific path and rule transformations. It also brings
-spec-driven discipline to agent-assisted development through versioned project
-artifacts (`state.md`, `spec.md`, `design.md`, `plan.md`, `implementation.md`).
+OAT keeps provider-neutral skills, agents, and rules canonical under `.agents/`,
+then safely materializes provider-specific views for Codex, Claude Code, Cursor,
+GitHub Copilot, and Gemini. It also structures project discovery, planning,
+implementation, review, archival, and repository knowledge as inspectable
+Markdown artifacts under `.oat/`.
 
 ## Technology Stack
 
-- **Language:** TypeScript 5.8.3 (ESM, all packages `"type": "module"`)
-- **Runtime:** Node.js 22.17.0
-- **Package Manager:** pnpm 10.13.1 (workspaces)
-- **Build:** Turborepo 2.7.6 → `dist/` via `tsc` + tsc-alias
-- **CLI:** Commander.js 12.1.0, `@inquirer/prompts`, chalk, ora
-- **Validation:** zod 3.25.76; YAML/TOML parsing via `yaml` and `@iarna/toml`
-- **Docs site:** Next.js 16, React 19, Fumadocs 16, Tailwind CSS 4
-- **Testing:** Vitest 4 (unit/integration), Playwright 1.59 (E2E smoke)
-- **Quality:** oxlint 1.52, oxfmt 0.36, commitlint, lint-staged
+- **Language and runtime:** TypeScript ESM on Node.js 22.17.0.
+- **Workspace:** pnpm 10.13.1 with Turborepo task orchestration.
+- **CLI:** Commander, Zod, YAML, TOML, and JSONC support.
+- **Documentation:** Next.js, React, Fumadocs, Tailwind CSS, and reusable docs
+  configuration, theme, and transform packages.
+- **Quality:** Vitest, Node's built-in test runner, oxlint, tsgolint, and oxfmt.
 
-See [stack.md](stack.md) for full dependency detail.
+See [stack.md](stack.md) for versions, dependencies, configuration, and platform
+requirements.
 
 ## Architecture
 
-Layered CLI application built around a command registry and a provider-adapter
-plugin pattern. The entry point (`packages/cli/src/index.ts`) routes through an
-application layer into domain commands, which drive a sync **engine** that
-computes and executes `SyncPlan`s against a tracked `Manifest`. A separate
-read-only **control-plane** library parses OAT project state from artifact YAML
-frontmatter. Provider adapters decouple provider-specific file locations and
-rule syntax from the core engine.
+The repository is organized as a command-oriented CLI plus focused domain
+layers. CLI commands resolve configuration and context, provider adapters map
+canonical assets to provider-specific targets, and the synchronization engine
+uses a scan-plan-validate-execute flow with a persisted manifest. The
+`@open-agent-toolkit/control-plane` package separately parses project Markdown
+into typed state and recommends the next workflow operation without mutating
+project records. The documentation app composes three reusable packages for
+configuration, rendering, and Markdown transforms.
 
-See [architecture.md](architecture.md) for layers, data flow, and abstractions.
+See [architecture.md](architecture.md) for layers, data flows, entry points, and
+key abstractions.
 
 ## Key Features
 
-- **Multi-provider sync** — distribute canonical skills/agents to Claude, Codex,
-  Copilot, Cursor, and Gemini with per-provider path/rule transforms
-- **Drift & stray detection** — compare the manifest against the filesystem to
-  surface divergence and untracked files
-- **OAT project lifecycle** — spec-driven and quick workflows tracked through
-  versioned markdown artifacts
-- **Knowledge & reference generation** — codebase knowledge index, repo
-  reference docs, and analysis artifacts
-- **Docs pack** — scaffold and maintain a Fumadocs/Next.js documentation site
-- **Git hook integration** — pre-commit lint/format/type-check, commit-msg
-  validation, pre-push release checks
+- Synchronizes canonical skills, agents, and rules to five provider surfaces
+  using provider adapters and configurable copy or symlink strategies.
+- Runs file-backed project workflows with discovery, design, planning,
+  implementation, review, progress, reconciliation, and archive commands.
+- Exposes a read-only control plane for project state, summaries, and workflow
+  recommendations.
+- Builds and publishes reusable documentation packages and a static Fumadocs
+  site.
+- Integrates with local provider CLIs, GitHub CLI, npm, and optional AWS S3
+  archival while leaving authentication to those native tools.
 
 ## Project Structure
 
-```
-packages/
-  cli/             # Main OAT CLI (commands, engine, providers, manifest, drift)
-  control-plane/   # Read-only project-state parsing library
-  docs-config/     # Docs site configuration
-  docs-theme/      # Docs site theme/components
-  docs-transforms/ # Markdown/MDX AST transforms
-apps/
-  oat-docs/        # Documentation site (Next.js + Fumadocs)
-.agents/skills/    # Canonical skill definitions (synced to providers)
-.agents/agents/    # Canonical agent definitions
-.oat/              # Templates, scripts, projects, repo knowledge/reference
-tools/git-hooks/   # Git hook scripts and manager
-```
+- `packages/cli/` — the `oat` executable, command groups, sync engine,
+  providers, validation, and project workflows.
+- `packages/control-plane/` — read-only project-state parsing and recommendation
+  policy.
+- `packages/docs-config/`, `packages/docs-theme/`, and
+  `packages/docs-transforms/` — reusable documentation packages.
+- `apps/oat-docs/` — Next.js/Fumadocs documentation application and authored
+  Markdown.
+- `.agents/` — canonical skills, agent roles, rules, and agent documentation.
+- `.oat/` — repository knowledge, project records, templates, scripts,
+  configuration, and sync metadata.
+- `tools/` and `scripts/` — repository verification, release, smoke, Git-hook,
+  documentation, and worktree automation.
 
-See [structure.md](structure.md) for the full directory map and "where to add
-new code" guidance.
+See [structure.md](structure.md) for detailed directory ownership and where to
+add new code.
 
 ## Getting Started
 
+Prerequisites are Node.js 22.17.0 and pnpm 10.13.1.
+
 ```bash
-# Prerequisites: Node.js 22.17.0+, pnpm 10.13.1+
-pnpm install
-pnpm build              # Build all packages/apps (docs excluded for speed)
-pnpm run cli -- help    # Run the OAT CLI from repo root
+pnpm install --frozen-lockfile
+pnpm run worktree:init
+pnpm run cli -- help
 ```
 
-After creating or switching to a worktree, run `pnpm run worktree:init` before
-using the CLI workflow.
+Build the publishable packages and applications with `pnpm build`; build the
+documentation site and its dependencies with `pnpm build:docs`.
 
 ## Development Workflow
 
-- `pnpm build` — build all packages and applications
-- `pnpm lint` / `pnpm format` — oxlint and oxfmt checks (`:fix` variants
-  auto-fix)
-- `pnpm type-check` — TypeScript checking across packages
-- `pnpm test` — run the workspace test suite
-- `pnpm release:validate` — required before finishing publishable-package work
-- Conventional commits enforced via commitlint; pre-commit hooks run
-  lint/format/type-check on staged files
+Common commands from the repository root:
 
-Code style: 80-char width, 2-space indent, single quotes, trailing commas.
-Imports use `./` for same-directory modules and TypeScript path aliases
-(`@engine/*`, `@ui/*`, etc.) for everything else — never `../` or `src/`.
-See [conventions.md](conventions.md).
+```bash
+pnpm check
+pnpm type-check
+pnpm test
+pnpm build
+pnpm run cli -- <command> [options]
+pnpm dev
+```
+
+`pnpm check` covers package checks, documentation markdownlint, and canonical
+skill validation. Changes under `tools/smoke` or `.agents/skills` also require
+the separately scoped `pnpm lint` and `pnpm format` checks described in
+`AGENTS.md`.
 
 ## Testing
 
-Vitest is the test runner, with test files colocated as `<module>.test.ts`
-alongside source. Unit tests mock external modules via `vi.mock`/`vi.spyOn`;
-integration tests use real temp directories. Playwright covers E2E smoke tests.
-No coverage threshold is enforced (`passWithNoTests: true`). The CLI package
-alone has 550+ tests.
+Vitest provides the primary colocated TypeScript unit and integration suites.
+Node's built-in test runner covers smoke, skill, and release checks. Tests
+prefer isolated temporary directories and real filesystem behavior, with narrow
+mocking at failure seams. No repository-wide coverage threshold is configured.
 
-```bash
-pnpm test                                    # all workspace tests
-pnpm --filter @open-agent-toolkit/cli test   # CLI package tests
-```
-
-See [testing.md](testing.md) for patterns and fixtures.
+See [testing.md](testing.md) for suite layout, fixtures, mocking patterns, and
+targeted commands.
 
 ## Known Issues
 
-Notable concerns include type-safety casts in the `ora` and remark-tabs
-integrations, several oversized command modules (`config`, `init tools`,
-`archive-utils`) that warrant decomposition, fragile config-resolution and
-state-parsing logic, and test-coverage gaps for Windows paths, non-TTY prompts,
-and malformed frontmatter. See [concerns.md](concerns.md) for the full audit.
+The current concerns audit highlights maintainability pressure in several large
+CLI command modules, a theoretical archive-path collision, dependency advisory
+exposure, and untested error and size boundaries around client-side Mermaid
+rendering. These findings mix verified gaps with explicitly labeled risks; read
+[concerns.md](concerns.md) before acting on them.
 
----
-
-**Generated Knowledge Base Files:**
+## Generated Knowledge Base Files
 
 - [stack.md](stack.md) - Technologies and dependencies
 - [architecture.md](architecture.md) - System design and patterns

@@ -15,8 +15,10 @@
     "eslint/prefer-template": "error",
     "eslint/eqeqeq": ["error", "smart"],
     "eslint/no-empty": "error",
-    "eslint/no-shadow": "off",
+    "eslint/no-shadow": "error",
     "typescript/no-explicit-any": "warn",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
     "typescript/no-non-null-assertion": "off",
     "typescript/no-extra-non-null-assertion": "off",
     "typescript/no-unnecessary-type-constraint": "error"
@@ -35,5 +37,13 @@
       }
     }
   ],
-  "ignorePatterns": ["dist/", "node_modules/", ".turbo/", "build/", "coverage/"]
+  "ignorePatterns": [
+    "dist/",
+    "node_modules/",
+    ".turbo/",
+    "build/",
+    "coverage/",
+    "packages/cli/assets.staging.*/**",
+    "packages/cli/assets.previous.*/**"
+  ]
 }

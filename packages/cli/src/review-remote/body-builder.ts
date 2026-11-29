@@ -5,7 +5,7 @@
  *
  * The body is the durable handoff to `*-receive-remote`: a leading
  * HTML-comment marker block (parsed back by {@link parseMarkerBlock}) followed
- * by human-readable prose (summary, severity counts, optional minor-fix nudge,
+ * by human-readable prose (summary, severity counts, optional low-fix nudge,
  * optional verification commands).
  */
 
@@ -13,7 +13,7 @@ import { MARKER_BLOCK_OPEN, type ReviewInvocation } from './marker-parser';
 
 export type ReviewVerdict = 'REQUEST_CHANGES' | 'COMMENT';
 
-export type FindingSeverity = 'critical' | 'important' | 'medium' | 'minor';
+export type FindingSeverity = 'critical' | 'high' | 'medium' | 'low';
 
 /** Minimal finding shape the builder needs — only severity is required. */
 export interface BuilderFinding {
@@ -44,15 +44,13 @@ export interface OutOfDiffFinding {
   body: string;
 }
 
-export interface BuildInput {
+interface BuildInputBase {
   /** Full 40-char hex SHA of the reviewed PR HEAD. */
   headSha: string;
   /** Scope token (`pNN`, `final`, …) or the `ad-hoc` sentinel. */
   scope: string;
   /** Project path — set only on the project rail; omitted on ad-hoc. */
   project?: string;
-  /** How the review was invoked. */
-  invocation: ReviewInvocation;
   /** 2-3 sentence human-readable summary. */
   summary: string;
   findings: BuilderFinding[];
@@ -70,31 +68,45 @@ export interface BuildInput {
   verificationCommands?: string[];
 }
 
+interface LifecycleBuildInput {
+  invocation: Exclude<ReviewInvocation, 'gate'>;
+  gateTarget?: never;
+}
+
+interface GateBuildInput {
+  invocation: 'gate';
+  /** Exact non-empty target that owns this gate review lineage. */
+  gateTarget: string;
+}
+
+export type BuildInput = BuildInputBase &
+  (LifecycleBuildInput | GateBuildInput);
+
 /**
  * Map a finding set to the GitHub review verdict: `REQUEST_CHANGES` when any
- * critical or important finding is present, otherwise `COMMENT` (including the
+ * critical or high finding is present, otherwise `COMMENT` (including the
  * zero-findings clean-review case). Never auto-`APPROVE`.
  */
 export function mapVerdict(findings: BuilderFinding[]): ReviewVerdict {
   const hasBlocking = findings.some(
-    (f) => f.severity === 'critical' || f.severity === 'important',
+    (f) => f.severity === 'critical' || f.severity === 'high',
   );
   return hasBlocking ? 'REQUEST_CHANGES' : 'COMMENT';
 }
 
 interface SeverityCounts {
   critical: number;
-  important: number;
+  high: number;
   medium: number;
-  minor: number;
+  low: number;
 }
 
 function countSeverities(findings: BuilderFinding[]): SeverityCounts {
   const counts: SeverityCounts = {
     critical: 0,
-    important: 0,
+    high: 0,
     medium: 0,
-    minor: 0,
+    low: 0,
   };
   for (const f of findings) {
     counts[f.severity] += 1;
@@ -117,6 +129,20 @@ function buildMarkerBlock(input: BuildInput): string {
     lines.push(`oat_project: ${input.project}`);
   }
   lines.push(`oat_review_invocation: ${input.invocation}`);
+  if (input.invocation === 'gate') {
+    if (
+      input.gateTarget.trim() === '' ||
+      input.gateTarget.trim() !== input.gateTarget
+    ) {
+      throw new Error('gate invocation requires an exact non-empty gateTarget');
+    }
+    lines.push(`oat_gate_target: ${input.gateTarget}`);
+  } else if (
+    'gateTarget' in input &&
+    (input as { gateTarget?: unknown }).gateTarget !== undefined
+  ) {
+    throw new Error('lifecycle invocation must not include gateTarget');
+  }
   return `<!-- ${MARKER_BLOCK_OPEN}\n${lines.join('\n')}\n-->`;
 }
 
@@ -141,10 +167,10 @@ function buildOutOfDiffSection(
   return ['## Findings outside the PR diff', '', ...entries].join('\n');
 }
 
-const MINOR_FIX_NUDGE =
-  'Minor findings are included inline. We recommend fixing minors during ' +
-  'this cycle rather than tracking them as backlog items — they are usually ' +
-  'faster to just resolve than to manage.';
+const LOW_FIX_NUDGE =
+  'Low findings are included inline. We recommend fixing low-severity ' +
+  'findings during this cycle rather than tracking them as backlog items — ' +
+  'they are usually faster to just resolve than to manage.';
 
 /**
  * Build the posted-review body and compute its verdict.
@@ -163,9 +189,9 @@ export function buildReviewBody(input: BuildInput): {
       '## Severity Counts',
       '',
       `- Critical: ${counts.critical}`,
-      `- Important: ${counts.important}`,
+      `- High: ${counts.high}`,
       `- Medium: ${counts.medium}`,
-      `- Minor: ${counts.minor}`,
+      `- Low: ${counts.low}`,
     ].join('\n'),
   ];
 
@@ -174,8 +200,8 @@ export function buildReviewBody(input: BuildInput): {
     sections.push(outOfDiffSection);
   }
 
-  if (counts.minor > 0) {
-    sections.push(`## Notes\n\n${MINOR_FIX_NUDGE}`);
+  if (counts.low > 0) {
+    sections.push(`## Notes\n\n${LOW_FIX_NUDGE}`);
   }
 
   if (input.verificationCommands && input.verificationCommands.length > 0) {

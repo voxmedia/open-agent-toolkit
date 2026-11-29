@@ -1,0 +1,10 @@
+{
+  "title": "Docs Tooling",
+  "pages": [
+    "add-docs-to-a-repo",
+    "commands",
+    "check",
+    "workflows",
+    "agent-instructions"
+  ]
+}

@@ -91,6 +91,25 @@ async function writeReview(
   );
 }
 
+async function writePlan(
+  root: string,
+  projectPath: string,
+  rows: string[],
+  headers = ['Scope', 'Type', 'Status', 'Date', 'Artifact'],
+): Promise<void> {
+  await writeFile(
+    join(root, projectPath, 'plan.md'),
+    [
+      '## Reviews',
+      '',
+      `| ${headers.join(' | ')} |`,
+      `| ${headers.map(() => '---').join(' | ')} |`,
+      ...rows,
+    ].join('\n'),
+    'utf8',
+  );
+}
+
 describe('oat review latest', () => {
   const tempDirs: string[] = [];
   let originalExitCode: number | undefined;
@@ -230,6 +249,243 @@ describe('oat review latest', () => {
     });
   });
 
+  it('resolves an older active project review without changing all-history latest behavior', async () => {
+    const root = await createRepoRoot();
+    const projectPath = '.oat/projects/shared/demo';
+    const activePath = `${projectPath}/reviews/active.md`;
+    const archivedPath = `${projectPath}/reviews/archived/archived.md`;
+
+    await writeReview(root, activePath, {
+      generatedAt: '2026-06-02',
+      scope: 'p01',
+      project: projectPath,
+    });
+    await writeReview(root, archivedPath, {
+      generatedAt: '2026-06-03',
+      scope: 'final',
+      project: projectPath,
+    });
+
+    const allHistoryResult = await findLatestReview({
+      repoRoot: root,
+      projectPath,
+    });
+    const actionableProjectResult = await findLatestReview({
+      repoRoot: root,
+      projectPath,
+      actionableProjectOnly: true,
+    });
+
+    expect(allHistoryResult?.path).toBe(archivedPath);
+    expect(allHistoryResult?.actionable).toBe(false);
+    expect(actionableProjectResult).toEqual({
+      path: activePath,
+      scope: 'p01',
+      generatedAt: '2026-06-02',
+      kind: 'project',
+      archived: false,
+      actionable: true,
+    });
+  });
+
+  it('returns only artifact-correlated received events as actionable', async () => {
+    const root = await createRepoRoot();
+    const projectPath = '.oat/projects/shared/demo';
+    const receivedPath = `${projectPath}/reviews/received.md`;
+    const fixesAddedPath = `${projectPath}/reviews/fixes-added.md`;
+    const passedPath = `${projectPath}/reviews/passed.md`;
+    const mismatchedTypePath = `${projectPath}/reviews/mismatched-type.md`;
+
+    await writeReview(root, receivedPath, {
+      generatedAt: '2026-06-01',
+      scope: 'p01',
+      project: projectPath,
+    });
+    await writeReview(root, fixesAddedPath, {
+      generatedAt: '2026-06-02',
+      scope: 'p02',
+      project: projectPath,
+    });
+    await writeReview(root, passedPath, {
+      generatedAt: '2026-06-03',
+      scope: 'final',
+      project: projectPath,
+    });
+    await writeReview(root, mismatchedTypePath, {
+      generatedAt: '2026-06-04',
+      scope: 'p03',
+      type: 'code',
+      project: projectPath,
+    });
+    await writePlan(root, projectPath, [
+      '| p01 | code | received | 2026-06-01 | reviews/received.md |',
+      '| p02 | code | fixes_added | 2026-06-02 | reviews/fixes-added.md |',
+      '| final | code | passed | 2026-06-03 | reviews/passed.md |',
+      '| p03 | artifact | received | 2026-06-04 | reviews/mismatched-type.md |',
+    ]);
+
+    const result = await findLatestReview({
+      repoRoot: root,
+      projectPath,
+      actionableProjectOnly: true,
+    });
+
+    expect(result).toEqual({
+      path: receivedPath,
+      scope: 'p01',
+      generatedAt: '2026-06-01',
+      kind: 'project',
+      archived: false,
+      actionable: true,
+    });
+  });
+
+  it('correlates received events from the widened review ledger', async () => {
+    const root = await createRepoRoot();
+    const projectPath = '.oat/projects/shared/demo';
+    const receivedPath = `${projectPath}/reviews/received.md`;
+    const passedPath = `${projectPath}/reviews/passed.md`;
+
+    await writeReview(root, receivedPath, {
+      generatedAt: '2026-06-01',
+      scope: 'p01',
+      project: projectPath,
+    });
+    await writeReview(root, passedPath, {
+      generatedAt: '2026-06-02',
+      scope: 'final',
+      project: projectPath,
+    });
+    await writePlan(
+      root,
+      projectPath,
+      [
+        '| p01 | code | received | 2026-06-01 | reviews/received.md | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | manual | - |',
+        '| final | code | passed | 2026-06-02 | reviews/passed.md | bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb | manual | - |',
+      ],
+      [
+        'Scope',
+        'Type',
+        'Status',
+        'Date',
+        'Artifact',
+        'Reviewed Head',
+        'Invocation',
+        'Gate Target',
+      ],
+    );
+
+    const result = await findLatestReview({
+      repoRoot: root,
+      projectPath,
+      actionableProjectOnly: true,
+    });
+
+    expect(result).toMatchObject({
+      path: receivedPath,
+      scope: 'p01',
+      actionable: true,
+    });
+  });
+
+  describe('a stranded received gate round', () => {
+    const wideHeaders = [
+      'Scope',
+      'Type',
+      'Status',
+      'Date',
+      'Artifact',
+      'Reviewed Head',
+      'Invocation',
+      'Gate Target',
+    ];
+    const strandedHead = 'a'.repeat(40);
+    const laterHead = 'b'.repeat(40);
+
+    async function writeStranded(supersedingHead: string): Promise<{
+      root: string;
+      projectPath: string;
+    }> {
+      const root = await createRepoRoot();
+      const projectPath = '.oat/projects/shared/demo';
+      await writeReview(root, `${projectPath}/reviews/final-review-r1.md`, {
+        generatedAt: '2026-06-01T10:00:00Z',
+        scope: 'final',
+        project: projectPath,
+      });
+      await writePlan(
+        root,
+        projectPath,
+        [
+          `| final | code | received | 2026-06-01 | reviews/final-review-r1.md | ${strandedHead} | gate | codex-6-sol-xhigh |`,
+          `| final | code | passed | 2026-06-02 | reviews/archived/final-review-r2.md | ${supersedingHead} | gate | claude-opus-5-5-high |`,
+        ],
+        wideHeaders,
+      );
+      return { root, projectPath };
+    }
+
+    it('is not actionable once a later same-class round recorded a review at the same head', async () => {
+      const { root, projectPath } = await writeStranded(strandedHead);
+
+      await expect(
+        findLatestReview({
+          repoRoot: root,
+          projectPath,
+          actionableProjectOnly: true,
+        }),
+      ).resolves.toBeNull();
+    });
+
+    it('is not actionable at a descendant head only when the ancestry resolves', async () => {
+      const { root, projectPath } = await writeStranded(laterHead);
+
+      await expect(
+        findLatestReview({
+          repoRoot: root,
+          projectPath,
+          actionableProjectOnly: true,
+        }),
+      ).resolves.toMatchObject({ actionable: true });
+      await expect(
+        findLatestReview({
+          repoRoot: root,
+          projectPath,
+          actionableProjectOnly: true,
+          resolveReviewHeadAncestry: async () =>
+            new Set([`${strandedHead}..${laterHead}`]),
+        }),
+      ).resolves.toBeNull();
+    });
+
+    it('stays actionable when only a manual round follows', async () => {
+      const root = await createRepoRoot();
+      const projectPath = '.oat/projects/shared/demo';
+      await writeReview(root, `${projectPath}/reviews/final-review-r1.md`, {
+        generatedAt: '2026-06-01T10:00:00Z',
+        scope: 'final',
+        project: projectPath,
+      });
+      await writePlan(
+        root,
+        projectPath,
+        [
+          `| final | code | received | 2026-06-01 | reviews/final-review-r1.md | ${strandedHead} | gate | codex-6-sol-xhigh |`,
+          `| final | code | passed | 2026-06-02 | reviews/archived/final-review-m.md | ${strandedHead} | manual | - |`,
+        ],
+        wideHeaders,
+      );
+
+      await expect(
+        findLatestReview({
+          repoRoot: root,
+          projectPath,
+          actionableProjectOnly: true,
+        }),
+      ).resolves.toMatchObject({ actionable: true });
+    });
+  });
+
   it('prefers final review scope when active project reviews share a generated time', async () => {
     const root = await createRepoRoot();
     const projectPath = '.oat/projects/shared/demo';
@@ -281,6 +537,49 @@ describe('oat review latest', () => {
     expect(result?.scope).toBe('p06');
     expect(result?.archived).toBe(false);
     expect(result?.actionable).toBe(true);
+  });
+
+  it('selects the newest same-scope same-day re-gate by seconds-precision generated time', async () => {
+    const root = await createRepoRoot();
+    const projectPath = '.oat/projects/shared/demo';
+
+    // Four re-gate rounds of the same scope on the same calendar day. With
+    // date-only timestamps these tie and the resolver fell back to path order;
+    // seconds precision must make round 4 (the PASS) win.
+    await writeReview(
+      root,
+      `${projectPath}/reviews/final-review-2026-07-05T110000Z.md`,
+      {
+        generatedAt: '2026-07-05T11:00:00Z',
+        scope: 'final',
+        project: projectPath,
+      },
+    );
+    await writeReview(
+      root,
+      `${projectPath}/reviews/final-review-2026-07-05T110249Z.md`,
+      {
+        generatedAt: '2026-07-05T11:02:49Z',
+        scope: 'final',
+        project: projectPath,
+      },
+    );
+    await writeReview(
+      root,
+      `${projectPath}/reviews/final-review-2026-07-05T111601Z.md`,
+      {
+        generatedAt: '2026-07-05T11:16:01Z',
+        scope: 'final',
+        project: projectPath,
+      },
+    );
+
+    const result = await findLatestReview({ repoRoot: root, projectPath });
+
+    expect(result?.path).toBe(
+      `${projectPath}/reviews/final-review-2026-07-05T111601Z.md`,
+    );
+    expect(result?.generatedAt).toBe('2026-07-05T11:16:01Z');
   });
 
   it('emits json for the latest review', async () => {

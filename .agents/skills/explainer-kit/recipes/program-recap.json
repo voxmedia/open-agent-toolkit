@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "explainer-kit.recipe/v2",
+  "id": "program-recap",
+  "version": "1",
+  "sourceRoles": [
+    {
+      "role": "program",
+      "required": true,
+      "accepts": ["file", "directory", "git"],
+      "minBindings": 1,
+      "maxBindings": 1
+    }
+  ],
+  "floor": [
+    {
+      "id": "program-recap",
+      "type": "hub",
+      "template": "house-style",
+      "briefRef": "briefs/program-recap.md",
+      "requiredNarrative": [
+        "program-overview",
+        "wave-map",
+        "per-wave-outcomes",
+        "convention-evolution",
+        "aggregate-numbers",
+        "follow-up-ledger"
+      ]
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-(function() {
+(function () {
   const MIN_RECONNECT_MS = 500;
   const MAX_RECONNECT_MS = 30000;
   const TOMBSTONE_AFTER_MS = 15000; // show the "paused" overlay after this long disconnected
@@ -8,7 +8,12 @@
     return Math.min(current * 2, max);
   }
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { nextReconnectDelay, MIN_RECONNECT_MS, MAX_RECONNECT_MS, TOMBSTONE_AFTER_MS };
+    module.exports = {
+      nextReconnectDelay,
+      MIN_RECONNECT_MS,
+      MAX_RECONNECT_MS,
+      TOMBSTONE_AFTER_MS,
+    };
   }
 
   // Everything below is browser-only; bail out when loaded in Node (tests).
@@ -24,20 +29,25 @@
 
   function sessionKey() {
     try {
-      return window.sessionStorage && window.sessionStorage.getItem('brainstorm-session-key');
-    } catch (e) {}
-    return null;
+      return (
+        window.sessionStorage &&
+        window.sessionStorage.getItem('brainstorm-session-key')
+      );
+    } catch {
+      return null;
+    }
   }
 
   function websocketUrl() {
     const key = sessionKey();
-    return 'ws://' + window.location.host + (key ? '/?key=' + encodeURIComponent(key) : '');
+    const query = key ? `/?key=${encodeURIComponent(key)}` : '';
+    return `ws://${window.location.host}${query}`;
   }
 
   function reloadAfterRecovery() {
     const key = sessionKey();
     if (key) {
-      window.location.replace('/?key=' + encodeURIComponent(key));
+      window.location.replace(`/?key=${encodeURIComponent(key)}`);
     } else {
       window.location.reload();
     }
@@ -48,10 +58,10 @@
     const el = document.querySelector('.status');
     if (!el) return;
     const map = {
-      connecting:   ['Connecting…',   'var(--text-tertiary)'],
-      connected:    ['Connected',     'var(--success)'],
+      connecting: ['Connecting…', 'var(--text-tertiary)'],
+      connected: ['Connected', 'var(--success)'],
       reconnecting: ['Reconnecting…', 'var(--warning)'],
-      disconnected: ['Disconnected',  'var(--error)']
+      disconnected: ['Disconnected', 'var(--error)'],
     };
     const [text, color] = map[state] || map.disconnected;
     el.textContent = text;
@@ -64,10 +74,12 @@
     tombstoneShown = true;
     const el = document.createElement('div');
     el.id = 'bs-tombstone';
-    el.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;' +
+    el.style.cssText =
+      'position:fixed;inset:0;z-index:99999;display:flex;' +
       'align-items:center;justify-content:center;padding:2rem;text-align:center;' +
       'background:rgba(20,20,22,0.92);color:#f5f5f7;font-family:system-ui,sans-serif';
-    el.innerHTML = '<div style="max-width:480px">' +
+    el.innerHTML =
+      '<div style="max-width:480px">' +
       '<h2 style="margin:0 0 .5rem;font-weight:600">Companion paused</h2>' +
       '<p style="margin:0;opacity:.85">This brainstorm companion has stopped. ' +
       'Ask your coding agent to bring it back — this page reconnects automatically.</p></div>';
@@ -75,7 +87,10 @@
   }
 
   function connect() {
-    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
     setStatus(everConnected ? 'reconnecting' : 'connecting');
     ws = new WebSocket(websocketUrl());
 
@@ -86,7 +101,7 @@
       reconnectDelay = MIN_RECONNECT_MS;
       tombstoneShown = false;
       setStatus('connected');
-      eventQueue.forEach(e => ws.send(JSON.stringify(e)));
+      eventQueue.forEach((e) => ws.send(JSON.stringify(e)));
       eventQueue = [];
       // Recovered from a tombstoned outage (e.g. the server restarted on the same
       // port) — reload through the keyed bootstrap when possible so the cookie is
@@ -96,7 +111,11 @@
 
     ws.onmessage = (msg) => {
       let data;
-      try { data = JSON.parse(msg.data); } catch (e) { return; }
+      try {
+        data = JSON.parse(msg.data);
+      } catch {
+        return;
+      }
       if (data.type === 'reload') window.location.reload();
     };
 
@@ -114,7 +133,13 @@
     };
 
     // Let onclose own reconnection so we don't schedule it twice.
-    ws.onerror = () => { try { ws.close(); } catch (e) {} };
+    ws.onerror = () => {
+      try {
+        ws.close();
+      } catch {
+        // onclose owns reconnection even if the socket has already closed.
+      }
+    };
   }
 
   function sendEvent(event) {
@@ -135,7 +160,7 @@
       type: 'click',
       text: target.textContent.trim(),
       choice: target.dataset.choice,
-      id: target.id || null
+      id: target.id || null,
     });
 
     // Update indicator bar (defer so toggleSelect runs first)
@@ -145,12 +170,16 @@
       const container = target.closest('.options') || target.closest('.cards');
       const selected = container ? container.querySelectorAll('.selected') : [];
       if (selected.length === 0) {
-        indicator.textContent = 'Click an option above, then return to the terminal';
+        indicator.textContent =
+          'Click an option above, then return to the terminal';
       } else if (selected.length === 1) {
-        const label = selected[0].querySelector('h3, .content h3, .card-body h3')?.textContent?.trim() || selected[0].dataset.choice;
-        indicator.innerHTML = '<span class="selected-text">' + label + ' selected</span> — return to terminal to continue';
+        const label =
+          selected[0]
+            .querySelector('h3, .content h3, .card-body h3')
+            ?.textContent?.trim() || selected[0].dataset.choice;
+        indicator.innerHTML = `<span class="selected-text">${label} selected</span> — return to terminal to continue`;
       } else {
-        indicator.innerHTML = '<span class="selected-text">' + selected.length + ' selected</span> — return to terminal to continue';
+        indicator.innerHTML = `<span class="selected-text">${selected.length} selected</span> — return to terminal to continue`;
       }
     }, 0);
   });
@@ -158,11 +187,13 @@
   // Frame UI: selection tracking
   window.selectedChoice = null;
 
-  window.toggleSelect = function(el) {
+  window.toggleSelect = function (el) {
     const container = el.closest('.options') || el.closest('.cards');
     const multi = container && container.dataset.multiselect !== undefined;
     if (container && !multi) {
-      container.querySelectorAll('.option, .card').forEach(o => o.classList.remove('selected'));
+      container
+        .querySelectorAll('.option, .card')
+        .forEach((o) => o.classList.remove('selected'));
     }
     if (multi) {
       el.classList.toggle('selected');
@@ -175,7 +206,8 @@
   // Expose API for explicit use
   window.brainstorm = {
     send: sendEvent,
-    choice: (value, metadata = {}) => sendEvent({ type: 'choice', value, ...metadata })
+    choice: (value, metadata = {}) =>
+      sendEvent({ type: 'choice', value, ...metadata }),
   };
 
   connect();
