@@ -168,18 +168,17 @@ describe('project review bookkeeping commits', () => {
       .split('If no unresolved comments:')[1]
       ?.split('### Step 3:')[0];
     expect(clean).toContain(
-      'start with `OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md")`',
+      'use `OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md")`.',
     );
   });
 
-  it('records remote findings with tracking files and a tracked source removal if any', () => {
+  it('records remote findings with tracking files only', () => {
     const receive = readRepoFile(
       '.agents/skills/oat-project-review-receive-remote/SKILL.md',
     );
     const findings = receive.split('### Step 6.5:')[1]?.split('### Step 7:')[0];
     expect(findings?.match(/^.*OWNED_COMMIT_PATHS(?:=|\+=).*$/gm)).toEqual([
       '  OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md" "$PROJECT_PATH/implementation.md" "$PROJECT_PATH/state.md")',
-      '    OWNED_COMMIT_PATHS+=("$REMOTE_REVIEW_SOURCE")',
     ]);
   });
 });

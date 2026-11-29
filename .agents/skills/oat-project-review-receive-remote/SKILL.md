@@ -175,8 +175,7 @@ If no unresolved comments:
 4. Use the fail-closed scope routing in Step 6.5 with
    `chore(oat): record clean remote review (pr-#<N>)`. For a synced project,
    publish `plan.md` and the clean review artifact atomically in the project
-   ref. For a shared project, start with `OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md")`
-   and include any tracked source removal as described in Step 6.5.
+   ref. For a shared project, use `OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md")`.
    Do not stop with uncommitted bookkeeping.
 5. Report clean status and stop.
 
@@ -287,13 +286,9 @@ On nonzero, stop; repair and recheck before committing or continuing.
 
 **CRITICAL — DO NOT SKIP.** This skill writes an event-distinct review artifact and updates `plan.md`, `implementation.md`, and `state.md` when processing GitHub PR comments. When it runs in a separate agent session (subagent, fresh session, or different conversation), uncommitted bookkeeping updates cause state drift for the original agent. The commit below is the safety net.
 
-Commit all modified OAT tracking files atomically. A new remote receive
-writes directly to the archive and has no source removal. If this receive
-moves an existing active artifact for the same event, set
-`REMOTE_REVIEW_SOURCE` to that exact old path before moving it, so the branch
-commit can record its tracked deletion. Keep the source out of the commit
-when it was untracked and keep the archive destination local in a shared
-project. The clean path uses the same source check with its plan-only list.
+Commit all modified OAT tracking files atomically. A remote receive writes
+its review artifact directly to the archive, which stays local in a shared
+project, so the branch commit holds tracking files only.
 
 ```bash
 PROJECT_SCOPE=$(oat project scope "$PROJECT_PATH" --format value) || { echo "oat: cannot resolve project scope for $PROJECT_PATH; refusing to commit artifacts" >&2; exit 1; }
@@ -302,10 +297,6 @@ if [ "$PROJECT_SCOPE" = "synced" ]; then
   oat project push "$PROJECT_PATH" --message "chore(oat): record remote review findings and add fix tasks (pr-#$PR_NUMBER)" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
   OWNED_COMMIT_PATHS=("$PROJECT_PATH/plan.md" "$PROJECT_PATH/implementation.md" "$PROJECT_PATH/state.md")
-  if [ -n "${REMOTE_REVIEW_SOURCE:-}" ] &&
-    git --literal-pathspecs ls-files --error-unmatch -- "$REMOTE_REVIEW_SOURCE" >/dev/null 2>&1; then
-    OWNED_COMMIT_PATHS+=("$REMOTE_REVIEW_SOURCE")
-  fi
   oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-review-receive-remote:1" --message "chore(oat): record remote review findings and add fix tasks (pr-#$PR_NUMBER)" -- "${OWNED_COMMIT_PATHS[@]}" || exit 1
 fi
 ```

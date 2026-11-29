@@ -159,7 +159,7 @@ row, then re-run the listing; a waiver that names its row also applies, but a
 
 ## Bookkeeping commits (required)
 
-Both `oat-project-review-receive` and `oat-project-review-receive-remote` use a required atomic bookkeeping commit of `plan.md`, `implementation.md`, and `state.md` when recording findings for a shared project. A clean remote receive updates only `plan.md`. A commit also records the removal of a legacy tracked review file when receive moves it. A synced project publishes the tracking updates and review file in the project ref. This is the safety net that prevents cross-agent bookkeeping drift when a subagent runs a receive skill in isolation.
+Both `oat-project-review-receive` and `oat-project-review-receive-remote` use a required atomic bookkeeping commit of `plan.md`, `implementation.md`, and `state.md` when recording findings for a shared project. A clean remote receive updates only `plan.md`. A commit also records the removal of a legacy tracked review file when receive moves it. A synced project publishes the tracking updates and review file in the project ref. This is the safety net that prevents cross-agent bookkeeping drift: when a subagent runs a receive skill in isolation, the commit ensures the original agent sees a clean checkout on return.
 
 The branch commit stages the modified paths explicitly. It never uses `git add -A` or repo-wide glob patterns. Shared project review files stay local. Deferring this commit requires explicit user approval and must be recorded in the receive skill's summary so the original agent knows state is uncommitted.
 
