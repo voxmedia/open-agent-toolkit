@@ -42,3 +42,7 @@ Independent review by Claude Opus 5.5 (approve with fixes) and advisory review b
 - **Dead test line.** A completion test still substitutes the removed placeholder.
 
 Not taken: a stop for plan approval when an unattended request declines tracking and the router ends with no project workflow. The request itself declined tracking, so nothing is added.
+
+## Review round 2
+
+Confirmation review by Claude Opus 5.5 on `ff624f224`: the docs, link, test and bump fixes are confirmed. One finding in the router paragraph, fixed by the orchestrator in `46c9179d4`: the fix round had dropped the sentence that says the handoff authorizes entry only and pointed at a section that never states it, and its fallback clause could be read two ways. The sentence is restored and the clause is split with "or when". The skill-prose contract suite passes on the result. No third round: the change is two sentences and their test pin.

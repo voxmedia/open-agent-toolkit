@@ -10,19 +10,19 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ### l17
 
-- state: dispatched
-- dispatch: d02 open
-- next: d02 fix round running (five items); then one Opus confirmation
+- state: turn-finished
+- dispatch: d02 reported
+- next: merge into the integration branch
 - owner: orchestrator
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-1f886b55-baded0c999a29bfe
 - placement: own-worktree
 - branch: feat/burndown-followups
 - base: 38a38f77eaf19ae72db9c456a09f0205250a35f3
-- head: 91b12fae4d411b47349c60690d7f58784922bab5
-- review_round: 1
-- report: lane-reports/l17-d01.md
+- head: 46c9179d4a528f8c201d8f68e28fe3ff9fea10e0
+- review_round: 2
+- report: lane-reports/l17-d02.md
 - provider: codex
-- last_observed: 2026-11-29T14:42:48Z
+- last_observed: 2026-11-29T14:54:29Z
 
 ## Closed
 
@@ -141,3 +141,5 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u094 · 2026-11-29T14:21:34Z · l17 d01 · created; d01 opened; next: d01 running: router rule (dr11), pack update wording, complete base=, dead links; then Opus review and Astra advisory; owner: orchestrator; branch: feat/burndown-followups; base: 38a38f77eaf19ae72db9c456a09f0205250a35f3; provider: codex; state dispatched
 - u095 · 2026-11-29T14:35:23Z · l17 d01 · d01 reported (lane-reports/l17-d01.md); next: Opus review and Astra advisory review, round 1; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-1f886b55-baded0c999a29bfe; head: 91b12fae4d411b47349c60690d7f58784922bab5; review_round: 1; placement: own-worktree; state dispatched → turn-finished
 - u096 · 2026-11-29T14:42:48Z · l17 d02 · d02 opened; next: d02 fix round running (five items); then one Opus confirmation; state turn-finished → dispatched
+- u097 · 2026-11-29T14:51:11Z · l17 d02 · d02 reported (lane-reports/l17-d02.md); next: Opus confirmation of the d02 fixes, then merge; head: ff624f22485965206b9e88ec5335358164cb39a9; review_round: 2; state dispatched → turn-finished
+- u098 · 2026-11-29T14:54:29Z · l17 d02 · next: merge into the integration branch; head: 46c9179d4a528f8c201d8f68e28fe3ff9fea10e0
