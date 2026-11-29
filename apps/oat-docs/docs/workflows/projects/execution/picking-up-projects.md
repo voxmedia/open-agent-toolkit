@@ -36,12 +36,13 @@ instead of `/`):
 When a planned-task phase has a nonterminal implementer run and an incomplete
 task block, `oat-project-implement` looks for the phase's task commits from the
 original phase base to the current head, including commits made before a
-bookkeeping commit. When the original scope is unavailable, the parent of the
-earliest matching task commit supplies the phase base. Resume continues the
-latest linked continuation if possible, otherwise the original implementer, or
+bookkeeping commit. When the original scope is unavailable, it searches the
+commits on the project branch that are not on its base branch, and the parent
+of the earliest matching task commit supplies the phase base. Resume continues
+the latest linked continuation if possible, otherwise the original implementer, or
 starts a fresh continuation on the same target if neither handle is resumable.
-For a dirty worktree, the existing lost-child recovery flow captures the patch
-first. The implementer reruns verification for committed tasks with incomplete
+Before a fresh continuation starts on a dirty worktree, the existing lost-child
+recovery flow captures the patch. The implementer reruns verification for committed tasks with incomplete
 blocks at the current head before applying the patch and reports the existing
 commits. The root fills each existing block. A failed rerun follows the
 post-commit defect recovery flow.

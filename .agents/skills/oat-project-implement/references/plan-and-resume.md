@@ -176,7 +176,7 @@ If `{PROJECT_PATH}/implementation.md` already contains run lines under `## Orche
 4. Read `state.md` for `oat_current_task` to cross-check the expected resume point.
 5. Read `git log` to verify the most recent bookkeeping commit matches the last reported state.
 
-**Detected state reconciliation:**
+**Detected state reconciliation:** apply the first case below that matches.
 
 - If the parallel group's merges landed but its bookkeeping commit is missing,
   resume at step 8 of Parallel Group Execution. Run integration verification,
@@ -187,17 +187,18 @@ If `{PROJECT_PATH}/implementation.md` already contains run lines under `## Orche
 - If a planned-task phase has a nonterminal implementer run line and at least
   one task without a completed block in `implementation.md`, inspect the phase
   worktree before launching anything:
-  - Search the whole phase range from `phase_base_head` to HEAD for the
-    phase’s task IDs using the plan’s task commit convention. Tracking commits
-    in between do not end the search.
-  - When the phase worktree is dirty, first run the existing lost-child capture
-    sequence in `references/phase-execution.md` (Recovering a lost child's
-    uncommitted work) and pass its `recovered_patch`.
+  - Search for the phase’s task IDs using the plan’s task commit convention,
+    from `phase_base_head` to HEAD when the original Phase Scope is available,
+    otherwise across the commits on the project branch that are not on its
+    base branch. Tracking commits in between do not end the search.
   - Continue the latest continuation linked to the original request if its
     handle can be resumed. Otherwise resume the original implementer handle
     if possible. If neither handle can be resumed, dispatch a fresh implementer
     on the exact original target as a `mode: implement` continuation, linked
-    to the original request through `continuation_events`. Pass
+    to the original request through `continuation_events`. Before that fresh
+    launch, when the phase worktree is dirty, run the existing lost-child
+    capture sequence in `references/phase-execution.md` (Recovering a lost
+    child's uncommitted work) and pass its `recovered_patch`. Pass
     `phase_base_head` from the original Phase Scope when available, otherwise
     the parent of the earliest matching task commit, and `current_head` from
     the current phase worktree. When the original scope is unavailable and no

@@ -2366,7 +2366,7 @@ describe('tracking commit cadence and interrupted phase resumption', () => {
 
   it('searches the phase range across bookkeeping commits by the plan’s task IDs', () => {
     expect(plannedResume).toContain(
-      'Search the whole phase range from `phase_base_head` to HEAD for the phase’s task IDs using the plan’s task commit convention. Tracking commits in between do not end the search.',
+      'Search for the phase’s task IDs using the plan’s task commit convention, from `phase_base_head` to HEAD when the original Phase Scope is available, otherwise across the commits on the project branch that are not on its base branch. Tracking commits in between do not end the search.',
     );
     expect(plannedResume).not.toContain('Oat-Operation');
   });
@@ -2374,6 +2374,12 @@ describe('tracking commit cadence and interrupted phase resumption', () => {
   it('only resumes an implementer for a nonterminal run with an incomplete task block', () => {
     expect(plannedResume).toMatch(
       /^- If a planned-task phase has a nonterminal implementer run line and at least one task without a completed block in `implementation\.md`, inspect the phase worktree before launching anything:/,
+    );
+  });
+
+  it('applies the first matching resume case', () => {
+    expect(resume).toContain(
+      '**Detected state reconciliation:** apply the first case below that matches.',
     );
   });
 
@@ -2393,6 +2399,10 @@ describe('tracking commit cadence and interrupted phase resumption', () => {
     [
       'resumes the latest linked continuation or the original handle before a fresh launch',
       'Continue the latest continuation linked to the original request if its handle can be resumed. Otherwise resume the original implementer handle if possible. If neither handle can be resumed, dispatch a fresh implementer on the exact original target',
+    ],
+    [
+      'captures a dirty worktree only before a fresh launch',
+      'Before that fresh launch, when the phase worktree is dirty, run the existing lost-child capture sequence',
     ],
     [
       'passes the original base and current head',
