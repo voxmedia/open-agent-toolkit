@@ -77,3 +77,9 @@ Lane head `fa9b57311`. Opus and GPT 6.2 Astra both said fix first. The CLI behav
 - Pre-existing disagreements in routing tables the lane changed one row of, excluded by "Not doing": the bundled dashboard script reads the legacy active-project pointer and sends completed quick discovery to the plan skill; the CLI dashboard has no checkpoint or handoff precedence and reads the handoff from the wrong file; it keeps quote characters from a quoted mode value.
 - Pre-existing, outside the lane's diff: `oat-project-quick-start` given the name of an existing spec-driven project rewrites its mode to quick. The router makes this easier to reach. Candidate backlog item for the owner, because quick-start on an existing project may be an intended conversion for some modes.
 - `oat tools update oat-project-new` (one named skill) installs the router without the new spec-driven skill; `--all` installs both. New-hardening.
+
+## Review round 2 (confirmation)
+
+Lane head `e1d1dfac1`. Opus: merge. Every accepted item is closed and both new tests fail under their mutations. The six descriptions now require an explicit ask; three of them (lite, brief, freestyle) state what the skill does only inside the do-not-auto-invoke clause, which is clear but less tidy. Merged as `96620ccfc`; the orchestrator pointed the two live PJM pages at the spec-driven entry at merge.
+
+Not built: the four gates that accept a dispatch from `oat-project-next` or `oat-project-progress` say so in the body but not in the description, which covers it only as "a previously offered handoff".
