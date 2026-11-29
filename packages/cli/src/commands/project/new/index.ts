@@ -16,7 +16,6 @@ import type { NamedProject } from '@commands/project/resolve-named-project';
 import { resolveProjectsRoot } from '@commands/shared/oat-paths';
 import {
   PROJECT_SCOPES,
-  resolveDefaultScope,
   resolveScopeRoot,
   type ProjectScope,
 } from '@commands/shared/project-scope';
@@ -24,6 +23,7 @@ import { readGlobalOptions } from '@commands/shared/shared.utils';
 import { shellQuote } from '@commands/shared/shell-quote';
 import { CliError } from '@errors/cli-error';
 import { fileExists } from '@fs/io';
+import { resolveProjectRoot } from '@fs/paths';
 import {
   WORKFLOW_MODES,
   type WorkflowMode,
@@ -31,6 +31,7 @@ import {
 import { Command, Option } from 'commander';
 
 import {
+  resolveCreationScope as defaultResolveCreationScope,
   scaffoldProject as defaultScaffoldProject,
   type ScaffoldProjectResult,
 } from './scaffold';
@@ -65,6 +66,7 @@ interface LinkedCreation {
 
 interface ProjectNewDependencies {
   buildCommandContext: (options: GlobalOptions) => CommandContext;
+  resolveCreationScope: typeof defaultResolveCreationScope;
   scaffoldProject: (options: {
     repoRoot: string;
     projectName: string;
@@ -74,13 +76,14 @@ interface ProjectNewDependencies {
     refreshDashboard: boolean;
     commit: boolean;
     projectLog?: boolean;
-    scope?: ProjectScope;
+    scope: ProjectScope;
     linkedFrom?: string;
   }) => Promise<ScaffoldProjectResult>;
 }
 
 const DEFAULT_DEPENDENCIES: ProjectNewDependencies = {
   buildCommandContext,
+  resolveCreationScope: defaultResolveCreationScope,
   scaffoldProject: defaultScaffoldProject,
 };
 
@@ -217,6 +220,7 @@ async function prepareLinkedCreation(
   projectName: string,
   options: ProjectNewCommandOptions,
   repoRoot: string,
+  scope: ProjectScope,
 ): Promise<LinkedCreation | undefined> {
   if (options.linkTo === undefined) {
     if (options.purpose !== undefined) {
@@ -237,8 +241,6 @@ async function prepareLinkedCreation(
     action: `link ${projectName} to ${options.linkTo}`,
   });
   await assertLinkable(parent, projectName);
-  const scope =
-    options.scope ?? (await resolveDefaultScope(repoRoot, process.env));
   const scopeRoot = resolveScopeRoot(
     repoRoot,
     await resolveProjectsRoot(repoRoot, process.env),
@@ -262,9 +264,23 @@ async function runProjectNew(
   dependencies: ProjectNewDependencies,
 ): Promise<void> {
   try {
-    const link = await prepareLinkedCreation(projectName, options, context.cwd);
+    // Preserve creation in the requested directory when there is no Git root.
+    const repoRoot = await resolveProjectRoot(context.cwd).catch(
+      () => context.cwd,
+    );
+    const { scope, fellBackToLocal } = await dependencies.resolveCreationScope(
+      repoRoot,
+      options.scope,
+      process.env,
+    );
+    const link = await prepareLinkedCreation(
+      projectName,
+      options,
+      repoRoot,
+      scope,
+    );
     const result = await dependencies.scaffoldProject({
-      repoRoot: context.cwd,
+      repoRoot,
       projectName,
       mode: options.mode,
       force: options.force,
@@ -279,7 +295,7 @@ async function runProjectNew(
           : options.projectLog === false
             ? false
             : undefined,
-      scope: options.scope,
+      scope,
       ...(link ? { linkedFrom: link.parent.name } : {}),
     });
 
@@ -306,6 +322,11 @@ async function runProjectNew(
       }
     }
 
+    if (fellBackToLocal && !context.json) {
+      context.logger.info(
+        'No origin remote configured. Using local project scope.',
+      );
+    }
     reportSuccess(context, projectName, result, link);
     process.exitCode = 0;
   } catch (error) {

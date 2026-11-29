@@ -35,6 +35,7 @@ import {
   resolveDefaultScope,
   resolveScopeRoot,
   syncedRecordPath,
+  SYNCED_REMOTE,
   type ProjectScope,
 } from '@commands/shared/project-scope';
 import { stripTemplateFrontmatter } from '@commands/shared/strip-template-frontmatter';
@@ -143,6 +144,37 @@ const DEFAULT_DEPENDENCIES: ScaffoldProjectDependencies = {
   ensureScopedRootGitignore,
   setActiveProject,
 };
+
+export async function resolveCreationScope(
+  repoRoot: string,
+  requestedScope: ProjectScope | undefined,
+  env: NodeJS.ProcessEnv,
+  dependencies: Pick<
+    ScaffoldProjectDependencies,
+    'resolveDefaultScope' | 'gitRunner'
+  > = DEFAULT_DEPENDENCIES,
+): Promise<{ scope: ProjectScope; fellBackToLocal: boolean }> {
+  if (requestedScope) {
+    return { scope: requestedScope, fellBackToLocal: false };
+  }
+  const { scope, source } = await dependencies.resolveDefaultScope(
+    repoRoot,
+    env,
+  );
+  if (scope === 'synced' && source === 'default') {
+    const remotes = await dependencies.gitRunner.run(['remote'], {
+      cwd: repoRoot,
+      allowFailure: true,
+    });
+    if (
+      remotes.code === 0 &&
+      !remotes.stdout.split(/\r?\n/).includes(SYNCED_REMOTE)
+    ) {
+      return { scope: 'local', fellBackToLocal: true };
+    }
+  }
+  return { scope, fellBackToLocal: false };
+}
 
 type TemplateEntry = string | { source: string; target: string };
 
@@ -901,10 +933,13 @@ export async function scaffoldProject(
       1,
     );
   }
+  const { scope } = await resolveCreationScope(
+    options.repoRoot,
+    options.scope,
+    env,
+    dependencies,
+  );
   const projectsRoot = await resolveProjectsRoot(options.repoRoot, env);
-  const scope =
-    options.scope ??
-    (await dependencies.resolveDefaultScope(options.repoRoot, env));
   const absoluteScopeRoot = canonicalizePath(
     scope === 'shared'
       ? resolve(options.repoRoot, projectsRoot)
@@ -990,7 +1025,7 @@ export async function scaffoldProject(
     }
     if (scope === 'synced') {
       const remote = await dependencies.gitRunner.run(
-        ['remote', 'get-url', 'origin'],
+        ['remote', 'get-url', SYNCED_REMOTE],
         { cwd: options.repoRoot, allowFailure: true },
       );
       if (remote.code !== 0) {

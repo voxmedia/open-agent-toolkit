@@ -184,6 +184,27 @@ async function readOptional(path: string): Promise<string> {
 }
 
 describe('tools install honors the scope it was given', () => {
+  it.each([
+    { label: 'bare', flags: [], packs: ['core'] },
+    { label: 'explicit all', flags: ['--scope', 'all'], packs: PACK_NAMES },
+  ])(
+    'selects the expected packs for a $label non-interactive install',
+    async ({ flags, packs }) => {
+      const roots = await createScratchRoots();
+      const repoBefore = await snapshotTree(roots.repo);
+
+      const run = await runCli(roots, ['tools', 'install', ...flags]);
+
+      expect(run.exitCode, run.stderr).toBe(0);
+      for (const pack of PACK_NAMES) {
+        expect(await completenessAt(pack, 'user', roots), pack).toBe(
+          packs.includes(pack) ? 'complete' : 'absent',
+        );
+      }
+      expect(await snapshotTree(roots.repo)).toEqual(repoBefore);
+    },
+  );
+
   it('refuses core at project scope and writes nothing anywhere', async () => {
     const roots = await createScratchRoots();
     const homeBefore = await snapshotTree(roots.home);

@@ -68,11 +68,9 @@ The `core` pack can only live under your home directory:
 - `oat tools install core --scope project` exits 1 with a message that core is
   user-scope only and writes nothing. Run `oat tools install core` (or add
   `--scope user`) to install it.
-- `oat tools remove --all --scope project` fails with
-  `Pack core does not allow project scope`, and so does
-  `oat tools remove --all` with no `--scope`. Remove the project copies one
-  pack at a time with `oat tools remove --pack <pack> --scope project`, and
-  remove the home-directory copies with `oat tools remove --all --scope user`.
+- `oat tools remove --all --scope project` skips `core`. To include
+  `core`, run `oat tools remove --all --scope user` or omit `--scope` to
+  remove packs from both scopes.
 
 The requested scope decides where a pack's assets land. `core` never lands in
 the repository, and an install with no `--scope` keeps an installed pack where
@@ -796,7 +794,9 @@ Purpose:
 
 Key behavior:
 
-- Same pack selection and install flow as `oat init tools`
+- A non-interactive `oat tools install` with no pack name and no `--scope`
+  installs only `core`. Pass `--scope all` to select all packs and let OAT use
+  its per-pack placement defaults
 - Pack-oriented install subcommands: `core`, `docs`, `ideas`, `workflows`, `utility`, `project-management`, `research`, `brainstorm`
 - Interactive installs show each pack's current install location in the picker so already-installed packs are visible before you submit
 - Installing is **additive**: choosing a scope for a pack never removes it from another scope. A pack installed at user scope plus a project install ends up at `project + user`, not moved
@@ -861,7 +861,7 @@ Purpose:
 Key behavior:
 
 - Accepts a tool name, `--pack <pack>`, or `--all` (mutually exclusive)
-- `--all` covers every pack, including `core`, so it works only with `--scope user`. `oat tools remove --all --scope project`, and `oat tools remove --all` with no `--scope`, fail with `Pack core does not allow project scope`; remove project-scope packs one at a time with `--pack <pack> --scope project`
+- `--all` removes each pack from the requested scopes it supports and preserves hand-authored skills and agents outside those packs. Project scope skips the user-only `core` pack. Omitting `--scope` includes both scopes
 - Removal is planned from the release manifest, so it deletes **only** assets OAT manages for that pack and scope
 - Retained by design: project-scope repository template overrides, mutable seed files (`.oat/ideas/…`, `.oat/projects-root`, project `.gitkeep` files), and shared scripts still owned by another installed pack. Retained owner data is reported rather than silently skipped
 - Already-missing files are not an error
@@ -872,10 +872,10 @@ Key behavior:
   `removed: true` as the evidence that removal acted on that pack and its scoped
   intent was eligible to be cleared; `removed: false` is a no-op and preserves
   intent.
+- `result.removedAssets` in JSON lists managed paths found on disk and selected for removal. Text output lists these assets alongside the skills and agents
 - Removal-triggered sync prunes exactly the canonical provider views for the removed paths in that scope, leaving other scopes and packs untouched
-- Removing a root pack releases its `requiredBy` leases. A dependency asset is
-  retained while its owning pack has direct intent or another pack still
-  requires that asset
+- Removing a pack releases the dependency leases it holds at that scope.
+  Status still reports missing dependencies that an installed pack requires
 - Dry-run mode with `--dry-run`; auto-sync after mutations by default
 - Use `--no-sync` to skip auto-sync
 
@@ -1278,9 +1278,10 @@ repository so every clone gets it.
 | Exploratory capture                                        | `ideas` and/or `brainstorm`                     |
 | File-backed backlog, roadmap, decisions, tracker bindings  | `project-management`, then explicitly adopt PJM |
 
-The interactive picker selects every pack except `project-management`; a
-non-interactive install includes all eight. To install only one pack, name it:
-for example, `oat tools install research --scope user` installs just the
+The interactive picker selects every pack except `project-management`.
+Without a terminal, a bare `oat tools install` selects only `core`, and
+`oat tools install --scope all` selects all eight packs. To install a specific
+pack, name it. For example, `oat tools install research --scope user` installs the
 `research` pack (plus the two `utility` dispatch skills it depends on). The
 `brainstorm` pack is labeled "always-on" because, at its default user scope,
 its skill is available in every repository you open. It does not start on its

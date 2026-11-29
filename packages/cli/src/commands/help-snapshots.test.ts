@@ -1856,7 +1856,7 @@ describe('help output snapshots', () => {
                          default: "all")
         --pack <pack>    Remove all tools in a pack
                          (core|ideas|docs|workflows|utility|project-management|research|brainstorm)
-        --all            Remove all installed tools
+        --all            Remove all managed pack assets
         --dry-run        Preview removals without applying
         --no-sync        Skip auto-sync after removal
         -h, --help       display help for command

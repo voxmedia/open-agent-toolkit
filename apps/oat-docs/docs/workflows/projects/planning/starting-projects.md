@@ -54,12 +54,12 @@ in a fresh repository.
    See [Bootstrap](../../../getting-started/bootstrap.md) and
    [Tool packs](../../../getting-started/tool-packs.md).
 
-2. **Decide where project files live.** New projects default to the `synced`
-   scope. A synced project is stored on its own Git ref and pushed to a remote
-   named `origin` every time a skill saves it. In a repository with no `origin`
-   remote, creating a synced project fails with "Synced project creation
-   requires a configured origin remote." Either add an `origin` remote, or
-   change the default before you start:
+2. **Decide where project files live.** The built-in `synced` default stores
+   the project on its own Git ref and pushes it to a remote named `origin`
+   when a skill saves it. In a repository without `origin`, `oat project new`
+   falls back to `local` and prints a notice. If you select `synced` through
+   a flag, configuration, or the environment, creation still requires
+   `origin`. To set another default before you start, run:
 
    ```bash
    oat config set projects.defaultScope shared
@@ -171,10 +171,10 @@ project's storage scope must differ from the resolved default.
 **Prerequisites:** No active project is needed; this skill creates one. You
 need an initialized repository (see [Before your first project](#before-your-first-project)).
 The name accepts letters, numbers, dashes, and underscores. Omitted scope uses
-`projects.defaultScope`, which defaults to `synced`. Synced projects need a Git
-remote named `origin`, and creating one pushes the project to `origin`. In a
-repository without `origin`, or if you do not want that push, pass
-`--scope shared` or `--scope local`.
+`projects.defaultScope`. The built-in default is `synced` with `origin` and
+`local` without it. Selecting `synced` through a flag, configuration, or the
+environment requires `origin` and pushes the new project there. Use
+`--scope shared` or `--scope local` to keep the project files in this checkout.
 
 **Example scenario:** You need webhook delivery across several services, but
 retry limits, ownership, and failure handling are still undecided. Create

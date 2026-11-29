@@ -27,7 +27,8 @@ oat config describe
 
 Additional useful entry points:
 
-- `oat tools install`
+- `oat tools install` - open the pack picker in a terminal or install only `core` non-interactively
+- `oat tools remove --all --scope project --dry-run` - preview removal of all project-scope packs
 - `oat instructions validate`
 - `oat instructions sync --dry-run`
 - `oat docs init --app-name my-docs`
@@ -58,6 +59,10 @@ Fumadocs starters constrain `mdast-util-to-markdown` to 2.1.2 for the current up
 Framework starters expose `docs:check` and run it before build; MkDocs `test` is a real check. Bootstrap proposes approved PR CI edits with explicit generated-manifest freshness. Markdown needs neither an app build nor a default manifest.
 
 ## Freestyle setup and records
+
+`oat project new` uses local scope in repositories without `origin` when
+using the built-in scope default. Selecting synced scope through a flag,
+configuration, or the environment requires `origin`.
 
 `oat project new <name> --mode freestyle` commits the scaffold in shared scope
 unless `--no-commit` is passed. Synced creation publishes its initial ref and

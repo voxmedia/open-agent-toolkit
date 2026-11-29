@@ -143,7 +143,9 @@ Notable commands introduced in the current CLI surface:
   is no promotion to or from freestyle. A same-mode rerun behaves as before. See
   [Lifecycle](../workflows/projects/lifecycle.md) for the per-lane flow. Without
   `--scope`, creation uses
-  `projects.defaultScope`, which defaults to `synced`. Project slugs are
+  `projects.defaultScope`. The built-in `synced` default falls back to `local`
+  with a notice in a repository without `origin`. A `synced` choice from a
+  flag, configuration, or the environment requires `origin`. Project slugs are
   unique across all scopes by default, including recorded or remotely
   published synced projects. `--force` deliberately permits a duplicate; use
   an explicit project path with `project open` or `project pause` whenever a

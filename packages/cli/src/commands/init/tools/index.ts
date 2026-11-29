@@ -1194,6 +1194,7 @@ export async function runInitTools(
   context: CommandContext,
   dependencies: InitToolsDependencies,
   explicitProjectGuidance?: boolean,
+  nonInteractivePacks?: readonly ToolPack[],
 ): Promise<ToolPack[]> {
   lastRunInitToolsMetadata = null;
   let attemptedPacks: ToolPack[] = [];
@@ -1241,7 +1242,7 @@ export async function runInitTools(
             ),
             { interactive: context.interactive },
           )) ?? [])
-        : ([
+        : (nonInteractivePacks ?? [
             'core',
             'ideas',
             'docs',
@@ -1250,7 +1251,7 @@ export async function runInitTools(
             'research',
             'brainstorm',
             'project-management',
-          ] satisfies ToolPack[])
+          ])
     ).filter((pack) => !isSkipped(pack));
 
     if (!context.json) {
@@ -2261,6 +2262,7 @@ function createReconciledPackCommand(
 
 export function createInitToolsCommand(
   overrides: Partial<InitToolsDependencies> = {},
+  options: { nonInteractivePacksWithoutScope?: readonly ToolPack[] } = {},
 ): Command {
   const dependencies: InitToolsDependencies = {
     ...DEFAULT_DEPENDENCIES,
@@ -2363,10 +2365,13 @@ export function createInitToolsCommand(
     const context = dependencies.buildCommandContext(
       readGlobalOptions(actionCommand),
     );
+    const hasExplicitScope =
+      actionCommand.getOptionValueSourceWithGlobals('scope') === 'cli';
     const selectedPacks = await runInitTools(
       context,
       dependencies,
       commandProjectGuidanceChoice(actionCommand),
+      hasExplicitScope ? undefined : options.nonInteractivePacksWithoutScope,
     );
     appliedScopesByCommand.set(
       actionCommand,
