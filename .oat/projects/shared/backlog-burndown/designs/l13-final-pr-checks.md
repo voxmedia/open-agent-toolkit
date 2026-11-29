@@ -44,3 +44,7 @@ Reviewed by GPT 6.2 Astra on 2026-11-29: sound with changes. Accepted, with two 
 4. **Receipts under synced scope.** The repository ignore rule does not reach a synced project's published tree. Add `gate-receipts/` to the staging exclusion l12 introduces, with the same proof. The item's relative-path criterion stays open in the backlog until the owner confirms decision dr06.
 
 Order: after l12, and after l02 merges (config reads).
+
+## Change after dr10
+
+2026-11-29. Design review point 4 is withdrawn. Decision dr10 removed the synced staging exclusion from l12, so there is nothing to add `gate-receipts/` to, and a new exclusion would bring back the leftover-file defects l12's round 1 found in pull, prune and completion. The lane ships the repository ignore rule only. Not built: a synced project still publishes its gate receipts, with their machine paths, in its project ref; recorded for the owner with dr06 and dr10.
