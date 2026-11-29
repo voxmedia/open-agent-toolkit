@@ -70,11 +70,11 @@ update ID. Filed lane reports are in `lane-reports/`.
 
 ### l05
 
-- state: turn-finished
-- dispatch: d01 reported
-- next: Opus and Astra review
+- state: dispatched
+- dispatch: d02 open
+- next: await d02 fix report, then one confirmation review
 - owner: orchestrator
-- task: 7106d6bf-a856-4f20-ba22-ec4bcf3a8172
+- task: f3056c00-d2d1-484b-8331-3bf9bf7a9393
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-79b461e5-354f1fab90751a08
 - placement: own-worktree
 - branch: feat/docs-tooling-nav
@@ -86,7 +86,7 @@ update ID. Filed lane reports are in `lane-reports/`.
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T00:04:36Z
+- last_observed: 2026-11-29T00:15:39Z
 
 ### l06
 
@@ -128,3 +128,4 @@ update ID. Filed lane reports are in `lane-reports/`.
 - u018 · 2026-11-29T00:01:47Z · l04 d02 · d02 reported (lane-reports/l04-d02.md); next: Opus confirmation review of 93221c7c7..58d0fc4cf; head: 58d0fc4cf95d9490d8cc83433c85a232aa85e1c4; review_round: 2; state dispatched → turn-finished
 - u019 · 2026-11-29T00:04:36Z · l05 d01 · d01 reported (lane-reports/l05-d01.md); next: Opus and Astra review; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-79b461e5-354f1fab90751a08; branch: feat/docs-tooling-nav; head: 3da6034ad2d819c8301b8ccfa7018be631bfac8c; review_round: 1; placement: own-worktree; state dispatched → turn-finished
 - u020 · 2026-11-29T00:04:37Z · l04 d03 · d03 opened; next: await d03 (settled-run message fix), then round 3 confirmation; state turn-finished → dispatched
+- u021 · 2026-11-29T00:15:39Z · l05 d02 · d02 opened; next: await d02 fix report, then one confirmation review; state turn-finished → dispatched

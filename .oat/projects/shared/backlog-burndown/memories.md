@@ -31,6 +31,9 @@ One bullet per item, each with its date and source (a dispatch ID such as
 - Commit messages are linted, merge commits included: a `merge:` prefix is rejected. Use a conventional type such as `chore(scope): merge ...`, and finish a stopped merge with `git commit -m`. (2026-11-28, the orchestrator)
 - A hand-edited Markdown table cell that contains an escaped pipe inside a code span can be split into extra cells by the formatter. Check such rows after formatting. (2026-11-28, pull request 438)
 
+- Local gate runs are not evidence while lanes are running: with four lanes and their reviewers each running test suites, the load average passed 40 and the integration gate run failed on eleven timeouts and nothing else. Use CI on pull request 439 as the clean result, and rerun a timed-out file alone before treating it as a failure. (2026-11-29, gate run after the l01 merge)
+- Two tests fail by timing in CI as well and are not caused by this branch: `agents-md.test.ts` "serializes two real processes after the same first-read observation" and `skills.test.ts` "runs the published quick-start freestyle blocks" (120-second limit). Rerun before investigating. (2026-11-29, pull request 438 CI)
+
 ## Context
 
 <!-- Other facts that are still true and not obvious from the code or the documents. -->
