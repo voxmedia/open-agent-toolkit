@@ -12,7 +12,7 @@ labels:
   - docs-overhaul-followup
 assignee: null
 created: 2026-10-02T18:41:00.699Z
-updated: 2026-10-31T21:08:00Z
+updated: 2026-11-29T15:55:00Z
 associated_issues: []
 external_plans: []
 ---
@@ -57,9 +57,10 @@ Source: product defect list `.oat/projects/shared/docs-improvement-overhaul/refe
 **Owner decisions (2026-11-29):** refuse remote operations for local-scope
 projects instead of adding a local binding store. Tests against the fake
 provider are enough; no live tracker write is needed to prove the fix. The
-hand-edited storage criterion is still undecided: the approved storage change
-leaves no record today, so a check cannot tell it from a hand edit without a
-new one.
+hand-edited storage criterion is dropped: the approved storage change leaves no
+record today, so a check could not tell it from a hand edit without adding a
+new record, and nobody has reported the problem. The finding above stays as a
+known limit.
 
 ## Acceptance Criteria
 
@@ -67,13 +68,9 @@ new one.
   fresh `user-approved` preview approval regardless of configured authority;
   a negative control shows the pre-fix update path is now refused and a
   valid approved update still succeeds.
-- Bindings and remote state for local-scope projects are written to a
-  gitignored local store (or remote operations are refused for local projects),
-  and shared storage is refused for local projects in production code, with
-  tests through the production store constructor.
-- A hand-edited `pjm.remote.storage.state: shared` without the approved
-  storage transition is detected and refused (or reported by
-  `oat pjm doctor`).
+- Remote operations are refused for local-scope projects, and shared storage
+  is refused for local projects in production code, with tests through the
+  production store constructor and the fake provider.
 - The warnings in
   `apps/oat-docs/docs/workflows/backlog-and-planning/remote-project-management.md`
   (`:176-180` and `:195-198`, and the replace-mode cap note at `:156-162`) are

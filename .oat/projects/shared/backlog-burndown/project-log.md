@@ -187,6 +187,20 @@ Self-review of the pull request to main, for the lenses the lane reviews did not
 
 Merged lane l17 (owner review follow-ups): the unattended router picks by its heuristic (dr11), pack update reports installed copies correctly, completion no longer mentions an undeclared argument, and 34 archived backlog links are repaired. Two review rounds; post-merge checks passed. key:log-212e2b943419
 
-## End-of-run synthesis (pending — do not skip at project completion)
+## End-of-run synthesis
 
-Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.
+**Outcome.** The work approved in the 2026-11-28 backlog review shipped as one release. 17 lanes merged into `feat/backlog-burndown`; pull request 439 merged into `main` on 2026-11-29 as `796fdcf67`, and the five public packages were published at 0.3.62. 27 backlog items were delivered and archived; three stay open with their remaining criteria recorded (`BL-260909-re-source-the-surviving-codex`, `BL-260927-give-gate-receipts-portable`, `BL-261108-simplify-m03-gate-convergence`). The backlog review records merged separately as pull request 438.
+
+**Decisions.** `decisions.md` holds twelve, all made or confirmed by the owner. The ones that changed behaviour: `oat project new` defaults to quick; `oat-project-new` is a router, and when nobody can answer it picks the workflow its own heuristic fits to the request (dr11, which replaced the earlier always-quick rule after the owner's review); implementation stops for a recorded plan approval; shared-project review files stay local. Two criteria shipped narrower than written and were confirmed (dr12).
+
+**What worked.** Two reviewers from different model families on round 1, one on confirmation. Every lane's reviews found at least one real defect, and the advisory reviewer found the blocking defect the first reviewer missed in three lanes. A complexity pass on every design and before any third review round kept fix rounds small. CI on the draft pull request served as the full-suite result, because local full-suite runs timed out while several lanes were running.
+
+**Lessons.**
+
+- A guard's negative control must be built with the real producer. A lane passed every gate and 19 mutations on a hand-written fixture and still had a total bypass, which both reviewers reproduced with real scaffolder output.
+- Check a blocking design-review point against the operator's stated problem before accepting it, not only against consistency. One such point cost a full implementation round before review showed it was unneeded.
+- A design's own wording can carry the defect: a resume rule passed design review twice and failed in implementation review on a second-interruption path that no walk-through had exercised.
+- Push the integration branch at merges, not after each record commit: each push starts a full CI run of about ten minutes.
+- Moving a backlog item to the archive leaves links to it broken; 34 were repaired by hand in the last lane.
+
+**Left for later.** Found in review and not built: the base-branch resolution block copied into five skills; contract tests that pin the same sentence twice; two tests that fail by timing in CI (`agents-md.test.ts` and `skills.test.ts`); `oat backlog archive` not rewriting links; an unattended final pull request stopping on a warning-only journal finding; the recap skip in `oat-project-complete` under `projectRecap=never`; and a split run refusing a confirmation given in conversation.

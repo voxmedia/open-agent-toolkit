@@ -2236,7 +2236,7 @@ describe('validateOatSkills', () => {
       },
       {
         skillName: 'oat-project-quick-start',
-        version: '2.3.31',
+        version: '2.3.32',
         finalizedHeading: '### Step 3.6: Run Plan Artifact Review Loop',
         gateHeading: '### Gate Execution',
         completionHeading:
@@ -2245,7 +2245,7 @@ describe('validateOatSkills', () => {
       },
       {
         skillName: 'oat-project-lite',
-        version: '1.1.19',
+        version: '1.1.20',
         finalizedHeading: '### Step 6: Run Plan Artifact Review Loop',
         gateHeading: '### Gate Execution',
         completionHeading: '### Step 7: Mark Plan Complete and Hand Off',
@@ -2253,7 +2253,7 @@ describe('validateOatSkills', () => {
       },
       {
         skillName: 'oat-project-implement',
-        version: '2.3.34',
+        version: '2.3.35',
         finalizedHeading: '### Step 13: Trigger Final Review',
         gateHeading: '### Step 14: Gate Execution',
         completionHeading: '### Step 16: Mark Implementation Complete',
@@ -2754,7 +2754,7 @@ describe('validateOatSkills', () => {
       '.agents/skills/oat-project-implement/SKILL.md',
     );
 
-    expect(readDeclaredVersion(content)).toBe('2.3.34');
+    expect(readDeclaredVersion(content)).toBe('2.3.35');
   });
 
   it('allows model invocation of oat-project-implement only when the user asked', async () => {
@@ -3106,7 +3106,7 @@ describe('validateOatSkills', () => {
     );
     const combined = `${content}\n${dispatchReference}`;
 
-    expect(readDeclaredVersion(content)).toBe('2.3.34');
+    expect(readDeclaredVersion(content)).toBe('2.3.35');
     expect(dispatchReference).toContain(
       '${IMPLEMENTER_AGENT_PROVIDER_ROOT}/agents/oat-phase-implementer.md',
     );
@@ -3204,7 +3204,7 @@ describe('validateOatSkills', () => {
       '.agents/skills/oat-project-implement/SKILL.md',
     );
 
-    expect(readDeclaredVersion(content)).toBe('2.3.34');
+    expect(readDeclaredVersion(content)).toBe('2.3.35');
     expect(content).toMatch(
       /accepted native reviewer[\s\S]{0,260}(?:poll|nudge|continue)[\s\S]{0,180}existing handle/i,
     );
@@ -3388,9 +3388,9 @@ describe('validateOatSkills', () => {
       ['.agents/skills/oat-project-review-provide/SKILL.md', '1.5.23'],
       ['.agents/skills/oat-project-review-receive/SKILL.md', '1.6.21'],
       ['.agents/skills/oat-project-summary/SKILL.md', '1.5.12'],
-      ['.agents/skills/oat-project-document/SKILL.md', '1.8.20'],
-      ['.agents/skills/oat-project-pr-final/SKILL.md', '1.6.23'],
-      ['.agents/skills/oat-project-quick-start/SKILL.md', '2.3.31'],
+      ['.agents/skills/oat-project-document/SKILL.md', '1.8.21'],
+      ['.agents/skills/oat-project-pr-final/SKILL.md', '1.6.24'],
+      ['.agents/skills/oat-project-quick-start/SKILL.md', '2.3.32'],
     ] as const;
 
     for (const [path, expectedVersion] of runtimeSurfaces) {
@@ -3713,7 +3713,7 @@ describe('validateOatSkills', () => {
       /implements one plan phase end-to-end/i,
     );
     expect(agent.match(/^tools:\s*(.+)$/m)?.[1]).toContain('Task');
-    expect(readDeclaredVersion(implement)).toBe('2.3.34');
+    expect(readDeclaredVersion(implement)).toBe('2.3.35');
     expect(agent).toMatch(
       /directly execute(?:s)? every task in dependency order/i,
     );
@@ -5204,8 +5204,8 @@ describe('validateOatSkills', () => {
       ['oat-project-review-provide', '1.5.23'],
       ['oat-project-review-receive', '1.6.21'],
       ['oat-project-review-receive-remote', '1.5.9'],
-      ['oat-project-implement', '2.3.34'],
-      ['oat-project-pr-final', '1.6.23'],
+      ['oat-project-implement', '2.3.35'],
+      ['oat-project-pr-final', '1.6.24'],
       ['oat-project-pr-progress', '1.3.13'],
       ['oat-project-complete', '1.7.23'],
       ['oat-project-next', '1.1.11'],
@@ -6622,9 +6622,9 @@ describe('validateOatSkills', () => {
     const expectedVersions = [
       ['oat-project-plan-writing', '1.2.46'],
       ['oat-project-plan', '1.4.25'],
-      ['oat-project-quick-start', '2.3.31'],
+      ['oat-project-quick-start', '2.3.32'],
       ['oat-project-import-plan', '1.4.27'],
-      ['oat-project-lite', '1.1.19'],
+      ['oat-project-lite', '1.1.20'],
       ['oat-project-review-provide', '1.5.23'],
     ] as const;
 
@@ -6694,7 +6694,7 @@ describe('validateOatSkills', () => {
 
   it('tracks Dispatch Report V1 workflow contract versions and provenance boundaries', async () => {
     const expectedVersions = [
-      ['oat-project-implement', '2.3.34'],
+      ['oat-project-implement', '2.3.35'],
       ['oat-project-review-provide', '1.5.23'],
       ['oat-project-review-provide-remote', '1.1.12'],
     ] as const;
@@ -7674,7 +7674,7 @@ describe('validateOatSkills', () => {
     );
     const content = await readFile(skillPath, 'utf8');
 
-    expect(readDeclaredVersion(content)).toBe('2.3.31');
+    expect(readDeclaredVersion(content)).toBe('2.3.32');
   });
 
   it('documents quick-start selective config fallback to collaborative', async () => {
@@ -8665,7 +8665,7 @@ describe('lite mode skill contracts', () => {
       '`Assumptions`',
     );
     expect(readDeclaredVersion(summary)).toBe('1.5.12');
-    expect(readDeclaredVersion(document)).toBe('1.8.20');
+    expect(readDeclaredVersion(document)).toBe('1.8.21');
   });
 
   it('routes lite projects through progress and next', async () => {
@@ -9004,7 +9004,7 @@ describe('lite mode skill contracts', () => {
     expect(proofDisposition(true, false)).toBe('BLOCKED');
     expect(proofDisposition(false, false)).toBe('NEEDS_CONTEXT');
     expect(proofDisposition(true, true)).toBe('performed');
-    expect(readDeclaredVersion(implementWorkflow)).toBe('2.3.34');
+    expect(readDeclaredVersion(implementWorkflow)).toBe('2.3.35');
     expect(readDeclaredVersion(implementer, 'agent-role')).toBe('1.1.12');
   });
 
@@ -10270,7 +10270,7 @@ describe('freestyle mode skill contracts', () => {
     } finally {
       await rm(root, { recursive: true, force: true });
     }
-  }, 120_000);
+  }, 300_000);
 
   describe('review-provide, complete and autonomous read the mode before the synced arrival (m01 J-1)', () => {
     const PROJECT = '.oat/projects/synced/proj';
