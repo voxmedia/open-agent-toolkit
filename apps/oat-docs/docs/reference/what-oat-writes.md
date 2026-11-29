@@ -130,11 +130,11 @@ No tool pack command wrote to `origin`.
 A tracked project is the set of planning and implementation files OAT keeps for
 one piece of work. Its scope decides where those files live.
 
-| Command                                   | In the repository                                                                                                                                                                       | On `origin`                                                  |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `oat project new <name>` (synced default) | Commits `.oat/projects/synced/<name>.json`, a small pointer file, to the current branch. Creates the project files in an ignored linked Git worktree at `.oat/projects/synced/<name>/`. | Pushes `refs/oat/projects/<name>`. The branch is not pushed. |
-| `oat project new <name> --scope shared`   | Commits six Markdown files under `.oat/projects/shared/<name>/` to the current branch. The commit contains only those files; other staged or unstaged changes are left alone.           | Nothing                                                      |
-| `oat project new <name> --scope local`    | Writes the project under `.oat/projects/local/<name>/`, which is ignored. No commit.                                                                                                    | Nothing                                                      |
+| Command                                   | In the repository                                                                                                                                                                                                                                         | On `origin`                                                  |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `oat project new <name>` (synced default) | Commits `.oat/projects/synced/<name>.json`, a small pointer file, to the current branch. Creates the project files in an ignored linked Git worktree at `.oat/projects/synced/<name>/`.                                                                   | Pushes `refs/oat/projects/<name>`. The branch is not pushed. |
+| `oat project new <name> --scope shared`   | Commits the four quick scaffold files (`state.md`, `discovery.md`, `plan.md`, and `implementation.md`) under `.oat/projects/shared/<name>/` to the current branch. The commit contains only those files; other staged or unstaged changes are left alone. | Nothing                                                      |
+| `oat project new <name> --scope local`    | Writes the project under `.oat/projects/local/<name>/`, which is ignored. No commit.                                                                                                                                                                      | Nothing                                                      |
 
 `--no-commit` skips the shared scaffold commit or synced pointer commit; it
 does not stop synced creation from publishing the initial project ref.
@@ -144,9 +144,10 @@ records the active project, and `.oat/state.md`, a generated dashboard. A
 synced project also adds Git's own `.git/worktrees/<name>` and a local
 `refs/oat/projects/<name>` ref.
 
-Without an `origin` remote, the default command exits with
-`Synced project creation requires a configured origin remote. Configure origin or use --scope local.`
-and writes nothing. To make another scope the default, run
+Without an `origin` remote, the built-in `synced` default falls back to
+`local` and prints a notice. An explicit `--scope synced` or a configured
+or environment default of `synced` requires `origin`. To set a repository
+default, run
 `oat config set projects.defaultScope shared` (or `local`), which edits the
 tracked `.oat/config.json`.
 
@@ -185,13 +186,14 @@ is anything that differs between machines.
 
 ### Projects
 
-| Path                                                         | What it is                               | Ignored?                                        | Machine data?                   | Commit it?                                                |
-| ------------------------------------------------------------ | ---------------------------------------- | ----------------------------------------------- | ------------------------------- | --------------------------------------------------------- |
-| `.oat/projects/shared/<name>/`                               | A shared project's files                 | No                                              | Dates only                      | OAT commits it for you                                    |
-| `.oat/projects/synced/<name>.json`                           | Pointer to the synced project's ref      | No                                              | A creation timestamp            | OAT commits it for you                                    |
-| `.oat/projects/synced/<name>/`                               | Linked Git worktree                      | Yes                                             | Yes: an absolute `gitdir:` path | No: contains an absolute path; ignored by OAT's own rules |
-| `.oat/projects/local/<name>/`                                | A local project's files                  | Yes                                             | Dates only                      | Ignored by OAT's own rules                                |
-| `.oat/projects/**/pr/`, `.oat/projects/**/reviews/archived/` | Project PR material and archived reviews | Only if the `# OAT local paths` block was added | No                              | Team choice (see below)                                   |
+| Path                                   | What it is                          | Ignored?                                        | Machine data?                   | Commit it?                                                |
+| -------------------------------------- | ----------------------------------- | ----------------------------------------------- | ------------------------------- | --------------------------------------------------------- |
+| `.oat/projects/shared/<name>/`         | A shared project's files            | No                                              | Dates only                      | OAT commits it for you                                    |
+| `.oat/projects/synced/<name>.json`     | Pointer to the synced project's ref | No                                              | A creation timestamp            | OAT commits it for you                                    |
+| `.oat/projects/synced/<name>/`         | Linked Git worktree                 | Yes                                             | Yes: an absolute `gitdir:` path | No: contains an absolute path; ignored by OAT's own rules |
+| `.oat/projects/local/<name>/`          | A local project's files             | Yes                                             | Dates only                      | Ignored by OAT's own rules                                |
+| `.oat/projects/shared/<name>/reviews/` | Local project review files          | Yes, including active and archived files        | No                              | OAT keeps them local                                      |
+| `.oat/projects/**/pr/`                 | Project PR material                 | Only if the `# OAT local paths` block was added | No                              | Team choice (see below)                                   |
 
 **Where "Team choice" applies:**
 
@@ -216,9 +218,8 @@ is anything that differs between machines.
   under each reader's home directory).
 - **A hook inside the working tree.** Committed, everyone using that hooks path
   gets the drift warning. A hook in `.git/hooks` is never committed.
-- **`pr/` and `reviews/archived/` folders.** Whether PR material and archived
-  reviews are shared through Git or stay on each machine. Whether OAT ignores
-  them depends on which install command you ran; see
+- **`pr/` folders.** Whether PR material is shared through Git or stays on
+  each machine depends on the install command or local-path configuration. See
   [surprises](#known-surprises-in-0314).
 
 ## A new teammate after cloning
@@ -263,14 +264,15 @@ The hook does nothing when no `oat` binary is on `PATH`, and
 
 ### Supported removal commands
 
-| Command                                                               | Removes                                                                                                                                                                                                | Leaves behind                                                                                                                                                                                                                                                                        |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `oat tools remove --pack <pack> --scope project` (one pack at a time) | The pack's skills and agents in `.agents/`, their symlink views (Claude, Copilot, Cursor symlinks), its `.oat/scripts/*.sh`, and from 0.3.39 its agents' generated Codex roles and `[agents.*]` tables | `.oat/templates/`, `.oat/ideas/`, `.oat/projects-root`, `.oat/config.json` (with a stale `tools.requiredBy` entry), `.oat/sync/`, both `.gitignore` blocks, `.gitattributes`, projects, empty folders, and generated Cursor model variants until the next `oat sync --scope project` |
-| `oat tools remove --all`                                              | Nothing: exits 2 with `Pack core does not allow project scope`, with or without `--scope project`                                                                                                      | Everything                                                                                                                                                                                                                                                                           |
-| `oat tools remove --all --scope user`                                 | With only core installed at user scope: `~/.agents/skills/oat-docs`, `~/.agents/skills/oat-doctor`, `~/.oat/docs/` and their `~/.claude/skills/` links                                                 | `~/.oat/config.json` (now `{"version": 1}`), `~/.oat/sync/manifest.json`, an empty `~/.agents/skills/` and an empty `~/.claude/skills/`                                                                                                                                              |
-| `oat remove skill <name> --scope project`                             | The canonical skill, its Claude view and its manifest entry                                                                                                                                            | Nothing for that skill                                                                                                                                                                                                                                                               |
-| `oat project prune <name>` (synced projects only)                     | The worktree, the pointer file, the local ref and the ref on `origin`; commits `chore(oat): prune synced project <name>` on the current branch                                                         | An empty `.oat/projects/synced/`                                                                                                                                                                                                                                                     |
-| `oat init --scope project --no-hook`                                  | OAT's hook block. If the file holds only OAT's block, the whole `pre-commit` file is deleted.                                                                                                          | Your own hook lines, byte for byte                                                                                                                                                                                                                                                   |
+| Command                                                               | Removes                                                                                                                                                                                                | Leaves behind                                                                                                                                                                                                                                |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `oat tools remove --pack <pack> --scope project` (one pack at a time) | The pack's skills and agents in `.agents/`, their symlink views (Claude, Copilot, Cursor symlinks), its `.oat/scripts/*.sh`, and from 0.3.39 its agents' generated Codex roles and `[agents.*]` tables | `.oat/templates/`, `.oat/ideas/`, `.oat/projects-root`, `.oat/config.json`, `.oat/sync/`, both `.gitignore` blocks, `.gitattributes`, projects, empty folders, and generated Cursor model variants until the next `oat sync --scope project` |
+| `oat tools remove --all --scope project`                              | Managed pack assets at project scope                                                                                                                                                                   | The project files listed above and all user-scope assets, including `core`                                                                                                                                                                   |
+| `oat tools remove --all`                                              | Managed pack assets at project and user scope, including user-scope `core`                                                                                                                             | The retained files listed for each scope                                                                                                                                                                                                     |
+| `oat tools remove --all --scope user`                                 | With only core installed at user scope: `~/.agents/skills/oat-docs`, `~/.agents/skills/oat-doctor`, `~/.oat/docs/` and their `~/.claude/skills/` links                                                 | `~/.oat/config.json` (now `{"version": 1}`), `~/.oat/sync/manifest.json`, an empty `~/.agents/skills/` and an empty `~/.claude/skills/`                                                                                                      |
+| `oat remove skill <name> --scope project`                             | The canonical skill, its Claude view and its manifest entry                                                                                                                                            | Nothing for that skill                                                                                                                                                                                                                       |
+| `oat project prune <name>` (synced projects only)                     | The worktree, the pointer file, the local ref and the ref on `origin`; commits `chore(oat): prune synced project <name>` on the current branch                                                         | An empty `.oat/projects/synced/`                                                                                                                                                                                                             |
+| `oat init --scope project --no-hook`                                  | OAT's hook block. If the file holds only OAT's block, the whole `pre-commit` file is deleted.                                                                                                          | Your own hook lines, byte for byte                                                                                                                                                                                                           |
 
 No command deletes a shared or local project. `oat project prune` refuses a
 shared project, and `oat project archive` moves a project to
@@ -356,12 +358,11 @@ commit, and piping output into `head` exits quietly.
 
 - `oat tools install workflows --scope project` does not add the
   `# OAT local paths` block to `.gitignore`, but
-  `oat tools install --scope project` does, so `pr/` and `reviews/archived/`
-  folders are committable in one setup and ignored in the other.
-- `oat tools remove --all` fails unless you add `--scope user`.
-- After removing packs, a stale `tools.requiredBy` entry stays in
-  `.oat/config.json`, and `oat status` reports the utility pack as missing and
-  suggests `oat tools update`.
+  `oat tools install --scope project` does, so `pr/` can be committable in
+  one setup and ignored in the other. Shared project reviews are ignored by
+  the core block. Synced projects publish their reviews in the project ref.
+  Project archive snapshots omit review files and the synced ref retains
+  the published commit.
 - Removing a pack leaves its generated Cursor model variants until the next
   `oat sync --scope project` removes them. Its agents' generated Codex roles
   and `config.toml` tables are removed with the pack (0.3.39 and later).

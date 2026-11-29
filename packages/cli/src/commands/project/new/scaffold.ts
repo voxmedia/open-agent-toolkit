@@ -22,6 +22,7 @@ import {
 } from '@commands/project/sync/ref-sync';
 import {
   getFrontmatterBlock,
+  parseStateWorkflowMode,
   readStateWorkflowModeFile,
 } from '@commands/shared/frontmatter';
 import {
@@ -35,6 +36,7 @@ import {
   resolveDefaultScope,
   resolveScopeRoot,
   syncedRecordPath,
+  SYNCED_REMOTE,
   type ProjectScope,
 } from '@commands/shared/project-scope';
 import { stripTemplateFrontmatter } from '@commands/shared/strip-template-frontmatter';
@@ -54,6 +56,8 @@ import {
   type WorkflowMode,
 } from '@open-agent-toolkit/control-plane';
 import { assertValidProjectStateContent } from '@validation/project-state';
+
+export const DEFAULT_NEW_PROJECT_MODE: WorkflowMode = 'quick';
 
 export interface ScaffoldProjectOptions {
   repoRoot: string;
@@ -143,6 +147,37 @@ const DEFAULT_DEPENDENCIES: ScaffoldProjectDependencies = {
   ensureScopedRootGitignore,
   setActiveProject,
 };
+
+export async function resolveCreationScope(
+  repoRoot: string,
+  requestedScope: ProjectScope | undefined,
+  env: NodeJS.ProcessEnv,
+  dependencies: Pick<
+    ScaffoldProjectDependencies,
+    'resolveDefaultScope' | 'gitRunner'
+  > = DEFAULT_DEPENDENCIES,
+): Promise<{ scope: ProjectScope; fellBackToLocal: boolean }> {
+  if (requestedScope) {
+    return { scope: requestedScope, fellBackToLocal: false };
+  }
+  const { scope, source } = await dependencies.resolveDefaultScope(
+    repoRoot,
+    env,
+  );
+  if (scope === 'synced' && source === 'default') {
+    const remotes = await dependencies.gitRunner.run(['remote'], {
+      cwd: repoRoot,
+      allowFailure: true,
+    });
+    if (
+      remotes.code === 0 &&
+      !remotes.stdout.split(/\r?\n/).includes(SYNCED_REMOTE)
+    ) {
+      return { scope: 'local', fellBackToLocal: true };
+    }
+  }
+  return { scope, fellBackToLocal: false };
+}
 
 type TemplateEntry = string | { source: string; target: string };
 
@@ -569,25 +604,27 @@ async function commitScaffold(
 }
 
 /**
- * A rerun of `project new` on an existing project skips the files that exist
+ * With no flag, use the mode recorded by an existing project or default a
+ * new project to quick. A rerun skips the files that exist
  * and writes the rest, so a different mode would leave freestyle and lifecycle
  * files side by side. Refuse that before any write when either side is
  * freestyle: there is no promotion to or from freestyle. A same-mode rerun and
  * a change between two lifecycle modes behave as before.
  */
-async function assertNoFreestyleModeChange(
+async function resolveScaffoldMode(
   absoluteProjectPath: string,
   projectName: string,
-  mode: WorkflowMode,
-): Promise<void> {
+  requestedMode: WorkflowMode | undefined,
+): Promise<WorkflowMode> {
   const statePath = join(absoluteProjectPath, 'state.md');
   if (!(await fileExists(statePath))) {
-    return;
+    return requestedMode ?? DEFAULT_NEW_PROJECT_MODE;
   }
   const existing =
     (await readStateWorkflowModeFile(statePath)) ?? 'spec-driven';
+  const mode = requestedMode ?? existing;
   if (existing === mode || (existing !== 'freestyle' && mode !== 'freestyle')) {
-    return;
+    return mode;
   }
   throw new CliError(
     `Project ${projectName} already exists as a ${existing} project; scaffolding it as ${mode} would mix freestyle and lifecycle files, and there is no promotion to or from freestyle. Pick a new project name.`,
@@ -653,11 +690,8 @@ async function scaffoldModeTemplates(
       continue;
     }
 
-    const { content: resolvedTemplate } = await resolveProjectTemplate(
-      home,
-      repoRoot,
-      source,
-    );
+    const { content: resolvedTemplate, path: templatePath } =
+      await resolveProjectTemplate(home, repoRoot, source);
     const template = PLAIN_MARKDOWN_TARGETS.has(target)
       ? stripTemplateFrontmatter(resolvedTemplate)
       : resolvedTemplate;
@@ -679,6 +713,13 @@ async function scaffoldModeTemplates(
     }
     assertNoUnresolvedOatPlaceholders(rendered, source);
     if (target === 'state.md') {
+      const recordedMode = parseStateWorkflowMode(rendered);
+      if (recordedMode !== mode) {
+        throw new CliError(
+          `State template ${templatePath} records ${recordedMode ?? 'no recognized mode'}; expected ${mode}.`,
+          1,
+        );
+      }
       assertValidProjectStateContent(rendered, { filePath: dest });
     }
     await writeFile(dest, rendered, 'utf8');
@@ -879,7 +920,6 @@ export async function scaffoldProject(
   overrides: Partial<ScaffoldProjectDependencies> = {},
 ): Promise<ScaffoldProjectResult> {
   const dependencies = { ...DEFAULT_DEPENDENCIES, ...overrides };
-  const mode = options.mode ?? 'spec-driven';
   const setActive = options.setActive ?? true;
   const refreshDashboard = options.refreshDashboard ?? true;
   const env = options.env ?? process.env;
@@ -895,16 +935,13 @@ export async function scaffoldProject(
   const nowUtc = options.nowUtc ?? now.toISOString();
 
   validateProjectName(options.projectName);
-  if (options.linkedFrom !== undefined && mode !== 'freestyle') {
-    throw new CliError(
-      'Only a freestyle project can be linked to a parent; pass --mode freestyle.',
-      1,
-    );
-  }
+  const { scope } = await resolveCreationScope(
+    options.repoRoot,
+    options.scope,
+    env,
+    dependencies,
+  );
   const projectsRoot = await resolveProjectsRoot(options.repoRoot, env);
-  const scope =
-    options.scope ??
-    (await dependencies.resolveDefaultScope(options.repoRoot, env));
   const absoluteScopeRoot = canonicalizePath(
     scope === 'shared'
       ? resolve(options.repoRoot, projectsRoot)
@@ -949,11 +986,17 @@ export async function scaffoldProject(
       dependencies,
     );
   }
-  await assertNoFreestyleModeChange(
+  const mode = await resolveScaffoldMode(
     absoluteProjectPath,
     options.projectName,
-    mode,
+    options.mode,
   );
+  if (options.linkedFrom !== undefined && mode !== 'freestyle') {
+    throw new CliError(
+      'Only a freestyle project can be linked to a parent; pass --mode freestyle.',
+      1,
+    );
+  }
 
   let gitignoreChanged = false;
   let gitignoreBefore: string | null | undefined;
@@ -990,7 +1033,7 @@ export async function scaffoldProject(
     }
     if (scope === 'synced') {
       const remote = await dependencies.gitRunner.run(
-        ['remote', 'get-url', 'origin'],
+        ['remote', 'get-url', SYNCED_REMOTE],
         { cwd: options.repoRoot, allowFailure: true },
       );
       if (remote.code !== 0) {

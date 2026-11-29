@@ -59,24 +59,20 @@ Every change runs the checks CI gates on, in this order:
 
 1. `pnpm check`
 2. `pnpm type-check`
-3. `pnpm test`
-4. `pnpm build`
-5. `pnpm run check:skill-bumps`
-6. `pnpm release:check-versions` (fetch `origin/main` first: the gate also requires every lockstep version to be strictly greater than current `origin/main`)
-7. `pnpm release:validate`
-8. `pnpm build:docs`
-9. Check generated docs manifest freshness by running these commands sequentially:
+3. `pnpm run cli:source -- docs generate-index --check --docs-dir apps/oat-docs/docs --output apps/oat-docs/index.md`
+4. `pnpm test`
+5. `pnpm build`
+6. `pnpm run check:skill-bumps`
+7. `pnpm release:check-versions` (fetch `origin/main` first: the gate also requires every lockstep version to be strictly greater than current `origin/main`)
+8. `pnpm release:validate`
+9. `pnpm build:docs`
 
-   ```bash
-   pnpm run cli:source -- docs generate-index --docs-dir apps/oat-docs/docs --output apps/oat-docs/index.md
-   git diff --exit-code -- apps/oat-docs/index.md
-   ```
-
-Run step 9 directly even when Turborepo replays a cached `pnpm build:docs`
-result. A docs-build cache hit does not check the current generated manifest.
+Run the read-only manifest check in step 3 before `pnpm test`. The docs tests
+depend on the site's build, whose `prebuild` step rewrites the manifest whenever
+that build runs.
 
 This list mirrors CI's gate steps exactly, in CI's order, so that running it
-locally implies CI green. Steps 5 and 6 are the two version-lockstep gates;
+locally implies CI green. Steps 6 and 7 are the two version-lockstep gates;
 they earned their place here because while the skill gate ran only in CI,
 changes reached review twice with a version bump no local gate would have
 surfaced.
@@ -314,63 +310,7 @@ Test each changed producer with its real consumers. Review an integration for
 semantic composition even when Git reports no conflict. Preserve intentionally
 separate routing tables unless the change explicitly owns their consolidation.
 
-**Pre-implementation gate:** Before making any code changes, confirm that either a workflow option has been selected or the user has explicitly opted out. If neither has happened, present the workflow options below. This applies even if the task seems small — the user decides scope, not the agent.
-
-### Workflow Options
-
-Present these options to the user, with a recommendation based on the assessment heuristic below:
-
-1. **Full spec-driven workflow** — Discovery → Design (with confirmed requirements & spec.md) → Plan → Implement
-   _Best for: complex features, cross-cutting concerns, multiple components, projects needing formal requirements or traceability. Design produces both spec.md and design.md as part of one collaborative conversation._
-   _Design mode choices: collaborative, selective collaborative, or draft-and-review. Selective collaborative is only available here, where the section set is large enough for selective live review to pay off._
-   → Use `oat-project-new` (scaffolds spec-driven project)
-
-2. **Quick workflow** — Discovery → [Optional Lightweight Design] → Plan → Implement
-   _Best for: bounded features at any size, clear requirements, rapid iteration preferred. Can still produce a design artifact when architecture decisions matter._
-   _Lightweight design keeps the smaller collaborative/draft choice; it does not offer selective collaborative mode._
-   → Use `oat-project-quick-start`
-
-3. **Lite workflow** — Batched interview → single plan.md with validation criteria → one approval → implement
-   _Best for: single-sitting changes such as one component, one bug fix, or one small refactor._
-   → Use `oat-project-lite`
-
-4. **Brief workflow** — Design-aligned interview → one reviewed Project Brief in plan.md (phases carry intent and exit evidence, no task plan) → one approval → implement phase by phase
-   _Best for: one delivery whose outcome and design can be agreed in conversation, where tasks are better recorded as the work runs than planned up front._
-   → Use `oat-project-brief`
-
-5. **Goal workflow** — Brief interview for the whole outcome → one reviewed Project Brief with a Milestones table → one approval → per milestone: implement, integrated review, delivery as its own PR, re-alignment and approval of the next milestone → declaration that the goal is met, audited against the Outcomes
-   _Best for: an outcome that needs several deliveries over time, where the first milestone can be agreed in conversation and later milestones are re-aligned after each delivery. Not available to autonomous runs._
-   → Use `oat-project-goal`
-
-6. **Freestyle project** — OAT's project structure and records with no lifecycle workflow → a shaping conversation writes how the project runs into its `shape.md` → the orchestrator works as `shape.md` says
-   _Best for: an orchestrating agent running long work its own way, with many delegated lanes and PRs across sessions, that needs its state in files rather than in the conversation. No gates, checkpoints, required reviews, automatic commits or PRs after creation, and no promotion to or from it._
-   → Use `oat-project-freestyle`
-
-7. **Import external plan** — Normalize an existing plan into OAT format → Implement
-   _Best for: plans already drafted in another tool, session, or document._
-   → Use `oat-project-import-plan`
-
-8. **Provider plan mode → import** — Use provider's native plan mode, then import the result into an OAT project for tracked implementation.
-   _Best for: users who prefer provider planning UX but want OAT tracking._
-
-9. **No project workflow** — Proceed without OAT project tracking.
-   _Best for: small fixes, straightforward changes, or explicit user preference._
-
-### Recommendation Heuristic
-
-Before presenting options, assess the request and lead with a recommendation:
-
-- **Multiple components/APIs/data models, unclear boundaries, or cross-cutting concerns** → Recommend spec-driven (#1)
-- **Bounded feature of any size, some design questions but clear requirements** → Recommend quick (#2)
-- **Single-sitting change with a clear outcome** → Recommend lite (#3)
-- **One delivery whose outcome and design can be agreed in conversation, no up-front task plan wanted** → Recommend brief (#4)
-- **An outcome that needs several deliveries over time, re-aligned between them** → Recommend goal (#5)
-- **An orchestrating agent will run the work its own way (many lanes, PRs or sessions) and wants OAT's records without a lifecycle** → Recommend freestyle (#6)
-- **User references an existing plan or external artifact** → Recommend import (#7)
-- **User is already in plan mode or prefers that UX** → Recommend provider plan mode → import (#8)
-- **User explicitly says "just do it" or declines tracking** → Recommend no workflow (#9)
-
-The distinguishing factor is **requirements clarity and design risk**, not task count. A large but well-understood migration is fine for quick mode. A small but architecturally unclear feature might need spec-driven.
+**Pre-implementation gate:** Before making any code changes, confirm that either a workflow option has been selected or the user has explicitly opted out. If neither has happened, present the workflow options and apply the recommendation heuristic in `oat-project-new`. This applies even if the task seems small — the user decides scope, not the agent.
 
 ### Guardrail
 
@@ -404,10 +344,10 @@ Before turning a review or gate finding into a fix task, check that `discovery.m
 
 Projects live in `.oat/projects/<scope>/<project>/` with:
 
-- Core files: `state.md`, `discovery.md`, `spec.md`, `design.md`, `plan.md`, `implementation.md`
+- Core files: `state.md`, `discovery.md`, `plan.md`, `implementation.md`. Spec-driven scaffolds also include `spec.md` and `design.md`.
 - Optional: `reviews/`, `pr/`, `project-log.md`, `summary.md`
 - `implementation.md` has fixed slots (phase sections with task blocks, `## Orchestration Runs`, `## Reviews and Gates`, `## Deferred Findings`); `oat project journal check` validates them at review and completion, and `state.md` owns gate transitions.
-- Learnings are category-bearing entries in `project-log.md`, written only with `oat project log append`; no new project writes `oat-execution-learnings.md`. Review files are local-only and never archived, so journal receipts must stand without them.
+- Learnings are category-bearing entries in `project-log.md`, written only with `oat project log append`; no new project writes `oat-execution-learnings.md`. Shared project review files stay local and gitignored. Synced projects publish theirs in the project ref. Project archive snapshots omit review files, so journal receipts must stand without them.
 
 ### Docs Pack Workflows
 

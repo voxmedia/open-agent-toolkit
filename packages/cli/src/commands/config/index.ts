@@ -41,6 +41,7 @@ import {
   isValidGateTimeoutMs,
   isValidProjectLogDigestBound,
   type InstructionSyncStrategy,
+  type OatArchiveConfig,
   type OatConfig,
   type OatConfigRead,
   type OatLocalConfig,
@@ -78,6 +79,7 @@ import {
 } from '@config/oat-config';
 import { getOwnKey, setOwnKey } from '@config/own-keys';
 import {
+  resolveConfigLayers,
   resolveEffectiveConfig,
   resolveEnvOverride,
   type ResolvedConfig,
@@ -133,15 +135,12 @@ type PjmRemoteConfigKey =
   | `pjm.remote.policy.providers.${OatPjmRemoteProvider}.authority.default`
   | `pjm.remote.policy.providers.${OatPjmRemoteProvider}.authority.operations.${OatPjmRemoteOperationClass}`;
 
+type ArchiveConfigKey = `archive.${keyof OatArchiveConfig}`;
+
 type ConfigKey =
   | 'activeIdea'
   | 'activeProject'
-  | 'archive.awsProfile'
-  | 'archive.awsRegion'
-  | 'archive.s3SyncOnComplete'
-  | 'archive.s3Uri'
-  | 'archive.summaryExportPath'
-  | 'archive.wrapUpExportPath'
+  | ArchiveConfigKey
   | 'autoReviewAtCheckpoints'
   | 'lastPausedProject'
   | 'documentation.check'
@@ -204,6 +203,7 @@ type ConfigKey =
   | 'workflow.retro.filing.repo'
   | 'workflow.retro.filing.upstream'
   | 'workflow.retro.upstreamRepo'
+  | 'workflow.requireKnowledgeIndex'
   | 'workflow.reviewExecutionModel'
   | 'worktrees.root';
 
@@ -322,6 +322,17 @@ interface ConfigCommandDependencies {
 
 type ConfigSurface = 'auto' | 'shared' | 'local' | 'user';
 
+const TOOL_PACK_CONFIG_KEYS = [
+  'tools.brainstorm',
+  'tools.core',
+  'tools.docs',
+  'tools.ideas',
+  'tools.project-management',
+  'tools.research',
+  'tools.utility',
+  'tools.workflows',
+] as const satisfies readonly ConfigKey[];
+
 const KEY_ORDER: ConfigKey[] = [
   'activeIdea',
   'activeProject',
@@ -354,15 +365,9 @@ const KEY_ORDER: ConfigKey[] = [
   'projects.root',
   'projects.defaultScope',
   ...PJM_REMOTE_CONFIG_KEYS,
-  'tools.brainstorm',
-  'tools.core',
-  'tools.docs',
-  'tools.ideas',
-  'tools.project-management',
-  'tools.research',
-  'tools.utility',
-  'tools.workflows',
+  ...TOOL_PACK_CONFIG_KEYS,
   'updateNotifications',
+  'workflow.requireKnowledgeIndex',
   'workflow.hillCheckpointDefault',
   'workflow.archiveOnComplete',
   'workflow.createPrOnComplete',
@@ -401,6 +406,8 @@ const PJM_REMOTE_CONFIG_CATALOG: ConfigCatalogEntry[] =
     const storage = key === 'pjm.remote.storage.state';
     const authority = key.includes('.authority.');
     const description = key.endsWith('.description');
+    const providerDescription =
+      description && key.startsWith('pjm.remote.policy.providers.');
     const type = schemaVersion
       ? 'literal 1'
       : storage
@@ -422,16 +429,21 @@ const PJM_REMOTE_CONFIG_CATALOG: ConfigCatalogEntry[] =
           ? 'local'
           : authority
             ? 'read-only'
-            : description
-              ? 'none'
-              : 'unset',
+            : providerDescription
+              ? 'inherit pjm.remote.policy.description'
+              : description
+                ? 'none'
+                : 'unset',
       mutability: aggregate || schemaVersion ? 'read-only' : 'read/write',
       owningCommand:
         aggregate || schemaVersion
           ? 'individual child keys'
-          : `oat config set ${key} <value> --shared`,
-      description:
-        'Repository-owned remote storage or mutation policy; host execution is discovered live and cannot broaden it.',
+          : storage
+            ? 'oat config set pjm.remote.storage.state local --shared'
+            : `oat config set ${key} <value> --shared`,
+      description: storage
+        ? 'Use oat pjm remote storage shared to preview the switch to shared storage and apply it with approval.'
+        : 'Repository-owned remote storage or mutation policy; host execution is discovered live and cannot broaden it.',
     };
   });
 
@@ -480,7 +492,7 @@ const CONFIG_CATALOG: ConfigCatalogEntry[] = [
     mutability: 'read/write',
     owningCommand: 'oat config set git.defaultBranch <value>',
     description:
-      'Default branch used by lifecycle PR flows when base branch auto-detection is unavailable.',
+      'Base branch for lifecycle PR flows when no explicit base is given. When unset, they use origin/HEAD, then main.',
   },
   {
     key: 'instructions.claude.shims',
@@ -657,39 +669,42 @@ const CONFIG_CATALOG: ConfigCatalogEntry[] = [
   },
   {
     key: 'archive.s3Uri',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
+    group: 'Project Archive (local > shared > user)',
+    file: '.oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+    scope: 'local, shared, or user',
     type: 'string',
     defaultValue: 'unset',
     mutability: 'read/write',
-    owningCommand: 'oat config set archive.s3Uri <value>',
+    owningCommand:
+      'oat config set archive.s3Uri <value> [--local|--shared|--user]',
     description:
-      'Base S3 URI used for repo-scoped archived project sync and completion uploads.',
+      'Base S3 URI used for repo-scoped archived project sync and completion uploads. Resolution: local > shared > user.',
   },
   {
     key: 'archive.s3SyncOnComplete',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
+    group: 'Project Archive (local > shared > user)',
+    file: '.oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+    scope: 'local, shared, or user',
     type: 'boolean',
     defaultValue: 'false',
     mutability: 'read/write',
-    owningCommand: 'oat config set archive.s3SyncOnComplete <true|false>',
+    owningCommand:
+      'oat config set archive.s3SyncOnComplete <true|false> [--local|--shared|--user]',
     description:
-      'Enables completion-time S3 sync after the local archive succeeds.',
+      'Enables completion-time S3 sync after the local archive succeeds. Resolution: local > shared > user.',
   },
   {
     key: 'archive.summaryExportPath',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
+    group: 'Project Archive (local > shared > user)',
+    file: '.oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+    scope: 'local, shared, or user',
     type: 'string',
     defaultValue: 'unset',
     mutability: 'read/write',
-    owningCommand: 'oat config set archive.summaryExportPath <value>',
+    owningCommand:
+      'oat config set archive.summaryExportPath <value> [--local|--shared|--user]',
     description:
-      'Repository-relative directory where completion copies project summaries for durable tracked reference.',
+      'Repository-relative directory where completion copies project summaries for durable tracked reference. Resolution: local > shared > user.',
   },
   {
     key: 'archive.wrapUpExportPath',
@@ -705,116 +720,44 @@ const CONFIG_CATALOG: ConfigCatalogEntry[] = [
   },
   {
     key: 'archive.awsProfile',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
+    group: 'Project Archive (local > shared > user)',
+    file: '.oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+    scope: 'local, shared, or user',
     type: 'string',
     defaultValue: 'unset',
     mutability: 'read/write',
-    owningCommand: 'oat config set archive.awsProfile <value>',
+    owningCommand:
+      'oat config set archive.awsProfile <value> [--local|--shared|--user]',
     description:
-      'AWS named profile forwarded as AWS_PROFILE to every `aws` invocation made by the archive S3 sync (completion + `oat repo archive sync`). Precedence: per-invocation flag > this config value > existing shell env.',
+      'AWS named profile forwarded as AWS_PROFILE to every `aws` invocation made by the archive S3 sync (completion + `oat repo archive sync`). Precedence: per-invocation flag > this config value > existing shell env. Config resolution: local > shared > user.',
   },
   {
     key: 'archive.awsRegion',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
+    group: 'Project Archive (local > shared > user)',
+    file: '.oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+    scope: 'local, shared, or user',
     type: 'string',
     defaultValue: 'unset',
     mutability: 'read/write',
-    owningCommand: 'oat config set archive.awsRegion <value>',
+    owningCommand:
+      'oat config set archive.awsRegion <value> [--local|--shared|--user]',
     description:
-      'AWS region forwarded as AWS_REGION to every `aws` invocation made by the archive S3 sync (completion + `oat repo archive sync`). Precedence: per-invocation flag > this config value > existing shell env.',
+      'AWS region forwarded as AWS_REGION to every `aws` invocation made by the archive S3 sync (completion + `oat repo archive sync`). Precedence: per-invocation flag > this config value > existing shell env. Config resolution: local > shared > user.',
   },
-  {
-    key: 'tools.brainstorm',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
+  ...TOOL_PACK_CONFIG_KEYS.map((key) => ({
+    key,
+    group: 'Tool Pack Intent (shared or user)',
+    file: '.oat/config.json | ~/.oat/config.json',
+    scope: 'shared or user',
     type: 'boolean',
     defaultValue: 'false',
     mutability: 'read/write',
-    owningCommand: 'oat tools install / oat tools update',
-    description: 'Whether the brainstorm tool pack is installed.',
-  },
-  {
-    key: 'tools.core',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
-    type: 'boolean',
-    defaultValue: 'false',
-    mutability: 'read/write',
-    owningCommand: 'oat tools install / oat tools update',
-    description: 'Whether the core tool pack is installed.',
-  },
-  {
-    key: 'tools.docs',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
-    type: 'boolean',
-    defaultValue: 'false',
-    mutability: 'read/write',
-    owningCommand: 'oat tools install / oat tools update',
-    description: 'Whether the docs tool pack is installed.',
-  },
-  {
-    key: 'tools.ideas',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
-    type: 'boolean',
-    defaultValue: 'false',
-    mutability: 'read/write',
-    owningCommand: 'oat tools install / oat tools update',
-    description: 'Whether the ideas tool pack is installed.',
-  },
-  {
-    key: 'tools.project-management',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
-    type: 'boolean',
-    defaultValue: 'false',
-    mutability: 'read/write',
-    owningCommand: 'oat tools install / oat tools update',
-    description: 'Whether the project-management tool pack is installed.',
-  },
-  {
-    key: 'tools.research',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
-    type: 'boolean',
-    defaultValue: 'false',
-    mutability: 'read/write',
-    owningCommand: 'oat tools install / oat tools update',
-    description: 'Whether the research tool pack is installed.',
-  },
-  {
-    key: 'tools.utility',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
-    type: 'boolean',
-    defaultValue: 'false',
-    mutability: 'read/write',
-    owningCommand: 'oat tools install / oat tools update',
-    description: 'Whether the utility tool pack is installed.',
-  },
-  {
-    key: 'tools.workflows',
-    group: 'Shared Repo (.oat/config.json)',
-    file: '.oat/config.json',
-    scope: 'shared repo',
-    type: 'boolean',
-    defaultValue: 'false',
-    mutability: 'read/write',
-    owningCommand: 'oat tools install / oat tools update',
-    description: 'Whether the workflows tool pack is installed.',
-  },
+    owningCommand: `oat config set ${key} true --shared`,
+    description:
+      key === 'tools.core'
+        ? 'Core installs only at user scope. Use oat tools install core --scope user, which records intent in ~/.oat/config.json. The shared setter records intent in .oat/config.json without installing the pack.'
+        : 'Recorded installation intent. Use oat tools install or oat tools update to manage pack files at the chosen scope.',
+  })),
   {
     key: 'explainers.defaults.style',
     group: 'Explainer Defaults (3-layer: local > shared > user)',
@@ -952,6 +895,19 @@ const CONFIG_CATALOG: ConfigCatalogEntry[] = [
     owningCommand: 'oat config set updateNotifications false --user',
     description:
       'Whether interactive CLI commands may check for and display stable update notifications.',
+  },
+  {
+    key: 'workflow.requireKnowledgeIndex',
+    group: 'Shared Repo (.oat/config.json)',
+    file: '.oat/config.json',
+    scope: 'shared repo',
+    type: 'boolean',
+    defaultValue: 'false',
+    mutability: 'read/write',
+    owningCommand:
+      'oat config set workflow.requireKnowledgeIndex <true|false> --shared',
+    description:
+      'Require a fresh generated knowledge index before discovery, brief planning, or goal planning.',
   },
   {
     key: 'workflow.hillCheckpointDefault',
@@ -1262,6 +1218,42 @@ const CONFIG_CATALOG: ConfigCatalogEntry[] = [
       'Explicit Claude ceiling value (advanced/manual). Wins over any preset. Maximum Claude model tier OAT may select for provider-native subagent dispatch. Resolution: local > shared > user > default.',
   },
   {
+    key: 'workflow.dispatchCeiling.providers.<provider>',
+    group: 'Workflow Preferences (3-layer: local > shared > user)',
+    file: '.oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+    scope: 'workflow',
+    type: 'string',
+    defaultValue: 'unset',
+    mutability: 'read/write',
+    owningCommand:
+      'oat config set workflow.dispatchCeiling.providers.<provider> <value>',
+    description:
+      'Legacy bare target for a provider whose name has no dots. Use a tier key to set a target for a provider name containing dots. Resolution: local > shared > user > default.',
+  },
+  {
+    key: 'workflow.dispatchCeiling.providers.<provider>.<tier>',
+    group: 'Workflow Preferences (3-layer: local > shared > user)',
+    file: '.oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+    scope: 'workflow',
+    type: 'string',
+    defaultValue: 'unset',
+    mutability: 'read/write',
+    owningCommand:
+      'oat config set workflow.dispatchCeiling.providers.<provider>.<tier> <value>',
+    description: `Target for one provider ladder cell. The final segment is one of ${DISPATCH_MATRIX_TIERS.join(', ')}. The provider name may contain dots. Resolution: local > shared > user > default.`,
+  },
+  ...(['code', 'artifact'] as const).map((reviewType) => ({
+    key: `workflow.gateTimeouts.${reviewType}`,
+    group: 'Workflow Preferences (3-layer: local > shared > user)',
+    file: '.oat/config.local.json | .oat/config.json | ~/.oat/config.json',
+    scope: 'workflow',
+    type: `integer (${MIN_GATE_TIMEOUT_MS}–${MAX_GATE_TIMEOUT_MS} ms)`,
+    defaultValue: 'unset',
+    mutability: 'read/write',
+    owningCommand: `oat config set workflow.gateTimeouts.${reviewType} <milliseconds>`,
+    description: `Default gate review timeout for ${reviewType} reviews. Resolution: local > shared > user > default.`,
+  })),
+  {
     key: 'sync.defaultStrategy',
     group: 'Sync/Provider (.oat/sync/config.json)',
     file: '.oat/sync/config.json',
@@ -1269,7 +1261,7 @@ const CONFIG_CATALOG: ConfigCatalogEntry[] = [
     type: 'auto | symlink | copy',
     defaultValue: 'auto',
     mutability: 'read/write',
-    owningCommand: 'oat providers set --scope project',
+    owningCommand: 'Edit .oat/sync/config.json',
     description:
       'Default sync strategy used when a provider does not override its own strategy.',
   },
@@ -1316,7 +1308,7 @@ const CONFIG_CATALOG: ConfigCatalogEntry[] = [
     type: 'auto | symlink | copy',
     defaultValue: 'auto',
     mutability: 'read/write',
-    owningCommand: 'oat providers set --scope user',
+    owningCommand: 'Edit ~/.oat/sync/config.json',
     description:
       'Default user-scope sync strategy used when a provider does not override its own strategy.',
   },
@@ -1622,6 +1614,7 @@ function closedDispatchProviderValues(
 }
 
 const WORKFLOW_BOOLEAN_KEYS = new Set<ConfigKey>([
+  'workflow.requireKnowledgeIndex',
   'workflow.archiveOnComplete',
   'workflow.createPrOnComplete',
   'workflow.autonomousComplete',
@@ -1643,6 +1636,10 @@ function isStateKey(key: ConfigKey): boolean {
   );
 }
 
+function isArchiveConfigKey(key: ConfigKey): key is ArchiveConfigKey {
+  return key.startsWith('archive.');
+}
+
 function isStructuralKey(key: ConfigKey): boolean {
   return (
     key === 'projects.root' ||
@@ -1651,7 +1648,7 @@ function isStructuralKey(key: ConfigKey): boolean {
     key === 'git.defaultBranch' ||
     key.startsWith('documentation.') ||
     key.startsWith('instructions.') ||
-    key.startsWith('archive.') ||
+    key === 'archive.wrapUpExportPath' ||
     key.startsWith('tools.')
   );
 }
@@ -1674,6 +1671,15 @@ function validateSurfaceForKey(key: ConfigKey, surface: ConfigSurface): void {
     if (surface !== 'user') {
       throw new Error(
         `Cannot set 'updateNotifications' at '${surface}' scope. updateNotifications can only be set at user scope (~/.oat/config.json).`,
+      );
+    }
+    return;
+  }
+
+  if (key === 'workflow.requireKnowledgeIndex') {
+    if (surface !== 'shared') {
+      throw new Error(
+        'workflow.requireKnowledgeIndex can only be set at shared scope (.oat/config.json).',
       );
     }
     return;
@@ -1706,7 +1712,7 @@ function validateSurfaceForKey(key: ConfigKey, surface: ConfigSurface): void {
   if (isStructuralKey(key)) {
     if (surface !== 'shared') {
       throw new Error(
-        `Cannot set structural key '${key}' at '${surface}' scope. Structural keys (projects.root, worktrees.root, git.*, documentation.*, instructions.*, archive.*, tools.*) can only be set at shared scope (.oat/config.json).`,
+        `Cannot set structural key '${key}' at '${surface}' scope. Structural keys (projects.root, worktrees.root, git.*, documentation.*, instructions.*, archive.wrapUpExportPath, tools.*) can only be set at shared scope (.oat/config.json).`,
       );
     }
     return;
@@ -1743,10 +1749,13 @@ function validateSurfaceForKey(key: ConfigKey, surface: ConfigSurface): void {
     );
   }
 
-  // Workflow keys accept any non-auto surface.
+  // Workflow and project archive settings accept all three surfaces.
 }
 
-function defaultSurfaceForKey(key: ConfigKey): ConfigSurface {
+function defaultSurfaceForKey(key: ConfigKey): Exclude<ConfigSurface, 'auto'> {
+  if (key === 'workflow.requireKnowledgeIndex') {
+    return 'shared';
+  }
   if (key === 'updateNotifications') {
     return 'user';
   }
@@ -2510,7 +2519,7 @@ async function setConfigValue(
 ): Promise<ConfigValue> {
   validateSurfaceForKey(key, surface);
 
-  const effectiveSurface: ConfigSurface =
+  const effectiveSurface =
     surface === 'auto' ? defaultSurfaceForKey(key) : surface;
 
   if (
@@ -2799,6 +2808,42 @@ async function setConfigValue(
     return { key, value: defaultScope, source: 'shared' };
   }
 
+  if (isArchiveConfigKey(key)) {
+    const field = key.slice('archive.'.length) as keyof OatArchiveConfig;
+    const trimmed = rawValue.trim();
+    const value =
+      field === 's3SyncOnComplete'
+        ? trimmed.toLowerCase() === 'true'
+        : field === 'summaryExportPath' || field === 'wrapUpExportPath'
+          ? normalizeSharedRoot(trimmed)
+          : field === 's3Uri'
+            ? trimmed.replace(/\/+$/, '')
+            : trimmed || undefined;
+
+    function withArchive<T extends { archive?: OatArchiveConfig }>(
+      config: T,
+    ): T {
+      return { ...config, archive: { ...config.archive, [field]: value } };
+    }
+
+    if (effectiveSurface === 'local') {
+      const config = await dependencies.readOatLocalConfig(repoRoot);
+      await dependencies.writeOatLocalConfig(repoRoot, withArchive(config));
+    } else if (effectiveSurface === 'user') {
+      const config = await dependencies.readUserConfig(userConfigDir);
+      await dependencies.writeUserConfig(userConfigDir, withArchive(config));
+    } else {
+      const config = await dependencies.readOatConfig(repoRoot);
+      await dependencies.writeOatConfig(repoRoot, withArchive(config));
+    }
+
+    return {
+      key,
+      value: formatResolvedValue(value),
+      source: effectiveSurface,
+    };
+  }
+
   // `documentation.excludes` is the one shared key whose own validation error
   // names `oat config set` as the repair, so it reads leniently: a strict read
   // would reject the very value the operator is trying to replace.
@@ -2888,46 +2933,6 @@ async function setConfigValue(
           : ((doc[
               key.replace('documentation.', '') as keyof typeof doc
             ] as string) ?? null);
-
-    return {
-      key,
-      value: resultValue,
-      source: 'shared',
-    };
-  }
-
-  if (key.startsWith('archive.')) {
-    const archive = { ...config.archive };
-
-    if (key === 'archive.s3Uri') {
-      archive.s3Uri = rawValue.trim().replace(/\/+$/, '');
-    } else if (key === 'archive.s3SyncOnComplete') {
-      archive.s3SyncOnComplete = rawValue.trim().toLowerCase() === 'true';
-    } else if (key === 'archive.summaryExportPath') {
-      archive.summaryExportPath = normalizeSharedRoot(rawValue);
-    } else if (key === 'archive.wrapUpExportPath') {
-      archive.wrapUpExportPath = normalizeSharedRoot(rawValue);
-    } else if (key === 'archive.awsProfile' || key === 'archive.awsRegion') {
-      const subKey = key.slice('archive.'.length) as 'awsProfile' | 'awsRegion';
-      const trimmed = rawValue.trim();
-      if (trimmed === '') {
-        delete archive[subKey];
-      } else {
-        archive[subKey] = trimmed;
-      }
-    }
-
-    await dependencies.writeOatConfig(repoRoot, {
-      ...config,
-      archive,
-    });
-
-    const resultValue =
-      key === 'archive.s3SyncOnComplete'
-        ? String(archive.s3SyncOnComplete ?? false)
-        : ((archive[
-            key.replace('archive.', '') as keyof typeof archive
-          ] as string) ?? null);
 
     return {
       key,
@@ -3134,7 +3139,7 @@ function configPathForKey(key: ConfigKey): string[] {
     key.startsWith('explainers.') ||
     key.startsWith('documentation.') ||
     key.startsWith('instructions.') ||
-    key.startsWith('archive.') ||
+    isArchiveConfigKey(key) ||
     isPjmRemoteConfigKey(key)
   ) {
     return key.split('.');
@@ -3165,13 +3170,8 @@ function configPathForKey(key: ConfigKey): string[] {
  *
  * - `activeProject` / `lastPausedProject` — DR-260222 keeps lifecycle state on
  *   `oat config set <key> ''`.
- * - `tools.*` — the only mutable `KEY_ORDER` family whose `CONFIG_CATALOG`
- *   `owningCommand` is not an `oat config set` invocation (it names
- *   `oat tools install / oat tools update`), and `setConfigValue` already
- *   refuses anything but `true` while pointing at `oat tools remove`, which
- *   also removes the installed pack files. Letting `unset` clear the intent
- *   alone would leave exactly the drift that message exists to prevent, so
- *   there is no `set` removal behavior here for `unset` to be at parity with.
+ * - `tools.*` — `setConfigValue` only declares intent. Tools removal clears
+ *   the intent and the installed files together, avoiding drift between them.
  */
 async function unsetConfigValue(
   repoRoot: string,
@@ -3236,10 +3236,8 @@ async function unsetConfigValue(
     );
   }
 
-  const effectiveSurface: Exclude<ConfigSurface, 'auto'> =
-    surface === 'auto'
-      ? (defaultSurfaceForKey(key) as Exclude<ConfigSurface, 'auto'>)
-      : surface;
+  const effectiveSurface =
+    surface === 'auto' ? defaultSurfaceForKey(key) : surface;
   const path = configPathForKey(key);
 
   // Targeted strict barrier.
@@ -3261,15 +3259,18 @@ async function unsetConfigValue(
   // `writeUserConfig`, every one of which re-normalizes. A malformed value on
   // the targeted surface that is NOT the key being removed is therefore still
   // refused, on the rewrite rather than on a pre-read.
-  if (effectiveSurface !== 'shared') {
-    await dependencies.readOatConfig(repoRoot);
-  }
-  if (effectiveSurface !== 'local') {
-    await dependencies.readOatLocalConfig(repoRoot);
-  }
-  if (effectiveSurface !== 'user') {
-    await dependencies.readUserConfig(userConfigDir);
-  }
+  const shared =
+    effectiveSurface === 'shared'
+      ? undefined
+      : await dependencies.readOatConfig(repoRoot);
+  const local =
+    effectiveSurface === 'local'
+      ? undefined
+      : await dependencies.readOatLocalConfig(repoRoot);
+  const user =
+    effectiveSurface === 'user'
+      ? undefined
+      : await dependencies.readUserConfig(userConfigDir);
 
   // The one branch that gets no re-normalization on the way out: the
   // `pjm.remote` raw-write path in `removeFromSurface` persists through
@@ -3309,6 +3310,27 @@ async function unsetConfigValue(
     warn(
       `${key} was removed from ${effectiveSurface} config, but an environment variable override still supplies its effective value.`,
     );
+  }
+
+  if (surface === 'auto' && !removed) {
+    // Only an exact resolved entry counts. Descendant entries can form a
+    // display aggregate in get without supplying this key's own value.
+    const resolved = resolveConfigLayers(
+      { shared, local, user },
+      dependencies.processEnv,
+    );
+    const source = resolved[key]?.source;
+    if (source === 'shared' || source === 'local' || source === 'user') {
+      const storedKey =
+        key === 'workflow.autoReviewAtHillCheckpoints' &&
+        source === 'shared' &&
+        shared?.workflow?.autoReviewAtHillCheckpoints === undefined
+          ? 'autoReviewAtCheckpoints'
+          : key;
+      throw new Error(
+        `Cannot unset '${key}' from ${effectiveSurface} config. It is set in ${source} config. To remove it, run: oat config unset ${storedKey} --${source}`,
+      );
+    }
   }
 
   return { key, removed, source: effectiveSurface };
@@ -4339,9 +4361,18 @@ async function runDescribe(
   context: CommandContext,
 ): Promise<void> {
   try {
-    const entries = keyArg
+    let entries = keyArg
       ? CONFIG_CATALOG.filter((entry) => matchesCatalogKey(entry.key, keyArg))
       : CONFIG_CATALOG;
+    if (
+      keyArg &&
+      entries.length === 0 &&
+      isDispatchCeilingProviderKey(keyArg)
+    ) {
+      const { tier } = parseDispatchCeilingProviderConfigKey(keyArg);
+      const pattern = `${DISPATCH_CEILING_PROVIDER_KEY_PREFIX}<provider>${tier ? '.<tier>' : ''}`;
+      entries = CONFIG_CATALOG.filter((entry) => entry.key === pattern);
+    }
 
     if (entries.length === 0) {
       throw new Error(`Unknown config key: ${keyArg}`);

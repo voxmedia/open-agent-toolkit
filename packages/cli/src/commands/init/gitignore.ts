@@ -1,9 +1,10 @@
 import { execFile } from 'node:child_process';
 import { readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, join, relative } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 
 import type { GitRunner } from '@commands/project/sync/git';
+import { resolveProjectsRoot } from '@commands/shared/oat-paths';
 import { canonicalizePath } from '@commands/shared/project-scope';
 import { CliError } from '@errors/cli-error';
 
@@ -21,9 +22,21 @@ const CORE_ENTRIES = [
   '.oat/projects/local/**',
   '.oat/projects/archived/**',
   '.oat/projects/synced/*/',
+  '**/gate-receipts/',
   '!.oat/projects/local/.gitkeep',
   '!.oat/projects/archived/.gitkeep',
 ];
+
+export function projectReviewsLocalPath(
+  repoRoot: string,
+  projectsRoot: string,
+): string | undefined {
+  const root = relative(repoRoot, resolve(repoRoot, projectsRoot));
+  if (root === '..' || root.startsWith(`..${sep}`) || isAbsolute(root)) {
+    return undefined;
+  }
+  return [...root.split(sep).filter(Boolean), '*', 'reviews'].join('/');
+}
 
 function managedScopedRules(content: string | null): string[] {
   if (content === null) return [];
@@ -99,12 +112,15 @@ export async function applyOatCoreGitignore(
   const existingScopedRules = managedScopedRules(
     await readOptionalFile(gitignorePath),
   );
+  const projectsRoot = await resolveProjectsRoot(repoRoot, process.env);
+  const reviews = projectReviewsLocalPath(repoRoot, projectsRoot);
   const result = await applyManagedBlock(gitignorePath, {
     start: SECTION_START,
     end: SECTION_END,
     entries: [
       ...new Set([
         ...CORE_ENTRIES,
+        ...(reviews ? [`/${reviews}/`] : []),
         ...existingScopedRules,
         ...additionalEntries,
       ]),

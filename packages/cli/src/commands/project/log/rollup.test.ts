@@ -910,11 +910,11 @@ Second.
       expect(legacyRender(fixture)).toContain('.oat/projects/shared/');
     });
 
-    it('removes an existing Workflow Observations section when nothing qualifies', async () => {
+    it('removes an empty digest while preserving the sibling Wave Synthesis', async () => {
       const { root, logPath, summaryPath } = await createRepo();
       await writeFile(
         summaryPath,
-        '# Project Summary\n\n## Outcome\n\nShipped.\n\n## Workflow Observations\n\n### 2026-07-17 · structural · oat-project-implement · p01\n\nOld copy.\n\n## Follow-ups\n\nNone.\n',
+        '# Project Summary\n\n## Outcome\n\nShipped.\n\n## Workflow Observations\n\n### 2026-07-17 · structural · oat-project-implement · p01\n\nOld copy.\n\n## Wave Synthesis\n\nVerdict: adopt the task commit discipline.\n\n## Follow-ups\n\nNone.\n',
         'utf8',
       );
       await writeFile(
@@ -931,7 +931,7 @@ Second.
         summarySection: 'omitted',
       });
       await expect(readFile(summaryPath, 'utf8')).resolves.toBe(
-        '# Project Summary\n\n## Outcome\n\nShipped.\n\n## Follow-ups\n\nNone.\n',
+        '# Project Summary\n\n## Outcome\n\nShipped.\n\n## Wave Synthesis\n\nVerdict: adopt the task commit discipline.\n\n## Follow-ups\n\nNone.\n',
       );
     });
 

@@ -164,12 +164,14 @@ concurrency ceiling is three worktrees at a time, and the operator can change
 it.
 
 **What it does without asking:** running this skill authorizes all of the
-following. It creates the `wave-N-execution` branch from `main`, installs
-dependencies, and runs the repository's build and type checks. It scaffolds
-the wrapper project and commits it. It dispatches a read-only recon subagent,
-creates one worktree per parallel lane on a `wave-N/pNN` branch, and, through
-`oat-project-implement`, dispatches implementer and reviewer subagents in
-those worktrees. It merges passing lane branches into `wave-N-execution` with
+following, with two stops. It creates the `wave-N-execution` branch from `main`,
+installs dependencies, and runs the repository's build and type checks. It
+scaffolds the wrapper project and commits it, and dispatches a read-only recon
+subagent. At implementation start, the wrapper plan stops for approval unless
+the run uses `OAT_AUTONOMOUS=1`, which records autonomous approval. After
+approval it creates one worktree per parallel lane on a `wave-N/pNN` branch
+and, through `oat-project-implement`, dispatches implementer and reviewer
+subagents in those worktrees. It merges passing lane branches into `wave-N-execution` with
 `git merge --no-ff`, then deletes the merged worktrees and their branches. At
 closeout it archives the wave's backlog items with `oat backlog archive` and
 runs the configured closeout sequence (which can open the PR). It then stops
@@ -195,7 +197,8 @@ verified task commits and review dispositions in isolated worktrees. Serialized
 fan-in is followed by integration gates, so individual lane passes are not
 presented as proof the integrated tree passes.
 
-Closeout writes end-of-run synthesis before archive work. Autonomous execution
+Closeout writes the end-of-run synthesis under `## Wave Synthesis` in
+`summary.md` before archive work. Autonomous execution
 can defer a wrapper's archive tail to program close only with an explicit
 ledger disposition, and only when the companion refuses for a deferrable
 reason (the opt-in is off, the PR precondition is unmet, or a completion

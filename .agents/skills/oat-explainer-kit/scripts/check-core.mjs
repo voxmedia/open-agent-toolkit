@@ -106,9 +106,8 @@ function failure({
 }
 
 /**
- * Read a skill's canonical version from its frontmatter, with
- * `metadata.version` taking precedence over the deprecated top-level `version`
- * alias.
+ * Read a skill's canonical version from `metadata.version`. A top-level
+ * `version` is read only to detect a conflict.
  *
  * ACCEPTED EXCEPTION to the repository rule that only
  * `packages/cli/src/commands/shared/frontmatter.ts` implements this precedence:
@@ -186,13 +185,10 @@ export function readFrontmatterVersion(content) {
     }
   }
 
-  if (unusable) {
+  if (unusable || (topLevel !== undefined && topLevel !== metadata)) {
     return null;
   }
-  if (metadata !== undefined) {
-    return topLevel !== undefined && topLevel !== metadata ? null : metadata;
-  }
-  return topLevel ?? null;
+  return metadata ?? null;
 }
 
 function frontmatterBlock(content) {
@@ -359,6 +355,9 @@ function keyIdentity(name) {
   }
   if (/^(false|False|FALSE)$/.test(name)) {
     return 'bool:false';
+  }
+  if (/^[-+]?\.(?:inf|Inf|INF)$/.test(name)) {
+    return name.startsWith('-') ? 'number:-Infinity' : 'number:Infinity';
   }
   if (
     /^[-+]?[0-9]+$/.test(name) ||

@@ -42,7 +42,7 @@ progress makes the deliberate posture visible to reviewers.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260712-per-project-override — Per-project override to disable configured external gates](../../pjm/backlog/items/BL-260712-per-project-override.md)
+  [BL-260712-per-project-override — Per-project override to disable configured external gates](../../pjm/backlog/archived/BL-260712-per-project-override.md)
 - Planned at: `origin/main` commit
   `49aeb5075971180b48c131bbd2b21b82d455bfc9` on `2026-09-02`.
 - Verified evidence:

@@ -45,6 +45,7 @@ export async function acquireAgentsMdAppendLock(
           constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
         );
         const stat = await reader.stat();
+        if (stat.isFile() && stat.nlink === 0) continue;
         if (!stat.isFile() || stat.nlink !== 1 || stat.size > 4096)
           throw new Error('Unsafe lock', { cause: error });
         const content = await reader.readFile('utf8');

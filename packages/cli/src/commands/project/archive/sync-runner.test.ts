@@ -7,7 +7,7 @@ import {
   createLoggerCapture,
   type LoggerCapture,
 } from '@commands/__tests__/helpers';
-import type { OatConfig } from '@config/oat-config';
+import { readOatConfig, type OatConfig } from '@config/oat-config';
 import { CliError } from '@errors/cli-error';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -358,6 +358,89 @@ describe('archive sync runner', () => {
     ]);
     expect(process.exitCode).toBe(0);
   });
+
+  it.each(['local', 'user', 'competing'] as const)(
+    'uses %s archive settings in a dry-run sync',
+    async (scenario) => {
+      const cwd = await createRepoRoot();
+      const home = join(cwd, 'home');
+      const primaryRepoRoot = '/tmp/workspace/open-agent-toolkit';
+      const harness = createHarness({ cwd, primaryRepoRoot });
+      harness.context.home = home;
+      harness.dependencies.readOatConfig = readOatConfig;
+      await mkdir(join(home, '.oat'), { recursive: true });
+      const privateLayer = scenario === 'local' ? 'local' : 'user';
+      const privateConfig = {
+        archive: {
+          s3Uri: `s3://${privateLayer}-bucket/archive`,
+          s3SyncOnComplete: true,
+          awsProfile: `${privateLayer}-profile`,
+          awsRegion: 'us-east-2',
+        },
+      };
+      const localPath = join(cwd, '.oat', 'config.local.json');
+      const userPath = join(home, '.oat', 'config.json');
+      await writeFile(
+        privateLayer === 'local' ? localPath : userPath,
+        JSON.stringify(privateConfig),
+      );
+
+      let { s3Uri, s3SyncOnComplete, awsProfile } = privateConfig.archive;
+      const { awsRegion } = privateConfig.archive;
+      if (scenario === 'competing') {
+        await writeFile(
+          join(cwd, '.oat', 'config.json'),
+          JSON.stringify({
+            archive: {
+              s3Uri: 's3://shared-bucket/archive',
+              s3SyncOnComplete: false,
+              awsProfile: 'shared-profile',
+            },
+          }),
+        );
+        await writeFile(
+          localPath,
+          JSON.stringify({ archive: { s3Uri: 's3://local-bucket/archive' } }),
+        );
+        s3Uri = 's3://local-bucket/archive';
+        s3SyncOnComplete = false;
+        awsProfile = 'shared-profile';
+      }
+
+      await runSync(harness, { options: { dryRun: true } });
+      expect(process.exitCode).toBe(0);
+      expect(harness.ensureS3ArchiveAccess).toHaveBeenCalledWith(
+        {
+          mode: 'sync',
+          s3Uri,
+          syncOnComplete: s3SyncOnComplete,
+          awsProfile,
+          awsRegion,
+        },
+        {
+          env: expect.objectContaining({
+            AWS_PROFILE: awsProfile,
+            AWS_REGION: awsRegion,
+          }),
+        },
+      );
+      expect(harness.execFile).toHaveBeenNthCalledWith(
+        2,
+        'aws',
+        expect.arrayContaining([
+          `${s3Uri}/open-agent-toolkit/projects/20260401-demo-project`,
+          '--dryrun',
+        ]),
+        expect.objectContaining({
+          env: expect.objectContaining({
+            AWS_PROFILE: awsProfile,
+            AWS_REGION: awsRegion,
+          }),
+        }),
+      );
+      expect(harness.removeDirectory).not.toHaveBeenCalled();
+    },
+  );
 
   it('passes through dry-run mode without removing local archive directories', async () => {
     const harness = createHarness();

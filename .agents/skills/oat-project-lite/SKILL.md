@@ -1,19 +1,33 @@
 ---
 name: oat-project-lite
-description: Use when a single-sitting change needs a critical interview, an approved single-phase plan, and resumable OAT implementation with minimal ceremony.
+description: Use when the user explicitly asks to start a lite OAT project or accepts a previously offered handoff, including the workflow router's. Do NOT auto-invoke just because a single-sitting change needs a critical interview, an approved single-phase plan, and resumable OAT implementation with minimal ceremony.
 argument-hint: '<project-name> ["project description"]'
 oat_gateable: true
-disable-model-invocation: true
+disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.1.18
+  version: 1.1.20
 ---
 
 # Lite Project
 
 Create or resume a project in **lite mode** and produce one approved,
 single-phase `plan.md` for `oat-project-implement`.
+
+## Model Invocation Gate
+
+This skill is model-invokable only when the user explicitly asks for a
+lite project or accepts an offered handoff, including a selection in
+`oat-project-new`.
+Handoffs from `oat-project-next` or `oat-project-progress` also qualify
+after an explicit user request for that source skill.
+The router's announced handoff to this skill also permits entry when no
+user-response channel is available.
+
+Every decision this skill puts to the user still requires their explicit
+answer. A model-invoked run never sets or assumes `OAT_AUTONOMOUS`.
+A handoff from `oat-project-autonomous` keeps its existing behavior.
 
 ## Hook-safe exact-path commits
 
@@ -220,6 +234,10 @@ product ambiguity that the evidence cannot resolve.
 
 ### Step 3: Author the Single-Phase Plan
 
+Load `oat-project-plan-writing/SKILL.md` before writing the plan and apply its
+proportionate proof rule using Lite's existing Implementation and Proof Strategy
+block and verification.
+
 Write the interview result into `"$PROJECT_PATH/plan.md"` before any escalation
 or approval decision. Preserve the lite scaffold frontmatter, including
 `oat_template: true`, until Step 7.
@@ -253,33 +271,6 @@ command or test name, or a `manual:` visual-proof instruction. A criterion
 without one of those checks is a defect. The task graph has exactly one phase,
 no parallel groups, stable task IDs, declared files, a task-level implementation
 and proof strategy, verification commands, and one commit message per task.
-
-For each task, name the strategy, the observable risk it covers, why the
-evidence is proportionate, and the exact command or `manual:` proof. Supported
-strategies include test-first development, characterization-first work,
-implementation followed by a focused regression, static or build checks, and
-manual or computer-use visual proof. Apply these tiebreakers:
-
-- Static or build checks alone are sufficient only when the change cannot alter
-  runtime behavior.
-- Every behavioral change has at least one proof that fails without the change.
-  For reusable skill, template, or agent wording, a lightweight assertion in
-  the existing `skills.test.ts` suite is proportionate when removing the
-  contract makes it fail; do not create a prose-only fixture or harness.
-- A bug fix preserves a pre-fix reproduction. Waive this only after a bounded
-  attempt proves the original environment or state unavailable; record that
-  evidence, use the strongest alternate regression control, and require
-  reviewer acceptance.
-- A user-interface change requires visual proof. Under autonomy, use available
-  computer-use capability or stop at the `IMPLEMENT-20` proof boundary.
-- Security, provenance, approval, receipt, publication, and other
-  assurance-sensitive contracts require reproduction-grade negative and valid
-  controls.
-- Refactors default to characterization-first unless existing tests already
-  cover the preserved behavior. Documentation-only work may use link, spelling,
-  formatting, or build proof. Behavior-changing configuration requires
-  behavioral proof. Deletions require a negative search plus the relevant build
-  or composition check.
 
 `oat project validate-plan` enforces proof syntax for Validation Criteria, not
 semantic adequacy. Artifact review challenges the selected shape and strategy;

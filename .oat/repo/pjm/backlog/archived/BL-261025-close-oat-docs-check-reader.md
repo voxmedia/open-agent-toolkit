@@ -25,7 +25,7 @@ Two reader-structure gaps let non-conforming docs pass `oat docs check`.
 - A single `###` group bypasses every width limit. `grouped = retained.some((e) => e.group !== undefined)` (`packages/cli/src/commands/docs/check/reader-rules.ts`) exempts `root-width`, `contents-width` and `folder-size` as soon as one group exists; one `### Everything` heading over 39 entries cleared three errors in a consumer repository. There is no per-group limit.
 - There is no `title` rule, although oat-docs-bootstrap Step 4 and oat-docs-apply Step 5 require a nonempty frontmatter `title`. A page with no frontmatter reports only `description`.
 
-Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repositories; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](../items/BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
+Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repositories; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
 
 ## Acceptance Criteria
 

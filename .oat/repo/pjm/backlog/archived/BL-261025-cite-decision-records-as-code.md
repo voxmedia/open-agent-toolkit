@@ -21,7 +21,7 @@ external_plans: []
 
 oat-docs-apply's IA-record step tells agents to link the decision record and the contributing/AGENTS IA section both ways. With Markdown tooling the contributing page is a reader page, so a link into `.oat/` triggers link-escape and provenance warnings from `oat docs check`.
 
-Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repositories; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](../items/BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
+Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repositories; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
 
 ## Acceptance Criteria
 
@@ -30,7 +30,7 @@ Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repos
 ## Disposition
 
 Consolidated on 2026-10-25 into
-[BL-261025-close-docs-skill-workflow-gaps — Close docs skill workflow gaps found in the consumer rollout](../items/BL-261025-close-docs-skill-workflow-gaps.md),
+[BL-261025-close-docs-skill-workflow-gaps — Close docs skill workflow gaps found in the consumer rollout](BL-261025-close-docs-skill-workflow-gaps.md),
 which carries every acceptance criterion above verbatim. Archived as `wont_do`
 only because the backlog CLI has no superseded status; the work remains open in
 the consolidated item.

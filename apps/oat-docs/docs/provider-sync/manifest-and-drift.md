@@ -234,10 +234,10 @@ path is never attached to a row labelled with another: doing so reported `remove
 with "the provider file is gone from disk" against a healthy file that was
 sitting at the expected path all along.
 
-Both sides resolve their version through the same shared reader, so
-`metadata.version` takes precedence over the deprecated top-level `version`
-alias for a projected view exactly as it does for the canonical source; the only
-extra step for a view is stripping the generated banner. When a projected
+Both sides resolve their version through the same shared reader, so a projected
+view reads `metadata.version` only, exactly as the canonical source does; the
+only extra step for a view is stripping the generated banner. A view that
+carries only the retired top-level `version` field reports no version. When a projected
 `SKILL.md` contradicts itself — a top-level `version` and a differing
 `metadata.version` — or declares a version the reader cannot use at all, the
 comparison is withheld rather than decided: no version is reported for that

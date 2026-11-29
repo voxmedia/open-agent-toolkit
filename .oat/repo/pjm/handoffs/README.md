@@ -3,7 +3,7 @@
 One-shot kickoff context for backlog items about to become OAT projects. Each
 file stitches the backlog item, existing research, code pointers, and mode
 guidance into a single prompt an operator passes as context when starting a
-project (`oat-project-quick-start` or `oat-project-new`).
+project (`oat-project-lite`, `oat-project-quick-start`, or `oat-project-spec-driven`).
 
 Conventions:
 

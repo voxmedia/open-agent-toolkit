@@ -134,10 +134,8 @@ describe('renderCompletedProjectState', () => {
   });
 
   it('preserves a nested gate-override map and unrelated keys verbatim', () => {
-    // Executable preserve-on-write proof for `oat_skill_gate_overrides`.
-    // The project-state allowlist is declarative and has no production call
-    // site, so a real writer is driven here instead: dropping or reflowing the
-    // nested map would silently re-enable a gate the operator disabled.
+    // Exercise the completion writer directly. Losing the nested map would
+    // silently re-enable a gate the operator disabled.
     const input = buildStateInput({
       frontmatter: [
         'oat_current_task: p01-t01',

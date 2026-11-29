@@ -108,7 +108,7 @@ history cannot identify that phase reliably.
 Supported scope inputs include `range=<sha1>..<sha2>` and `base_sha=<sha>`.
 The latter means that commit through `HEAD`. Use actual verified SHAs. An
 optional `base=<branch>` sets the branch the PR targets. Without it, the skill
-uses `git.defaultBranch` from `.oat/config.json`, then the remote's default
+uses a configured `git.defaultBranch`, then the remote's default
 branch (`origin/HEAD`), then `main`.
 
 The agent can also start the skill itself, but only when you ask for a
@@ -221,16 +221,30 @@ than a claimed successful PR.
 
 **What it does without asking:** the skill moves processed review files (those
 whose review-ledger entry is `passed` or `fixes_completed`) into
-`reviews/archived/` and rewrites their references. For a non-lite project, it
+`reviews/archived/` and rewrites their references. Shared project review files
+stay local, and synced projects publish their moves in the project ref.
+Project archive snapshots omit the review files. A synced project retains the
+published commit in its ref. For a non-lite project, it
 generates or refreshes a missing or stale `summary.md` through
 `oat-project-summary` without a prompt, so that skill's commit and automatic
 decision-record promotion also happen. It then writes the PR description,
 pushes the current branch with `git push -u origin`, and runs
 `gh pr create`. For a synced project, it also publishes the project artifacts
 with `oat project push` before and after creating the PR. When you do not pass
-a PR title or base branch, it fills them from the defaults without asking. The
-only question it asks is whether to continue when the latest final review has
-not passed. It never merges the PR.
+a PR title or base branch, it fills them from the defaults without asking.
+The skill uses the configured `git.defaultBranch`, then `origin/HEAD`, then
+`main`. The resolved base applies to both the diff and the PR. It never
+merges the PR.
+
+**Checks before opening:** The skill reports all journal findings and, in an
+attended run, asks whether to proceed if the check reports findings or exits
+nonzero. An unattended run proceeds to drafting on exit `0`, including when
+there are warnings, and stops before drafting on a nonzero exit. It runs
+`oat project journal check` at `implement-preflight` before the terminal
+headers are written and at
+`completion` once they exist or `state.md` records the project as complete. For a PR targeting a branch other than the
+resolved default, it also runs the skill-version validator against the PR
+base. A failed version check stops creation.
 
 **Goal projects:** in a goal project this skill is the terminal delivery
 registration owner, not a second project PR. It runs its own registration step
@@ -253,9 +267,12 @@ as a separate unfinished-project milestone.
 
 **Expected output:** `pr/project-pr-YYYY-MM-DD.md`, followed by the actual PR
 URL when creation succeeds. The skill checks review-ledger artifact paths
-before creating a PR. It archives only eligible processed review artifacts,
-keeps unresolved artifacts visible, and excludes invalid or local-only public
-references. Stored exit-gate waivers remain visible in verification notes.
+before creating a PR. A missing active review file can pass this check in a
+fresh shared project checkout. A synced project still requires the active
+review file named by the ledger. If the ledger still names the old active path and the matching
+archived file exists, the check stops for a ledger repair. The skill archives
+only eligible processed review artifacts, keeps unresolved artifacts visible,
+and excludes invalid or local-only public references. Stored exit-gate waivers remain visible in verification notes.
 
 Project state distinguishes an artifact ready for publication from an open PR.
 If the stored closeout sequence already completed its `summary` step, the
@@ -640,8 +657,9 @@ writes a PR description file, clears the active
 project (or keeps it until an archive succeeds), commits the completion
 bookkeeping, and pushes it. A yes to the PR question, or
 `workflow.createPrOnComplete: true` when no PR is tracked, creates a new PR
-against the base branch resolved from `git.defaultBranch` (default `main`), the
-same way `oat-project-pr-final` resolves it. If a PR is already open, the skill updates its description
+against the observed base when available. Otherwise, it uses the first
+available value from the configured `git.defaultBranch`, `origin/HEAD`,
+and `main`. If a PR is already open, the skill updates its description
 with `gh pr edit` when archiving or for a synced project. Archives keep no
 `pr/` directory, so when archiving the skill carries the regenerated PR body in
 a temporary file until the PR is created or updated; a run that resumes an

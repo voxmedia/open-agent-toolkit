@@ -25,7 +25,7 @@ Several `oat docs check` findings point at the wrong place or none.
 - Structural findings (`contents-width`, `root-width`, `overview`, `directory-index`, unlisted `navigation`) have no `line`, although most could point at the `## Contents` heading or the entry.
 - Text output sends findings to stderr and only the summary to stdout, so piping the check shows just the summary.
 
-Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repositories; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](../items/BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
+Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repositories; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
 
 ## Acceptance Criteria
 

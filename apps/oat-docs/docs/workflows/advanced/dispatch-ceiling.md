@@ -542,13 +542,12 @@ resolve, with no error or warning:
 - An unknown effort falls back to that family's default rung. Probing
   `claude-opus-5[effort=ultra]` resolved to `claude-opus-5-thinking-high`.
 
-The default rung is family-specific and is not always `high` — Opus 4.7
-defaults to `xhigh`. A typo in a pinned selector therefore ships a
-working-but-wrong model that silently tracks a vendor-controlled default, so
-capability can change with no corresponding change in the repository.
-
-OAT does not currently validate effort rungs at sync time; that check is
-planned but not yet built. Until it is, the probe runbook is the only guard.
+The default rung varies by family. Opus 4.7, for example, defaults to `xhigh`.
+During `oat sync`, OAT rejects bracket pins with a family or rung outside the
+family-specific set in its catalog. The error identifies the selector and
+the reason. Exact-ID pins follow their mapping-specific probe evidence check.
+Use [native probe evidence](../../contributing/verifying-cursor-pins.md) to
+verify which model Cursor runs.
 
 ## Phase and Optional-Worker Layers
 

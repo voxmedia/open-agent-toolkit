@@ -5,7 +5,7 @@ disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.4.2
+  version: 1.4.3
 ---
 
 # Update Repo Reference
@@ -127,7 +127,8 @@ oat backlog archive <id> --summary "one-line outcome" --json
 This flips the item's `status` to a terminal value (`closed`/`wont_do` — never
 invent variants like `done`), stamps `updated`, appends the canonical
 newest-first `completed.md` entry, moves the item file from `items/` into
-`archived/`, and regenerates the managed index in one step. Only when you edit
+`archived/`, rewrites inbound references under `.oat/repo` to the moved item,
+and regenerates the managed index in one step. Only when you edit
 backlog files by hand outside this command (curated overview text, an enriched
 `archived/` record) re-run the index regeneration:
 

@@ -52,7 +52,7 @@ exercise the three interruption points.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260902-defer-activeproject-clearing — Defer activeProject clearing on shared and local archive completions (item title; the plan covers shared, the only non-synced durable scope)](../../pjm/backlog/items/BL-260902-defer-activeproject-clearing.md)
+  [BL-260902-defer-activeproject-clearing — Defer activeProject clearing on shared and local archive completions (item title; the plan covers shared, the only non-synced durable scope)](../../pjm/backlog/archived/BL-260902-defer-activeproject-clearing.md)
 - Source issue: [#252](https://github.com/voxmedia/open-agent-toolkit/issues/252)
 - Planned at: `origin/main` commit
   `49aeb5075971180b48c131bbd2b21b82d455bfc9` on `2026-09-02`.

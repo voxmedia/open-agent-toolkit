@@ -1,18 +1,34 @@
 ---
 name: oat-project-quick-start
-description: Use when a task is small enough for quick mode or rapid iteration is preferred. Scaffolds a lightweight OAT project from discovery directly to a runnable plan, with optional brainstorming and lightweight design.
+description: Use when the user explicitly asks to start a quick OAT project or accepts a previously offered handoff, including the workflow router's. Do NOT auto-invoke just because a task is small enough for quick mode or rapid iteration is preferred. Scaffolds a lightweight OAT project from discovery directly to a runnable plan, with optional brainstorming and lightweight design.
 argument-hint: '<project-name> ["project description"]'
 oat_gateable: true
-disable-model-invocation: true
+disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion, Task
 metadata:
-  version: 2.3.30
+  version: 2.3.32
 ---
 
 # Quick Start Project
 
 Create or resume a project in **quick mode** and produce a runnable `plan.md` with minimal ceremony.
+
+## Model Invocation Gate
+
+This skill is model-invokable only when the user explicitly asks for a
+quick project or accepts an offered handoff, including a selection in
+`oat-project-new`.
+Handoffs from `oat-project-next` or `oat-project-progress` also qualify
+after an explicit user request for that source skill.
+The router's announced handoff to this skill also permits entry when no
+user-response channel is available. The documented non-interactive fallbacks apply
+during that handoff. Implementation still stops for plan approval if no
+approval is recorded.
+
+Every interactive decision this skill puts to the user still requires their explicit
+answer. A model-invoked run never sets or assumes `OAT_AUTONOMOUS`.
+A handoff from `oat-project-autonomous` keeps its existing behavior.
 
 ## Hook-safe exact-path commits
 
@@ -248,7 +264,7 @@ If no valid active project exists:
   ```
   If `TARGET_MODE` is `freestyle`, stop here, before the scaffold below, with
   the freestyle stop above and its new-name next step.
-- Create project via the same scaffolding path used by `oat-project-new`, then
+- Create project via the same scaffolding path used by `oat-project-spec-driven`, then
   re-resolve `PROJECT_PATH` from the path the scaffold reports:
 
 ```bash
@@ -1371,8 +1387,9 @@ Report:
 - total phases/tasks generated
 - first task ID
 - execution shape summary (sequential or declared parallel groups)
+- the recorded plan artifact review outcome, reporting an explicit skip as skipped
 - next options:
-  - `oat-project-implement`
+  - `oat-project-implement` asks for plan approval before phase work if no approval is recorded
 - dashboard location: `.oat/state.md` (confirm it was regenerated locally)
 
 ## Success Criteria

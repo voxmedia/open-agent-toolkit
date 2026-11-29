@@ -15,6 +15,7 @@ import {
 import {
   type ApplyOatCoreResult,
   applyOatCoreGitignore,
+  projectReviewsLocalPath,
 } from '@commands/init/gitignore';
 import { applyGitignore } from '@commands/local/apply';
 import { addLocalPaths } from '@commands/local/manage';
@@ -35,6 +36,7 @@ import {
   isNativeSkillCandidate,
   type NativeSkillDisposition,
 } from '@commands/shared/native-skill-disposition';
+import { resolveProjectsRoot } from '@commands/shared/oat-paths';
 import { withScopeOption } from '@commands/shared/scope-option';
 import {
   confirmAction,
@@ -785,6 +787,19 @@ async function runGuidedSetupImpl(
   const applicableChoices = LOCAL_PATH_CHOICES.filter(
     (c) => c.value !== '.oat/ideas' || installedPackSet.has('ideas'),
   );
+  const projectsRoot = await resolveProjectsRoot(
+    projectRoot,
+    process.env,
+    async () => config,
+  );
+  const reviews = projectReviewsLocalPath(projectRoot, projectsRoot);
+  if (reviews) {
+    applicableChoices.push({
+      label: `${reviews} — Project review artifacts`,
+      value: reviews,
+      checked: true,
+    });
+  }
 
   const choices = applicableChoices.map((c) => ({
     ...c,

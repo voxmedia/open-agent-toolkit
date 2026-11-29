@@ -44,7 +44,7 @@ test fails when a script is removed or renamed. The one-off
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260902-validate-every-shipped-skill — Validate every shipped skill-to-script reference against its pack manifest](../../pjm/backlog/items/BL-260902-validate-every-shipped-skill.md)
+  [BL-260902-validate-every-shipped-skill — Validate every shipped skill-to-script reference against its pack manifest](../../pjm/backlog/archived/BL-260902-validate-every-shipped-skill.md)
 - Source issue: [#199](https://github.com/voxmedia/open-agent-toolkit/issues/199)
 - Planned at: `origin/main` commit
   `49aeb5075971180b48c131bbd2b21b82d455bfc9` on `2026-09-02`.

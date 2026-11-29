@@ -41,6 +41,9 @@ The root supplies:
 - optional `parallel_group`, `expected_base_sha`, `recovered_patch`, and
   smoke run metadata.
 
+An interrupted planned-task phase's `implement` continuation also supplies
+`current_head` and `committed_tasks` (task IDs and their existing commit SHAs).
+
 Fix mode also supplies:
 
 - `review_artifact`: authoritative root-dispatched phase review;
@@ -455,12 +458,16 @@ section restates it.
 
 ### 1. Verify Phase Base
 
-Confirm the current worktree is clean and its HEAD exactly equals
-`phase_base_head`. When `expected_base_sha` is supplied, separately confirm
-that `phase_base_head` equals it or is an explicitly allowed descendant. Never
-use ancestry from `expected_base_sha` as a substitute for the exact
-`phase_base_head` check. For a plan-declared parallel group, verify this before
-any task edit.
+Confirm the current worktree is clean. When the scope omits `current_head`,
+confirm that HEAD exactly equals `phase_base_head`. When `expected_base_sha`
+is supplied, separately confirm that `phase_base_head` equals it or is an
+explicitly allowed descendant. Never use ancestry from `expected_base_sha` as
+a substitute for the exact HEAD check. For a plan-declared parallel group,
+verify this before any task edit.
+
+For an interrupted planned-task continuation, require a clean worktree whose
+HEAD exactly equals `current_head`. Use `phase_base_head` as the original base
+for the full report range.
 
 A fresh child never starts on a dirty tree. The one exception is a supplied
 `recovered_patch`, which carries work a lost child left behind: verify it,
@@ -472,11 +479,22 @@ task's one-commit budget; report it under `### Recovery Events` with the
 artifact reference and manifest digest. Without a verified `recovered_patch`,
 any dirt blocks.
 
+When the continuation carries both `committed_tasks` and `recovered_patch`,
+perform the Step 2 verification reruns at `current_head` before applying the patch.
+
 When smoke containment, ownership registration, expected base, or fixture
 readiness proves the run invalid, return `INVALID_RUN_ABORT` with the evidence.
 Do not launch a child, continue sequentially, review, or repair the invalid run.
 
 ### 2. Execute Tasks in Plan Order
+
+For an interrupted planned-task phase, verify the existing work before making
+any new edits. At `current_head`, rerun the declared verification for each
+task in `committed_tasks` without redoing the work or creating another task
+commit. Report the existing commit and verification result in Task Outcomes.
+A failed rerun enters the existing post-commit defect recovery path. Count the
+reported tasks toward the phase total and use the task loop below for the
+remaining tasks in plan order.
 
 #### Cross-Cutting Option Sweep
 

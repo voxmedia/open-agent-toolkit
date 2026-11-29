@@ -26,20 +26,36 @@ instead of `/`):
    not commit, push or start that skill. It only refreshes the generated
    `.oat/state.md` dashboard and, for a synced project (one whose artifacts
    travel on a Git ref, as described above), pulls the latest artifacts. See [oat-project-progress](#oat-project-progress).
-   Progress first checks for the repository knowledge index, the codebase
-   summary that `/oat-repo-knowledge-index` writes under
-   `.oat/repo/knowledge/`. If that folder has no Markdown file, progress tells
-   you to run `/oat-repo-knowledge-index` and stops without a project report,
-   whatever the project's mode; quick, lite, brief, goal and imported projects never
-   needed the index before, so this can be the first time you see it. Run
-   `/oat-repo-knowledge-index` once and then run progress again, or skip to
-   step 3: `/oat-project-next` itself does not check for the index (spec-driven
-   discovery, which it may start, does). If the index
-   exists but is more than 7 days old or more than 20 files have changed
-   since it was built, progress only warns and continues.
+   Progress reports the generated knowledge index's status and continues
+   with the project report even if the index is missing, stale, or
+   unverifiable.
 3. **Continue.** `/oat-project-next` starts the next lifecycle skill without
    asking you first, and that skill can commit, push your branch or open a
    pull request. See [oat-project-next](#oat-project-next).
+
+When a planned-task phase has a nonterminal implementer run and an incomplete
+task block, `oat-project-implement` looks for the phase's task commits from the
+original phase base to the current head, including commits made before a
+bookkeeping commit. When the original scope is unavailable, it searches the
+commits on the project branch that are not on its base branch, and the parent
+of the earliest matching task commit supplies the phase base. Resume continues
+the latest linked continuation if possible, otherwise the original implementer, or
+starts a fresh continuation on the same target if neither handle is resumable.
+Before a fresh continuation starts on a dirty worktree, the existing lost-child
+recovery flow captures the patch. The implementer reruns verification for committed tasks with incomplete
+blocks at the current head before applying the patch and reports the existing
+commits. The root fills each existing block. A failed rerun follows the
+post-commit defect recovery flow.
+
+If all task blocks are complete and review is still in flight, resume
+reconciles the existing review. If a parallel group's merges landed before
+its bookkeeping commit, resume starts at integration verification and fills
+missing task outcomes before making the group commit. Merged members keep
+their existing implementer and review outcomes.
+
+For brief and goal projects, an open execution record triggers reconciliation
+even without run entries. Resume reruns the record's proof and closes it with
+its existing commit after the proof passes.
 
 ## Discover and adopt
 
@@ -350,29 +366,30 @@ You can also explicitly ask the agent to “check project progress.” Finishing
 another workflow step does not automatically authorize this check.
 
 **Prerequisites:** An active project is optional. The skill can report that
-none is active and inspect available projects. It checks the repository
-knowledge base first; if `.oat/repo/knowledge/` holds no Markdown file, it asks
-you to run `/oat-repo-knowledge-index` and stops before the later project
-report, in every project mode. A stale knowledge base only produces a warning. Synced-project arrival may
-pull current artifacts, and the skill refreshes the generated dashboard; a
-diagnostic invocation is not a guarantee of zero filesystem or network activity.
+none is active and inspect available projects. The project report is available
+with or without a generated knowledge index. Synced-project arrival may pull
+current artifacts, and the skill refreshes the generated dashboard.
 
 **What it does without asking:** For a synced active project it runs
 `oat project pull`, and it regenerates the `.oat/state.md` dashboard. It does
 not commit, push or invoke another skill; it offers the recommended skill and
 waits for you.
 
-**Example scenario:** You return after several days away and do not remember
-whether checkout-hardening needs more implementation or a review. Progress
-checks knowledge freshness and, when that prerequisite is available, reports
-the project mode, phase, blockers, checkpoints and next recommended skill. If
-manual commits appear ahead of the task ledger, it can suggest reconciliation
-instead of presenting the ledger as unquestionable evidence.
+The dashboard counts changed files between the index's recorded source
+commit and current `HEAD`. An absent index shows `missing` with `unknown`
+age and file count, and an index without a verifiable comparison shows
+`unverifiable`.
 
-**Expected output:** A knowledge-base status report and, when the check can
-continue, project summaries with the active project highlighted. Configured
-project gate overrides are reported explicitly. Recommendations do not pass
-the gates or approve the next action for you.
+**Example scenario:** You return after several days away and want to know
+whether checkout-hardening needs more implementation or a review. Progress
+reports the project mode, phase, blockers, checkpoints, and next recommended
+skill even when the generated knowledge index is absent. If manual commits
+appear ahead of the task ledger, it can suggest reconciliation.
+
+**Expected output:** The generated knowledge index status and project
+summaries with the active project highlighted. Configured project gate
+overrides appear explicitly. Recommendations leave gate and approval
+decisions to their respective workflows.
 
 **Next step:** Choose whether to run the recommendation. For manually committed
 work missing from tracking, use

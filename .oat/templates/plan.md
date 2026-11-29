@@ -65,91 +65,73 @@ The named ceiling is a maximum candidate tier, not an exact provider, model fami
 
 ---
 
-RED/GREEN/Refactor is the recommended default where work is testable, not a validator requirement. Other task-body shapes, including non-TDD shapes, are allowed when appropriate, provided the plan preserves stable `pNN-tNN` IDs, per-task verification, and atomic commits.
+Choose proof proportionate to the observable risk of each task. In Verify, name the strategy and why it fits on one line, followed by the exact command or `manual:` proof.
+
+Strategies include test-first development, characterization-first work, implementation followed by a focused regression, static or build checks, and manual or computer-use visual proof. See `oat-project-plan-writing` for the tiebreakers.
+
+Task bodies can take the shape that suits the work. Preserve stable `pNN-tNN` IDs, per-task verification, and atomic commits. Use the actual runner command that scopes to the intended file or test target.
 
 ## Phase 1: {Phase Name}
 
 ### Task p01-t01: {Task Name}
 
+Replace this example of a behavior change proved by a test that fails without it.
+
 **Files:**
 
-- Create: `{path/to/file.ts}`
-- Modify: `{path/to/existing.ts}`
+- Create: `src/labels.test.ts`
+- Modify: `src/labels.ts`
 
-**Step 1: Write test (RED)**
+**Step 1: Implement**
 
-```typescript
-// {path/to/file.test.ts}
-describe('{feature}', () => {
-  it('{test case}', () => {
-    // Test implementation
-  });
-});
-```
+Add a regression that expects saving `"  Release  "` to store `"Release"`.
+Run the check below before changing the implementation and confirm that it
+fails because the original behavior stores the spaces. Then trim the label
+before saving it.
 
-Run: `pnpm --filter {package-name} exec vitest run {path/to/file.test.ts}`
-Expected: Test fails (RED)
+**Step 2: Verify**
 
-**Step 2: Implement (GREEN)**
+Test-first development fits because whitespace in saved labels changes behavior.
 
-```typescript
-// {path/to/file.ts}
-// Implementation code or interface signatures
-```
+Run: `pnpm exec vitest run src/labels.test.ts -t "trims surrounding whitespace"`
 
-Run: `pnpm --filter {package-name} exec vitest run {path/to/file.test.ts}`
-Expected: Test passes (GREEN)
+Expected: The check fails with the original label behavior and passes after trimming.
 
-Use the actual runner command that scopes to the intended file or test target. Do not write a package-level shortcut unless it truly executes only the scope the task claims.
-
-**Step 3: Refactor**
-
-{Any cleanup or improvements while tests stay green}
-
-**Step 4: Verify**
-
-Run: `pnpm lint && pnpm type-check`
-Expected: No errors
-
-**Step 5: Commit**
+**Step 3: Commit**
 
 ```bash
-git add {files}
-git commit -m "feat(p01-t01): {description}"
+git add src/labels.ts src/labels.test.ts
+git commit -m "fix(p01-t01): trim labels before saving"
 ```
 
 ---
 
 ### Task p01-t02: {Task Name}
 
+Replace this example of a prose-only change proved by a static check.
+
 **Files:**
 
-- {File list}
+- Modify: `docs/configuration.md`
 
-**Step 1: Write test (RED)**
+**Step 1: Edit**
 
-{Test code}
+Change the Options heading from level four to level three so it is a direct
+subsection of Configuration.
 
-**Step 2: Implement (GREEN)**
+**Step 2: Verify**
 
-{Implementation code or signatures}
+A static check fits because changing the heading level affects only Markdown structure.
 
-**Step 3: Refactor**
+Run: `pnpm exec markdownlint-cli2 docs/configuration.md`
 
-{Optional cleanup}
+Expected: The file passes the heading-increment rule (MD001).
 
-**Step 4: Verify**
-
-Run: `{verification command}`
-Expected: {output}
-
-Verification commands should be behaviorally accurate. If the task claims a file-scoped or test-scoped check, use the concrete runner invocation that really scopes to that target.
-
-**Step 5: Commit**
+**Step 3: Commit**
 
 ```bash
-git add {files}
-git commit -m "feat(p01-t02): {description}"
+git add docs/configuration.md
+git commit -m "docs(p01-t02): fix configuration guide heading level"
 ```
 
 ---
@@ -158,7 +140,7 @@ git commit -m "feat(p01-t02): {description}"
 
 ### Task p02-t01: {Task Name}
 
-{Continue TDD pattern...}
+{Continue with the task body and proof that fit the work.}
 
 ---
 

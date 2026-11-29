@@ -13,9 +13,11 @@ import {
 import {
   readOatConfig,
   readOatLocalConfig,
+  type OatArchiveSettings,
   type OatConfig,
   type OatLocalConfig,
 } from '@config/oat-config';
+import { resolveArchiveSettings } from '@config/resolve';
 import { CliError } from '@errors/cli-error';
 import { resolveProjectRoot } from '@fs/paths';
 
@@ -157,7 +159,7 @@ async function resolveArchiveTarget(
 
 function buildArchiveOptions(
   repoRoot: string,
-  config: OatConfig,
+  archive: OatArchiveSettings,
   projectsRoot: string,
   target: ResolvedArchiveTarget,
   options: ArchivePushOptions,
@@ -167,12 +169,12 @@ function buildArchiveOptions(
     projectPath: target.projectPath,
     projectName: target.projectName,
     projectsRoot,
-    s3Uri: config.archive?.s3Uri,
-    s3SyncOnComplete: config.archive?.s3SyncOnComplete ?? false,
-    summaryExportPath: config.archive?.summaryExportPath,
+    s3Uri: archive.s3Uri,
+    s3SyncOnComplete: archive.s3SyncOnComplete ?? false,
+    summaryExportPath: archive.summaryExportPath,
     projectRecapRun: options.projectRecapRun,
-    awsProfile: config.archive?.awsProfile,
-    awsRegion: config.archive?.awsRegion,
+    awsProfile: archive.awsProfile,
+    awsRegion: archive.awsRegion,
     ...(options.commit === false ? { commit: false } : {}),
     ...(options.newGeneration !== undefined
       ? { newGenerationReason: options.newGeneration }
@@ -183,7 +185,7 @@ function buildArchiveOptions(
 async function buildDryRunReport(
   dependencies: ProjectArchivePushCommandDependencies,
   repoRoot: string,
-  config: OatConfig,
+  archive: OatArchiveSettings,
   target: ResolvedArchiveTarget,
   identity: ArchiveRetryIdentity,
   projectScope: ProjectScope | null,
@@ -195,15 +197,11 @@ async function buildDryRunReport(
   const snapshotName = identity.snapshotName;
   const remoteRepoRoot = await dependencies.resolvePrimaryRepoRoot(repoRoot);
   const s3Path =
-    config.archive?.s3Uri && config.archive.s3SyncOnComplete === true
-      ? buildProjectArchiveS3Uri(
-          config.archive.s3Uri,
-          remoteRepoRoot,
-          snapshotName,
-        )
+    archive.s3Uri && archive.s3SyncOnComplete === true
+      ? buildProjectArchiveS3Uri(archive.s3Uri, remoteRepoRoot, snapshotName)
       : null;
-  const summaryExportFile = config.archive?.summaryExportPath
-    ? join(repoRoot, config.archive.summaryExportPath, `${snapshotName}.md`)
+  const summaryExportFile = archive.summaryExportPath
+    ? join(repoRoot, archive.summaryExportPath, `${snapshotName}.md`)
     : null;
 
   return {
@@ -302,7 +300,15 @@ export async function runArchivePushCommand(
 ): Promise<void> {
   try {
     const repoRoot = await dependencies.resolveProjectRoot(context.cwd);
-    const config = await dependencies.readOatConfig(repoRoot);
+    const archive = await resolveArchiveSettings(
+      repoRoot,
+      join(context.home, '.oat'),
+      dependencies.processEnv,
+      {
+        readOatConfig: dependencies.readOatConfig,
+        readOatLocalConfig: dependencies.readOatLocalConfig,
+      },
+    );
     const projectsRoot = await dependencies.resolveProjectsRoot(
       repoRoot,
       dependencies.processEnv,
@@ -387,19 +393,19 @@ export async function runArchivePushCommand(
       const report = await buildDryRunReport(
         dependencies,
         repoRoot,
-        config,
+        archive,
         target,
         identity,
         projectScope,
         options.newGeneration,
       );
-      emitArchivePushReport(report, config.archive?.summaryExportPath, context);
+      emitArchivePushReport(report, archive.summaryExportPath, context);
       process.exitCode = 0;
       return;
     }
 
     const result = await dependencies.archiveProjectOnCompletion(
-      buildArchiveOptions(repoRoot, config, projectsRoot, target, options),
+      buildArchiveOptions(repoRoot, archive, projectsRoot, target, options),
     );
     const report: ArchivePushReport = {
       status: 'ok',
@@ -432,7 +438,7 @@ export async function runArchivePushCommand(
         : {}),
     };
 
-    emitArchivePushReport(report, config.archive?.summaryExportPath, context);
+    emitArchivePushReport(report, archive.summaryExportPath, context);
     process.exitCode = 0;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

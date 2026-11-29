@@ -5,7 +5,7 @@ disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Bash(git:*), Bash(oat:*), AskUserQuestion
 metadata:
-  version: 1.4.10
+  version: 1.4.11
 ---
 
 # Progress Router
@@ -64,74 +64,11 @@ if [ -n "$ACTIVE_PROJECT_PATH" ]; then
 fi
 ```
 
-### Step 1: Check Knowledge Base Exists
+### Steps 1–2: Check Knowledge Status
 
-```bash
-EXISTING_MD=$(find .oat/repo/knowledge -name "*.md" -type f 2>/dev/null | head -1)
-```
-
-**If `$EXISTING_MD` is empty:**
-
-```
-⚠️  No knowledge base found.
-
-Run the oat-repo-knowledge-index skill first to generate codebase analysis.
-```
-
-**Exit here.**
-
-### Step 2: Check Knowledge Staleness
-
-Extract frontmatter from `.oat/repo/knowledge/project-index.md`:
-
-```bash
-SOURCE_MERGE_BASE_SHA=$(grep "^oat_source_main_merge_base_sha:" .oat/repo/knowledge/project-index.md | awk '{print $2}')
-GENERATED_AT=$(grep "^oat_generated_at:" .oat/repo/knowledge/project-index.md | awk '{print $2}')
-```
-
-**Calculate staleness:**
-
-1. **Age check:**
-
-```bash
-# Skip if date is missing or invalid
-if [ -n "$GENERATED_AT" ] && echo "$GENERATED_AT" | grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'; then
-  if date -j -f "%Y-%m-%d" "$GENERATED_AT" +%s >/dev/null 2>&1; then
-    GENERATED_TS=$(date -j -f "%Y-%m-%d" "$GENERATED_AT" +%s)
-  else
-    GENERATED_TS=$(date -d "$GENERATED_AT" +%s 2>/dev/null || echo "")
-  fi
-  if [ -n "$GENERATED_TS" ]; then
-    DAYS_OLD=$(( ($(date +%s) - $GENERATED_TS) / 86400 ))
-  fi
-fi
-```
-
-2. **Git diff check:**
-
-```bash
-if [ -n "$SOURCE_MERGE_BASE_SHA" ]; then
-  FILES_CHANGED=$(git diff --numstat "$SOURCE_MERGE_BASE_SHA..HEAD" 2>/dev/null | wc -l | tr -d ' ')
-  CHANGES_SUMMARY=$(git diff --shortstat "$SOURCE_MERGE_BASE_SHA..HEAD" 2>/dev/null)
-fi
-```
-
-**Staleness thresholds:**
-
-- Age: >7 days old
-- Changes: >20 files changed
-
-**If stale:**
-
-```
-⚠️  Knowledge base may be stale.
-
-Generated: {GENERATED_AT} ({DAYS_OLD} days ago)
-Changes since: {FILES_CHANGED} files changed
-{CHANGES_SUMMARY}
-
-Consider running the oat-repo-knowledge-index skill to refresh.
-```
+Run `oat state refresh` and read the dashboard's knowledge status when the
+generated index is present, or report its absence and continue with the project
+records and any relevant instruction files, authored docs, and source.
 
 ### Step 3: List Projects (Highlight Active Project)
 
@@ -159,7 +96,7 @@ Active Project: (not set)
 No active projects.
 
 Start a new project:
-  oat-project-new - Create a spec-driven project scaffold
+  oat-project-new - Choose a workflow and start a project
   oat-project-quick-start - Start a quick workflow project
   oat-project-lite - Start a lite workflow (interview -> plan -> implement)
   oat-project-brief - Start a brief workflow (interview -> brief -> implement)
@@ -328,7 +265,7 @@ Routing matrix by mode:
 
 | oat_phase | oat_phase_status | Next Skill                                                                                                                          |
 | --------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| discovery | in_progress      | Continue `oat-project-discover`                                                                                                     |
+| discovery | in_progress      | Continue `oat-project-quick-start`                                                                                                  |
 | discovery | complete         | `oat-project-quick-start`                                                                                                           |
 | plan      | in_progress      | Continue `oat-project-quick-start` when the plan is not implementation-ready; otherwise `oat-project-implement`                     |
 | plan      | complete         | `oat-project-implement` when the plan is implementation-ready; otherwise `oat-project-quick-start`                                  |
@@ -461,22 +398,14 @@ OAT Progress Report
 ===================
 
 Knowledge Base:
-  Status: {✓ Fresh / ⚠️ Stale / ❌ Missing}
-  Generated: {date}
-  Changes since: {N} files
+  Status: {Fresh / Aging / Stale / Missing / Unverifiable}
+  Generated: {date, if available}
+  Changes since: {file count, if verified}
 
 Active Projects:
 {project summaries}
 
 Next Step: {recommendation}
-```
-
-### Step 8: Regenerate Dashboard
-
-After all progress checks, regenerate the repo state dashboard:
-
-```bash
-oat state refresh
 ```
 
 ## Success Criteria

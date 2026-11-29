@@ -23,7 +23,7 @@ oat docs generate-index can only write its output file. Freshness checks therefo
 
 Since 0.3.32, manifest links are relative to `--output`, so regenerating into `/tmp` and diffing (a common read-only workaround) produces links such as `../../<absolute path>/docs/index.md` and cannot show the real in-repository diff; a same-layout copy is needed. A check or stdout mode must compute links relative to the configured output location, not the temporary one.
 
-Found while piloting the OAT docs tooling 0.3.31 rollout on a pilot consumer repository; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](../items/BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
+Found while piloting the OAT docs tooling 0.3.31 rollout on a pilot consumer repository; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
 
 ## Acceptance Criteria
 
@@ -35,7 +35,7 @@ Found while piloting the OAT docs tooling 0.3.31 rollout on a pilot consumer rep
 ## Disposition
 
 Consolidated on 2026-10-25 into
-[BL-261025-make-oat-docs-generators — Make OAT docs generators and writers predictable](../items/BL-261025-make-oat-docs-generators.md),
+[BL-261025-make-oat-docs-generators — Make OAT docs generators and writers predictable](BL-261025-make-oat-docs-generators.md),
 which carries every acceptance criterion above verbatim. Archived as `wont_do`
 only because the backlog CLI has no superseded status; the work remains open in
 the consolidated item.

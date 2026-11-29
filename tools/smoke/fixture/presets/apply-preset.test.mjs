@@ -81,6 +81,10 @@ test('implementation-ready produces implementation-ready frontmatter', (t) => {
   assert.match(plan, /^oat_ready_for: oat-project-implement$/m);
   assert.match(plan, /^oat_template: false$/m);
   assert.match(plan, /^\| plan\s+\| artifact \| passed\s+\| -\s+\| -\s+\|$/m);
+  assert.match(
+    plan,
+    /^- \*\*Plan approved:\*\* \d{4}-\d{2}-\d{2} by user at [a-f0-9]{40}$/m,
+  );
   assert.match(state, /^oat_phase: implement$/m);
   assert.match(state, /^oat_phase_status: in_progress$/m);
   assert.match(state, /^oat_current_task: p01-t01$/m);

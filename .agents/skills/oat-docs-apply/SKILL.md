@@ -3,9 +3,9 @@ name: oat-docs-apply
 description: Run when you have a docs analysis artifact and want to generate or update documentation structure and content. Creates a branch, applies approved changes, and optionally opens a PR.
 disable-model-invocation: true
 user-invocable: true
-allowed-tools: Read, Write, Edit, Bash(git:*), Bash(gh:*), Bash(oat:*), Bash(pnpm:*), Bash(bash:*), Bash(jq:*), Bash(mkdir:*), Bash(date:*), Bash(echo:*), Bash(cd:*), Bash(pwd:*), Glob, Grep, AskUserQuestion
+allowed-tools: Read, Write, Edit, Bash(git:*), Bash(gh:*), Bash(oat:*), Bash(node:*), Bash(pnpm:*), Bash(bash:*), Bash(jq:*), Bash(mkdir:*), Bash(date:*), Bash(echo:*), Bash(cd:*), Bash(pwd:*), Glob, Grep, AskUserQuestion
 metadata:
-  version: '1.4.8'
+  version: '1.4.9'
 ---
 
 # Docs Apply
@@ -398,15 +398,29 @@ For the PR-choice prompt, use host-aware prompting:
 - Codex: structured user-input tooling when available in the current host/runtime
 - Fallback: plain-text questions
 
-**If creating PR:**
+**If creating PR:** Honor an explicit `base=<branch>` argument when given.
 
 1. Push the branch.
 2. Create a PR with the structure below.
 3. The PR body must include the full analysis artifact in a collapsible section at the bottom so reviewers can see the evidence behind every change.
 
 ```bash
+# Resolution chain: explicit arg > configured OAT value > origin/HEAD > main
+DEFAULT_BRANCH=$(oat config get git.defaultBranch --json 2>/dev/null | node -pe '
+  const { status, source, value } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+  status === "ok" && source !== "default" ? value : ""
+' 2>/dev/null) || DEFAULT_BRANCH=""
+if [ -z "$DEFAULT_BRANCH" ] && REMOTE_HEAD=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null); then
+  DEFAULT_BRANCH="${REMOTE_HEAD#origin/}"
+fi
+DEFAULT_BRANCH="${DEFAULT_BRANCH:-main}"
+BASE_BRANCH="{base_arg if provided}"
+BASE_BRANCH="${BASE_BRANCH:-$DEFAULT_BRANCH}"
+```
+
+```bash
 git push -u origin "$(git rev-parse --abbrev-ref HEAD)"
-gh pr create --base main \
+gh pr create --base "$BASE_BRANCH" \
   --title "docs: apply approved docs recommendations" \
   --body "$(cat <<'PRBODY'
 ## Summary

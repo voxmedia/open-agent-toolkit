@@ -23,7 +23,7 @@ external_plans: []
 
 The hand-authored membership comparison already treats a link-form `pagesIndex` to the folder's own URL as reaching the landing page (`DR-261025-hand-authored-navigation-is`); only nav-sync generation is affected.
 
-Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repositories; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](../items/BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
+Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repositories; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
 
 ## Acceptance Criteria
 
@@ -34,7 +34,7 @@ Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repos
 ## Disposition
 
 Consolidated on 2026-10-25 into
-[BL-261025-make-oat-docs-generators — Make OAT docs generators and writers predictable](../items/BL-261025-make-oat-docs-generators.md),
+[BL-261025-make-oat-docs-generators — Make OAT docs generators and writers predictable](BL-261025-make-oat-docs-generators.md),
 which carries every acceptance criterion above verbatim. Archived as `wont_do`
 only because the backlog CLI has no superseded status; the work remains open in
 the consolidated item.

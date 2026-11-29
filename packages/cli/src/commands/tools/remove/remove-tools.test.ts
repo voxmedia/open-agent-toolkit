@@ -555,7 +555,7 @@ describe('removeTools', () => {
     );
 
     const lifecycle = removalLifecycleOutcomes(
-      ['ideas'],
+      { kind: 'pack', pack: 'ideas' },
       ['project', 'user'],
       result.packOutcomes,
       false,
@@ -844,19 +844,18 @@ describe('removeTools', () => {
             }),
           ],
         });
-        let inventoryCalls = 0;
+        let docsUserInventoryCalls = 0;
         deps.writeScopedPackIntent = async ({ pack, scope }) => {
           if (stage === 'intent-write' && pack === 'docs' && scope === 'user') {
             throw new Error('later intent failure');
           }
         };
         deps.inventoryScopedPack = async ({ pack, scope }) => {
-          inventoryCalls += 1;
           if (
             stage === 'final-inventory' &&
-            inventoryCalls > 16 &&
             pack === 'docs' &&
-            scope === 'user'
+            scope === 'user' &&
+            ++docsUserInventoryCalls === 2
           ) {
             throw new Error('later inventory failure');
           }
@@ -924,7 +923,7 @@ describe('removeTools', () => {
             'brainstorm',
           ];
           const expectedCommands = packs.flatMap((pack) =>
-            ['project', 'user'].map(
+            (pack === 'core' ? ['user'] : ['project', 'user']).map(
               (scope) => `oat tools remove --pack ${pack} --scope ${scope}`,
             ),
           );
@@ -946,10 +945,12 @@ describe('removeTools', () => {
               canonical: {
                 status: canonicalApplied ? 'applied' : 'unchanged',
               },
-              recovery: ['project', 'user'].map((scope) => ({
-                code: 'final-inventory-unverified',
-                message: `${canonicalSummary} because ${stageLabel} for docs at user scope: ${detail}. Rerun oat tools remove --pack ${pack} --scope ${scope}`,
-              })),
+              recovery: (pack === 'core' ? ['user'] : ['project', 'user']).map(
+                (scope) => ({
+                  code: 'final-inventory-unverified',
+                  message: `${canonicalSummary} because ${stageLabel} for docs at user scope: ${detail}. Rerun oat tools remove --pack ${pack} --scope ${scope}`,
+                }),
+              ),
             };
           });
           if (json) {

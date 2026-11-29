@@ -8,7 +8,7 @@ Define skills, agents and rules once and use them across Claude Code, Cursor, Co
 
 - **One source for every coding tool.** Edit skills, agents and rules in one place. OAT writes copies for the tools that need them, since some read the source folder directly, and reports drift when a copy no longer matches. See [Provider Sync](https://voxmedia.github.io/open-agent-toolkit/provider-sync).
 - **Ready-made skills.** Research and compare options, review code, brainstorm or capture ideas from inside your agent, without starting a tracked project. Browse the [skills](https://voxmedia.github.io/open-agent-toolkit/skills).
-- **Tracked projects that survive a new session.** Work moves through a plan, implementation, review and a pull request, with a discovery step in the fuller modes. A written record lets the next session pick up where the last one stopped. Choose how much process to use, from a one-sitting fix to a multi-milestone goal, or bring a plan you already have. A freestyle project keeps the files and records with no lifecycle at all, for an agent that runs long work its own way. Close it with `oat-project-complete` when its agreed done criteria are met; retro and documentation are optional, with no required final review, summary or PR. See [Choose a Workflow](https://voxmedia.github.io/open-agent-toolkit/workflows/choose-workflow).
+- **Tracked projects that survive a new session.** Work moves through a plan, implementation, review and a pull request, with a discovery step in the fuller modes. A written record lets the next session pick up where the last one stopped. Generated codebase knowledge is optional for planning by default. Choose how much process to use, from a one-sitting fix to a multi-milestone goal, or bring a plan you already have. A freestyle project keeps the files and records with no lifecycle at all, for an agent that runs long work its own way. Close it with `oat-project-complete` when its agreed done criteria are met; retro and documentation are optional, with no required final review, summary or PR. See [Choose a Workflow](https://voxmedia.github.io/open-agent-toolkit/workflows/choose-workflow).
 - **Reviews and human approvals.** Reviewer agents check each phase and the final result, and the plan too by default. You approve at the checkpoints the workflow sets, and OAT never merges a pull request for you. See [Approvals and Automation](https://voxmedia.github.io/open-agent-toolkit/workflows/approvals-and-automation).
 - **Hands-off runs when you want them.** An autonomous run carries a tracked project (other than a multi-milestone goal) to a pull request. It stops and reports when it needs a person, such as for a decision, a missing credential or a blocking review finding. Waves coordinate a batch of plans you already have. See [Autonomous Execution](https://voxmedia.github.io/open-agent-toolkit/workflows/advanced/autonomy).
 - **Docs that stay maintained.** Set up plain Markdown or a docs site, render figures such as steps, file trees and timelines from plain Markdown fences, check it for broken links, navigation and diagram errors, and have your agent analyze it and apply the changes you approve. See [Docs Tooling](https://voxmedia.github.io/open-agent-toolkit/docs-tooling).
@@ -42,7 +42,7 @@ Skills ship in packs that you install with the CLI. Pack skills run inside your 
 | core               | Setup diagnostics and the bundled docs                      |
 
 - **Packs install per repository or for your user account.** The core pack is user-only.
-- **Tracked projects sync to your `origin` remote by default.** Choose local storage to keep project records on this machine.
+- **Tracked projects sync to your `origin` remote by default.** In a repository without `origin`, the built-in default keeps the new project on this machine.
 
 [Tool Packs](https://voxmedia.github.io/open-agent-toolkit/getting-started/tool-packs) covers each pack and the install options.
 
@@ -57,18 +57,18 @@ oat init --scope project
 oat status --scope project
 ```
 
-Initialization creates canonical directories and sync state; status reports provider assets and drift. Follow the provider prompts and skip optional guided setup if you only want sync. This does not create a tracked OAT project.
+Initialization creates canonical directories and sync state and installs the repository-wide gate-receipt ignore rule. Status reports provider assets and drift. Follow the provider prompts and skip optional guided setup if you only want sync. This does not create a tracked OAT project.
 
 Next, preview the sync or add a pack:
 
 ```bash
 oat sync --scope project --dry-run
 oat tools install utility --scope project     # needed by workflows
-oat tools install workflows --scope project   # then run /oat-project-quick-start
+oat tools install workflows --scope project   # then run /oat-project-new to choose a workflow
 oat tools install docs --scope project        # then run /oat-docs-bootstrap
 ```
 
-Use `--scope user` instead to install a pack for all your repositories. [CLI Bootstrap](https://voxmedia.github.io/open-agent-toolkit/getting-started/bootstrap) covers the rest of setup.
+Use `--scope user` instead to install a pack for all your repositories. In scripts, `oat tools install` without a pack name or scope installs only `core`. [CLI Bootstrap](https://voxmedia.github.io/open-agent-toolkit/getting-started/bootstrap) covers the rest of setup.
 
 ## Go Deeper
 

@@ -6,7 +6,12 @@ import { promisify } from 'node:util';
 import { buildCommandContext, type CommandContext } from '@app/command-context';
 import { resolveProjectsRoot } from '@commands/shared/oat-paths';
 import type { ProjectScope } from '@commands/shared/project-scope';
-import { type OatConfig, readOatConfig } from '@config/oat-config';
+import {
+  type OatArchiveSettings,
+  type OatConfig,
+  readOatConfig,
+} from '@config/oat-config';
+import { resolveArchiveSettings } from '@config/resolve';
 import { CliError } from '@errors/cli-error';
 import { resolveProjectRoot } from '@fs/paths';
 
@@ -76,7 +81,7 @@ export function resolveLocalArchiveRoot(projectsRoot: string): string {
 export function resolveSyncAwsEnv(
   processEnv: NodeJS.ProcessEnv,
   options: ArchiveSyncOptions,
-  config: OatConfig,
+  archive: OatArchiveSettings,
 ): {
   env: NodeJS.ProcessEnv;
   awsProfile: string | undefined;
@@ -91,8 +96,8 @@ export function resolveSyncAwsEnv(
       ? options.region.trim()
       : undefined;
 
-  const configProfile = config.archive?.awsProfile;
-  const configRegion = config.archive?.awsRegion;
+  const configProfile = archive.awsProfile;
+  const configRegion = archive.awsRegion;
 
   const awsProfile = flagProfile ?? configProfile ?? undefined;
   const awsRegion = flagRegion ?? configRegion ?? undefined;
@@ -352,8 +357,13 @@ export async function runArchiveSyncCommand(
     }
 
     const repoRoot = await dependencies.resolveProjectRoot(context.cwd);
-    const config = await dependencies.readOatConfig(repoRoot);
-    const s3Uri = config.archive?.s3Uri;
+    const archive = await resolveArchiveSettings(
+      repoRoot,
+      join(context.home, '.oat'),
+      dependencies.processEnv,
+      { readOatConfig: dependencies.readOatConfig },
+    );
+    const s3Uri = archive.s3Uri;
 
     if (!s3Uri) {
       throw new CliError(
@@ -365,13 +375,13 @@ export async function runArchiveSyncCommand(
       env: awsEnv,
       awsProfile,
       awsRegion,
-    } = resolveSyncAwsEnv(dependencies.processEnv, options, config);
+    } = resolveSyncAwsEnv(dependencies.processEnv, options, archive);
 
     await dependencies.ensureS3ArchiveAccess(
       {
         mode: 'sync',
         s3Uri,
-        syncOnComplete: config.archive?.s3SyncOnComplete ?? false,
+        syncOnComplete: archive.s3SyncOnComplete ?? false,
         awsProfile,
         awsRegion,
       },

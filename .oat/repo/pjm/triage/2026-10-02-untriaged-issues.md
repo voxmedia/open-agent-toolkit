@@ -262,7 +262,7 @@ Proposed post-merge comment:
 - Priority and size rationale: History/round-trip efficiency improvement with already available partial batching and unverified quantitative scale. Medium priority for contradictory standing instructions; M for consistent sequential/group policy, crash resume proof and review-boundary constraints.
 - Implementation readiness: Cadence policy settled; planning must define durable task-outcome storage and crash/resume reconciliation.
 - Approval: approved by the user on 2026-10-03; repository changes and the exact deferred post-merge GitHub actions are authorized.
-- Applied backlog reference: [BL-261003-reconcile-oat-tracking-commit — Reconcile OAT tracking commit cadence with resumable phase/group batching](../backlog/items/BL-261003-reconcile-oat-tracking-commit.md).
+- Applied backlog reference: [BL-261003-reconcile-oat-tracking-commit — Reconcile OAT tracking commit cadence with resumable phase/group batching](../backlog/archived/BL-261003-reconcile-oat-tracking-commit.md).
 - Post-merge result: not started; issue mutations remain deferred until merge.
 
 Proposed post-merge comment:

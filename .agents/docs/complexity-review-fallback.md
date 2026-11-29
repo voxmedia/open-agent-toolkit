@@ -276,7 +276,13 @@ Both paths add these sections to the report:
 - **REQUIRES-OPERATOR:** mark each ledger row that only the operator can settle
   (a contract question, a scope or product call, accepting a risk) with
   `REQUIRES-OPERATOR` and state the question in plain terms.
-- **Open findings:** start from the class each finding's receipt recorded:
+- **Open findings:** use the receipt for each finding.
+  The receiver appends each later disposition for a finding to the same
+  review's receipt and keeps the original `**Finding classes:**` line as
+  history. On resume, read the latest disposition for that finding first. A
+  finding routed to the operator still waits when it has no recorded decision.
+  An acceptance that cites the operator's decision makes the finding fix work.
+  When no disposition decides the finding, use the class its receipt recorded:
   `bookkeeping`, `accepted-requirement` (the contract requires it; carry its
   cited source), `regression` (the change broke something that worked), or
   `new-hardening` (a new demand beyond the contract). Classify only a finding
@@ -305,8 +311,9 @@ The root, never the reviewer:
    carries no `oat_review_*` or `oat_generated_at` frontmatter, has no `plan.md`
    Reviews row, and stays out of the top-level `reviews/` directory, where
    routers would read it as an unprocessed review. Write it only while no
-   dispatched child owns the worktree; when `reviews/archived/` is tracked,
-   commit it with the decision bookkeeping.
+   dispatched child owns the worktree. Keep the report local for shared projects.
+   In other scopes, include the report with the decision bookkeeping when
+   `reviews/archived/` is tracked.
 2. Shows one decision message containing:
    - why the loop stopped: the budget, the count reached, and the findings still
      blocking with their recorded classes; for a gate loop, also each run's

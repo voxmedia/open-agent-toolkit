@@ -24,12 +24,12 @@ async function seedAssets(assetsRoot: string): Promise<void> {
   await mkdir(join(assetsRoot, 'scripts'), { recursive: true });
   await writeFile(
     join(assetsRoot, 'skills', 'oat-docs-analyze', 'SKILL.md'),
-    '---\nname: oat-docs-analyze\nversion: 1.0.0\n---\n',
+    '---\nname: oat-docs-analyze\nmetadata:\n  version: 1.0.0\n---\n',
     'utf8',
   );
   await writeFile(
     join(assetsRoot, 'skills', 'oat-docs-apply', 'SKILL.md'),
-    '---\nname: oat-docs-apply\nversion: 1.0.0\n---\n',
+    '---\nname: oat-docs-apply\nmetadata:\n  version: 1.0.0\n---\n',
     'utf8',
   );
   await writeFile(
@@ -108,7 +108,7 @@ describe('installDocs', () => {
 
     await writeFile(
       join(assetsRoot, 'skills', 'oat-docs-analyze', 'SKILL.md'),
-      '---\nname: oat-docs-analyze\nversion: 1.1.0\n---\n',
+      '---\nname: oat-docs-analyze\nmetadata:\n  version: 1.1.0\n---\n',
       'utf8',
     );
 

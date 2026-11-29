@@ -13,7 +13,7 @@ active unless it is a freestyle project.
 
 | Your situation                                                             | Entry skill               | Result                                                                                |
 | -------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------- |
-| Requirements need discovery and a full technical design.                   | `oat-project-new`         | A spec-driven scaffold, ready to begin discovery.                                     |
+| Requirements need discovery and a full technical design.                   | `oat-project-spec-driven` | A spec-driven scaffold, ready to begin discovery.                                     |
 | The outcome is bounded, with optional design decisions to resolve.         | `oat-project-quick-start` | Discovery and an executable plan, with lightweight design when needed.                |
 | The change fits one implementation sitting.                                | `oat-project-lite`        | One approved plan with requirements and validation criteria.                          |
 | One delivery whose outcome and design you can agree in conversation.       | `oat-project-brief`       | One reviewed, approved Project Brief whose phases carry intent and exit evidence.     |
@@ -54,12 +54,12 @@ in a fresh repository.
    See [Bootstrap](../../../getting-started/bootstrap.md) and
    [Tool packs](../../../getting-started/tool-packs.md).
 
-2. **Decide where project files live.** New projects default to the `synced`
-   scope. A synced project is stored on its own Git ref and pushed to a remote
-   named `origin` every time a skill saves it. In a repository with no `origin`
-   remote, creating a synced project fails with "Synced project creation
-   requires a configured origin remote." Either add an `origin` remote, or
-   change the default before you start:
+2. **Decide where project files live.** The built-in `synced` default stores
+   the project on its own Git ref and pushes it to a remote named `origin`
+   when a skill saves it. In a repository without `origin`, `oat project new`
+   falls back to `local` and prints a notice. If you select `synced` through
+   a flag, configuration, or the environment, creation still requires
+   `origin`. To set another default before you start, run:
 
    ```bash
    oat config set projects.defaultScope shared
@@ -71,7 +71,7 @@ in a fresh repository.
    `.oat/config.json`. The `OAT_PROJECTS_DEFAULT_SCOPE` environment variable
    overrides the setting for one shell.
 
-3. **Only `oat-project-new` and `oat-project-freestyle` take a scope.** Both
+3. **Only `oat-project-spec-driven` and `oat-project-freestyle` take a scope.** Both
    accept `--scope shared|local|synced`; freestyle asks you to choose one,
    recommending the default.
    Quick-start, lite, brief, goal, import, capture, and split have no scope argument.
@@ -79,14 +79,17 @@ in a fresh repository.
    default scope. Split uses the active project's scope, or `shared` when no
    project is active. Set the default first if you do not want `synced`.
 
-4. **Build the knowledge index before spec-driven discovery.** `oat-project-discover`
-   refuses to start until `.oat/repo/knowledge/project-index.md` exists. Run
-   `/oat-repo-knowledge-index` once before your first spec-driven project.
-   Quick-start, lite, brief, goal, freestyle, import, and capture do not check for it.
+4. **Use the generated knowledge index when available.** Spec-driven
+   discovery and the brief and goal planning interviews offer to generate or
+   refresh it when needed. By default, you can decline and continue with
+   applicable repository instructions, authored docs, and source. A repo can
+   require a fresh index with
+   [`workflow.requireKnowledgeIndex`](../../../reference/configuration.md#preference-keys).
+   See [Planning skills](planning-skills.md#oat-project-discover).
 
 5. **Know what happens when a project is already active.** Check with
    `oat config get activeProject` before you start:
-   - `oat-project-new` and `oat-project-capture` create a new project and make
+   - `oat-project-spec-driven` and `oat-project-capture` create a new project and make
      it active instead.
    - `oat-project-quick-start` resumes an active quick project and ignores the
      name and description you pass. If that plan is already
@@ -104,7 +107,8 @@ in a fresh repository.
      freestyle one. It rewrites that project's `plan.md` and switches it to
      import mode. With a freestyle project active, or named with `--project`,
      it stops before any write, because OAT has no promotion from freestyle.
-   - `oat-project-split` makes its first child the active project.
+   - `oat-project-split` activates the child named by `initialActiveChild` in
+     the split plan.
 
    To start fresh work, run `/oat-project-clear-active` (or switch with
    `/oat-project-open`) first.
@@ -120,7 +124,7 @@ Project creation normally activates the new project in `.oat/config.local.json`.
 Check the reported project path before continuing, especially when another
 project is already active.
 
-The new, quick-start, lite, brief, goal, and import skills check inherited Git changes before
+The spec-driven, quick-start, lite, brief, goal, and import skills check inherited Git changes before
 scaffolding. Unrelated changes require an explicit disposition in interactive
 runs. One exception: if the only change is `.oat/sync/manifest.json`, it is
 committed automatically as `chore: run sync`. Capture does not run this check.
@@ -141,11 +145,12 @@ deliberately. The plan stays not ready until this resolves. See
 
 **Approval checkpoints.** A _HiLL (human-in-the-loop lifecycle) checkpoint_ is
 a point where a skill stops and waits for your explicit approval before it marks
-a phase complete. Projects created by `oat-project-new` have checkpoints on
+a phase complete. Projects created by `oat-project-spec-driven` have checkpoints on
 discovery and design by default. Quick, lite, brief, goal, import, and
 captured projects have no workflow-phase checkpoints before implementation,
 and a freestyle project has no checkpoints at all.
-Lite still asks you to approve its plan once, brief asks you to approve its
+Quick and spec-driven ask for recorded plan approval when implementation starts.
+Lite asks you to approve its plan once, brief asks you to approve its
 reviewed brief once, and goal asks for that approval and then one per later
 milestone. See [HiLL checkpoints](hill-checkpoints.md).
 
@@ -156,6 +161,21 @@ a gate produces a review the skill can accept, the skill hands it to
 
 ## oat-project-new
 
+Invoke `oat-project-new` to choose how to start a project. It recommends a
+workflow based on your request, preselects Quick, and asks which workflow
+you want. The selected entry skill handles setup and any further decisions.
+If there is no user-response channel, the router uses the same recommendation
+heuristic with Goal and provider plan mode excluded. It falls back to Quick
+when no single option fits best or when import is recommended and the request
+names no readable plan. It announces its choice and reason, then hands off
+for entry only.
+
+**Example scenario:** You want to track webhook delivery and are deciding
+whether it needs a full design. Run `/oat-project-new webhook-delivery`
+to see the workflow options and choose one.
+
+## oat-project-spec-driven
+
 Use this entry when you need the spec-driven lifecycle but have not yet explored
 the requirements. This skill creates the project structure. It does not conduct
 discovery or draft the design.
@@ -164,16 +184,16 @@ discovery or draft the design.
 project's storage scope must differ from the resolved default.
 
 ```text
-/oat-project-new webhook-delivery --scope shared
+/oat-project-spec-driven webhook-delivery --scope shared
 ```
 
 **Prerequisites:** No active project is needed; this skill creates one. You
 need an initialized repository (see [Before your first project](#before-your-first-project)).
 The name accepts letters, numbers, dashes, and underscores. Omitted scope uses
-`projects.defaultScope`, which defaults to `synced`. Synced projects need a Git
-remote named `origin`, and creating one pushes the project to `origin`. In a
-repository without `origin`, or if you do not want that push, pass
-`--scope shared` or `--scope local`.
+`projects.defaultScope`. The built-in default is `synced` with `origin` and
+`local` without it. Selecting `synced` through a flag, configuration, or the
+environment requires `origin` and pushes the new project there. Use
+`--scope shared` or `--scope local` to keep the project files in this checkout.
 
 **Example scenario:** You need webhook delivery across several services, but
 retry limits, ownership, and failure handling are still undecided. Create
@@ -195,12 +215,13 @@ a push to `origin` plus a commit of the project record and of any `.gitignore`
 rule it added; in local scope, a `.gitignore` rule that it leaves uncommitted.
 It does not start discovery.
 
-**Next step:** If `.oat/repo/knowledge/project-index.md` does not exist yet, run
-`oat-repo-knowledge-index` first; discovery refuses to start without it. Then
-invoke [oat-project-discover](planning-skills.md#oat-project-discover) to
-explore the problem. The optional `--force` scaffold flag allows the same slug
-to exist in another scope and fills missing files without overwriting existing
-content. It is not a reset.
+**Next step:** Invoke [oat-project-discover](planning-skills.md#oat-project-discover)
+to explore the problem. If the generated knowledge index is missing, discovery
+offers to generate it and continues if you decline. Repositories that enable
+[`workflow.requireKnowledgeIndex`](../../../reference/configuration.md#preference-keys)
+require a fresh index before discovery proceeds. The optional `--force`
+scaffold flag allows the same slug to exist in another scope and fills missing
+files without overwriting existing content. It is not a reset.
 
 ## oat-project-quick-start
 
@@ -244,7 +265,7 @@ design handoff instead of generating a quick plan.
 
 **What it does without asking:** It creates the project through
 `oat project new` in the default scope (commit or push as described under
-oat-project-new) and makes it active. It commits the changed artifacts
+oat-project-spec-driven) and makes it active. It commits the changed artifacts
 (`discovery.md`, `design.md`, `plan.md`, `implementation.md`, `state.md`) before
 every pause and again before handoff; in synced scope each commit is an
 `oat project push` to `origin`. It runs the plan artifact review automatically,
@@ -261,8 +282,9 @@ enabling an extra phase gate review, and keeping or disabling configured gates
 for this project.
 
 **Next step:** Follow the reported handoff to `oat-project-implement` once the
-quick plan is ready. If interrupted before readiness, run quick-start again to
-continue in place. Do not use `oat-project-plan` to finish a quick plan.
+quick plan is ready. If approval is missing, approve the plan or choose **Revise**
+to return to quick-start. If interrupted before readiness, run quick-start
+again to continue in place. Do not use `oat-project-plan` to finish a quick plan.
 
 ## oat-project-lite
 
@@ -623,7 +645,7 @@ whether the work is ready for review or still in progress. The scaffold's
 spec, design, or new implementation.
 
 **What it does without asking:** It runs `oat project new --mode quick` in the
-default scope (commit or push as described under oat-project-new), which makes
+default scope (commit or push as described under oat-project-spec-driven), which makes
 the new project active and replaces any active project. It writes `state.md`,
 `discovery.md`, and `implementation.md`, commits them (an `oat project push` in
 synced scope), and refreshes `.oat/state.md`. It asks before: using the proposed
@@ -641,29 +663,33 @@ Use split after a discovery or brainstorm has confirmed several coordinated
 projects. The parent records their relationship. It does not become another
 implementation project.
 
-**Invocation:** Provide a persisted split-plan JSON file, not just child names.
-The skill passes that file to the split orchestrator.
+**Invocation:** Confirm a split during discovery or brainstorm to hand the
+conversation to the skill. You can also invoke it with a saved split-plan JSON
+file.
 
 ```text
 /oat-project-split --plan-file ./split-plan.json
 ```
 
-The corresponding terminal command is:
+Run a confirmed discovery split from an interactive terminal at the repository
+root.
 
 ```bash
 oat project split run --plan-file ./split-plan.json
 ```
 
-**Prerequisites:** No active project is needed. You need a saved split-plan
-file (a `SplitPlanDocument`) and a confirmed split trigger. An explicit
-multi-project declaration, a confirmed discovery recommendation, or the
-brainstorm split destination can supply the trigger. Detected recommendations in
-non-interactive execution must fail fast, not silently choose a split.
+If your agent's shell has no TTY, it saves the plan at a path you can access
+and gives you the exact command with that path. Run the command in your
+terminal, then tell the agent the result so it can continue.
 
-A split confirmed during discovery or brainstorm does not produce this file.
-Those skills hand split an in-conversation payload, and split currently accepts
-only a saved file, so the file must be saved before split can run. You (or your
-agent) write it as JSON with this shape:
+**Prerequisites:** An explicit multi-project declaration, a confirmed discovery
+recommendation, or the brainstorm split destination can supply the trigger. You
+can split without an active project. A detected recommendation in
+non-interactive execution stops and calls for interactive confirmation.
+
+For a conversation handoff, the skill asks for any missing parent slug or
+child list and writes the `SplitPlanDocument` that the CLI reads. For direct
+terminal use, save the JSON file yourself in this shape:
 
 ```json
 {
@@ -693,7 +719,7 @@ agent) write it as JSON with this shape:
 
 `origin` is one of `declared`, `detected-mid-stream`, `detected-convergence`,
 or `brainstorm-picker`. `foundationChild` and `integrationSketch` are optional
-fields of `plan`. Check the file before running split:
+fields of `plan`. To check a plan for a new parent before running split:
 
 ```bash
 oat project split validate-plan --plan-file ./split-plan.json
@@ -701,12 +727,9 @@ oat project split validate-plan --plan-file ./split-plan.json
 
 **Example scenario:** Discovery identifies a billing-service migration and an
 independent reporting redesign. You confirm that each needs its own project
-while keeping their integration context. Discovery's split offer does not save a
-plan file, so you (or your agent) write the parent, children, and ordering to
-`split-plan.json` in the shape above. Check it with
-`oat project split validate-plan --plan-file ./split-plan.json`, then invoke
-split with that file. Split creates a coordination parent, seeds the children in
-order, and activates the initial child.
+while keeping their integration context. The split skill records the parent,
+children, and ordering in a JSON file. The split command creates a coordination
+parent, seeds the quick projects in order, and activates the initial child.
 
 **Expected output:** The parent has `oat_kind: coordination`, ordered child
 links, `references/split-plan.json`, and complete decomposition status. It has
@@ -715,14 +738,14 @@ created as quick projects. They retain parent, sibling, and dependency links, bu
 their discovery remains in progress. Inherited context needs revalidation, and
 child plans remain template placeholders rather than implementation-ready plans.
 
-**What it does without asking:** It runs `oat project split run`, which creates
-the parent and every child in the active project's scope (`shared` when no
-project is active). In synced scope it pushes each project to `origin`; in
-shared and local scope it does not commit. It writes the parent's `state.md`,
+**What the split command does:** `oat project split run` creates the parent
+and every child in the active project's scope (`shared` when no project is
+active). In synced scope it pushes each project to `origin`. In shared and
+local scope it does not commit. It writes the parent's `state.md`,
 `discovery.md`, and `references/split-plan.json`, removes the parent's
 executable phase files, seeds each child, makes the initial child active, and
-refreshes `.oat/state.md`. It asks for the plan file path when you give none,
-and asks before resuming a partially completed split.
+refreshes `.oat/state.md`. It asks for any missing parent or child details in a
+conversation handoff and asks before resuming a partially completed split.
 
 **Next step:** Revalidate the active child's inherited context through its
 discovery path. Children are quick projects, so resume the active child with

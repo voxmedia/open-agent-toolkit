@@ -46,7 +46,7 @@ will repair the supplied path.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260827-override-aware-remedy-text — Override-aware remedy text in assets-root fail-closed errors](../../pjm/backlog/items/BL-260827-override-aware-remedy-text.md)
+  [BL-260827-override-aware-remedy-text — Override-aware remedy text in assets-root fail-closed errors](../../pjm/backlog/archived/BL-260827-override-aware-remedy-text.md)
 - Planned at: `origin/main` commit
   `49aeb5075971180b48c131bbd2b21b82d455bfc9` on `2026-09-02`.
 - Verified evidence:
@@ -65,10 +65,10 @@ will repair the supplied path.
 
 ## Dependencies
 
-| Type        | Dependency                                                                                                                                                                                                                                       | Required state                                                                                                                                       | Current state                                          |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Hard        | [BL-260827-fail-closed-on-partial-or — Fail closed on partial or metadata-only OAT_ASSETS_DIR bundles](../../pjm/backlog/items/BL-260827-fail-closed-on-partial-or.md) and its [external plan](./2026-08-30-validate-assets-bundle-structure.md) | Structural validation is merged to the execution baseline, or completed earlier in the same ordered tracked project with focused assets tests green. | Plan written; not implemented on the planned baseline. |
-| Hard policy | [DR-260827-keep-plan-mandated-error](../decisions/DR-260827-keep-plan-mandated-error.md)                                                                                                                                                         | Preserve packaged-root guidance while changing the explicitly deferred override branch.                                                              | Accepted.                                              |
+| Type        | Dependency                                                                                                                                                                                                                                          | Required state                                                                                                                                       | Current state                                          |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Hard        | [BL-260827-fail-closed-on-partial-or — Fail closed on partial or metadata-only OAT_ASSETS_DIR bundles](../../pjm/backlog/archived/BL-260827-fail-closed-on-partial-or.md) and its [external plan](./2026-08-30-validate-assets-bundle-structure.md) | Structural validation is merged to the execution baseline, or completed earlier in the same ordered tracked project with focused assets tests green. | Plan written; not implemented on the planned baseline. |
+| Hard policy | [DR-260827-keep-plan-mandated-error](../decisions/DR-260827-keep-plan-mandated-error.md)                                                                                                                                                            | Preserve packaged-root guidance while changing the explicitly deferred override branch.                                                              | Accepted.                                              |
 
 The first hard dependency is unsatisfied, so execution remains blocked.
 

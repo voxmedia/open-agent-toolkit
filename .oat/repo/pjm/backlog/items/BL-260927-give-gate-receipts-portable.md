@@ -11,10 +11,8 @@ labels:
   - portability
 assignee: null
 created: 2026-09-27T03:35:37.500Z
-updated: 2026-11-02T00:00:00.000Z
+updated: 2026-11-28T00:00:00.000Z
 associated_issues:
-  - type: github
-    ref: https://github.com/voxmedia/open-agent-toolkit/issues/307
   - type: github
     ref: https://github.com/voxmedia/open-agent-toolkit/issues/312
 external_plans: []
@@ -30,6 +28,14 @@ gate receipt path is not ignored (`warnWhenReceiptIsTracked`,
 `packages/cli/src/commands/init/gitignore.ts` still ships no
 `**/gate-receipts/` entry, and the project-log receipt still records an
 absolute `worktreeRoot` (`gate/index.ts:3433`).
+
+**Delivery status (2026-11-29):** Landed in backlog-burndown lane l13:
+`oat init` installs the managed `**/gate-receipts/` ignore entry, with a
+test. Remaining: repository-relative receipt identities and their test,
+deferred by that project's decision dr06 until receipts need to move between
+checkouts.
+
+Planned in the freestyle project backlog-burndown, lane S4, with BL-260927-detect-unfilled-placeholders, BL-261002-gitignore-project-review, BL-261011-validate-skill-bumps-against, BL-260726-validate-cursor-pin-effort, BL-261108-simplify-m03-gate-convergence, BL-260908-remove-the-top-level-skill, BL-260909-re-source-the-surviving-codex, and BL-261102-let-pr-skills-fall-back.
 
 ## Acceptance Criteria
 

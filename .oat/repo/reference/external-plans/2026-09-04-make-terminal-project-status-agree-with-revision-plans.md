@@ -51,7 +51,7 @@ construction once the values are right.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260901-make-terminal-project-status — Make terminal project status agree with completed revision plans](../../pjm/backlog/items/BL-260901-make-terminal-project-status.md)
+  [BL-260901-make-terminal-project-status — Make terminal project status agree with completed revision plans](../../pjm/backlog/archived/BL-260901-make-terminal-project-status.md)
 - Planned at: `origin/main` commit `6b9a15841dab949ed83fa174286396e063da721d` on `2026-09-04`.
 - Verified evidence:
   - `packages/cli/src/commands/project/status.ts:47-57,110-160` — the CLI

@@ -114,6 +114,12 @@
     "guard": "materialized-arrival"
   },
   {
+    "file": ".agents/skills/oat-project-implement/references/plan-and-resume.md",
+    "anchor": "oat project push \"$PROJECT_PATH\" --message \"chore(oat): record plan approval\"",
+    "kind": "write",
+    "guard": "project-scope"
+  },
+  {
     "file": ".agents/skills/oat-project-implement/references/phase-execution.md",
     "anchor": "  oat project push \"{PROJECT_PATH}\" --message \"chore(oat): bookkeeping after {pNN} {pass|fail}\"",
     "kind": "write",
@@ -240,7 +246,7 @@
     "guard": "materialized-arrival"
   },
   {
-    "file": ".agents/skills/oat-project-new/SKILL.md",
+    "file": ".agents/skills/oat-project-spec-driven/SKILL.md",
     "anchor": "oat project new \"{project-name}\" --mode spec-driven [--scope shared|local|synced]",
     "kind": "resolve",
     "guard": "canonical-resolution"

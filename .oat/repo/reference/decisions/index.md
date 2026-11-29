@@ -10,6 +10,8 @@
 
 | ID                                       | Date       | Status     | Title                                                                                                  | Legacy  |
 | ---------------------------------------- | ---------- | ---------- | ------------------------------------------------------------------------------------------------------ | ------- |
+| DR-261129-proportionate-proof-in-every   | 2026-11-29 | accepted   | Proportionate proof in every workflow                                                                  | -       |
+| DR-261128-preserve-manifest-producer     | 2026-11-28 | accepted   | Preserve manifest producer version on no-op sync                                                       | -       |
 | DR-261122-contributing-guidance-covers   | 2026-11-22 | accepted   | Contributing guidance covers every docs capability                                                     | -       |
 | DR-261122-docs-prefixed-figure           | 2026-11-22 | accepted   | Docs-prefixed figure components via withDocsFigures                                                    | -       |
 | DR-261122-figures-as-docs-prefixed       | 2026-11-22 | accepted   | Figures as docs-prefixed fenced code blocks                                                            | -       |
@@ -187,7 +189,7 @@
 | DR-260827-scope-neutral-complete-pack    | 2026-08-27 | accepted   | Scope-neutral complete pack contract                                                                   | -       |
 | DR-260827-structural-exemptions          | 2026-08-27 | accepted   | Structural exemptions and property assertions for prose contract tests                                 | -       |
 | DR-260827-user-default-with-project      | 2026-08-27 | accepted   | User default with project compatibility                                                                | -       |
-| DR-260826-derive-the-sync-apply-restamp  | 2026-08-26 | accepted   | Derive the sync apply restamp from the version-skew diagnostic                                         | -       |
+| DR-260826-derive-the-sync-apply-restamp  | 2026-08-26 | superseded | Derive the sync apply restamp from the version-skew diagnostic                                         | -       |
 | DR-260826-merge-phase-branches-without   | 2026-08-26 | accepted   | Merge phase branches without rebase to preserve reviewed SHAs                                          | -       |
 | DR-260826-non-narrowing-reconciliation   | 2026-08-26 | accepted   | Non-narrowing reconciliation of the release-guard plan                                                 | -       |
 | DR-260826-pre-plan-the-lockstep-bump     | 2026-08-26 | accepted   | Pre-plan the lockstep bump as part of a wave lane                                                      | -       |

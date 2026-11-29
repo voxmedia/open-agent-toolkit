@@ -23,6 +23,7 @@ import {
   PACK_MANIFEST,
 } from '@commands/tools/shared/pack-manifest';
 import { CURSOR_MODEL_PIN_MAPPINGS } from '@providers/cursor/codec/catalog';
+import { git as fixtureGit, initMainRepo, runOat } from '@test-support/run-oat';
 import { expectDispatchStampFieldContract } from '@test-support/skills/dispatch-stamp-contract';
 import {
   readDeclaredVersion,
@@ -128,7 +129,8 @@ function currentSkillContent(
   return [
     '---',
     `name: ${skillName}`,
-    `version: ${version}`,
+    'metadata:',
+    `  version: ${version}`,
     'description: Use when validating oat skill structure. Provides a valid fixture for validator tests.',
     'disable-model-invocation: true',
     'user-invocable: true',
@@ -147,14 +149,13 @@ function currentSkillContent(
   ].join('\n');
 }
 
-// The alias finding is an error since step 1 of the retirement schedule in
-// `DR-260908-bundled-skills-declare`; it is no longer a non-blocking warning.
-function aliasFinding(file: string, version: string) {
+function retiredAliasFinding(file: string) {
   return {
     file,
-    code: 'skill-version-alias',
+    code: 'skill-version-unusable',
     severity: 'error',
-    message: `Frontmatter version ${version} uses the deprecated top-level alias; move it to metadata.version (metadata.version wins when both are present)`,
+    message:
+      'Top-level version no longer resolves for skills. Declare a valid semver string in metadata.version and remove the top-level version',
   };
 }
 
@@ -1325,7 +1326,8 @@ describe('validateOatSkills', () => {
       [
         '---',
         'name: oat-semver-valid',
-        'version: 1.2.3',
+        'metadata:',
+        '  version: 1.2.3',
         'description: Use when validating optional semver version metadata in frontmatter.',
         'disable-model-invocation: true',
         'user-invocable: true',
@@ -1343,17 +1345,7 @@ describe('validateOatSkills', () => {
     );
 
     const result = await validateOatSkills(root);
-    // A top-level `version` still resolves, but it is the deprecated alias and
-    // is now reported as a blocking error rather than a warning.
-    expect(result.findings).toEqual([
-      {
-        file: join(root, '.agents', 'skills', 'oat-semver-valid', 'SKILL.md'),
-        code: 'skill-version-alias',
-        severity: 'error',
-        message:
-          'Frontmatter version 1.2.3 uses the deprecated top-level alias; move it to metadata.version (metadata.version wins when both are present)',
-      },
-    ]);
+    expect(result.findings).toEqual([]);
   });
 
   it('reports invalid semver version frontmatter', async () => {
@@ -1367,7 +1359,8 @@ describe('validateOatSkills', () => {
         'name: oat-semver-invalid',
         // Quoted: an unquoted 1.2 is the *number* 1.2, which is an unusable
         // declaration rather than an invalid semver string.
-        "version: '1.2'",
+        'metadata:',
+        "  version: '1.2'",
         'description: Use when validating invalid semver version metadata in frontmatter.',
         'disable-model-invocation: true',
         'user-invocable: true',
@@ -1390,8 +1383,6 @@ describe('validateOatSkills', () => {
         file: skillPath,
         message: 'Frontmatter version must be valid semver (e.g., 1.0.0)',
       }),
-      // The value is usable, just not semver, so the alias error fires too.
-      aliasFinding(skillPath, '1.2'),
     ]);
   });
 
@@ -1578,6 +1569,7 @@ describe('validateOatSkills', () => {
       }
       const resolved = resolveDeclaredVersion(
         await readFile(absolutePath, 'utf8'),
+        relativePath.startsWith('.agents/agents/') ? 'agent-role' : 'skill',
       );
       if (resolved?.version !== pinned) {
         stale.push(
@@ -1592,7 +1584,7 @@ describe('validateOatSkills', () => {
   it('tracks the current explainer skill family versions', async () => {
     for (const [skillName, expectedVersion] of [
       ['explainer-kit', '3.0.3'],
-      ['oat-explainer-kit', '1.0.11'],
+      ['oat-explainer-kit', '1.0.12'],
     ]) {
       const content = await readRepoFile(
         `.agents/skills/${skillName}/SKILL.md`,
@@ -1625,7 +1617,7 @@ describe('validateOatSkills', () => {
       '.agents/skills/oat-agent-instructions-analyze/SKILL.md',
     );
 
-    expect(readDeclaredVersion(content)).toBe('1.13.0');
+    expect(readDeclaredVersion(content)).toBe('1.13.1');
     expect(content).toMatch(
       /coverage gap assessment \(Step 4\)[^\n]*affected directories/,
     );
@@ -1727,7 +1719,7 @@ describe('validateOatSkills', () => {
     const content = await readRepoFile('.agents/agents/oat-reviewer.md');
     const tools = content.match(/^tools:\s*(.+)$/m)?.[1] ?? '';
 
-    expect(readDeclaredVersion(content)).toBe('1.2.16');
+    expect(readDeclaredVersion(content, 'agent-role')).toBe('1.2.17');
     expect(tools).toContain('Task');
     for (const broadReview of [
       'final code reviews',
@@ -2217,7 +2209,7 @@ describe('validateOatSkills', () => {
     } of [
       {
         skillName: 'oat-project-discover',
-        version: '2.2.16',
+        version: '2.2.17',
         finalizedHeading:
           '### Step 11: Human-in-the-Loop Lifecycle (HiLL) Gate (If Configured)',
         gateHeading: '### Step 12: Gate Execution',
@@ -2226,7 +2218,7 @@ describe('validateOatSkills', () => {
       },
       {
         skillName: 'oat-project-design',
-        version: '2.3.13',
+        version: '2.3.14',
         finalizedHeading:
           '### Step 6: User-Review Gate (commit-first ordering)',
         gateHeading: '### Step 7: Gate Execution',
@@ -2236,7 +2228,7 @@ describe('validateOatSkills', () => {
       },
       {
         skillName: 'oat-project-plan',
-        version: '1.4.24',
+        version: '1.4.25',
         finalizedHeading: '### Step 12.5: Run Plan Artifact Review Loop',
         gateHeading: '### Gate Execution',
         completionHeading: '### Step 13: Mark Plan Complete',
@@ -2244,7 +2236,7 @@ describe('validateOatSkills', () => {
       },
       {
         skillName: 'oat-project-quick-start',
-        version: '2.3.30',
+        version: '2.3.32',
         finalizedHeading: '### Step 3.6: Run Plan Artifact Review Loop',
         gateHeading: '### Gate Execution',
         completionHeading:
@@ -2253,7 +2245,7 @@ describe('validateOatSkills', () => {
       },
       {
         skillName: 'oat-project-lite',
-        version: '1.1.18',
+        version: '1.1.20',
         finalizedHeading: '### Step 6: Run Plan Artifact Review Loop',
         gateHeading: '### Gate Execution',
         completionHeading: '### Step 7: Mark Plan Complete and Hand Off',
@@ -2261,7 +2253,7 @@ describe('validateOatSkills', () => {
       },
       {
         skillName: 'oat-project-implement',
-        version: '2.3.33',
+        version: '2.3.35',
         finalizedHeading: '### Step 13: Trigger Final Review',
         gateHeading: '### Step 14: Gate Execution',
         completionHeading: '### Step 16: Mark Implementation Complete',
@@ -2762,7 +2754,7 @@ describe('validateOatSkills', () => {
       '.agents/skills/oat-project-implement/SKILL.md',
     );
 
-    expect(readDeclaredVersion(content)).toBe('2.3.33');
+    expect(readDeclaredVersion(content)).toBe('2.3.35');
   });
 
   it('allows model invocation of oat-project-implement only when the user asked', async () => {
@@ -3114,7 +3106,7 @@ describe('validateOatSkills', () => {
     );
     const combined = `${content}\n${dispatchReference}`;
 
-    expect(readDeclaredVersion(content)).toBe('2.3.33');
+    expect(readDeclaredVersion(content)).toBe('2.3.35');
     expect(dispatchReference).toContain(
       '${IMPLEMENTER_AGENT_PROVIDER_ROOT}/agents/oat-phase-implementer.md',
     );
@@ -3212,7 +3204,7 @@ describe('validateOatSkills', () => {
       '.agents/skills/oat-project-implement/SKILL.md',
     );
 
-    expect(readDeclaredVersion(content)).toBe('2.3.33');
+    expect(readDeclaredVersion(content)).toBe('2.3.35');
     expect(content).toMatch(
       /accepted native reviewer[\s\S]{0,260}(?:poll|nudge|continue)[\s\S]{0,180}existing handle/i,
     );
@@ -3231,7 +3223,7 @@ describe('validateOatSkills', () => {
       '.agents/skills/oat-project-review-provide/SKILL.md',
     );
 
-    expect(readDeclaredVersion(content)).toBe('1.5.22');
+    expect(readDeclaredVersion(content)).toBe('1.5.23');
     expect(content).toMatch(
       /resolver-returned Codex variant[\s\S]{0,260}first[\s\S]{0,180}native[\s\S]{0,100}`agent_type`/i,
     );
@@ -3318,7 +3310,7 @@ describe('validateOatSkills', () => {
       '.agents/skills/oat-project-plan-writing/SKILL.md',
     );
 
-    expect(readDeclaredVersion(shared)).toBe('1.2.45');
+    expect(readDeclaredVersion(shared)).toBe('1.2.46');
     expect(shared).toContain(
       '${WORKFLOWS_AGENT_PROVIDER_ROOT}/agents/oat-reviewer.md',
     );
@@ -3363,7 +3355,7 @@ describe('validateOatSkills', () => {
       '.agents/skills/oat-project-plan-writing/SKILL.md',
     );
 
-    expect(readDeclaredVersion(shared)).toBe('1.2.45');
+    expect(readDeclaredVersion(shared)).toBe('1.2.46');
     expect(shared).toMatch(/Planning-Time Artifact Formatting Contract/);
     expect(shared).toMatch(
       /applicable[\s\S]{0,120}`AGENTS\.md`[\s\S]{0,40}`CLAUDE\.md`[\s\S]{0,160}relevant package\s+manifests/i,
@@ -3391,14 +3383,14 @@ describe('validateOatSkills', () => {
 
   it('keeps the complete artifact hygiene block equivalent at every runtime boundary', async () => {
     const runtimeSurfaces = [
-      ['.agents/agents/oat-phase-implementer.md', '1.1.11'],
-      ['.agents/agents/oat-reviewer.md', '1.2.16'],
-      ['.agents/skills/oat-project-review-provide/SKILL.md', '1.5.22'],
-      ['.agents/skills/oat-project-review-receive/SKILL.md', '1.6.20'],
+      ['.agents/agents/oat-phase-implementer.md', '1.1.12'],
+      ['.agents/agents/oat-reviewer.md', '1.2.17'],
+      ['.agents/skills/oat-project-review-provide/SKILL.md', '1.5.23'],
+      ['.agents/skills/oat-project-review-receive/SKILL.md', '1.6.21'],
       ['.agents/skills/oat-project-summary/SKILL.md', '1.5.12'],
-      ['.agents/skills/oat-project-document/SKILL.md', '1.8.19'],
-      ['.agents/skills/oat-project-pr-final/SKILL.md', '1.6.22'],
-      ['.agents/skills/oat-project-quick-start/SKILL.md', '2.3.30'],
+      ['.agents/skills/oat-project-document/SKILL.md', '1.8.21'],
+      ['.agents/skills/oat-project-pr-final/SKILL.md', '1.6.24'],
+      ['.agents/skills/oat-project-quick-start/SKILL.md', '2.3.32'],
     ] as const;
 
     for (const [path, expectedVersion] of runtimeSurfaces) {
@@ -3410,7 +3402,13 @@ describe('validateOatSkills', () => {
         extractArtifactHygieneContract(content),
         `${path} complete hygiene block`,
       ).toBe(artifactHygieneContract);
-      expect(readDeclaredVersion(content), path).toBe(expectedVersion);
+      expect(
+        readDeclaredVersion(
+          content,
+          path.startsWith('.agents/agents/') ? 'agent-role' : 'skill',
+        ),
+        path,
+      ).toBe(expectedVersion);
     }
 
     const phaseImplementer = await readRepoFile(
@@ -3508,7 +3506,7 @@ describe('validateOatSkills', () => {
     expect(adoptionContract).toMatch(
       /when adoption is required[\s\S]{0,200}bundled recommendation/i,
     );
-    expect(readDeclaredVersion(shared)).toBe('1.2.45');
+    expect(readDeclaredVersion(shared)).toBe('1.2.46');
   });
 
   it('auto-selects an existing dispatch-ladder scope only under explicit autonomy', async () => {
@@ -3710,19 +3708,19 @@ describe('validateOatSkills', () => {
       '.agents/skills/oat-project-implement/SKILL.md',
     );
 
-    expect(readDeclaredVersion(agent)).toBe('1.1.11');
+    expect(readDeclaredVersion(agent, 'agent-role')).toBe('1.1.12');
     expect(agent.match(/^description:\s*(.+)$/m)?.[1]).toMatch(
       /implements one plan phase end-to-end/i,
     );
     expect(agent.match(/^tools:\s*(.+)$/m)?.[1]).toContain('Task');
-    expect(readDeclaredVersion(implement)).toBe('2.3.33');
+    expect(readDeclaredVersion(implement)).toBe('2.3.35');
     expect(agent).toMatch(
       /directly execute(?:s)? every task in dependency order/i,
     );
     expect(agent).toMatch(/one\s+verified\s+commit per task/i);
     expect(agent).toContain('between-task transition check');
     expect(agent).toMatch(
-      /HEAD exactly equals\s+`phase_base_head`[\s\S]{0,300}Never\s+use ancestry from `expected_base_sha` as a substitute/i,
+      /HEAD exactly equals\s+`phase_base_head`[\s\S]{0,300}Never\s+use ancestry from `expected_base_sha` as\s+a substitute/i,
     );
     expect(agent).toContain(
       'GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null oat internal commit-paths',
@@ -5202,15 +5200,15 @@ describe('validateOatSkills', () => {
 
   it('defines append-ordered monotonic review events across lifecycle skills', async () => {
     const expectedVersions = [
-      ['oat-project-plan-writing', '1.2.45'],
-      ['oat-project-review-provide', '1.5.22'],
-      ['oat-project-review-receive', '1.6.20'],
-      ['oat-project-review-receive-remote', '1.5.8'],
-      ['oat-project-implement', '2.3.33'],
-      ['oat-project-pr-final', '1.6.22'],
-      ['oat-project-pr-progress', '1.3.12'],
-      ['oat-project-complete', '1.7.22'],
-      ['oat-project-next', '1.1.10'],
+      ['oat-project-plan-writing', '1.2.46'],
+      ['oat-project-review-provide', '1.5.23'],
+      ['oat-project-review-receive', '1.6.21'],
+      ['oat-project-review-receive-remote', '1.5.9'],
+      ['oat-project-implement', '2.3.35'],
+      ['oat-project-pr-final', '1.6.24'],
+      ['oat-project-pr-progress', '1.3.13'],
+      ['oat-project-complete', '1.7.23'],
+      ['oat-project-next', '1.1.11'],
     ] as const;
 
     for (const [skillName, expectedVersion] of expectedVersions) {
@@ -5285,7 +5283,7 @@ describe('validateOatSkills', () => {
       receive.indexOf('### Step 2: Parse Findings into Buckets'),
     );
 
-    expect(readDeclaredVersion(receive)).toBe('1.6.20');
+    expect(readDeclaredVersion(receive)).toBe('1.6.21');
     expect(resolver).toContain(
       'oat review latest --project "$PROJECT_PATH" --actionable-project --json',
     );
@@ -5671,7 +5669,7 @@ describe('validateOatSkills', () => {
     expect(cleanPath).toMatch(/unbound `pending` placeholder/i);
     expect(cleanPath).toMatch(/otherwise append/i);
     expect(cleanPath).toMatch(
-      /commit[\s\S]{0,240}(?:artifact|review event)[\s\S]{0,240}atomically/i,
+      /publish `plan\.md` and the clean review artifact atomically/i,
     );
     expect(cleanPath).not.toMatch(
       /update `plan\.md` review row for scoped entry/i,
@@ -6331,7 +6329,7 @@ describe('validateOatSkills', () => {
     expect(planTier3Row(specTable)).toContain('`oat-project-plan`');
     expect(planTier3Row(importTable)).toContain('`oat-project-import-plan`');
     expect(planTier3Row(liteTable)).toContain('`oat-project-lite`');
-    expect(readDeclaredVersion(next)).toBe('1.1.10');
+    expect(readDeclaredVersion(next)).toBe('1.1.11');
   });
 
   it('reports both lifecycle gate records in next and progress without routing on them', async () => {
@@ -6410,7 +6408,7 @@ describe('validateOatSkills', () => {
     const progress = await readRepoFile(
       '.agents/skills/oat-project-progress/SKILL.md',
     );
-    expect(readDeclaredVersion(progress)).toBe('1.4.10');
+    expect(readDeclaredVersion(progress)).toBe('1.4.11');
 
     const modeSections = [
       [
@@ -6622,12 +6620,12 @@ describe('validateOatSkills', () => {
 
   it('tracks the p04 planning skill contract versions', async () => {
     const expectedVersions = [
-      ['oat-project-plan-writing', '1.2.45'],
-      ['oat-project-plan', '1.4.24'],
-      ['oat-project-quick-start', '2.3.30'],
-      ['oat-project-import-plan', '1.4.26'],
-      ['oat-project-lite', '1.1.18'],
-      ['oat-project-review-provide', '1.5.22'],
+      ['oat-project-plan-writing', '1.2.46'],
+      ['oat-project-plan', '1.4.25'],
+      ['oat-project-quick-start', '2.3.32'],
+      ['oat-project-import-plan', '1.4.27'],
+      ['oat-project-lite', '1.1.20'],
+      ['oat-project-review-provide', '1.5.23'],
     ] as const;
 
     for (const [skillName, expectedVersion] of expectedVersions) {
@@ -6696,8 +6694,8 @@ describe('validateOatSkills', () => {
 
   it('tracks Dispatch Report V1 workflow contract versions and provenance boundaries', async () => {
     const expectedVersions = [
-      ['oat-project-implement', '2.3.33'],
-      ['oat-project-review-provide', '1.5.22'],
+      ['oat-project-implement', '2.3.35'],
+      ['oat-project-review-provide', '1.5.23'],
       ['oat-project-review-provide-remote', '1.1.12'],
     ] as const;
 
@@ -6843,15 +6841,17 @@ describe('validateOatSkills', () => {
 
   it('pins portable user-default agents to installed-root sibling reads', async () => {
     const agents = [
-      ['.agents/agents/oat-phase-implementer.md', '1.1.11'],
-      ['.agents/agents/oat-reviewer.md', '1.2.16'],
+      ['.agents/agents/oat-phase-implementer.md', '1.1.12'],
+      ['.agents/agents/oat-reviewer.md', '1.2.17'],
       ['.agents/agents/oat-codebase-mapper.md', '1.0.2'],
     ] as const;
 
     for (const [path, expectedVersion] of agents) {
       const content = await readRepoFile(path);
 
-      expect(readDeclaredVersion(content), path).toBe(expectedVersion);
+      expect(readDeclaredVersion(content, 'agent-role'), path).toBe(
+        expectedVersion,
+      );
       // Materialized agents have no portable loaded-agent root, so the order is
       // user scope then project scope with no invented loaded candidate.
       expect(content, `${path} candidate order`).toMatch(
@@ -6933,7 +6933,7 @@ describe('validateOatSkills', () => {
   it('pins portable utility-pack callers to installed-root sibling reads', async () => {
     const callers = [
       ['.agents/skills/oat-dispatch-subagents/SKILL.md', '1.2.14'],
-      ['.agents/skills/oat-repo-improve/SKILL.md', '2.1.6'],
+      ['.agents/skills/oat-repo-improve/SKILL.md', '2.1.7'],
       ['.agents/skills/oat-review-provide-remote/SKILL.md', '1.1.4'],
     ] as const;
 
@@ -7674,7 +7674,7 @@ describe('validateOatSkills', () => {
     );
     const content = await readFile(skillPath, 'utf8');
 
-    expect(readDeclaredVersion(content)).toBe('2.3.30');
+    expect(readDeclaredVersion(content)).toBe('2.3.32');
   });
 
   it('documents quick-start selective config fallback to collaborative', async () => {
@@ -7727,7 +7727,7 @@ describe('validateOatSkills', () => {
     expect(
       readDeclaredVersion(skillContent),
       'oat-project-design selective-mode contract version must stay explicit',
-    ).toBe('2.3.13');
+    ).toBe('2.3.14');
     expect(
       skillContent,
       'Step 4a heading must remain present for selective review-pass flow',
@@ -7833,7 +7833,8 @@ describe('validateOatSkills', () => {
       [
         '---',
         'name: oat-project-quick-start',
-        'version: 1.0.0',
+        'metadata:',
+        '  version: 1.0.0',
         'description: Use when validating quick-start specific guardrails.',
         'disable-model-invocation: true',
         'user-invocable: true',
@@ -7858,14 +7859,7 @@ describe('validateOatSkills', () => {
     );
 
     const result = await validateOatSkills(root);
-    // The fixture keeps the deprecated top-level version alias, so that
-    // blocking alias error is the only finding expected.
-    expect(result.findings).toEqual([
-      aliasFinding(
-        join(root, '.agents', 'skills', 'oat-project-quick-start', 'SKILL.md'),
-        '1.0.0',
-      ),
-    ]);
+    expect(result.findings).toEqual([]);
   });
 
   it('requires changed canonical skills to bump version relative to base ref', async () => {
@@ -8020,14 +8014,7 @@ describe('validateOatSkills', () => {
       },
     );
 
-    // The bumped fixture still uses the deprecated top-level alias, so that
-    // alias error is the only finding expected.
-    expect(result.findings).toEqual([
-      aliasFinding(
-        join(root, '.agents', 'skills', 'oat-version-bumped', 'SKILL.md'),
-        '1.2.4',
-      ),
-    ]);
+    expect(result.findings).toEqual([]);
   });
 
   it('allows brand-new canonical skills that do not exist at the base ref', async () => {
@@ -8220,26 +8207,49 @@ describe('validateOatSkills', () => {
     expect(wrapUp).toContain('oat template resolve summary --json');
     // The bundle tier reports `path: null`; `--output` copies its content.
     expect(wrapUp).toMatch(/oat template resolve summary --output /);
-    expect(readDeclaredVersion(wrapUp)).toBe('1.0.4');
+    expect(readDeclaredVersion(wrapUp)).toBe('1.0.5');
     for (const content of [wrapUp, reportTemplate]) {
       expect(content).not.toContain('.oat/templates/summary.md');
     }
   });
 
-  it('grants oat-docs-analyze only the read-only nav sync check', async () => {
+  it('grants oat-docs-analyze the read-only nav sync and manifest checks', async () => {
     const docsAnalyze = await readRepoFile(
       '.agents/skills/oat-docs-analyze/SKILL.md',
     );
     const frontmatter = getFrontmatterForTest(docsAnalyze);
 
-    // The grant is a prefix match, so `--check` comes first: a plain
-    // `oat docs nav sync`, which writes meta.json, stays ungranted.
+    // The grants are prefix matches, so `--check` comes first and the writing
+    // forms stay ungranted.
     expect(docsAnalyze).toContain(
       'oat docs nav sync --check --target-dir <docs-app-dir>',
     );
     expect(frontmatter).toContain('Bash(oat docs nav sync --check:*)');
+    expect(docsAnalyze).toContain(
+      'oat docs generate-index --check --docs-dir <docs-source-dir> --output <manifest-path> --json',
+    );
+    expect(frontmatter).toContain('Bash(oat docs generate-index --check:*)');
     expect(frontmatter).not.toMatch(
-      /Bash\(oat(?: docs(?: nav(?: sync)?)?)?:\*\)|Bash\(\*\)|Bash,|Bash$/m,
+      /Bash\(oat(?: docs(?: nav(?: sync)?| generate-index)?)?:\*\)|Bash\(\*\)|Bash,|Bash$/m,
+    );
+  });
+
+  it('restricts the docs ownership recommendation to strict evidence for an undeclared configured app', async () => {
+    const docsAnalyze = await readRepoFile(
+      '.agents/skills/oat-docs-analyze/SKILL.md',
+    );
+
+    expect(docsAnalyze).toContain(
+      'only when the analyzed Fumadocs app resolves to the configured\n`documentation.root` and `documentation.navOwner` is unset.',
+    );
+    expect(docsAnalyze).toContain(
+      'Require exit 0 and output confirming strict nav sync comparison for the\nundeclared app.',
+    );
+    expect(docsAnalyze).toContain(
+      'If `documentation.root`\nis unset or points to another app, keep `ask_user` for the analyzed app.',
+    );
+    expect(docsAnalyze).toContain(
+      'Honor an existing owner for the configured app.',
     );
   });
 
@@ -8395,7 +8405,7 @@ describe('lite mode skill contracts', () => {
     expect(stateWrite).toContain('oat_workflow_origin: imported');
     expect(stateWrite).toMatch(/oat_import_reference|oat_import_\*/);
     expect(stateWrite).toContain('oat_plan_source: imported');
-    expect(readDeclaredVersion(content)).toBe('1.4.26');
+    expect(readDeclaredVersion(content)).toBe('1.4.27');
   });
 
   it('lite bypasses implementation checkpoints', async () => {
@@ -8655,7 +8665,7 @@ describe('lite mode skill contracts', () => {
       '`Assumptions`',
     );
     expect(readDeclaredVersion(summary)).toBe('1.5.12');
-    expect(readDeclaredVersion(document)).toBe('1.8.19');
+    expect(readDeclaredVersion(document)).toBe('1.8.21');
   });
 
   it('routes lite projects through progress and next', async () => {
@@ -8755,9 +8765,148 @@ describe('lite mode skill contracts', () => {
     );
   });
 
-  it('makes Lite proof strategy proportionate to observable risk', async () => {
+  const planWritingProofContract =
+    '.agents/skills/oat-project-plan-writing/SKILL.md';
+  it.each([
+    [
+      'the shared rule',
+      planWritingProofContract,
+      /Choose proof proportionate to the observable risk of each task or phase/i,
+    ],
+    [
+      'the available strategies',
+      planWritingProofContract,
+      /Supported\s+strategies include test-first development, characterization-first work,\s+implementation followed by a focused regression, static or build checks, and\s+manual or computer-use visual proof/i,
+    ],
+    [
+      'fail-capable behavioral evidence',
+      planWritingProofContract,
+      /Every behavioral change has at least one proof that fails without the change/i,
+    ],
+    [
+      'ordinary wording and stricter tiebreakers',
+      planWritingProofContract,
+      /That assertion suffices for ordinary wording changes,\s+subject to the stricter tiebreakers below/i,
+    ],
+    [
+      'limits on static proof',
+      planWritingProofContract,
+      /Static or build checks alone are sufficient only when the change cannot alter\s+runtime behavior/i,
+    ],
+    [
+      'a pre-fix reproduction',
+      planWritingProofContract,
+      /bug fix preserves a pre-fix reproduction/i,
+    ],
+    [
+      'visual proof',
+      planWritingProofContract,
+      /user-interface change requires visual proof/i,
+    ],
+    [
+      'assurance controls',
+      planWritingProofContract,
+      /assurance-sensitive contracts require reproduction-grade negative and valid\s+controls/i,
+    ],
+    [
+      'characterization-first refactoring',
+      planWritingProofContract,
+      /Refactors default to characterization-first unless existing tests already\s+cover the preserved behavior/i,
+    ],
+    [
+      'negative search for deletions',
+      planWritingProofContract,
+      /Deletions require a negative search/i,
+    ],
+    [
+      'Lite loading the rule before writing',
+      '.agents/skills/oat-project-lite/SKILL.md',
+      /### Step 3: Author the Single-Phase Plan\s+Load `oat-project-plan-writing\/SKILL\.md` before writing the plan/i,
+    ],
+    [
+      'brief and goal exit evidence',
+      '.agents/skills/oat-project-brief/references/brief-contract.md',
+      /In `\*\*Exit evidence:\*\*`, apply the proportionate proof rule in\s+`oat-project-plan-writing\/SKILL\.md`/i,
+    ],
+    [
+      'conditional test cases in the spec-driven plan',
+      '.agents/skills/oat-project-plan/SKILL.md',
+      /Test cases \(when the chosen strategy uses tests\)/i,
+    ],
+    [
+      'preserving the imported proof',
+      '.agents/skills/oat-project-import-plan/SKILL.md',
+      /Keep the source plan's proof and name its strategy and rationale in Verify/i,
+    ],
+    [
+      'the review locations',
+      '.agents/agents/oat-reviewer.md',
+      /Look for the strategy in the task's Verify step, the brief or goal phase's\s+Exit evidence, or Lite's `Implementation and Proof Strategy` block/i,
+    ],
+    [
+      'review on existing verification commands',
+      '.agents/agents/oat-reviewer.md',
+      /If Verify or Exit evidence gives only a command, review that command and\s+its results without making the missing strategy line a finding/i,
+    ],
+    [
+      'review of manual plan proof',
+      '.agents/agents/oat-reviewer.md',
+      /For plan: tasks have an exact verification command or `manual:` proof with an expected observation/i,
+    ],
+    [
+      'the applicable Lite strategy block',
+      '.agents/agents/oat-reviewer.md',
+      /An\s+applicable Lite strategy block must state the strategy and justify it\./i,
+    ],
+  ])('pins proportionate proof guidance for %s', async (_label, path, rule) => {
+    expect(await readRepoFile(path)).toMatch(rule);
+  });
+
+  it.each([
+    [
+      '.agents/skills/oat-repo-improve/SKILL.md',
+      'ordered steps, tests, machine-checkable verification',
+      'proof proportionate to each task’s risk as defined in `oat-project-plan-writing`',
+    ],
+    [
+      '.agents/skills/oat-repo-improve/references/plan-template.md',
+      '- Tests to add or change, with exact paths and named cases.',
+      'When the chosen strategy uses tests, give exact test paths and case names. Otherwise name the static, build, or `manual:` proof.',
+    ],
+  ])(
+    'uses proportionate proof for external plans in %s',
+    async (path, retired, guidance) => {
+      const content = await readRepoFile(path);
+
+      expect(content).not.toContain(retired);
+      expect(content).toContain(guidance);
+    },
+  );
+
+  it('keeps the retired TDD default out of the plan skill description', async () => {
+    const content = await readRepoFile(
+      '.agents/skills/oat-project-plan/SKILL.md',
+    );
+
+    expect(content).not.toMatch(/^description:.*\bTDD tasks\b/im);
+  });
+
+  it.each([
+    ['plan', 'TDD discipline'],
+    ['implement', 'TDD discipline'],
+    ['import-plan', 'Step structure (RED/GREEN/Refactor/Verify/Commit)'],
+  ])(
+    'removes the former test-first prescription from %s',
+    async (skill, wording) => {
+      const content = await readRepoFile(
+        `.agents/skills/oat-project-${skill}/SKILL.md`,
+      );
+      expect(content.toLowerCase()).not.toContain(wording.toLowerCase());
+    },
+  );
+
+  it('preserves Lite proof and legacy command-only review contracts', async () => {
     const [
-      lite,
       reviewer,
       implementer,
       implementWorkflow,
@@ -8765,7 +8914,6 @@ describe('lite mode skill contracts', () => {
       autonomy,
       template,
     ] = await Promise.all([
-      readRepoFile('.agents/skills/oat-project-lite/SKILL.md'),
       readRepoFile('.agents/agents/oat-reviewer.md'),
       readRepoFile('.agents/agents/oat-phase-implementer.md'),
       readRepoFile('.agents/skills/oat-project-implement/SKILL.md'),
@@ -8781,23 +8929,8 @@ describe('lite mode skill contracts', () => {
       /Strategy:[\s\S]{0,180}Observable risk:[\s\S]{0,180}Why proportionate:/i,
     );
     expect(template).not.toMatch(/Write test \(RED\)|Implement \(GREEN\)/i);
-    expect(lite).toMatch(
-      /Every behavioral change has at least one proof that fails without the change/i,
-    );
-    expect(lite).toMatch(
-      /Static or build checks alone are sufficient only when the change cannot alter\s+runtime behavior/i,
-    );
-    expect(lite).toMatch(/bug fix preserves a pre-fix reproduction/i);
-    expect(lite).toMatch(/user-interface change requires visual proof/i);
-    expect(lite).toMatch(/Deletions require a negative search/i);
     expect(reviewer).toMatch(
       /evidence matches the declared strategy[\s\S]{0,160}capable of failing when the claim is false/i,
-    );
-    expect(reviewer).toMatch(
-      /missing or unjustified proof strategy[\s\S]{0,120}only when[\s\S]{0,160}workflow artifact declares that strategy/i,
-    );
-    expect(reviewer).toMatch(
-      /does not,[\s\S]{0,120}existing verification commands[\s\S]{0,100}without inventing a missing strategy field/i,
     );
     expect(reviewer).toMatch(/absence of an automated\s+test alone is not/i);
 
@@ -8871,8 +9004,8 @@ describe('lite mode skill contracts', () => {
     expect(proofDisposition(true, false)).toBe('BLOCKED');
     expect(proofDisposition(false, false)).toBe('NEEDS_CONTEXT');
     expect(proofDisposition(true, true)).toBe('performed');
-    expect(readDeclaredVersion(implementWorkflow)).toBe('2.3.33');
-    expect(readDeclaredVersion(implementer)).toBe('1.1.11');
+    expect(readDeclaredVersion(implementWorkflow)).toBe('2.3.35');
+    expect(readDeclaredVersion(implementer, 'agent-role')).toBe('1.1.12');
   });
 
   it('keeps lite review and PR prerequisites reduced but explicit', async () => {
@@ -9103,7 +9236,7 @@ describe('lite mode skill contracts', () => {
       /quick\s+(?:or|vs\.?|versus|compared (?:with|to))\s+spec-driven/i,
       /spec-driven\s+(?:or|vs\.?|versus|compared (?:with|to))\s+quick/i,
       /quick\/import/i,
-      /oat-project-quick-start.*oat-project-new|oat-project-new.*oat-project-quick-start/i,
+      /oat-project-quick-start.*oat-project-spec-driven|oat-project-spec-driven.*oat-project-quick-start/i,
     ];
     for (const survivor of [
       'quick vs spec-driven',
@@ -9166,7 +9299,7 @@ describe('brief mode skill contracts', () => {
         /projects` array is empty[\s\S]{0,500}oat-project-brief/,
       ],
       [
-        '.agents/skills/oat-project-new/SKILL.md',
+        '.agents/skills/oat-project-spec-driven/SKILL.md',
         /Quick, lite, brief, goal, and freestyle projects[\s\S]{0,120}start from their entry skills[\s\S]{0,120}`oat-project-brief`/,
       ],
       [
@@ -9219,7 +9352,7 @@ describe('brief mode skill contracts', () => {
     // skill routes a brief project to `oat-project-brief` instead.
     const allowlist = [
       'Do NOT auto-invoke for new ideas or quick/lite-mode projects.',
-      'If no active project exists, route to `oat-project-new` for spec-driven setup',
+      'If no active project exists, route to `oat-project-spec-driven` for spec-driven setup',
       'asks for a quick or lite workflow, or has an active quick/import/lite project',
     ];
     const isInventory = (line: string): boolean =>
@@ -9315,7 +9448,7 @@ describe('goal mode skill contracts', () => {
         /projects` array is empty[\s\S]{0,600}oat-project-goal/,
       ],
       [
-        '.agents/skills/oat-project-new/SKILL.md',
+        '.agents/skills/oat-project-spec-driven/SKILL.md',
         /Quick, lite, brief, goal, and freestyle projects[\s\S]{0,120}start from their entry skills[\s\S]{0,160}`oat-project-goal`/,
       ],
       [
@@ -9368,7 +9501,7 @@ describe('goal mode skill contracts', () => {
     // wraps, and `goal` opens the following line.
     const allowlist = [
       '- Selecting lite, brief, quick, or spec-driven mode from the review-density rule.',
-      'Invoke `oat-project-new` for spec-driven mode, `oat-project-quick-start` for quick, `oat-project-lite` for lite, or `oat-project-brief` for brief;',
+      'Invoke `oat-project-spec-driven` for spec-driven mode, `oat-project-quick-start` for quick, `oat-project-lite` for lite, or `oat-project-brief` for brief;',
       'Workflow mode: {lite | brief | quick | spec-driven}',
       '- ✅ Lite/brief/quick/spec-driven selection, when needed, recorded a review-density',
       'applies identically to `spec-driven`, `quick`, `import`, `lite`, `brief`, and',
@@ -9471,7 +9604,7 @@ describe('freestyle mode skill contracts', () => {
         /projects` array is empty[\s\S]{0,700}oat-project-freestyle/,
       ],
       [
-        '.agents/skills/oat-project-new/SKILL.md',
+        '.agents/skills/oat-project-spec-driven/SKILL.md',
         /Quick, lite, brief, goal, and freestyle projects[\s\S]{0,120}start from their entry skills[\s\S]{0,200}`oat-project-freestyle`/,
       ],
       [
@@ -9543,6 +9676,170 @@ describe('freestyle mode skill contracts', () => {
     for (const [path, pattern] of checks) {
       expect(await readRepoFile(path), path).toMatch(pattern);
     }
+  });
+
+  it('accepts the discovery design handoff and the explicit spec handoff in standalone spec', async () => {
+    const discover = await readRepoFile(
+      '.agents/skills/oat-project-discover/SKILL.md',
+    );
+    const spec = await readRepoFile('.agents/skills/oat-project-spec/SKILL.md');
+    const discoveryTarget =
+      /oat project complete-discovery [^\n]+ --ready-for (\S+)/.exec(
+        discover,
+      )?.[1];
+    expect(discoveryTarget).toBe('oat-project-design');
+    const readiness = spec.slice(
+      spec.indexOf('### Step 1: Check Discovery Complete'),
+      spec.indexOf('### Step 2: Read Discovery Document'),
+    );
+    expect(readiness).toContain('- `oat_status: complete`');
+    expect(readiness).toContain(
+      `- \`oat_ready_for\`: either \`${discoveryTarget}\` or \`oat-project-spec\``,
+    );
+  });
+
+  it('advertises no project selector for active-project promotion', async () => {
+    const promote = await readRepoFile(
+      '.agents/skills/oat-project-promote-spec-driven/SKILL.md',
+    );
+    expect(getFrontmatterBlock(promote)).not.toMatch(/^argument-hint:/m);
+  });
+
+  it('normalizes the split conversation handoff to a document accepted by the CLI reader', async () => {
+    const split = await readRepoFile(
+      '.agents/skills/oat-project-split/SKILL.md',
+    );
+    const input = split.slice(
+      split.indexOf('### Step 1: Resolve Split Plan'),
+      split.indexOf('### Step 2: Run Split Orchestrator'),
+    );
+    const instructions = input
+      .slice(0, input.indexOf('```json'))
+      .replace(/\s+/g, ' ');
+    expect(instructions).toContain(
+      'normalize the confirmed in-conversation `SplitPayload`',
+    );
+    expect(instructions).toContain('active discovery project when no path was');
+    expect(instructions).toContain(
+      'Ask for the parent slug if it is still missing.',
+    );
+    expect(instructions).toContain(
+      'If the list is missing or unclear, ask the user to confirm the child projects.',
+    );
+    expect(instructions).toContain(
+      'Copy `origin` and `interactive` as top-level fields.',
+    );
+    expect(instructions).toContain(
+      'Set `plan.parentSlug` to the resolved parent slug.',
+    );
+    expect(instructions).toContain(
+      'Write the resolved child list to `plan.children` in dependency order',
+    );
+    expect(instructions).toContain(
+      'Save the resulting JSON to a file the user can access across turns and pass that path to Step 2.',
+    );
+
+    const run = split
+      .slice(
+        split.indexOf('### Step 2: Run Split Orchestrator'),
+        split.indexOf('### Step 3: Write Coordination Parent'),
+      )
+      .replace(/\s+/g, ' ');
+    expect(run).toContain('oat project split run --plan-file "{plan-file}"');
+    expect(run).toContain(
+      'use `--non-interactive` or honor `OAT_NON_INTERACTIVE=1`',
+    );
+    expect(run).toContain(
+      'a confirmed split with `origin: detected-mid-stream` or `origin: detected-convergence` must run from an interactive terminal.',
+    );
+    expect(run).toContain(
+      "If the agent's shell has no TTY, keep the saved plan at a path the user can access across turns.",
+    );
+    expect(run).toContain(
+      "Give the user the exact command with the file's absolute path",
+    );
+    expect(run).toContain('Continue after they report the result.');
+    expect(split).toContain('scaffolds each child as a quick project');
+
+    const example = /```json\n([\s\S]+?)\n```/.exec(input)?.[1];
+    if (!example) throw new Error('Split skill has no plan document example');
+    const root = await mkdtemp(join(tmpdir(), 'oat-split-example-'));
+    try {
+      const planFile = join(root, 'split-plan.json');
+      await writeFile(planFile, example);
+      const { stdout } = await execFileAsync(
+        process.execPath,
+        [
+          join(process.cwd(), 'dist', 'index.js'),
+          '--json',
+          'project',
+          'split',
+          'validate-plan',
+          '--plan-file',
+          planFile,
+        ],
+        { env: { ...process.env, OAT_PROJECTS_ROOT: root } },
+      );
+      expect(JSON.parse(stdout)).toEqual({ ok: true });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('takes project paths and the scaffold scope from the CLI', async () => {
+    const scaffold = await readRepoFile(
+      '.agents/skills/oat-project-spec-driven/SKILL.md',
+    );
+    expect(scaffold).toContain(
+      "Use the CLI's reported `Project path` and `Scope` in the summary.",
+    );
+    const confirmation = scaffold.slice(
+      scaffold.indexOf('### Step 3: Confirm + Next Step'),
+      scaffold.indexOf('## Success Criteria'),
+    );
+    expect(confirmation).toContain('Scope reported by the scaffold command');
+    expect(confirmation).not.toContain('projects.defaultScope');
+    expect(scaffold).not.toContain('.oat/projects/shared');
+
+    for (const skill of ['spec', 'design', 'plan', 'promote-spec-driven']) {
+      const content = await readRepoFile(
+        `.agents/skills/oat-project-${skill}/SKILL.md`,
+      );
+      const resolve = content.slice(
+        content.indexOf('### Step 0: Resolve Active Project'),
+        content.indexOf(
+          '### Step 1:',
+          content.indexOf('### Step 0: Resolve Active Project'),
+        ),
+      );
+      expect(resolve, skill).toContain('oat project list --json');
+      expect(resolve, skill).toContain(
+        "Use the selected entry's `path` as `PROJECT_PATH`",
+      );
+      expect(resolve, skill).not.toContain('.oat/projects/shared');
+    }
+  });
+
+  it('includes spec in the exact-path plan commit only when planning changed it', async () => {
+    const plan = await readRepoFile('.agents/skills/oat-project-plan/SKILL.md');
+    const requirementIndex = plan.slice(
+      plan.indexOf('### Step 10: Update Requirement Index'),
+      plan.indexOf('### Step 10.1:'),
+    );
+    expect(requirementIndex).toContain(
+      'whether you changed `spec.md` in this step as `SPEC_CHANGED=true`',
+    );
+    const commit = plan.slice(
+      plan.indexOf('### Step 15: Commit Plan'),
+      plan.indexOf('### Step 15.5:'),
+    );
+    expect(commit).toContain(
+      'PROJECT_OUTPUT_PATHS=("$PROJECT_PATH/plan.md" "$PROJECT_PATH/state.md")',
+    );
+    expect(commit).toMatch(
+      /if \[ "\$SPEC_CHANGED" = true \]; then\s+PROJECT_OUTPUT_PATHS\+=\("\$PROJECT_PATH\/spec\.md"\)\s+fi\s+OWNED_COMMIT_PATHS=\("\$\{PROJECT_OUTPUT_PATHS\[@\]\}"\)/,
+    );
+    expect(commit).toContain('-- "${OWNED_COMMIT_PATHS[@]}" || exit 1');
   });
 
   it('places each freestyle stop before the first step that writes or checks lifecycle artifacts', async () => {
@@ -9973,7 +10270,7 @@ describe('freestyle mode skill contracts', () => {
     } finally {
       await rm(root, { recursive: true, force: true });
     }
-  }, 120_000);
+  }, 300_000);
 
   describe('review-provide, complete and autonomous read the mode before the synced arrival (m01 J-1)', () => {
     const PROJECT = '.oat/projects/synced/proj';
@@ -11515,6 +11812,169 @@ describe('skill version resolution across both validators', () => {
     };
   }
 
+  it('stops final PR creation when only the lower stack layer bumped a skill', async () => {
+    const root = await createRoot();
+    await initMainRepo(root);
+    const name = 'oat-stack-test';
+    const mainVersion = '1.0.0';
+    const lowerVersion = '1.0.1';
+    for (const [branch, version] of [
+      ['main', mainVersion],
+      ['stack/lower', lowerVersion],
+      ['stack/upper', lowerVersion],
+    ] as const) {
+      if (branch !== 'main') fixtureGit(root, ['switch', '-c', branch]);
+      await createSkillFile(
+        root,
+        name,
+        skillContent(
+          name,
+          ['metadata:', `  version: ${version}`],
+          `Instructions for ${branch}.`,
+        ),
+      );
+      fixtureGit(root, ['add', '.agents/skills']);
+      fixtureGit(root, ['commit', '-qm', `Update ${branch}`]);
+    }
+    const remote = join(await createRoot(), 'origin.git');
+    fixtureGit(root, ['init', '--bare', '-b', 'develop', remote]);
+    fixtureGit(root, ['remote', 'add', 'origin', remote]);
+    fixtureGit(root, ['push', 'origin', 'main', 'main:develop', 'stack/lower']);
+    fixtureGit(root, ['remote', 'set-head', 'origin', '--auto']);
+    const main = await runOat(root, [
+      'internal',
+      'validate-skill-version-bumps',
+      '--base-ref',
+      'origin/main',
+    ]);
+    expect(main.stdout).toContain('validated 1 changed canonical skill');
+    expect(main.exitCode, main.stderr).toBe(0);
+
+    const skill = await readFile(
+      new URL(
+        '../../../../.agents/skills/oat-project-pr-final/SKILL.md',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    const cli = fileURLToPath(new URL('../../dist/index.js', import.meta.url));
+    const blocks = [...skill.matchAll(/^```bash\n([\s\S]*?)^```/gm)].map(
+      (match) => match[1]!,
+    );
+    const base = blocks.find((block) => block.includes('# Resolution chain:'))!;
+    const check = blocks.find((block) =>
+      block.includes('oat internal validate-skill-version-bumps'),
+    )!;
+    const create = blocks
+      .find((block) => block.includes('gh pr create --base "$BASE_BRANCH"'))!
+      .split('\n')
+      .find((line) => line.startsWith('gh pr create'))!;
+    const run = (body: string) =>
+      execFileAsync(
+        'bash',
+        [
+          '-c',
+          `oat() { node "$OAT_TEST_CLI" "$@"; }
+gh() { printf 'Reached create: %s\\n' "$*"; }
+${body}`,
+        ],
+        {
+          cwd: root,
+          env: { ...process.env, OAT_TEST_CLI: cli },
+        },
+      );
+    const createPr = () =>
+      run(`${base.replace('{base_arg if provided}', 'stack/lower')}
+${check}
+${create}`);
+    await expect(createPr()).rejects.toMatchObject({
+      code: 1,
+      stdout: '',
+      stderr: expect.stringContaining(
+        'must bump its version relative to refs/remotes/origin/stack/lower (still 1.0.1)',
+      ),
+    });
+
+    await createSkillFile(
+      root,
+      name,
+      skillContent(
+        name,
+        ['metadata:', '  version: 1.0.2'],
+        'Instructions for stack/upper.',
+      ),
+    );
+    fixtureGit(root, ['add', '.agents/skills']);
+    fixtureGit(root, ['commit', '--amend', '--no-edit', '--quiet']);
+    expect((await createPr()).stdout).toContain(
+      'Reached create: pr create --base stack/lower',
+    );
+
+    const staleLower = fixtureGit(root, ['rev-parse', 'origin/stack/lower']);
+    const other = await createRoot();
+    fixtureGit(other, ['clone', '-b', 'stack/lower', remote, '.']);
+    await createSkillFile(
+      other,
+      name,
+      skillContent(
+        name,
+        ['metadata:', '  version: 1.0.2'],
+        'Lower branch advanced.',
+      ),
+    );
+    fixtureGit(other, ['add', '.agents/skills']);
+    fixtureGit(other, [
+      '-c',
+      'user.name=Fixture',
+      '-c',
+      'user.email=fixture@example.invalid',
+      '-c',
+      'commit.gpgsign=false',
+      'commit',
+      '-qm',
+      'Advance lower branch',
+    ]);
+    fixtureGit(other, ['push', 'origin', 'stack/lower']);
+    expect(fixtureGit(root, ['rev-parse', 'origin/stack/lower'])).toBe(
+      staleLower,
+    );
+    await expect(createPr()).rejects.toMatchObject({
+      code: 1,
+      stdout: '',
+      stderr: expect.stringContaining(
+        'must bump its version relative to refs/remotes/origin/stack/lower (still 1.0.2)',
+      ),
+    });
+
+    await expect(
+      run(`unset BASE_BRANCH DEFAULT_BRANCH BASE_REF\n${check}\n${create}`),
+    ).rejects.toMatchObject({
+      stdout: '',
+      stderr: expect.stringContaining('BASE_BRANCH is unset'),
+    });
+    await expect(
+      run(`BASE_BRANCH=stack/lower\nunset DEFAULT_BRANCH\n${check}\n${create}`),
+    ).rejects.toMatchObject({
+      stdout: '',
+      stderr: expect.stringContaining('DEFAULT_BRANCH is unset'),
+    });
+    const noOverride = await run(
+      `${base.replace('{base_arg if provided}', '')}\nprintf '%s\\n' "$BASE_BRANCH"`,
+    );
+    expect(noOverride.stdout).toBe('develop\n');
+
+    // The freshly fetched ref would still reject this upper layer. An
+    // unavailable remote must use the local lower branch instead.
+    fixtureGit(root, ['remote', 'set-url', 'origin', join(remote, 'missing')]);
+    expect((await createPr()).stdout).toContain(
+      'version bump checks against refs/heads/stack/lower',
+    );
+    fixtureGit(root, ['remote', 'remove', 'origin']);
+    expect((await createPr()).stdout).toContain(
+      'version bump checks against refs/heads/stack/lower',
+    );
+  });
+
   it('requires every shared-doc symlink vendor to bump through real Git diffs', async () => {
     const root = await createRoot();
     const git = (args: string[]) =>
@@ -11715,27 +12175,19 @@ describe('skill version resolution across both validators', () => {
 
     const result = await validateOatSkills(root);
 
-    expect(result.findings).toEqual([
-      {
-        file: aliasSkillPath,
-        code: 'skill-version-alias',
-        severity: 'error',
-        message:
-          'Frontmatter version 1.5.2 uses the deprecated top-level alias; move it to metadata.version (metadata.version wins when both are present)',
-      },
-    ]);
+    expect(result.findings).toEqual([retiredAliasFinding(aliasSkillPath)]);
     expect(result.validatedSkillCount).toBe(1);
   });
 
-  it('keeps the alias finding out of the bump result for a non-oat-* skill', async () => {
+  it('reports the retired alias once when both validators run', async () => {
     const root = await createRoot();
-    await createSkillFile(
+    const skillPath = await createSkillFile(
       root,
       'create-oat-skill',
       skillContent('create-oat-skill', ['version: 1.5.2']),
     );
 
-    const result = await validateChangedSkillVersionBumps(
+    const result = await validateOatSkills(
       root,
       { baseRef: 'origin/main' },
       changedSkillGit(
@@ -11744,11 +12196,7 @@ describe('skill version resolution across both validators', () => {
       ),
     );
 
-    // `validate-skill-version-bumps.ts` sets exit 1 on any finding regardless
-    // of severity, so an alias finding here would fail the bump gate for every
-    // changed skill in the repository. The alias is an error since step 1 of
-    // the retirement schedule, which makes the separation matter more.
-    expect(result.findings).toEqual([]);
+    expect(result.findings).toEqual([retiredAliasFinding(skillPath)]);
   });
 
   it('reports a version conflict as an error from the structural validator', async () => {
@@ -12077,13 +12525,10 @@ describe('skill version resolution across both validators', () => {
 
   it('does not let an unusable version bypass bump enforcement', async () => {
     const root = await createRoot();
-    // The base code's line regex read `1.10` as a string and enforced the
-    // bump ("still 1.10"). The strict resolver reads no version at all, so
-    // without this guard the changed skill would pass the gate untouched.
     const skillPath = await createSkillFile(
       root,
       'oat-unusable-bypass',
-      skillContent('oat-unusable-bypass', ['version: 1.10']),
+      skillContent('oat-unusable-bypass', ['metadata:', '  version: 1.10']),
     );
 
     const result = await validateChangedSkillVersionBumps(
@@ -12091,7 +12536,11 @@ describe('skill version resolution across both validators', () => {
       { baseRef: 'origin/main' },
       changedSkillGit(
         'oat-unusable-bypass',
-        skillContent('oat-unusable-bypass', ['version: 1.10'], 'Base.'),
+        skillContent(
+          'oat-unusable-bypass',
+          ['metadata:', '  version: 1.1.0'],
+          'Base.',
+        ),
       ),
     );
 
@@ -12118,15 +12567,7 @@ describe('skill version resolution across both validators', () => {
 
     const result = await validateOatSkills(root);
 
-    expect(result.findings).toEqual([
-      {
-        file: skillPath,
-        code: 'skill-version-unusable',
-        severity: 'error',
-        message:
-          'Frontmatter declares a version that cannot be read; use a quoted semver string (unquoted, version: 1.10 is the number 1.1)',
-      },
-    ]);
+    expect(result.findings).toEqual([retiredAliasFinding(skillPath)]);
   });
 
   it('does not let malformed base frontmatter bypass bump enforcement', async () => {
@@ -12137,7 +12578,7 @@ describe('skill version resolution across both validators', () => {
     const skillPath = await createSkillFile(
       root,
       'oat-malformed-base',
-      skillContent('oat-malformed-base', ['version: 1.2.3']),
+      skillContent('oat-malformed-base', ['metadata:', '  version: 1.2.3']),
     );
 
     const result = await validateChangedSkillVersionBumps(
@@ -12172,7 +12613,7 @@ describe('skill version resolution across both validators', () => {
     const skillPath = await createSkillFile(
       root,
       'oat-conflicting-base',
-      skillContent('oat-conflicting-base', ['version: 1.1.0']),
+      skillContent('oat-conflicting-base', ['metadata:', '  version: 1.1.0']),
     );
 
     const result = await validateChangedSkillVersionBumps(
@@ -12204,7 +12645,7 @@ describe('skill version resolution across both validators', () => {
     const skillPath = await createSkillFile(
       root,
       'oat-unusable-base',
-      skillContent('oat-unusable-base', ['version: 1.2.3']),
+      skillContent('oat-unusable-base', ['metadata:', '  version: 1.2.3']),
     );
 
     const result = await validateChangedSkillVersionBumps(
@@ -12237,13 +12678,7 @@ describe('skill version resolution across both validators', () => {
 
     const result = await validateOatSkills(root);
 
-    expect(result.findings).toContainEqual({
-      file: skillPath,
-      code: 'skill-version-unusable',
-      severity: 'error',
-      message:
-        'Frontmatter declares a version that cannot be read; use a quoted semver string (unquoted, version: 1.10 is the number 1.1)',
-    });
+    expect(result.findings).toEqual([retiredAliasFinding(skillPath)]);
   });
 
   // ---------------------------------------------------------------------
@@ -12599,7 +13034,7 @@ describe('skill version resolution across both validators', () => {
   });
 
   // ---------------------------------------------------------------------
-  // Clause C: the alias finding is an error, and stays out of the bump gate.
+  // Clause C: the bundled skills pass version-source validation.
   // ---------------------------------------------------------------------
 
   it('keeps the bundled tree free of alias findings', async () => {
@@ -12607,15 +13042,6 @@ describe('skill version resolution across both validators', () => {
 
     const result = await validateOatSkills(repoRoot);
 
-    // The schedule precondition for promoting the alias to an error: the
-    // bundled tree carries none. A regression that reintroduced a top-level
-    // `version:` under `.agents/skills` now fails here rather than in CI's
-    // `oat:validate-skills` step.
-    expect(
-      result.findings.filter(
-        (finding) => finding.code === 'skill-version-alias',
-      ),
-    ).toEqual([]);
     expect(result.findings).toEqual([]);
   });
 

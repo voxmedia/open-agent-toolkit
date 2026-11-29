@@ -258,7 +258,7 @@ export function createDecisionCommand(
     .option('--consequences <text>', 'Initial consequences body text')
     .option(
       '--created-at <timestamp>',
-      'Creation timestamp seed for reproducible ID generation',
+      'Creation timestamp (the UTC calendar date determines the ID and record date)',
     )
     .action(async (title: string, options: NewOptions, command: Command) => {
       const context = dependencies.buildCommandContext(

@@ -22,7 +22,7 @@ external_plans: []
 
 0.3.31 treats an unset documentation.navOwner as undeclared and offers no migration prompt, even when the app's AGENTS guidance (scaffolded before 0.3.31) says meta.json comes from nav sync and oat docs nav sync --check proves the committed meta.json files are generated. Such apps lose automatic regeneration expectations until someone hand-records navOwner. Provide an evidence-backed adoption path (for example analyze or bootstrap proposing navOwner: nav-sync, with approval) without changing undeclared semantics for apps that lack that evidence.
 
-Found while piloting the OAT docs tooling 0.3.31 rollout on a pilot consumer repository; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](../items/BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
+Found while piloting the OAT docs tooling 0.3.31 rollout on a pilot consumer repository; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
 
 ## Acceptance Criteria
 
@@ -33,7 +33,7 @@ Found while piloting the OAT docs tooling 0.3.31 rollout on a pilot consumer rep
 ## Disposition
 
 Consolidated on 2026-10-25 into
-[BL-261025-close-docs-skill-workflow-gaps — Close docs skill workflow gaps found in the consumer rollout](../items/BL-261025-close-docs-skill-workflow-gaps.md),
+[BL-261025-close-docs-skill-workflow-gaps — Close docs skill workflow gaps found in the consumer rollout](BL-261025-close-docs-skill-workflow-gaps.md),
 which carries every acceptance criterion above verbatim. Archived as `wont_do`
 only because the backlog CLI has no superseded status; the work remains open in
 the consolidated item.

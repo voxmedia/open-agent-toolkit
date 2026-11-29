@@ -40,7 +40,7 @@ proves the docs copy is genuinely covered.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260818-extend-guarded-prose-contract — Extend guarded-prose tests to docs-app mirrors](../../pjm/backlog/items/BL-260818-extend-guarded-prose-contract.md)
+  [BL-260818-extend-guarded-prose-contract — Extend guarded-prose tests to docs-app mirrors](../../pjm/backlog/archived/BL-260818-extend-guarded-prose-contract.md)
 - Planned at: `origin/main` commit
   `49aeb5075971180b48c131bbd2b21b82d455bfc9` on `2026-09-02`.
 - Verified evidence:
@@ -61,10 +61,10 @@ proves the docs copy is genuinely covered.
 
 ## Dependencies
 
-| Type                  | Dependency                                                                                  | Required state                                                                            | Current state                    |
-| --------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------- |
-| Soft evidence         | PR #196 publication contract                                                                | Preserve receipt-v2 completeness and immutable v1 replay semantics.                       | Merged and present on baseline.  |
-| Related, not blocking | [BL-260714-executable-backstops](../../pjm/backlog/items/BL-260714-executable-backstops.md) | Coordinate wording if both execute together; neither implementation depends on the other. | Separately planned in this wave. |
+| Type                  | Dependency                                                                                     | Required state                                                                            | Current state                    |
+| --------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------- |
+| Soft evidence         | PR #196 publication contract                                                                   | Preserve receipt-v2 completeness and immutable v1 replay semantics.                       | Merged and present on baseline.  |
+| Related, not blocking | [BL-260714-executable-backstops](../../pjm/backlog/archived/BL-260714-executable-backstops.md) | Coordinate wording if both execute together; neither implementation depends on the other. | Separately planned in this wave. |
 
 There are no unsatisfied hard dependencies.
 

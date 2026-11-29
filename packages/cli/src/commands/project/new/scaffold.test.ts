@@ -78,7 +78,9 @@ function scaffoldProject(
       home: join(options.repoRoot, '.test-home'),
       ...options,
     },
-    { resolveDefaultScope: async () => 'shared' },
+    {
+      resolveDefaultScope: async () => ({ scope: 'shared', source: 'shared' }),
+    },
   );
 }
 
@@ -529,7 +531,7 @@ describe('scaffoldProject', () => {
         ['show', 'refs/oat/projects/synced-project:state.md'],
         { cwd: fixture.originDir, encoding: 'utf8' },
       ),
-    ).toContain('oat_workflow_mode: spec-driven');
+    ).toContain('oat_workflow_mode: quick');
   });
 
   it('adds exactly one synced checkout ignore rule when repairing gitignore', async () => {
@@ -667,7 +669,7 @@ describe('scaffoldProject', () => {
     ]) {
       await expect(
         readFile(join(fixture.cloneA, path, 'state.md'), 'utf8'),
-      ).resolves.toContain('oat_workflow_mode: spec-driven');
+      ).resolves.toContain('oat_workflow_mode: quick');
       expect(
         (await stat(join(fixture.cloneA, path, 'reviews'))).isDirectory(),
       ).toBe(true);
@@ -2141,14 +2143,13 @@ describe('scaffoldProject', () => {
     );
   });
 
-  it('creates quick mode artifacts only', async () => {
+  it('defaults to quick mode artifacts only', async () => {
     const repoRoot = await createRepoRoot();
     tempDirs.push(repoRoot);
 
     await scaffoldProject({
       repoRoot,
       projectName: 'quick-mode',
-      mode: 'quick',
       refreshDashboard: false,
       setActive: false,
       today: '2026-02-16',
@@ -2191,6 +2192,115 @@ describe('scaffoldProject', () => {
     expect(state).toContain(
       'Complete discovery and generate a quick implementation plan',
     );
+  });
+
+  it('reuses a quick project’s recorded mode when the flag is omitted', async () => {
+    const repoRoot = await createRepoRoot();
+    tempDirs.push(repoRoot);
+    const options = {
+      repoRoot,
+      projectName: 'quick-rerun',
+      setActive: false,
+      refreshDashboard: false,
+    };
+
+    await scaffoldProject({ ...options, mode: 'quick' });
+
+    await expect(scaffoldProject(options)).resolves.toMatchObject({
+      mode: 'quick',
+      createdFiles: [],
+    });
+  });
+
+  it('repairs a spec-driven project when the flag is omitted', async () => {
+    const repoRoot = await createRepoRoot();
+    tempDirs.push(repoRoot);
+    const options = {
+      repoRoot,
+      projectName: 'spec-driven-rerun',
+      setActive: false,
+      refreshDashboard: false,
+    };
+    const { projectPath } = await scaffoldProject({
+      ...options,
+      mode: 'spec-driven',
+    });
+    await rm(join(repoRoot, projectPath, 'spec.md'));
+
+    await expect(scaffoldProject(options)).resolves.toMatchObject({
+      mode: 'spec-driven',
+      createdFiles: ['spec.md'],
+    });
+  });
+
+  it('repairs an existing project with an unrecognized mode as spec-driven', async () => {
+    const repoRoot = await createRepoRoot();
+    tempDirs.push(repoRoot);
+    const options = {
+      repoRoot,
+      projectName: 'legacy-rerun',
+      setActive: false,
+      refreshDashboard: false,
+    };
+    const { projectPath } = await scaffoldProject({
+      ...options,
+      mode: 'spec-driven',
+    });
+    const statePath = join(repoRoot, projectPath, 'state.md');
+    const state = await readFile(statePath, 'utf8');
+    await writeFile(
+      statePath,
+      state.replace(/^oat_workflow_mode: .+$/m, 'oat_workflow_mode: legacy'),
+    );
+    const specPath = join(repoRoot, projectPath, 'spec.md');
+    await rm(specPath);
+
+    await expect(scaffoldProject(options)).resolves.toMatchObject({
+      mode: 'spec-driven',
+      createdFiles: ['spec.md'],
+    });
+    await expect(stat(specPath)).resolves.toBeDefined();
+  });
+
+  it('recommends quick-start first for a freshly scaffolded default project', async () => {
+    const repoRoot = await createRepoRootWithRealTemplates();
+    tempDirs.push(repoRoot);
+    const { projectPath } = await scaffoldProject({
+      repoRoot,
+      projectName: 'first-step',
+      setActive: false,
+      refreshDashboard: false,
+    });
+
+    await expect(
+      getProjectState(join(repoRoot, projectPath)),
+    ).resolves.toMatchObject({
+      workflowMode: 'quick',
+      phase: 'discovery',
+      recommendation: { skill: 'oat-project-quick-start' },
+    });
+  });
+
+  it('rejects a mismatched rendered state and identifies the override', async () => {
+    const repoRoot = await createRepoRoot();
+    tempDirs.push(repoRoot);
+    const template = join(repoRoot, '.oat', 'templates', 'state.md');
+    const content = await readFile(template, 'utf8');
+    await writeFile(
+      template,
+      content.replace('{ OAT_WORKFLOW_MODE }', 'spec-driven'),
+    );
+
+    await expect(
+      scaffoldProject({ repoRoot, projectName: 'mismatch', mode: 'quick' }),
+    ).rejects.toThrow(
+      `State template ${template} records spec-driven; expected quick.`,
+    );
+    await expect(
+      stat(
+        join(repoRoot, '.oat', 'projects', 'shared', 'mismatch', 'state.md'),
+      ),
+    ).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('creates project-log.md from the real repo template when forced on', async () => {
@@ -2720,6 +2830,7 @@ describe('scaffoldProject', () => {
         '---',
         'oat_template: true',
         'oat_template_name: state',
+        'oat_workflow_mode: { OAT_WORKFLOW_MODE }',
         'oat_project_created: null',
         'oat_project_completed: null',
         'oat_project_state_updated: null',
@@ -2767,23 +2878,75 @@ describe('scaffoldProject', () => {
     );
   });
 
-  it('permits non-TDD task bodies while preserving plan invariants', async () => {
+  it('preserves shared plan invariants across task-body shapes', async () => {
     const planTemplate = await readFile(
       join(REPO_ROOT, '.oat', 'templates', 'plan.md'),
       'utf8',
     );
 
-    expect(planTemplate).toMatch(
-      /RED\/GREEN\/Refactor[\s\S]*recommended default[\s\S]*not a validator requirement/i,
-    );
-    expect(planTemplate).toMatch(
-      /other task-body shapes[\s\S]*allowed when appropriate/i,
-    );
-    expect(planTemplate).toMatch(/non-TDD shapes/i);
     expect(planTemplate).toContain('stable `pNN-tNN` IDs');
     expect(planTemplate).toContain('per-task verification');
     expect(planTemplate).toContain('atomic commits');
   });
+
+  it.each([
+    [
+      'the rule and where to state proof',
+      'Choose proof proportionate to the observable risk of each task. In Verify, name the strategy and why it fits on one line, followed by the exact command or `manual:` proof.',
+    ],
+    [
+      'the five strategies',
+      'Strategies include test-first development, characterization-first work, implementation followed by a focused regression, static or build checks, and manual or computer-use visual proof.',
+    ],
+    [
+      'a fail-capable behavior example',
+      '**Step 2: Verify**\n\nTest-first development fits because whitespace in saved labels changes behavior.\n\nRun: `pnpm exec vitest run src/labels.test.ts -t "trims surrounding whitespace"`\n\nExpected: The check fails with the original label behavior and passes after trimming.',
+    ],
+    [
+      'a static proof example',
+      '**Step 2: Verify**\n\nA static check fits because changing the heading level affects only Markdown structure.\n\nRun: `pnpm exec markdownlint-cli2 docs/configuration.md`\n\nExpected: The file passes the heading-increment rule (MD001).',
+    ],
+  ])('guides shared plans with %s', async (_label, contract) => {
+    const planTemplate = await readFile(
+      join(REPO_ROOT, '.oat', 'templates', 'plan.md'),
+      'utf8',
+    );
+
+    expect(planTemplate).toContain(contract);
+  });
+
+  it.each([
+    [
+      'behavior change',
+      '### Task p01-t01: {Task Name}\n\nReplace this example of a behavior change proved by a test that fails without it.',
+    ],
+    [
+      'prose-only change',
+      '### Task p01-t02: {Task Name}\n\nReplace this example of a prose-only change proved by a static check.',
+    ],
+  ])(
+    'introduces the shared plan %s as a replaceable example',
+    async (_label, intro) => {
+      const planTemplate = await readFile(
+        join(REPO_ROOT, '.oat', 'templates', 'plan.md'),
+        'utf8',
+      );
+
+      expect(planTemplate).toContain(intro);
+    },
+  );
+
+  it.each(['recommended default', 'RED/GREEN/Refactor'])(
+    'keeps the retired shared plan default out of the template: %s',
+    async (wording) => {
+      const planTemplate = await readFile(
+        join(REPO_ROOT, '.oat', 'templates', 'plan.md'),
+        'utf8',
+      );
+
+      expect(planTemplate.toLowerCase()).not.toContain(wording.toLowerCase());
+    },
+  );
 
   it('keeps the repo state template ready for explicit PR tracking', async () => {
     const stateTemplate = await readFile(
@@ -3250,7 +3413,12 @@ describe('freestyle guidance files at the bundle tier', () => {
         refreshDashboard: false,
         setActive: false,
       },
-      { resolveDefaultScope: async () => 'shared' },
+      {
+        resolveDefaultScope: async () => ({
+          scope: 'shared',
+          source: 'shared',
+        }),
+      },
     );
 
     expect(result.createdFiles).toEqual(FREESTYLE_SCAFFOLD_FILES);
@@ -3362,7 +3530,12 @@ describe('freestyle guidance files at the bundle tier', () => {
           refreshDashboard: false,
           setActive: false,
         },
-        { resolveDefaultScope: async () => 'shared' },
+        {
+          resolveDefaultScope: async () => ({
+            scope: 'shared',
+            source: 'shared',
+          }),
+        },
       );
 
       const projectRoot = join(repoRoot, result.projectPath);

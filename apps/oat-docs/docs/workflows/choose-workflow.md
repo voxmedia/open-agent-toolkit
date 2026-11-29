@@ -88,7 +88,7 @@ an agent pick the work up again in a later session.
 | Brief       | `/oat-project-brief`                            | The work is one delivery whose outcome and design you can agree in conversation                       | Discovery and design documents and an up-front task list. Phases state intent and exit evidence; tasks are recorded as the work runs | Same as quick                                                                                                                                                                                   |
 | Goal        | `/oat-project-goal`                             | The outcome needs several deliveries over time, and you can agree the first milestone in conversation | The same as brief, plus an approval per milestone and a final declaration that the goal is met                                       | Each milestone's pull request opens when `oat-project-pr-progress` delivers it; any phases no delivery covers go out through `oat-project-pr-final`, and completion opens no extra pull request |
 | Quick       | `/oat-project-quick-start`                      | The work is bounded and the requirements are clear                                                    | A formal requirements document (`spec.md`). Design is optional                                                                       | Pushes your branch and opens a pull request only when `workflow.postImplementSequence` asks for it, or in an autonomous run                                                                     |
-| Spec-driven | `/oat-project-new`                              | The requirements are unclear, or the change cuts across many parts of the code                        | Speed: you approve discovery and design before any planning or code                                                                  | Same as quick                                                                                                                                                                                   |
+| Spec-driven | `/oat-project-spec-driven`                      | The requirements are unclear, or the change cuts across many parts of the code                        | Speed: you approve discovery and design before any planning or code                                                                  | Same as quick                                                                                                                                                                                   |
 | Import      | `/oat-project-import-plan` with the plan's path | A plan already exists in another tool or document                                                     | OAT's own discovery and design steps                                                                                                 | Same as quick                                                                                                                                                                                   |
 | Freestyle   | `/oat-project-freestyle`                        | An orchestrating agent runs the work its own way, across many sessions, lanes or PRs                  | Every lifecycle step: no plan, phases, gates, checkpoints, required reviews or next-step routing                                     | OAT pushes nothing and opens no pull request after creation; commits, PRs and merges follow what `shape.md` says                                                                                |
 
@@ -101,9 +101,9 @@ them; see [Approvals and Automation](approvals-and-automation.md#what-oat-does-w
 
 Decide by how clear the requirements are and how risky the design is, not by
 how many tasks the work has. A large but well-understood change can still be a
-quick project. If you run `oat project new` yourself without `--mode`, it
-creates a spec-driven project, but it only creates the files; the entry skill
-is what holds the planning conversation, so start with the skill.
+quick project. Invoke `oat-project-new` to compare options and choose an entry
+skill. Running `oat project new` without `--mode` scaffolds a new quick project.
+The entry skill holds the planning conversation.
 
 - If you are a solo developer fixing one well-understood bug, choose lite, or
   skip the project entirely if you will not need to resume or review it later.
@@ -164,7 +164,7 @@ and its `shape.md` says how it runs.
       accDescr: Spec-driven and quick join the shared lifecycle at Discovery; quick skips the spec and has an optional design. Lite, brief, goal and import join at Plan. Capture joins at Review when the work is ready, for a review or a PR directly; work still in progress keeps going, then re-runs capture or uses oat-project-reconcile. No project stays outside the lifecycle.
       subgraph WAY["Way in"]
         direction TB
-        SD["Spec-driven\noat-project-new"]
+        SD["Spec-driven\noat-project-spec-driven"]
         Q["Quick\noat-project-quick-start"]
         L["Lite\noat-project-lite"]
         B["Brief\noat-project-brief"]

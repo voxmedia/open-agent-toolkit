@@ -3052,6 +3052,20 @@ describe('skills bundled docs contract', () => {
     );
   });
 
+  it('directs wave closeout to the Wave Synthesis section of the summary', () => {
+    const logTemplate = join(
+      SKILLS_DIR,
+      'oat-wave-execute',
+      'assets',
+      'orchestration-log-template.md',
+    );
+    for (const path of [WAVE_EXECUTE_SKILL, logTemplate]) {
+      expect(readFileSync(path, 'utf8'), path).toMatch(
+        /heading `## Wave Synthesis` in\s+`summary\.md`/,
+      );
+    }
+  });
+
   // ── External-plan readiness contract ──────────────────────────────────
   //
   // `oat-repo-improve` separates plan readiness (the plan is well formed)

@@ -12,8 +12,10 @@ labels:
   - structured-output
 assignee: null
 created: 2026-08-20T00:51:38.943Z
-updated: 2026-08-20T00:51:38.943Z
-associated_issues: []
+updated: 2026-11-28T00:00:00.000Z
+associated_issues:
+  - type: github
+    ref: https://github.com/voxmedia/open-agent-toolkit/issues/202
 external_plans: []
 ---
 

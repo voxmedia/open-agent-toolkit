@@ -1,12 +1,12 @@
 ---
 name: oat-project-plan
-description: Use when design.md is complete and executable implementation tasks are needed. Breaks design into bite-sized TDD tasks in canonical plan.md format.
+description: Use when design.md is complete and executable implementation tasks are needed. Breaks design into bite-sized tasks with proportionate proof in canonical plan.md format.
 oat_gateable: true
 disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash(git:*), Bash(oat project check-state:*), Bash(oat template:*), Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.4.24
+  version: 1.4.25
 ---
 
 # Planning Phase
@@ -73,8 +73,8 @@ When executing this skill, provide lightweight progress feedback so the user can
 - Breaking design into phases
 - Creating bite-sized tasks (2-5 minutes each)
 - Specifying exact files and interface signatures
-- Defining test cases and verification commands
-- Planning test-first approach
+- Defining verification commands or manual proof
+- Choosing a proof strategy for each task
 
 **Self-Correction Protocol:**
 If you catch yourself:
@@ -99,21 +99,23 @@ OAT stores active project context in `.oat/config.local.json` (`activeProject`, 
 
 ```bash
 PROJECT_PATH=$(oat config get activeProject 2>/dev/null || true)
-PROJECTS_ROOT="${OAT_PROJECTS_ROOT:-$(oat config get projects.root 2>/dev/null || echo ".oat/projects/shared")}"
-PROJECTS_ROOT="${PROJECTS_ROOT%/}"
 ```
 
 **If `PROJECT_PATH` is missing/invalid:**
 
 - Ask the user for `{project-name}`
-- Set `PROJECT_PATH` to `${PROJECTS_ROOT}/{project-name}`
+- Run `oat project list --json` and find the named entry in `projects`. If
+  several scopes have that name, get the intended scope from the user.
+- Use the selected entry's `path` as `PROJECT_PATH`. If its synced checkout is
+  absent, run `oat project pull "$PROJECT_PATH"` first. Stop if no matching
+  project exists or its `state.md` is unavailable.
 - Write it for future phases:
   ```bash
   mkdir -p .oat
   oat config set activeProject "$PROJECT_PATH"
   ```
 
-**If `PROJECT_PATH` is valid:** derive `{project-name}` as the directory name (basename of the path).
+Once `PROJECT_PATH` is resolved, derive `{project-name}` as the directory name (basename of the path).
 
 ### Step 1: Determine Workflow Mode and Route
 
@@ -214,7 +216,7 @@ Read `"$PROJECT_PATH/design.md"` completely to understand:
 
 ### Step 4: Read Knowledge Base for Context
 
-Read for implementation context:
+Read the generated knowledge below when present, and otherwise report its absence and work from applicable instruction files, any authored docs, and source.
 
 - `.oat/repo/knowledge/conventions.md` - Code patterns to follow
 - `.oat/repo/knowledge/testing.md` - Testing patterns
@@ -331,20 +333,15 @@ Before the first edit, initialize `TASK_OWNED_FILES=()` and append each exact
 created, modified or removed file at its producer, including both rename sides.
 Retain the task list and its unique task identity for commit/retry.
 
-**Step 1: Write test (RED)**
-{Test code or test case description}
+**Step 1: Implement**
+{Interface signatures or implementation outline, ordered to fit the chosen proof strategy}
 
-**Step 2: Implement (GREEN)**
-{Interface signatures or implementation outline}
-
-**Step 3: Refactor**
-{Optional cleanup}
-
-**Step 4: Verify**
-Run: `{command}`
+**Step 2: Verify**
+{Strategy and why it fits the observable risk}
+Run: `{command}` or `manual:` {procedure}
 Expected: {output}
 
-**Step 5: Commit**
+**Step 3: Commit**
 
 ```bash
 OWNED_COMMIT_PATHS=("${TASK_OWNED_FILES[@]}")
@@ -352,22 +349,11 @@ oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for
 ```
 ````
 
-### Step 8: Apply TDD Discipline
+### Step 8: Set the Proof Strategy for Each Task
 
-For each task that involves code:
-
-1. **Test first:** Write test before implementation
-2. **Red:** Verify test fails
-3. **Green:** Implement minimal code to pass
-4. **Refactor:** Clean up while tests pass
-
-**Task order for features:**
-
-1. Write test file
-2. Run tests (red)
-3. Write implementation
-4. Run tests (green)
-5. Commit
+The `oat-project-plan-writing/SKILL.md` contract defines proportionate proof.
+Put the strategy and why it fits in Verify with the command or manual proof.
+Order the steps to suit the chosen strategy.
 
 ### Step 9: Specify Exact Details
 
@@ -375,8 +361,8 @@ For each task, include:
 
 - **Files:** Exact paths for create/modify/delete
 - **Signatures:** Interface definitions, function signatures, type declarations
-- **Test cases:** Test file paths and test descriptions (pseudocode OK for test bodies)
-- **Commands:** Exact verification commands that match the claimed scope. If the task says "run this file" or "run this test target," use the real runner invocation that actually scopes to that target rather than a shortcut that may execute the full package suite.
+- **Test cases (when the chosen strategy uses tests):** Test file paths and test descriptions (pseudocode OK for test bodies)
+- **Verification:** The exact command or `manual:` proof that matches the claimed scope. If the task says "run this file" or "run this test target," use the runner invocation that scopes to that target.
 - **Commit:** Conventional commit message with task ID (e.g., `feat(p01-t03): ...`)
 
 **Avoid:**
@@ -397,6 +383,9 @@ For each requirement (FR/NFR):
 - Example: "p01-t03, p02-t01, p02-t05"
 
 This creates traceability: Requirement → Tasks → Implementation
+
+Record whether you changed `spec.md` in this step as `SPEC_CHANGED=true` or
+`SPEC_CHANGED=false`. Carry that value through Step 15 and any commit retry.
 
 ### Step 10.1: Keep Reviews Table Rows
 
@@ -797,6 +786,9 @@ Total: {N} tasks
 Ready for implementation" || { echo "oat: project push failed; run oat project pull, resolve the reported state, and retry" >&2; exit 1; }
 else
   PROJECT_OUTPUT_PATHS=("$PROJECT_PATH/plan.md" "$PROJECT_PATH/state.md")
+  if [ "$SPEC_CHANGED" = true ]; then
+    PROJECT_OUTPUT_PATHS+=("$PROJECT_PATH/spec.md")
+  fi
   OWNED_COMMIT_PATHS=("${PROJECT_OUTPUT_PATHS[@]}")
   oat internal commit-paths --identity "${COMMIT_IDENTITY:?set once and retain for retries}:oat-project-plan:2" --message "docs: complete implementation plan for {project-name}
 
@@ -834,15 +826,16 @@ Phases:
 - Phase 2: {description} ({N} tasks)
 
 Total: {N} tasks
+Plan artifact review: {recorded outcome, or skipped if disabled}
 
-Next: Run oat-project-implement to begin execution.
+Next: Run oat-project-implement. It asks for plan approval before phase work if no approval is recorded.
 ```
 
 ## Success Criteria
 
 - All design components covered by tasks
 - Tasks are bite-sized (2-5 minutes)
-- TDD discipline applied to code tasks
+- Each task names proof proportionate to its observable risk
 - Each task has clear verification
 - Requirement Index updated with task mappings
 - User confirmed plan is complete

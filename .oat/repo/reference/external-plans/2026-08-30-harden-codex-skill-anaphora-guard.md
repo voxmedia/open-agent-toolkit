@@ -40,7 +40,7 @@ independently classifies the selected model as a direct-API specialist route.
 ## Source and live evidence
 
 - Source backlog item:
-  [BL-260827-harden-the-codex-skill-below — Harden below-floor guard against paraphrase and anaphora](../../pjm/backlog/items/BL-260827-harden-the-codex-skill-below.md)
+  [BL-260827-harden-the-codex-skill-below — Harden below-floor guard against paraphrase and anaphora](../../pjm/backlog/archived/BL-260827-harden-the-codex-skill-below.md)
 - Planned at: `origin/main` commit
   `49aeb5075971180b48c131bbd2b21b82d455bfc9` on `2026-09-02`.
 - Verified evidence:

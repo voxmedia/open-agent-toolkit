@@ -1,15 +1,17 @@
 ---
 id: BL-260711-add-activity-aware-gate
 title: 'Add activity-aware gate timeouts'
-status: open # open | in_progress | closed | wont_do
-priority: high # urgent | high | medium | low | none
-scope: feature # idea | task | feature | initiative
-scope_estimate: M # XS | S | M | L | XL | XXL
+status: open
+priority: high
+scope: feature
+scope_estimate: M
 labels: [gates, timeout, reliability, dispatch]
 assignee: null
 created: '2026-07-11T16:55:00Z'
-updated: 2026-11-02T00:00:00.000Z
-associated_issues: []
+updated: 2026-11-28T00:00:00.000Z
+associated_issues:
+  - type: github
+    ref: https://github.com/voxmedia/open-agent-toolkit/issues/197
 ---
 
 ## Description

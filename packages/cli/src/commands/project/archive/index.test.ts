@@ -31,6 +31,8 @@ interface HarnessOptions {
   processEnv?: NodeJS.ProcessEnv;
 }
 
+let archiveHome: string;
+
 function createHarness(options: HarnessOptions = {}): {
   capture: LoggerCapture;
   command: Command;
@@ -76,7 +78,7 @@ function createHarness(options: HarnessOptions = {}): {
       verbose: globalOptions.verbose ?? false,
       json: options.json ?? globalOptions.json ?? false,
       cwd: globalOptions.cwd ?? cwd,
-      home: '/tmp/home',
+      home: archiveHome,
       interactive: false,
       logger: capture.logger,
     }),
@@ -130,7 +132,9 @@ describe('oat project archive sync', () => {
   const tempDirs: string[] = [];
   let originalExitCode: number | undefined;
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    archiveHome = await mkdtemp(join(tmpdir(), 'oat-project-archive-home-'));
+    tempDirs.push(archiveHome);
     originalExitCode = process.exitCode;
     process.exitCode = undefined;
     vi.spyOn(process.stderr, 'write').mockReturnValue(true);

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 708" width="760" height="708" role="img" aria-labelledby="ds-title ds-desc">
   <title id="ds-title">Where OAT files live and what Git commits</title>
-  <desc id="ds-desc">Where OAT files live and whether Git commits them. Repository, .oat/ and .oat/repo/ columns. Not ignored, commit: .oat/config.json, sync/config.json, projects/shared/&lt;name&gt;/, projects/synced/&lt;name&gt;.json; .oat/repo/pjm/, pjm/remote/bindings/, reference/. Not ignored, team choice: sync/manifest.json, templates/, scripts/, ideas/. Ignored by the # OAT core block: config.local.json, state.md (dashboard), projects/local/, projects/archived/, projects/synced/&lt;name&gt;/. In the # OAT local paths block, when added (dashed): **/analysis/, **/pr/, **/reviews/archived/, ideas/; .oat/repo/analysis/. Home directory ~/.oat/, not in the repository: config.json, sync/config.json, sync/manifest.json, templates/, scripts/, docs/, ideas/. Git directory &lt;git-common-dir&gt;/oat/, never committed: pjm-remote/.</desc>
+  <desc id="ds-desc">Where OAT files live and whether Git commits them. Repository, .oat/ and .oat/repo/ columns. Not ignored, commit: .oat/config.json, sync/config.json, projects/shared/&lt;name&gt;/, projects/synced/&lt;name&gt;.json; .oat/repo/pjm/, pjm/remote/bindings/, reference/. Not ignored, team choice: sync/manifest.json, templates/, scripts/, ideas/. Ignored by the # OAT core block: config.local.json, state.md (dashboard), projects/local/, projects/archived/, projects/synced/&lt;name&gt;/, projects/shared/*/reviews/. In the # OAT local paths block, when added (dashed): **/analysis/, **/pr/, **/reviews/archived/, ideas/; .oat/repo/analysis/. Home directory ~/.oat/, not in the repository: config.json, sync/config.json, sync/manifest.json, templates/, scripts/, docs/, ideas/. Git directory &lt;git-common-dir&gt;/oat/, never committed: pjm-remote/.</desc>
   <style>
     svg {
       --bg: #ffffff;
@@ -77,6 +77,8 @@
   <text class="mono s" x="44" y="476">projects/local/</text>
   <text class="mono s" x="44" y="496">projects/archived/</text>
   <text class="mono s" x="44" y="516">projects/synced/&lt;name&gt;/</text>
+
+  <text class="mono s" x="264" y="436">projects/shared/*/reviews/</text>
 
   <!-- LOCALPATHS -->
   <rect class="node" style="stroke: var(--optional); stroke-dasharray: 5 4" x="28" y="546" width="468" height="130" rx="8" ry="8"/>

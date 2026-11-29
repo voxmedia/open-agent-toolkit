@@ -1,14 +1,14 @@
 ---
 id: BL-260706-front-load-recurring-gate
 title: 'Front-load recurring gate-finding classes into implementer briefs'
-status: open # open | in_progress | closed | wont_do
-priority: medium # urgent | high | medium | low | none
-scope: feature # idea | task | feature | initiative
+status: open
+priority: medium
+scope: feature
 scope_estimate: M
 labels: [oat-project-implement, reviews]
 assignee: null
 created: '2026-07-06T14:39:33Z'
-updated: 2026-11-02T00:00:00.000Z
+updated: 2026-11-28T00:00:00.000Z
 associated_issues:
   - type: github
     ref: https://github.com/voxmedia/open-agent-toolkit/issues/354
@@ -43,7 +43,7 @@ Within-loop variant (GitHub #354, triaged 2026-10-30): successive bounded repair
 
 ## Scope narrowed (2026-11-02 triage)
 
-Kept: the ledger, phase-brief injection and the #354 within-loop repair-brief block. Dropped, not refiled: promoting the ledger to AGENTS.md at completion and the final-scope whole-app sweep. Sequence after review-gate-integrity-goal m04 lands new-vs-carried-over finding marking.
+Kept: the ledger, phase-brief injection and the #354 within-loop repair-brief block. Dropped, not refiled: promoting the ledger to AGENTS.md at completion and the final-scope whole-app sweep. Review-gate-integrity m03 shipped new-vs-carried-over finding marking in PR #407.
 
 Original acceptance criteria, kept for reference (only the list above is tracked):
 

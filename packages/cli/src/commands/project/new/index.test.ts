@@ -1,3 +1,7 @@
+import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import type { CommandContext, GlobalOptions } from '@app/command-context';
 import {
   createLoggerCapture,
@@ -5,6 +9,7 @@ import {
 } from '@commands/__tests__/helpers';
 import { CliError } from '@errors/cli-error';
 import { WORKFLOW_MODES } from '@open-agent-toolkit/control-plane';
+import { initMainRepo, runOat } from '@test-support/run-oat';
 import { Command } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -77,6 +82,10 @@ function createHarness(options: HarnessOptions = {}): {
       interactive: !(globalOptions.json ?? false),
       logger: capture.logger,
     }),
+    resolveCreationScope: async (_root, scope) => ({
+      scope: scope ?? 'shared',
+      fellBackToLocal: false,
+    }),
     scaffoldProject,
   });
 
@@ -102,6 +111,94 @@ async function runCommand(
     from: 'user',
   });
 }
+
+describe('project new without origin', () => {
+  let root: string;
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'oat-project-no-origin-'));
+    await initMainRepo(root);
+    vi.stubEnv('OAT_PROJECTS_DEFAULT_SCOPE', undefined);
+    vi.stubEnv('OAT_PROJECTS_ROOT', undefined);
+  });
+
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    await rm(root, { recursive: true, force: true });
+  });
+
+  it('creates a local project and prints the fallback notice', async () => {
+    const result = await runOat(root, ['project', 'new', 'demo']);
+
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.stdout).toContain(
+      'No origin remote configured. Using local project scope.',
+    );
+    expect(result.stdout).toContain('Scope: local');
+    await expect(
+      access(join(root, '.oat/projects/local/demo/state.md')),
+    ).resolves.toBeUndefined();
+  });
+
+  it('uses the repository config and storage when invoked in a subdirectory', async () => {
+    const subdirectory = join(root, 'sub');
+    await mkdir(subdirectory);
+    const configPath = join(root, '.oat/config.json');
+    await writeFile(
+      configPath,
+      JSON.stringify({
+        version: 1,
+        projects: { defaultScope: 'synced' },
+      }),
+    );
+    const refused = await runOat(subdirectory, ['project', 'new', 'demo']);
+    expect(refused.exitCode, refused.stdout).toBe(1);
+    expect(refused.stderr).toContain(
+      'Synced project creation requires a configured origin remote.',
+    );
+    await expect(access(join(root, '.oat/projects'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+
+    await rm(configPath);
+    const created = await runOat(subdirectory, ['project', 'new', 'demo']);
+    expect(created.exitCode, created.stderr).toBe(0);
+    await expect(
+      access(join(root, '.oat/projects/local/demo/state.md')),
+    ).resolves.toBeUndefined();
+    await expect(access(join(subdirectory, '.oat'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+  });
+
+  it.each(['flag', 'config', 'environment'] as const)(
+    'requires origin when synced is selected through the %s',
+    async (source) => {
+      if (source === 'config') {
+        await writeFile(
+          join(root, '.oat/config.json'),
+          JSON.stringify({ version: 1, projects: { defaultScope: 'synced' } }),
+        );
+      } else if (source === 'environment') {
+        vi.stubEnv('OAT_PROJECTS_DEFAULT_SCOPE', 'synced');
+      }
+      const result = await runOat(root, [
+        'project',
+        'new',
+        'demo',
+        ...(source === 'flag' ? ['--scope', 'synced'] : []),
+      ]);
+
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain(
+        'Synced project creation requires a configured origin remote. Configure origin or use --scope local.',
+      );
+      await expect(access(join(root, '.oat/projects'))).rejects.toMatchObject({
+        code: 'ENOENT',
+      });
+    },
+  );
+});
 
 describe('createProjectNewCommand', () => {
   it('explains that --no-commit does not stop the synced publish', () => {
@@ -153,6 +250,14 @@ describe('createProjectNewCommand', () => {
     );
   });
 
+  it('leaves an omitted mode for the scaffold to resolve', async () => {
+    const { command, scaffoldProject } = createHarness();
+
+    await runCommand(command, ['demo']);
+
+    expect(scaffoldProject.mock.calls[0]?.[0].mode).toBeUndefined();
+  });
+
   it('forwards lite mode and derives choices from WORKFLOW_MODES', async () => {
     const { command, scaffoldProject } = createHarness();
 
@@ -192,13 +297,13 @@ describe('createProjectNewCommand', () => {
     ).toContain('freestyle');
   });
 
-  it('forwards an omitted scope as undefined for scaffold defaulting', async () => {
+  it('passes the resolved scope to the scaffolder when no scope flag is set', async () => {
     const { command, scaffoldProject } = createHarness();
 
     await runCommand(command, ['demo']);
 
     expect(scaffoldProject).toHaveBeenCalledWith(
-      expect.objectContaining({ scope: undefined }),
+      expect.objectContaining({ scope: 'shared' }),
     );
   });
 

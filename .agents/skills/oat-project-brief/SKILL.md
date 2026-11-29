@@ -1,19 +1,33 @@
 ---
 name: oat-project-brief
-description: Use when one delivery needs a design-aligned interview, a single approved Project Brief with phases of intent and exit evidence instead of planned tasks, and resumable OAT implementation.
+description: Use when the user explicitly asks to start a brief OAT project or accepts a previously offered handoff, including the workflow router's. Do NOT auto-invoke just because one delivery needs a design-aligned interview, a single approved Project Brief with phases of intent and exit evidence instead of planned tasks, and resumable OAT implementation.
 argument-hint: '<project-name> ["project description"]'
 oat_gateable: true
-disable-model-invocation: true
+disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion, Task
 metadata:
-  version: 1.0.13
+  version: 1.0.15
 ---
 
 # Brief Project
 
 Create or resume a project in **brief mode** and produce one reviewed,
 approved Project Brief in `plan.md` for `oat-project-implement`.
+
+## Model Invocation Gate
+
+This skill is model-invokable only when the user explicitly asks for a
+brief project or accepts an offered handoff, including a selection in
+`oat-project-new`.
+Handoffs from `oat-project-next` or `oat-project-progress` also qualify
+after an explicit user request for that source skill.
+The router's announced handoff to this skill also permits entry when no
+user-response channel is available.
+
+Every decision this skill puts to the user still requires their explicit
+answer. A model-invoked run never sets or assumes `OAT_AUTONOMOUS`.
+A handoff from `oat-project-autonomous` keeps its existing behavior.
 
 ## Hook-safe exact-path commits
 
@@ -224,6 +238,11 @@ exists, follow its routing into current state, decisions, and references.
 Settle facts from code, docs, and research before asking about them.
 
 ### Step 2: Alignment Interview
+
+On entry to this planning interview, apply `references/docs/knowledge-index-policy.md`
+(BRIEF-12). On a direct resume into this step, read the repository instructions
+in Step 1 before applying the policy. Use the existing planning record in
+`plan.md` for any unattended note.
 
 Follow the readiness and design-strand rules in `references/brief-contract.md`
 (`BRIEF-03`). In summary:
