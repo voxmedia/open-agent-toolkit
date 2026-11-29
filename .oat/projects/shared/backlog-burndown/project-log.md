@@ -54,6 +54,13 @@ oat project split run treats a shell with no TTY on stdin as non-interactive and
 
 merged lane l04 (sync manifest writes, detection warning) after round 3 confirmation; archived its two backlog items key:log-2ce501579e70
 
+### 2026-11-29 · structural · orchestrator · c17ac4868
+
+**Time:** 00:37:21Z
+**Subject:** l02
+
+merged lane l02 (config describe, unset, layered archive settings) after a clean confirmation review; archived its two backlog items. Not built: per-test temporary home in push-runner and sync-runner test harnesses (they use /tmp/home). key:log-519c4d61e19c
+
 ## End-of-run synthesis (pending — do not skip at project completion)
 
 Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.
