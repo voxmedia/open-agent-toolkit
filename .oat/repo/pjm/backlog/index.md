@@ -492,14 +492,11 @@
 | BL-261002-warn-when-the-default-branch   | Warn when the default branch has changed planned paths since the branch base                     | open   | high     | feature | M        |
 | BL-260902-append-only-lifecycle-history  | Append-only lifecycle history after completion                                                   | open   | medium   | feature | M        |
 | BL-261002-commit-a-headless-rendered     | Commit a headless rendered-site QA tour for the docs app                                         | open   | medium   | task    | M        |
-| BL-261002-decide-first-run-defaults      | Decide first-run defaults for project scope without origin and non-interactive pack install      | open   | medium   | idea    | M        |
 | BL-260927-derive-current-lifecycle-state | Derive current lifecycle state from one authority for review, phase, and publication status      | open   | medium   | feature | L        |
 | BL-260818-distinguish-operator-directed  | Design the budget-exhausted decision point for reviews and gates review-cycle cap                | open   | medium   | task    | L        |
 | BL-260927-detect-unfilled-placeholders   | Detect unfilled placeholders and frontmatter-body drift at PR-final and completion               | open   | medium   | task    | S        |
 | BL-261003-diagnose-review-finding        | Diagnose review finding overcounts and revalidate format-only repairs without relaunch           | open   | medium   | bug     | M        |
 | BL-261003-enforce-reconnaissance         | Enforce reconnaissance evidence and reconcile original-run review receipts                       | open   | medium   | bug     | M        |
-| BL-261002-provide-a-complete-oat         | Fix oat tools remove --all at project scope and drop stale requiredBy entries                    | open   | medium   | feature | S        |
-| BL-261002-fix-project-planning-skill     | Fix project planning skill handoffs and inputs across discover, spec, promote, split, and plan   | open   | medium   | task    | M        |
 | BL-260706-front-load-recurring-gate      | Front-load recurring gate-finding classes into implementer briefs                                | open   | medium   | feature | M        |
 | BL-261002-offer-a-strict-gate-reviewer   | Keep failed planning gates blocking and align gate wording and decision records                  | open   | medium   | feature | S        |
 | BL-261002-make-explainer-kit-accept-or   | Make explainer-kit accept or reject source-code inputs explicitly                                | open   | medium   | task    | S        |

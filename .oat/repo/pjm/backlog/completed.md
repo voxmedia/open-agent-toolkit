@@ -8,6 +8,9 @@
 
 ## Completed Items
 
+- 2026-11-29 — BL-261002-decide-first-run-defaults — Decide first-run defaults for project scope without origin and non-interactive pack install — PR #439 (backlog-burndown l03) falls back from the synced default to local scope with a notice when a repository has no origin.
+- 2026-11-29 — BL-261002-provide-a-complete-oat — Fix oat tools remove --all at project scope and drop stale requiredBy entries — PR #439 (backlog-burndown l03) made oat tools remove work at project and default scope, report what it found, and leave hand-authored tools alone.
+- 2026-11-29 — BL-261002-fix-project-planning-skill — Fix project planning skill handoffs and inputs across discover, spec, promote, split, and plan — PR #439 (backlog-burndown l06) fixed five planning skill handoff mismatches: spec accepts discovery's handoff, split normalizes conversation input, skills use CLI-resolved project paths, and the plan commit includes spec.md when changed.
 - 2026-11-29 — BL-261128-read-archive-settings-from — Read archive settings from local and user config — PR #439 (backlog-burndown l02) reads archive settings from the shared, local and user config layers in both archive runners.
 - 2026-11-29 — BL-261002-fix-oat-config-describe-gaps — Fix oat config describe gaps and make config unset reach the layer that holds the key — PR #439 (backlog-burndown l02) completed oat config describe coverage and made bare unset name the layer that supplies the value.
 - 2026-11-29 — BL-261002-decide-whether-an-existing — Decide whether an existing provider folder should activate sync without opt-in — PR #439 (backlog-burndown l04) warns when sync detects an existing provider directory that is not enabled, in apply and dry-run.

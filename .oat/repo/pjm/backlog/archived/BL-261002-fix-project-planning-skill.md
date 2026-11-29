@@ -2,7 +2,7 @@
 id: BL-261002-fix-project-planning-skill
 title: Fix project planning skill handoffs and inputs across discover, spec,
   promote, split, and plan
-status: open
+status: closed
 priority: medium
 scope: task
 scope_estimate: M
@@ -12,7 +12,7 @@ labels:
   - docs-overhaul-followup
 assignee: null
 created: 2026-10-02T18:41:04.931Z
-updated: 2026-11-28T23:08:16.307Z
+updated: '2026-11-29T00:41:50Z'
 associated_issues: []
 external_plans: []
 ---

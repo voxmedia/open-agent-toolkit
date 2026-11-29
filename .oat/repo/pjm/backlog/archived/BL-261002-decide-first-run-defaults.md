@@ -2,7 +2,7 @@
 id: BL-261002-decide-first-run-defaults
 title: Decide first-run defaults for project scope without origin and
   non-interactive pack install
-status: open
+status: closed
 priority: medium
 scope: idea
 scope_estimate: M
@@ -14,7 +14,7 @@ labels:
   - docs-overhaul-followup
 assignee: null
 created: 2026-10-02T18:41:12.309Z
-updated: 2026-11-28T23:08:16.307Z
+updated: '2026-11-29T00:41:51Z'
 associated_issues: []
 external_plans: []
 ---

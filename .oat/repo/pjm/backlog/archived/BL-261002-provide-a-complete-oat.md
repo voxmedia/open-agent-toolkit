@@ -1,7 +1,7 @@
 ---
 id: BL-261002-provide-a-complete-oat
 title: Fix oat tools remove --all at project scope and drop stale requiredBy entries
-status: open
+status: closed
 priority: medium
 scope: feature
 scope_estimate: S
@@ -13,7 +13,7 @@ labels:
   - docs-overhaul-followup
 assignee: null
 created: 2026-10-02T18:40:53.219Z
-updated: 2026-11-28T23:08:16.307Z
+updated: '2026-11-29T00:41:50Z'
 associated_issues: []
 external_plans: []
 ---
