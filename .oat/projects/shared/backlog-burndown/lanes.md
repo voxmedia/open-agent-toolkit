@@ -10,23 +10,23 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ### l09
 
-- state: dispatched
-- dispatch: d03 open
-- next: await d03 (five accepted review findings), then one Opus confirmation
+- state: turn-finished
+- dispatch: d03 reported
+- next: Opus confirmation of d03 delta, then merge
 - owner: orchestrator
 - task: 776b84e5-5c14-408c-92b7-3bfdec0070b8
 - worktree: ~/.t3/worktrees/open-agent-toolkit/t3-b2243c9a-2be3c00728b6892d
 - placement: own-worktree
 - branch: feat/proportionate-proof-all-modes
 - base: 079aedd4b
-- head: 57343e5a2
-- review_round: 1
-- report: lane-reports/l09-d02.md
+- head: 6015e2ce1
+- review_round: 2
+- report: lane-reports/l09-d03.md
 - wake: delegate completion
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T01:37:13Z
+- last_observed: 2026-11-29T01:47:07Z
 
 ### l08
 
@@ -114,3 +114,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u051 · 2026-11-29T01:29:17Z · l09 d02 · d02 reported (lane-reports/l09-d02.md); next: Opus and Astra round 1 reviews running; head: 57343e5a2; review_round: 1; state dispatched → turn-finished
 - u052 · 2026-11-29T01:37:13Z · l09 d03 · d03 opened; next: await d03 (five accepted review findings), then one Opus confirmation; state turn-finished → dispatched
 - u053 · 2026-11-29T01:37:18Z · l08 d01 · d01 reported (lane-reports/l08-d01.md); next: Opus and Astra round 1 reviews running; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-9a8228ce-65e084e1753bcca0; head: aadb1deb6; review_round: 1; placement: own-worktree; state dispatched → turn-finished
+- u054 · 2026-11-29T01:47:07Z · l09 d03 · d03 reported (lane-reports/l09-d03.md); next: Opus confirmation of d03 delta, then merge; head: 6015e2ce1; review_round: 2; state dispatched → turn-finished
