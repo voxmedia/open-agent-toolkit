@@ -47,6 +47,13 @@ merged lane l05 (docs index check, navigation ownership) after a clean confirmat
 
 oat project split run treats a shell with no TTY on stdin as non-interactive and refuses a discovery-origin split after the user confirmed in conversation. l06 documents the limit in the skill (user runs the command); letting the CLI accept a conversation confirmation is a candidate backlog item for the owner. Also not built: finding a synced project that exists only on the remote from spec, design, plan and promotion. key:log-de8796be4995
 
+### 2026-11-29 · structural · orchestrator · 5c2df8603
+
+**Time:** 00:33:02Z
+**Subject:** l04
+
+merged lane l04 (sync manifest writes, detection warning) after round 3 confirmation; archived its two backlog items key:log-2ce501579e70
+
 ## End-of-run synthesis (pending — do not skip at project completion)
 
 Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.
