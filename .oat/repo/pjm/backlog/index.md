@@ -491,7 +491,6 @@
 | BL-261002-commit-a-headless-rendered     | Commit a headless rendered-site QA tour for the docs app                                         | open   | medium   | task    | M        |
 | BL-260927-derive-current-lifecycle-state | Derive current lifecycle state from one authority for review, phase, and publication status      | open   | medium   | feature | L        |
 | BL-260818-distinguish-operator-directed  | Design the budget-exhausted decision point for reviews and gates review-cycle cap                | open   | medium   | task    | L        |
-| BL-260927-detect-unfilled-placeholders   | Detect unfilled placeholders and frontmatter-body drift at PR-final and completion               | open   | medium   | task    | S        |
 | BL-261003-diagnose-review-finding        | Diagnose review finding overcounts and revalidate format-only repairs without relaunch           | open   | medium   | bug     | M        |
 | BL-261003-enforce-reconnaissance         | Enforce reconnaissance evidence and reconcile original-run review receipts                       | open   | medium   | bug     | M        |
 | BL-260706-front-load-recurring-gate      | Front-load recurring gate-finding classes into implementer briefs                                | open   | medium   | feature | M        |
@@ -509,11 +508,9 @@
 | BL-261108-simplify-m03-gate-convergence  | Simplify m03 gate convergence and finding-class machinery                                        | open   | medium   | task    | M        |
 | BL-261025-tighten-oat-docs-check-rules   | Tighten oat docs check rules and diagnostics                                                     | open   | medium   | feature | M        |
 | BL-260907-type-check-cli-test-files      | Type-check CLI test files with a test-scoped tsconfig gate                                       | open   | medium   | task    | M        |
-| BL-261011-validate-skill-bumps-against   | Validate skill bumps against a stacked PR's base branch, not only origin/main                    | open   | medium   | task    | S        |
 | BL-261012-archive-metadata-reads-map     | Archive metadata reads map EACCES to a missing file                                              | open   | low      | task    | XS       |
 | BL-261128-close-the-remaining-docs-skill | Close the remaining docs skill workflow gaps from the rollout                                    | open   | low      | feature |          |
 | BL-261120-evaluate-project-links         | Evaluate project links for goal and milestone modes                                              | open   | low      | task    | S        |
-| BL-261102-let-pr-skills-fall-back        | Let PR skills fall back to origin/HEAD when git.defaultBranch is unset                           | open   | low      | task    | S        |
 | BL-260909-re-source-the-surviving-codex  | Re-source the surviving Codex provider claims and repair the dead provider-reference URLs        | open   | low      | task    | S        |
 
 <!-- END OAT BACKLOG-INDEX -->
