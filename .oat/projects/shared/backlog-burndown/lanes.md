@@ -2,9 +2,9 @@
 
 The lane ledger. Written only by `oat project lane set` in the orchestrator's
 checkout; never edit it by hand, and lanes never write it. Active holds one
-block per open lane, rewritten in place; Closed one line per merged or
-superseded lane; History one line per update, append-only, each with its
-update ID. Filed lane reports are in `lane-reports/`.
+block per open lane, rewritten in place. Closed has one line per merged,
+completed or superseded lane. History has one append-only line per update,
+each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ## Active
 
@@ -90,17 +90,23 @@ update ID. Filed lane reports are in `lane-reports/`.
 
 ### l06
 
-- state: dispatched
-- dispatch: d01 open
-- next: await report, then Opus and Astra review
+- state: turn-finished
+- dispatch: d01 reported
+- next: Opus and Astra review of 4cae31b5f...1ee1923c4
 - owner: orchestrator
 - task: ba311558-e7b9-4370-aabc-3e9b7c385b63
+- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-aead4c21-de0ef168c8f15ae0
+- placement: own-worktree
+- branch: fix/planning-handoff-mismatches
 - base: 4cae31b5fb92ffae8a6313cfdd2bef3d4b67c097
+- head: 1ee1923c4587ecf7a35dacd674906851e82018c2
+- review_round: 1
+- report: lane-reports/l06-d01.md
 - wake: delegate completion
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-28T23:55:58Z
+- last_observed: 2026-11-29T00:22:02Z
 
 ## Closed
 
@@ -129,3 +135,4 @@ update ID. Filed lane reports are in `lane-reports/`.
 - u019 · 2026-11-29T00:04:36Z · l05 d01 · d01 reported (lane-reports/l05-d01.md); next: Opus and Astra review; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-79b461e5-354f1fab90751a08; branch: feat/docs-tooling-nav; head: 3da6034ad2d819c8301b8ccfa7018be631bfac8c; review_round: 1; placement: own-worktree; state dispatched → turn-finished
 - u020 · 2026-11-29T00:04:37Z · l04 d03 · d03 opened; next: await d03 (settled-run message fix), then round 3 confirmation; state turn-finished → dispatched
 - u021 · 2026-11-29T00:15:39Z · l05 d02 · d02 opened; next: await d02 fix report, then one confirmation review; state turn-finished → dispatched
+- u022 · 2026-11-29T00:22:02Z · l06 d01 · d01 reported (lane-reports/l06-d01.md); next: Opus and Astra review of 4cae31b5f...1ee1923c4; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-aead4c21-de0ef168c8f15ae0; branch: fix/planning-handoff-mismatches; head: 1ee1923c4587ecf7a35dacd674906851e82018c2; review_round: 1; placement: own-worktree; state dispatched → turn-finished
