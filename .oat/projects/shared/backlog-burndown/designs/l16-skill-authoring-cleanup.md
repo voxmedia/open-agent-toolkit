@@ -19,10 +19,20 @@ Skill bumps: create-agnostic-skill, create-oat-skill, oat-explainer-kit, oat-age
 ## Not doing
 
 - Consolidating version readers: the five-reader premise is stale.
-- The infinity-key parity mismatch between the two readers.
 - Migrating agent roles to `metadata.version`.
 - A full audit of every Codex statement in the guide, or a standing link checker.
 
 ## Complexity pass
 
-Partially compliant as filed, compliant as edited. The alias removal is a scheduled deletion whose condition is met. Three criteria were cut: reader consolidation (stale), infinity parity (separate defect, no report of harm) and role migration (the decision keeps roles as they are). The claims item is limited to statements found false.
+Partially compliant as filed, compliant as edited. The alias removal is a scheduled deletion whose condition is met. Two criteria were cut: reader consolidation (stale) and role migration (the decision keeps roles as they are). The claims item is limited to statements found false.
+
+## Design review
+
+Reviewed by GPT 6.2 Astra on 2026-11-29: sound with changes. All four points accepted; the third reverses one of this design's cuts.
+
+1. **Historical base (blocking).** The bump validator reads the proposed change and its Git base through the same resolver. If the alias read is removed from both, a correct migration from an alias-only base fails as "missing version". Keep the old value readable for the historical comparison only; reject a current alias-only skill with the migration error; keep conflict detection; pass role context through the canonical-agent reader and the bump validator. One reader is enough.
+2. **Other consumers.** Drift labels, pack inventory and copy or update all read the version, and an installer test expects an alias-only installed copy to resolve a version. Change those expectations to the retirement behavior, confirm that an older installed copy is still treated as outdated and updated, and pin the standalone reader's result for an alias with empty metadata.
+3. **Infinity keys: back in.** The mismatch reproduces, the backlog item names it, and DR-260908 allows the standalone reader only while it stays in parity. Add normalization for the named key spellings and one shared fixture. Reader consolidation stays out.
+4. **Claims.** Correct the Codex name limit in the authoring skill text as well as the guide and template. The item's broader "every Codex claim" criterion stays open in the backlog.
+
+Order: after l01 and after l13, which shares the skill-bump test fixtures and the contributing guide.

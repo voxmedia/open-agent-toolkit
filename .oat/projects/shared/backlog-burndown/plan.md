@@ -40,11 +40,13 @@ Each lane ships only if its design survives the complexity pass and design revie
 
 | Lane     | Delivers                                                    | Backlog items                                                                                                                                                               | Starts after |
 | -------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| l12 [S4] | Project review files stay local                             | BL-261002-gitignore-project-review                                                                                                                                          | wave 1       |
-| l13 [S4] | Final pull request checks, base branch, receipt ignore rule | BL-260927-detect-unfilled-placeholders, BL-261011-validate-skill-bumps-against, BL-261102-let-pr-skills-fall-back, BL-260927-give-gate-receipts-portable (ignore rule only) | l12          |
+| l12 [S4] | Project review files stay local                             | BL-261002-gitignore-project-review                                                                                                                                          | l08          |
+| l13 [S4] | Final pull request checks, base branch, receipt ignore rule | BL-260927-detect-unfilled-placeholders, BL-261011-validate-skill-bumps-against, BL-261102-let-pr-skills-fall-back, BL-260927-give-gate-receipts-portable (ignore rule only) | l12 and l02  |
 | l14 [S4] | Cursor effort validation                                    | BL-260726-validate-cursor-pin-effort                                                                                                                                        | any time     |
-| l15 [S4] | Simpler gate routing text and tests                         | BL-261108-simplify-m03-gate-convergence (the parts that change no behavior)                                                                                                 | wave 3       |
-| l16 [S4] | Skill version alias removal and sourced provider claims     | BL-260908-remove-the-top-level-skill, BL-260909-re-source-the-surviving-codex                                                                                               | l01          |
+| l15 [S4] | Operator decisions on findings are honored on resume        | BL-261108-simplify-m03-gate-convergence (one part; the item stays open)                                                                                                     | l11 and l13  |
+| l16 [S4] | Skill version alias removal and sourced provider claims     | BL-260908-remove-the-top-level-skill, BL-260909-re-source-the-surviving-codex                                                                                               | l01 and l13  |
+
+Lanes that edit the autonomy contract table (l07, l08, l12, l15) run one after another: the formatter re-pads the whole table, so parallel edits conflict.
 
 ## Not in this project
 

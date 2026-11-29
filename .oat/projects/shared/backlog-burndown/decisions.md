@@ -79,6 +79,14 @@ parts that change no behavior.
 Source: `designs/l15-gate-routing-cleanup.md`; the orchestrator's choice, not
 yet confirmed by the owner.
 
+### dr08 · The gate convergence lane ships one correction only
+
+2026-11-29. Design review judged the text and test cleanup not worth about
+fourteen coordinated skill bumps with no behavior change. The lane keeps the
+one behavior fix with a source (pull request 407: an operator's later decision
+on a finding must win on resume). The rest stays in the backlog item.
+Source: `designs/l15-gate-routing-cleanup.md`.
+
 ## Superseded
 
 _None yet._

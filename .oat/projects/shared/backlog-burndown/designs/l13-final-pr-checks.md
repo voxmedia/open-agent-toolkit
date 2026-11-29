@@ -33,3 +33,14 @@ Skill bumps: pr-final, pr-progress, complete, docs-apply, agent-instructions-app
 Compliant for the first three parts: each is an observed defect with an existing mechanism to reuse (the journal check, the `--base-ref` option, the config source field).
 
 BL-260927-give-gate-receipts-portable is narrowed. Its second criterion rewrites receipt paths as relative so committed receipts do not carry machine paths. Once the ignore rule ships, receipts are not committed, so the leak it prevents is closed. Relative paths would also weaken the check that decision DR-260907 requires, that a receipt is refused in a different worktree. Deferred; reintroduce if receipts need to move between checkouts. This narrows a criterion the owner kept at triage, so it is recorded as a decision for the owner to confirm.
+
+## Design review
+
+Reviewed by GPT 6.2 Astra on 2026-11-29: sound with changes. Accepted, with two points narrowed.
+
+1. **Journal check boundary (blocking).** A final pull request opened by the implement skill is created before the terminal headers are written, so `--at completion` would fail there. Use `--at implement-preflight` in that case and `--at completion` once the headers exist. Narrowed: goal milestone deliveries go through `oat-project-pr-progress` and are not covered by this lane; issue 328 names the final-PR and completion skills.
+2. **Status label.** A general label-to-phase comparison raises false findings: import projects display "Plan Import" for the plan phase, and completion displays "Complete". Narrowed to the one contradiction issue 328 observed: the label still shows the scaffold's first value after the recorded phase has moved on. It is a warning, shown even when the check is otherwise clean.
+3. **Base branch.** Keep an explicit `base=` argument first, strip the `origin/` prefix that `symbolic-ref --short` returns, and pass the result to the synced create command as well as the diff. The stacked proof must run the skill's own invocation: the upper change passes against `main`, fails against the selected lower branch, and stops pull request creation.
+4. **Receipts under synced scope.** The repository ignore rule does not reach a synced project's published tree. Add `gate-receipts/` to the staging exclusion l12 introduces, with the same proof. The item's relative-path criterion stays open in the backlog until the owner confirms decision dr06.
+
+Order: after l12, and after l02 merges (config reads).

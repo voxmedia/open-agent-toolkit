@@ -21,3 +21,10 @@ Extend the existing guard (`packages/cli/src/providers/cursor/codec/mapping-vali
 ## Complexity pass
 
 Deletion-rule compliant. One check added to one existing guard, for a silent substitution that was observed.
+
+## Design review
+
+Reviewed by GPT 6.2 Astra on 2026-11-29: sound with changes. Both points accepted.
+
+1. Both entry points call the one guard, and exact ids take a separate, already-checked path. The catalog has no complete independent rung table, so define the small bracket-family table from the independently pinned mappings in `catalog.test.ts`. Keep three existing forms working: Composer's `fast`-only selector, GPT's `reasoning` key, and the approved Grok fast alias.
+2. Use `claude-sonnet-5[effort=medium]` as the wrong-rung control: `medium` exists for another family and not for this one, so it catches a check against one global rung list. Keep a separate unknown-family case and a known-good case, and assert the refusal reason.

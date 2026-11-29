@@ -1,26 +1,31 @@
-# Design: l15, simpler gate routing text and tests
+# Design: l15, operator decisions on findings are honored on resume
 
-Delivers the parts of BL-261108-simplify-m03-gate-convergence that change no behavior. Stretch lane; runs after wave 3 because it edits the same planning skills and the autonomy contract. Line references are from `fb39f1a6f`.
+Delivers one part of BL-261108-simplify-m03-gate-convergence. Stretch lane; runs after l11, l12 and l13, because it edits a shared document those lanes' skills link. This is the second design; see Design history.
 
 ## Contract
 
-- **Outcome:** the finding-routing rule is stated once and pointed to, the test-only shell snippet is gone, and a later operator decision on a finding is honored when routing resumes (pull request 407 review).
-- **Hard constraints:** gate results, convergence marks and exhaustion behavior do not change.
-- **Minimum proof:** the existing convergence and routing tests pass with the duplicated text and the shell harness removed; a resumed routing reads the most recent recorded decision for a finding first.
+- **Outcome:** when an operator accepts a finding that was classed as new hardening, a resumed run routes that finding to a fix (pull request 407 review: "re-reading the frozen classes line still routes the finding to the operator").
+- **Hard constraints:** gate results, convergence marks and exhaustion behavior do not change. A finding with no recorded decision still waits for the operator.
+- **Minimum proof:** a receipt holding "M2 new-hardening, awaiting operator" routes M2 to a fix after a sourced acceptance is appended, and the same receipt without that decision still waits.
 
 ## Approach
 
-1. **One rule.** The eight planning skills and six autonomy-contract rows that each carry a copy of the routing rule point to the shared statement in `.agents/docs/bookkeeping-findings.md`. The contract tests pin the pointer instead of eight copies.
-2. **Shell snippet.** Delete the example shell block in that document and the test harness that is its only reader. Keep the prose rule and its assertions.
-3. **Latest decision wins.** `oat-project-review-receive` already records a disposition per finding. State that a later disposition is appended and that resumed routing reads the most recent one first. No new record store.
-4. **Tests.** Where the same failure is asserted at two layers, keep one. Derive the two fixture variants from the captured first run instead of keeping them as files.
+`oat-project-review-receive` already records a disposition per finding. State in the three places that currently disagree (`.agents/docs/bookkeeping-findings.md`, the receive skill, and `.agents/docs/complexity-review-fallback.md`) that a later disposition for a finding in the same review is appended and is read first when routing resumes; the original class stays as history. The example shell block in `bookkeeping-findings.md` encodes the old rule and has one reader, its own test harness, so both are deleted instead of rewritten.
 
-Skill bumps: every skill that links the two shared documents (about fourteen).
+Skill bumps: every skill that links the two shared documents. Most are already bumped by other lanes in this release.
 
 ## Not doing
 
-- Removing the amendment inference in `packages/cli/src/commands/gate/convergence.ts`. Doing so either drops goal plan rerun marks, which narrows an approved outcome, or needs a new dispatch stamp. That is an owner decision and stays in the backlog item.
+- Replacing the eight skill copies and six contract rows of the routing rule with a pointer.
+- Collapsing duplicated test layers or deriving the fixture variants.
+- Removing the amendment inference in `packages/cli/src/commands/gate/convergence.ts` (decision dr07).
+
+These stay in the backlog item, which remains open.
+
+## Design history
+
+The first design also replaced the copied rule with a pointer and trimmed tests. Review by GPT 6.2 Astra on 2026-11-29 judged that not worth its cost: about fourteen coordinated skill bumps for a cleanup with no behavior change. It recommended keeping only the correction above, which is a behavior fix with a named source.
 
 ## Complexity pass
 
-Partially compliant as filed. Parts 1 to 4 are net deletions with no behavior change. The inference removal is not a pure deletion and is held for the owner. Cost to weigh: about fourteen skill version bumps for a cleanup. Most of those skills are already bumped by other lanes in this release, which is the reason to do it now and not later.
+The first design was partially compliant. This one is compliant: one observed contradiction, fixed where the three texts disagree, plus the deletion of a block the fix would otherwise have to rewrite.
