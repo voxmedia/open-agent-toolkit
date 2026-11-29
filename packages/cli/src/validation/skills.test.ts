@@ -3391,7 +3391,7 @@ describe('validateOatSkills', () => {
 
   it('keeps the complete artifact hygiene block equivalent at every runtime boundary', async () => {
     const runtimeSurfaces = [
-      ['.agents/agents/oat-phase-implementer.md', '1.1.11'],
+      ['.agents/agents/oat-phase-implementer.md', '1.1.12'],
       ['.agents/agents/oat-reviewer.md', '1.2.17'],
       ['.agents/skills/oat-project-review-provide/SKILL.md', '1.5.22'],
       ['.agents/skills/oat-project-review-receive/SKILL.md', '1.6.20'],
@@ -3710,7 +3710,7 @@ describe('validateOatSkills', () => {
       '.agents/skills/oat-project-implement/SKILL.md',
     );
 
-    expect(readDeclaredVersion(agent)).toBe('1.1.11');
+    expect(readDeclaredVersion(agent)).toBe('1.1.12');
     expect(agent.match(/^description:\s*(.+)$/m)?.[1]).toMatch(
       /implements one plan phase end-to-end/i,
     );
@@ -3722,7 +3722,7 @@ describe('validateOatSkills', () => {
     expect(agent).toMatch(/one\s+verified\s+commit per task/i);
     expect(agent).toContain('between-task transition check');
     expect(agent).toMatch(
-      /HEAD exactly equals\s+`phase_base_head`[\s\S]{0,300}Never\s+use ancestry from `expected_base_sha` as a substitute/i,
+      /HEAD exactly equals\s+`phase_base_head`[\s\S]{0,300}Never\s+use ancestry from `expected_base_sha` as\s+a substitute/i,
     );
     expect(agent).toContain(
       'GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null oat internal commit-paths',
@@ -6843,7 +6843,7 @@ describe('validateOatSkills', () => {
 
   it('pins portable user-default agents to installed-root sibling reads', async () => {
     const agents = [
-      ['.agents/agents/oat-phase-implementer.md', '1.1.11'],
+      ['.agents/agents/oat-phase-implementer.md', '1.1.12'],
       ['.agents/agents/oat-reviewer.md', '1.2.17'],
       ['.agents/agents/oat-codebase-mapper.md', '1.0.2'],
     ] as const;
@@ -9018,7 +9018,7 @@ describe('lite mode skill contracts', () => {
     expect(proofDisposition(false, false)).toBe('NEEDS_CONTEXT');
     expect(proofDisposition(true, true)).toBe('performed');
     expect(readDeclaredVersion(implementWorkflow)).toBe('2.3.34');
-    expect(readDeclaredVersion(implementer)).toBe('1.1.11');
+    expect(readDeclaredVersion(implementer)).toBe('1.1.12');
   });
 
   it('keeps lite review and PR prerequisites reduced but explicit', async () => {
