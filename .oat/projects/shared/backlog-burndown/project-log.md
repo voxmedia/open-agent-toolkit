@@ -97,6 +97,12 @@ Merged l07 (optional knowledge index) after two review rounds. Round 1: Opus fou
 
 l08 round 1: the approval guard admitted every project made by oat project new, because the scaffolder dates the tracker's Started line and the guard read that as started. The lane's 19-mutation proof passed on a hand-written fixture with the undated placeholder. Both reviewers reproduced the bypass with real scaffolder output. Lesson for briefs: an assurance control's fixture must come from the real producer, and the brief should say so. key:log-e687df2aafb6
 
+### 2026-11-29 · structural · orchestrator · b4ba9d64b
+
+**Subject:** l09
+
+Merged l09 (proportionate proof in every mode) after two review rounds. d01 left one failing test (a stale Lite autonomy mapping); d02 took the integration branch and retired it. Round 1: Opus said merge with two test gaps; the advisory review reproduced a defect, the template's worked examples counted as authored tasks and routed an untouched template to implementation. Five findings fixed in d03 (placeholder titles, the prose-proof sentence limited to ordinary wording, plan review accepts manual proof, oat-repo-improve's external plan template, four pins) and confirmed clean. Rejected: moving the plan-writing load in quick-start and import-plan, which already load it in the step that writes the plan. Focused suites (39 files, 1,640 tests), control-plane readiness, tsc, docs index, format, skill validation, skill bumps and a no-op provider sync pass at the merge. key:log-9721d28612b4
+
 ## End-of-run synthesis (pending — do not skip at project completion)
 
 Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.
