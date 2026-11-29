@@ -566,7 +566,7 @@ describe('generateStateDashboard', () => {
       today: '2026-09-05',
       git: mockGit,
     });
-    expect(discovering.recommendedStep).toBe('oat-project-discover');
+    expect(discovering.recommendedStep).toBe('oat-project-quick-start');
   });
 
   it('routes a quick plan in progress by quick plan readiness, matching the router', async () => {

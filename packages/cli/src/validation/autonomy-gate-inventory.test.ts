@@ -384,14 +384,22 @@ describe('autonomy gate-inventory drift enforcement', () => {
     expect(proofGate?.[4]).toContain('deferred-but-verified');
   });
 
-  it('keeps all eighteen autonomous skill roots mapped at repository HEAD', async () => {
+  it('keeps all autonomous skill roots mapped at repository HEAD', async () => {
     const repoRoot = resolve(process.cwd(), '..', '..');
     const contract = await readFile(
       join(repoRoot, '.agents', 'docs', 'autonomy-contract.md'),
       'utf8',
     );
 
-    expect(parseInventory(contract).skillRoots).toHaveLength(18);
+    expect(parseInventory(contract).skillRoots).toHaveLength(19);
+    const inventory = parseTable(contract, '## Gate inventory');
+    for (const [id, skill] of [
+      ['NEW-01', 'oat-project-spec-driven'],
+      ['NEW-02', 'oat-project-spec-driven'],
+      ['NEW-03', 'oat-project-new'],
+    ]) {
+      expect(inventory.find((row) => row[0] === id)?.[1]).toBe(`\`${skill}\``);
+    }
     await expect(assertInventoryCurrent(repoRoot)).resolves.toBeUndefined();
   });
 });

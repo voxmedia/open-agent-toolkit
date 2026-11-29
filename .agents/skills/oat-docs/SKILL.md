@@ -6,7 +6,7 @@ disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Glob, Grep, AskUserQuestion
 metadata:
-  version: 1.0.8
+  version: 1.0.9
 ---
 
 # OAT Docs
@@ -154,7 +154,7 @@ To create a new OAT project, you have three main approaches:
    oat-project-quick-start <project-name> "project description"
 
 3. **Spec-driven mode** (for complex features):
-   oat-project-new <project-name>
+   oat-project-spec-driven <project-name>
 
 Brief mode is a fourth option for one delivery whose design you can agree in
 conversation:

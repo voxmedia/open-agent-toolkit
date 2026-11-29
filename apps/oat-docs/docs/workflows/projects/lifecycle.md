@@ -31,7 +31,7 @@ For a one-page view of where people approve and what runs automatically in each 
 
 - What it does: explains the end-to-end lifecycle for tracked OAT projects, including alternate quick, lite, brief, goal, and import lanes.
 - When to use it: when you need the actual project execution model, not just a high-level overview of workflow mode.
-- Primary entry points: `oat-project-new`, `oat-project-quick-start`, `oat-project-lite`, `oat-project-brief`, `oat-project-goal`, `oat-project-import-plan`, `oat-project-implement`
+- Primary entry points: `oat-project-new` to choose a workflow, `oat-project-spec-driven`, `oat-project-quick-start`, `oat-project-lite`, `oat-project-brief`, `oat-project-goal`, `oat-project-import-plan`, `oat-project-implement`
 
 ## Lifecycle Map
 
@@ -51,7 +51,7 @@ For a one-page view of where people approve and what runs automatically in each 
       DOC --> C["Complete"]
     ```
 
-This map shows the spec-driven default. The quick, lite, brief, goal, import,
+This map shows the spec-driven lifecycle. The quick, lite, brief, goal, import,
 and capture lanes each skip part of it — see [Lane diagrams](#lane-diagrams)
 below. Lite, brief, and goal in particular have no discovery, spec, or design
 step at all. A freestyle project follows none of this map: it has no phases,
@@ -400,7 +400,7 @@ each lane's own diagram below.
     flowchart TD
       accTitle: Project lanes compared
       accDescr: One row per lane across the same stages. Spec-driven runs every stage; quick skips spec with optional design; lite, brief, goal and import start at plan; goal loops per milestone; capture joins at review or PR with work already done.
-      subgraph SDL["Spec-driven · oat-project-new"]
+      subgraph SDL["Spec-driven · oat-project-spec-driven"]
         direction LR
         SD1["Discovery"] --> SD2["Spec"] --> SD3["Design"] --> SD4["Plan"] --> SD5["Implement"] --> SD6["Review / PR"]
       end
@@ -782,7 +782,7 @@ Capture lane progression:
 - On arrival, run `oat project pull` before reading a synced project's state.
 - Stop at configured HiLL checkpoints.
 - Do not move lifecycle forward when required review gates are unresolved.
-- Project entry skills (`oat-project-new`, `oat-project-quick-start`, and `oat-project-import-plan`) surface inherited dirty git state before scaffolding. If the dirty list includes `.oat/sync/manifest.json`, `.claude/`, `.cursor/`, or `.codex/`, the skill calls out that those paths are typically sync output and offers Commit now, Proceed anyway, or Abort.
+- Project entry skills (`oat-project-spec-driven`, `oat-project-quick-start`, and `oat-project-import-plan`) surface inherited dirty git state before scaffolding. If the dirty list includes `.oat/sync/manifest.json`, `.claude/`, `.cursor/`, or `.codex/`, the skill calls out that those paths are typically sync output and offers Commit now, Proceed anyway, or Abort.
 
 ## Reducing lifecycle friction with workflow preferences
 

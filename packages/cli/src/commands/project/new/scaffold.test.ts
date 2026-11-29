@@ -531,7 +531,7 @@ describe('scaffoldProject', () => {
         ['show', 'refs/oat/projects/synced-project:state.md'],
         { cwd: fixture.originDir, encoding: 'utf8' },
       ),
-    ).toContain('oat_workflow_mode: spec-driven');
+    ).toContain('oat_workflow_mode: quick');
   });
 
   it('adds exactly one synced checkout ignore rule when repairing gitignore', async () => {
@@ -669,7 +669,7 @@ describe('scaffoldProject', () => {
     ]) {
       await expect(
         readFile(join(fixture.cloneA, path, 'state.md'), 'utf8'),
-      ).resolves.toContain('oat_workflow_mode: spec-driven');
+      ).resolves.toContain('oat_workflow_mode: quick');
       expect(
         (await stat(join(fixture.cloneA, path, 'reviews'))).isDirectory(),
       ).toBe(true);
@@ -2143,14 +2143,13 @@ describe('scaffoldProject', () => {
     );
   });
 
-  it('creates quick mode artifacts only', async () => {
+  it('defaults to quick mode artifacts only', async () => {
     const repoRoot = await createRepoRoot();
     tempDirs.push(repoRoot);
 
     await scaffoldProject({
       repoRoot,
       projectName: 'quick-mode',
-      mode: 'quick',
       refreshDashboard: false,
       setActive: false,
       today: '2026-02-16',
@@ -2193,6 +2192,115 @@ describe('scaffoldProject', () => {
     expect(state).toContain(
       'Complete discovery and generate a quick implementation plan',
     );
+  });
+
+  it('reuses a quick project’s recorded mode when the flag is omitted', async () => {
+    const repoRoot = await createRepoRoot();
+    tempDirs.push(repoRoot);
+    const options = {
+      repoRoot,
+      projectName: 'quick-rerun',
+      setActive: false,
+      refreshDashboard: false,
+    };
+
+    await scaffoldProject({ ...options, mode: 'quick' });
+
+    await expect(scaffoldProject(options)).resolves.toMatchObject({
+      mode: 'quick',
+      createdFiles: [],
+    });
+  });
+
+  it('repairs a spec-driven project when the flag is omitted', async () => {
+    const repoRoot = await createRepoRoot();
+    tempDirs.push(repoRoot);
+    const options = {
+      repoRoot,
+      projectName: 'spec-driven-rerun',
+      setActive: false,
+      refreshDashboard: false,
+    };
+    const { projectPath } = await scaffoldProject({
+      ...options,
+      mode: 'spec-driven',
+    });
+    await rm(join(repoRoot, projectPath, 'spec.md'));
+
+    await expect(scaffoldProject(options)).resolves.toMatchObject({
+      mode: 'spec-driven',
+      createdFiles: ['spec.md'],
+    });
+  });
+
+  it('repairs an existing project with an unrecognized mode as spec-driven', async () => {
+    const repoRoot = await createRepoRoot();
+    tempDirs.push(repoRoot);
+    const options = {
+      repoRoot,
+      projectName: 'legacy-rerun',
+      setActive: false,
+      refreshDashboard: false,
+    };
+    const { projectPath } = await scaffoldProject({
+      ...options,
+      mode: 'spec-driven',
+    });
+    const statePath = join(repoRoot, projectPath, 'state.md');
+    const state = await readFile(statePath, 'utf8');
+    await writeFile(
+      statePath,
+      state.replace(/^oat_workflow_mode: .+$/m, 'oat_workflow_mode: legacy'),
+    );
+    const specPath = join(repoRoot, projectPath, 'spec.md');
+    await rm(specPath);
+
+    await expect(scaffoldProject(options)).resolves.toMatchObject({
+      mode: 'spec-driven',
+      createdFiles: ['spec.md'],
+    });
+    await expect(stat(specPath)).resolves.toBeDefined();
+  });
+
+  it('recommends quick-start first for a freshly scaffolded default project', async () => {
+    const repoRoot = await createRepoRootWithRealTemplates();
+    tempDirs.push(repoRoot);
+    const { projectPath } = await scaffoldProject({
+      repoRoot,
+      projectName: 'first-step',
+      setActive: false,
+      refreshDashboard: false,
+    });
+
+    await expect(
+      getProjectState(join(repoRoot, projectPath)),
+    ).resolves.toMatchObject({
+      workflowMode: 'quick',
+      phase: 'discovery',
+      recommendation: { skill: 'oat-project-quick-start' },
+    });
+  });
+
+  it('rejects a mismatched rendered state and identifies the override', async () => {
+    const repoRoot = await createRepoRoot();
+    tempDirs.push(repoRoot);
+    const template = join(repoRoot, '.oat', 'templates', 'state.md');
+    const content = await readFile(template, 'utf8');
+    await writeFile(
+      template,
+      content.replace('{ OAT_WORKFLOW_MODE }', 'spec-driven'),
+    );
+
+    await expect(
+      scaffoldProject({ repoRoot, projectName: 'mismatch', mode: 'quick' }),
+    ).rejects.toThrow(
+      `State template ${template} records spec-driven; expected quick.`,
+    );
+    await expect(
+      stat(
+        join(repoRoot, '.oat', 'projects', 'shared', 'mismatch', 'state.md'),
+      ),
+    ).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('creates project-log.md from the real repo template when forced on', async () => {
@@ -2722,6 +2830,7 @@ describe('scaffoldProject', () => {
         '---',
         'oat_template: true',
         'oat_template_name: state',
+        'oat_workflow_mode: { OAT_WORKFLOW_MODE }',
         'oat_project_created: null',
         'oat_project_completed: null',
         'oat_project_state_updated: null',

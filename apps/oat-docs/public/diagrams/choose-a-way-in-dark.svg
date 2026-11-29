@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 680" width="720" height="680" role="img" aria-labelledby="cw-title cw-desc">
   <title id="cw-title">Ways into the shared lifecycle</title>
-  <desc id="cw-desc">Ways in on the left, the shared project lifecycle on the right (Discovery, Spec, Design, Plan, Implement, Review, PR, Complete). Spec-driven (oat-project-new) and quick (oat-project-quick-start) join at Discovery; quick skips the spec and has an optional design. Lite, brief, goal and import each join at Plan, which writes plan.md. Capture (oat-project-capture) records work already done as a quick-mode project: when the work is ready it joins at Review, for a review or a PR directly. Work still in progress keeps going, then re-runs capture or uses oat-project-reconcile. No project stays outside the lifecycle: ask your agent or run CLI commands, with nothing to resume.</desc>
+  <desc id="cw-desc">Ways in on the left, the shared project lifecycle on the right (Discovery, Spec, Design, Plan, Implement, Review, PR, Complete). Spec-driven (oat-project-spec-driven) and quick (oat-project-quick-start) join at Discovery; quick skips the spec and has an optional design. Lite, brief, goal and import each join at Plan, which writes plan.md. Capture (oat-project-capture) records work already done as a quick-mode project: when the work is ready it joins at Review, for a review or a PR directly. Work still in progress keeps going, then re-runs capture or uses oat-project-reconcile. No project stays outside the lifecycle: ask your agent or run CLI commands, with nothing to resume.</desc>
   <style>
     svg {
       --bg: #161d27;
@@ -102,7 +102,7 @@
   <!-- WAY Spec-driven -->
   <rect class="node" x="20" y="52" width="280" height="52" rx="8" ry="8"/>
   <text class="sans t" x="160" y="72" text-anchor="middle">Spec-driven</text>
-  <text class="mono s" x="160" y="92" text-anchor="middle">oat-project-new</text>
+  <text class="mono s" x="160" y="92" text-anchor="middle">oat-project-spec-driven</text>
 
   <!-- WAY Quick -->
   <rect class="node" x="20" y="120" width="280" height="52" rx="8" ry="8"/>

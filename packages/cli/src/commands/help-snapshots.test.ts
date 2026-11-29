@@ -1629,9 +1629,10 @@ describe('help output snapshots', () => {
         name                Project name (letters, numbers, dash, underscore)
 
       Options:
-        --mode <mode>       Scaffold mode (choices: "spec-driven", "quick", "import",
-                            "lite", "brief", "goal", "freestyle", default:
-                            "spec-driven")
+        --mode <mode>       Scaffold mode for new projects (default: quick); updates
+                            reuse the existing mode when omitted (choices:
+                            "spec-driven", "quick", "import", "lite", "brief",
+                            "goal", "freestyle")
         --scope <scope>     Project scope (choices: "shared", "local", "synced")
         --force             Allow a duplicate slug in another scope; scaffold remains
                             non-destructive

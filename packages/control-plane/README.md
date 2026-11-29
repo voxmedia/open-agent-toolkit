@@ -182,7 +182,8 @@ artifact type.
 
 Pure function that maps parsed project state to the next recommended OAT workflow skill.
 
-In quick mode at the `plan` phase, the route is decided by `quickPlanReadiness`:
+Quick discovery recommends `oat-project-quick-start` unless a checkpoint or
+a completed artifact takes precedence. At the quick `plan` phase, the route is decided by `quickPlanReadiness`:
 a ready plan keeps its ordinary route to `oat-project-implement`, and a plan
 that is not ready routes to `oat-project-quick-start` to be finished in place.
 Every other workflow mode and phase is unaffected by the predicate.

@@ -6,7 +6,7 @@ import { buildProjectManagementAgentsSectionBody } from '@commands/init/tools/pr
 import { describe, expect, it } from 'vitest';
 
 const PROJECT_START_SKILLS = [
-  'oat-project-new',
+  'oat-project-spec-driven',
   'oat-project-quick-start',
   'oat-project-lite',
   'oat-project-brief',
@@ -154,7 +154,10 @@ describe('project-start preflight contracts', () => {
 
   it('records the QS-01 autonomy gate only in quick-start', () => {
     expect(readSkill('oat-project-quick-start')).toContain('QS-01');
-    expect(readSkill('oat-project-new')).not.toContain('QS-01');
+    expect(readSkill('oat-project-spec-driven')).toContain(
+      'oat project new "{project-name}" --mode spec-driven',
+    );
+    expect(readSkill('oat-project-spec-driven')).not.toContain('QS-01');
     expect(readSkill('oat-project-import-plan')).not.toContain('QS-01');
   });
 
