@@ -157,6 +157,12 @@ Lane l11 merged after one fix round and one confirmation. Quick is the new-proje
 
 Lane l13 merged after one fix round and an Opus confirmation. The final pull request skill shows journal findings before the body, checks skill bumps against a stacked base, and five skills resolve the real default branch. Three backlog items archived; the gate receipt item keeps its relative-path criterion open pending dr06. key:log-910f181011f1
 
+### 2026-11-29 · structural · orchestrator · de8a52631
+
+**Subject:** l16
+
+Lane l16 merged after one fix round and one Opus confirmation. Skill version resolution reads only metadata.version; roles and the bump gate's Git base still read the old field. Merge gates passed (4,914 focused CLI tests, skill tests, parity test, type-check, docs index, format, markdownlint, validate-skills, skill bumps, oxlint). Recorded, not built: pack-wide tools update prints install wording for installed copies. key:log-38737804c12f
+
 ## End-of-run synthesis (pending — do not skip at project completion)
 
 Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.
