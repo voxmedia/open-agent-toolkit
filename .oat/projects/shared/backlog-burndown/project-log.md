@@ -109,6 +109,14 @@ Merged l09 (proportionate proof in every mode) after two review rounds. d01 left
 
 Merged lane l08 (recorded plan approval) at 743934c45 after an Opus confirmation that re-ran the real-scaffold control. dr09 removed the started exemption. Two doc statements restored at merge (f0c1c735f). Recorded, not built: approval committed under a live child on a legacy resume. Focused suites (3,542 tests), tsc, docs index, format, markdownlint, skill validation and skill bumps pass at the merge. key:log-f4d8546a9f53
 
+### 2026-11-29 · project · worked-well · process
+
+**Category:** decision
+**Source:** checkpoint-wave-4
+**Recorded:** 2026-11-29T02:13:25Z
+
+Reshape checkpoint before wave 4 (l01 to l09 and l14 merged, l10 running): the shape stays unchanged. Round-1 review by two reviewers keeps paying: l08 passed every gate and 19 mutations and still had a total bypass that both reviewers reproduced. One change in practice, already in memories: guard lanes build their negative control from the real producer. Wave 4 runs as planned: l12, then l13, then l15 and l16. key:log-e3ca3e389917
+
 ## End-of-run synthesis (pending — do not skip at project completion)
 
 Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.
