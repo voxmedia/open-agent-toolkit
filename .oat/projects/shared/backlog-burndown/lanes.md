@@ -48,26 +48,6 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - effort: high
 - last_observed: 2026-11-28T23:55:57Z
 
-### l04
-
-- state: turn-finished
-- dispatch: d03 reported
-- next: Opus round 3 confirmation of 58d0fc4cf..b9d99c08b
-- owner: orchestrator
-- task: d3fec069-202e-40ab-87f5-d93ac16a0552
-- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-66c672f5-ab5430e846875b01
-- placement: own-worktree
-- branch: fix/version-only-sync-writes
-- base: ccdc7caf18d59605c2e93021dcec5118ceddf999
-- head: b9d99c08b9e4aa01687efaaedf186715cabb0251
-- review_round: 3
-- report: lane-reports/l04-d03.md
-- wake: delegate completion
-- provider: codex_codex_proxy
-- model: gpt-6.2-sol
-- effort: high
-- last_observed: 2026-11-29T00:30:57Z
-
 ### l06
 
 - state: dispatched
@@ -107,6 +87,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 - l01 · merged · 2026-11-28T23:58:57Z · branch fix/backlog-burndown · head 3c77c855fc00e22dd78b2a8bba6ab679da2ba8b2 · report lane-reports/l01-d01.md
 - l05 · merged · 2026-11-29T00:24:58Z · branch feat/docs-tooling-nav · head 10535dcda30e15a4ba61f91dff240b5ce97f528b · report lane-reports/l05-d02.md
+- l04 · merged · 2026-11-29T00:32:50Z · branch fix/version-only-sync-writes · head b9d99c08b9e4aa01687efaaedf186715cabb0251 · report lane-reports/l04-d03.md
 
 ## History
 
@@ -138,3 +119,4 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u026 · 2026-11-29T00:25:59Z · l06 d01 · next: await Opus and Astra review round 1
 - u027 · 2026-11-29T00:29:26Z · l06 d02 · d02 opened; next: await d02 fix report (4 fixes), then one confirmation review; state turn-finished → dispatched
 - u028 · 2026-11-29T00:30:57Z · l04 d03 · d03 reported (lane-reports/l04-d03.md); next: Opus round 3 confirmation of 58d0fc4cf..b9d99c08b; head: b9d99c08b9e4aa01687efaaedf186715cabb0251; review_round: 3; state dispatched → turn-finished
+- u029 · 2026-11-29T00:32:50Z · l04 d03 · next cleared; state turn-finished → merged; closed
