@@ -36,3 +36,21 @@ Reviewed by GPT 6.2 Astra on 2026-11-29: sound with changes. All four points acc
 4. **Claims.** Correct the Codex name limit in the authoring skill text as well as the guide and template. The item's broader "every Codex claim" criterion stays open in the backlog.
 
 Order: after l01 and after l13, which shares the skill-bump test fixtures and the contributing guide.
+
+## Review round 1
+
+Lane head `c2dbbb525`. Opus and GPT 6.2 Astra both said fix first. The CLI behavior held under independent reproduction: one migration error from each validator, migration from an alias-only base, role resolution, conflict reporting, installed-copy update and infinity-key parity. Both reviewers checked the provider claims against the live sources and found them supported.
+
+**Accepted (defect):**
+
+1. Rejection fixtures in the two parity test files still declare only a top-level `version:`, so they pass whether or not the rule they name works. They get `metadata:` forms.
+2. The bump gate's unreadable-version guard lost its only test for the same reason.
+3. The body-example fixture in `skill-version.test.ts` can no longer fail.
+4. Two type imports are missing from `validate-skill-version-bumps.test.ts`; the package type-check excludes test files.
+5. `oat tools update` prints "Installed" for an installed copy with no readable version, where it printed "Updated" before. Fixed only if the tool record already tells the two cases apart.
+
+**Recorded, not built:**
+
+- A mode-only change to an alias-only skill passes the bump gate. The structural validator in the same check reports it, and the identical-content skip predates the lane.
+- The "42 of 63" observation and the per-reader conflict detail are gone from the authoring text. The first is a dated anecdote inside the budget group the design cut; the second stays in the contributing guide.
+- Legacy provider URLs remain in three guides outside the design's scope (`agent-instruction.md`, `rules-files.md`, `subagents-guide.md`).
