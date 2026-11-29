@@ -103,7 +103,7 @@ async function fixture(
   ).not.toBeNull();
   const readiness = spawnSync(
     'bash',
-    ['-c', readinessBlock![1] + '\nquick_plan_ready "$1"', '_', plan],
+    ['-c', `${readinessBlock![1]}\nquick_plan_ready "$1"`, '_', plan],
     { cwd: root, encoding: 'utf8' },
   );
   expect(readiness.status, readiness.stderr).toBe(0);
