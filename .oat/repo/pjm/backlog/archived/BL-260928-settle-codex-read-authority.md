@@ -1,7 +1,7 @@
 ---
 id: BL-260928-settle-codex-read-authority
 title: Confirm /recon launches Codex worker lanes as contract-enforced on the released CLI
-status: open
+status: wont_do
 priority: medium
 scope: task
 scope_estimate: S
@@ -11,7 +11,7 @@ labels:
   - dispatch
 assignee: null
 created: 2026-09-28T10:16:23.474Z
-updated: 2026-09-28T15:43:07.000Z
+updated: '2026-11-28T22:40:57Z'
 associated_issues: []
 external_plans: []
 ---
@@ -25,3 +25,7 @@ Follow-up from backlog-wave-2. p04 shipped a recon assignment validator whose re
 - A live `/recon` run on the released CLI with Codex-hosted `recon-worker` lanes records `contract-enforced` authority in the approved manifest and packet, and its lanes launch and complete without falling back to inline coverage.
 - The same run under `--strict` stops before launch because the Codex lanes are not provider-enforced.
 - The outcome (confirmed, or the observed divergence with a follow-up item) is recorded on this item before it is closed.
+
+## Closure
+
+Closed as won't do in the 2026-11-28 backlog review (owner decision). Reason: verification only; no failure reported.

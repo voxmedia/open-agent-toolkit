@@ -4,7 +4,7 @@ title: Decide whether an existing provider folder should activate sync without o
 status: open
 priority: medium
 scope: idea
-scope_estimate: S
+scope_estimate: XS
 labels:
   - sync
   - provider-sync
@@ -12,7 +12,7 @@ labels:
   - docs-overhaul-followup
 assignee: null
 created: 2026-10-02T18:40:55.303Z
-updated: 2026-11-02T00:00:00.000Z
+updated: 2026-11-28T23:08:16.307Z
 associated_issues: []
 external_plans: []
 ---
@@ -38,16 +38,16 @@ project when this item was filed).
 
 Source: product defect list `.oat/projects/shared/docs-improvement-overhaul/references/product-defects-found.md` (docs-improvement-overhaul project, 2026-10-02), entry B5.
 
+Planned in the freestyle project backlog-burndown, lane C4, with BL-261030-decide-whether-a-no-op-sync.
+
 ## Acceptance Criteria
 
-- A decision is recorded (via `oat decision new`) on whether an unset provider
-  is activated by folder detection, at project and user scope.
-- If detection stays: the mismatch message says that sync is writing anyway
-  and how to opt out, and docs state the policy plainly.
-- If detection is dropped: an unset provider is not synced until enabled, with
-  a migration note for repositories that relied on detection, and tests cover
-  both scopes.
-- `apps/oat-docs/docs/provider-sync/config.md:161` matches the decision.
+- The project-scope detection warning says what sync will manage and how to turn it off.
+- The docs cover the same case for user (home) scope.
+
+## Out of Scope
+
+2026-11-28 review. A separate decision record, an opt-in mode, and a new runtime warning at user scope are out of scope.
 
 ## Operator decision (2026-11-02 triage)
 

@@ -25,6 +25,8 @@ validator has taken `--base-ref` since #22, and `check:skill-bumps` passes
 `--base-ref origin/main` (`package.json:36`). Remaining: the stacked-base
 comparison.
 
+Planned in the freestyle project backlog-burndown, lane S4, with BL-260927-detect-unfilled-placeholders, BL-260927-give-gate-receipts-portable, BL-261002-gitignore-project-review, BL-260726-validate-cursor-pin-effort, BL-261108-simplify-m03-gate-convergence, BL-260908-remove-the-top-level-skill, BL-260909-re-source-the-surviving-codex, and BL-261102-let-pr-skills-fall-back.
+
 ## Acceptance Criteria
 
 - When a PR's base branch is not the default branch, `pnpm run check:skill-bumps` (or the pr-final skill's call to it) also compares against that base, not only `origin/main`

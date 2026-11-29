@@ -4,7 +4,7 @@ title: Fix brainstorm and PJM template contract gaps for lite mode and archive-d
 status: open
 priority: low
 scope: task
-scope_estimate: S
+scope_estimate: XS
 labels:
   - skills
   - pjm
@@ -12,7 +12,7 @@ labels:
   - docs-overhaul-followup
 assignee: null
 created: 2026-10-02T18:41:07.191Z
-updated: 2026-10-31T21:08:00Z
+updated: 2026-11-28T23:08:16Z
 associated_issues: []
 external_plans: []
 ---
@@ -47,6 +47,8 @@ and `oat-project-lite`. Remaining: E5 (the `argument-hint` at
 documents) and E8 (`.oat/templates/pjm-agents.md:121-122` and
 `.oat/templates/pjm-handoffs-readme.md:11` still offer only
 `oat-project-quick-start` or `oat-project-new`).
+
+Planned in the freestyle project backlog-burndown, lane C1, with BL-260906-give-project-state-frontmatter, BL-261102-align-oat-project-complete, BL-261012-oat-wave-execute-writes-into, BL-261012-wrap-up-pr-cross-reference, BL-261011-route-a-standalone-out, and BL-260908-date-decision-record-ids.
 
 ## Acceptance Criteria
 

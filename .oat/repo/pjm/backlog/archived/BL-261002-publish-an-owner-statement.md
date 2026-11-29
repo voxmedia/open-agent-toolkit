@@ -1,7 +1,7 @@
 ---
 id: BL-261002-publish-an-owner-statement
 title: Publish an owner statement on project stability, support, and non-goals
-status: open
+status: closed
 priority: low
 scope: task
 scope_estimate: XS
@@ -10,7 +10,7 @@ labels:
   - docs-overhaul-followup
 assignee: null
 created: 2026-10-02T18:41:16.046Z
-updated: 2026-11-02T00:00:00.000Z
+updated: '2026-11-28T22:40:39Z'
 associated_issues: []
 external_plans: []
 ---

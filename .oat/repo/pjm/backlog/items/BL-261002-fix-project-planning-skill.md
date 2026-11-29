@@ -12,7 +12,7 @@ labels:
   - docs-overhaul-followup
 assignee: null
 created: 2026-10-02T18:41:04.931Z
-updated: 2026-10-02T18:41:04.931Z
+updated: 2026-11-28T23:08:16.307Z
 associated_issues: []
 external_plans: []
 ---
@@ -45,14 +45,15 @@ Evidence: `.oat/projects/shared/docs-improvement-overhaul/references/fable-lanes
 
 Source: product defect list `.oat/projects/shared/docs-improvement-overhaul/references/product-defects-found.md` (docs-improvement-overhaul project, 2026-10-02), entry E1, E3, E4, E7, E9.
 
+Planned in the freestyle project backlog-burndown, lane P2, with BL-261002-add-an-explicit-plan-approval and BL-260830-make-documentation-aware.
+
 ## Acceptance Criteria
 
 - Discover's ready-for value and spec's required value agree (or spec accepts
   both), with a contract test pinning the handoff.
 - Every advertised argument of promote-spec-driven is read, or removed from
   the hint.
-- Split accepts the payload its callers send (or callers write a plan file
-  first), and the child mode is chosen deliberately and documented.
+- `oat-project-split` normalizes the in-conversation payload into the plan document the CLI accepts and checks it with the real reader. The child mode is chosen deliberately and documented. The CLI stays unchanged.
 - Project-root lookups in new/spec/design/plan/promote resolve the configured
   scope (synced by default) rather than the shared root.
 - The plan skill commits every file it changed.

@@ -14,7 +14,7 @@ labels:
   - legacy-promoted
 assignee: null
 created: 2026-08-30T22:30:47.499Z
-updated: 2026-10-31T19:40:00Z
+updated: 2026-11-28T23:08:16Z
 associated_issues:
   - type: github
     ref: https://github.com/voxmedia/open-agent-toolkit/issues/205
@@ -27,10 +27,17 @@ Promoted and broadened from legacy backlog record bl-b5af using verified GitHub 
 
 Discovery, brief, and goal planning must always offer to generate or refresh the knowledge index when it is missing or stale, but a missing or stale index must not block planning unless the repository opts in to requiring it. Replace the hardcoded staleness and prerequisite behavior with that policy, keeping repository instructions (`AGENTS.md`) a required check.
 
+Planned in the freestyle project backlog-burndown, lane P2, with BL-261002-add-an-explicit-plan-approval and BL-261002-fix-project-planning-skill.
+
 ## Acceptance Criteria
 
-- By default, a missing or stale knowledge index never blocks `oat-project-discover`, `oat-project-quick-start`, `oat-project-brief`, `oat-project-goal`, or the other planning entry points; it yields a truthful advisory instead.
-- Those planning entry points always present the option to generate or refresh the knowledge index when it is missing or stale, and proceed without it when the user declines; autonomous runs record the skipped offer rather than prompting.
-- A repository can opt in to requiring a current knowledge index through configuration, which restores the blocking prerequisite.
-- Discovery prerequisite policy distinguishes repository instructions, generated knowledge, and authored documentation; staleness thresholds are configurable without hardcoded repository assumptions.
-- Missing, intentionally absent, stale, and fresh knowledge yield truthful, test-covered outcomes, and GitHub #205's docs-free repository case is resolved without weakening required-instruction checks.
+- By default a missing or stale knowledge index never blocks planning; `oat-project-discover`'s hard prerequisite becomes an advisory.
+- `oat-project-discover`, `oat-project-brief` and `oat-project-goal` offer to generate or refresh the index when it is missing or stale and proceed when the user declines. An unattended run notes the skipped offer in its existing run record.
+- `oat-project-spec`, `oat-project-design` and `oat-project-plan` read generated knowledge when it exists and say what they fall back to when it does not; `oat-project-progress` still reports without it.
+- One repository Boolean restores the blocking check for repositories that want it.
+- An unreadable or unknown index commit is not reported as fresh.
+- GitHub #205's docs-free repository case passes without weakening the required instruction-file check.
+
+## Out of Scope
+
+2026-11-28 review. Configurable staleness thresholds, an “intentionally absent” state, and a dedicated skipped-offer record are out of scope. Revisit thresholds when a repository that opted in reports that the fixed rule is wrong for it.

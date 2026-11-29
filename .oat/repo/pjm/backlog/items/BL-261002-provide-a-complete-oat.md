@@ -13,7 +13,7 @@ labels:
   - docs-overhaul-followup
 assignee: null
 created: 2026-10-02T18:40:53.219Z
-updated: 2026-11-02T00:00:00.000Z
+updated: 2026-11-28T23:08:16.307Z
 associated_issues: []
 external_plans: []
 ---
@@ -51,11 +51,14 @@ in the project when this item was filed). Related: BL-260911-support-per-tool-sc
 
 Source: product defect list `.oat/projects/shared/docs-improvement-overhaul/references/product-defects-found.md` (docs-improvement-overhaul project, 2026-10-02), entry B1.
 
+Planned in the freestyle project backlog-burndown, lane C3, with BL-261002-decide-first-run-defaults.
+
 ## Acceptance Criteria
 
 - `oat tools remove --all` works at project scope and at the default scope (core is skipped or handled at its own scope, not a fatal error), with a truthful `--dry-run`.
 - Removing a pack drops the `tools.requiredBy` entries that referenced it, so `oat status` reports no missing pack afterwards.
 - Tests cover both cases.
+- Filter packs per scope in the aggregate removal path and clear the removed consumer’s lease. No broader lease reconciliation is required.
 
 ## Scope narrowed (2026-11-02 triage)
 

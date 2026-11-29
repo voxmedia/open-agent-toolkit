@@ -60,8 +60,8 @@ Markdown delivery remains recorded above. P09-t01 closes the E13 residual with
 five narrow read-only shim grants and analyze 1.7.5.
 
 Every outstanding external portion of AC2, AC5 and AC6 is durably transferred to
-[BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](../items/BL-261024-roll-out-the-shipped-oat-docs.md)
-(path `.oat/repo/pjm/backlog/items/BL-261024-roll-out-the-shipped-oat-docs.md`). Its eight unchecked criteria retain
+[BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](BL-261024-roll-out-the-shipped-oat-docs.md)
+(path `.oat/repo/pjm/backlog/archived/BL-261024-roll-out-the-shipped-oat-docs.md`). Its eight unchecked criteria retain
 named Markdown adoption/config/content acceptance, pntr's explicit-approval
 exclusion and docs/.oat path gate, real default/explicit automation controls,
 offline framework drift and individually approved supported-upgrade evidence,

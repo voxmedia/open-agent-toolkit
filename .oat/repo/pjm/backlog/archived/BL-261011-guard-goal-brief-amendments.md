@@ -1,7 +1,7 @@
 ---
 id: BL-261011-guard-goal-brief-amendments
 title: Guard goal brief amendments against an open delivery head branch
-status: open
+status: wont_do
 priority: medium
 scope: task
 scope_estimate: M
@@ -11,7 +11,7 @@ labels:
   - delivery
 assignee: null
 created: 2026-10-11T16:27:33.088Z
-updated: 2026-10-11T16:27:33.088Z
+updated: '2026-11-28T22:40:53Z'
 associated_issues: []
 external_plans: []
 ---
@@ -24,3 +24,7 @@ Confirmed by the p12-t02 real-artifact probe (p11 implementer concern b). A goal
 
 - A goal re-alignment with an open delivery cannot publish an amendment onto that delivery's head branch without an explicit refusal or warning
 - The probe scenario (amendment pushed while d01 is open) is covered by a test
+
+## Closure
+
+Closed as won't do in the 2026-11-28 backlog review (owner decision). Reason: the skill prose already forbids it; a single probe.

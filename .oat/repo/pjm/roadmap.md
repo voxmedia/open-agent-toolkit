@@ -33,13 +33,11 @@ is the compact execution guide. Shipped and closed history lives in
   - **BL-261002-fix-oat-config-describe-gaps: Fix oat config describe gaps and make config unset reach the layer that holds the key**, after both.
   - **BL-260726-validate-cursor-pin-effort: Validate Cursor pin effort rungs at sync time**, independent.
 - **Small adopter-facing fixes (single-lane PRs, any time):**
-  - **BL-261102-quote-the-oat-project-pause: Quote the oat project pause reason so YAML parses it intact**
   - **BL-261102-let-pr-skills-fall-back: Let PR skills fall back to origin/HEAD when git.defaultBranch is unset**
   - **BL-261002-provide-a-complete-oat: Fix oat tools remove --all at project scope and drop stale requiredBy entries**
   - **BL-260927-give-gate-receipts-portable: Ship the gate-receipts ignore rule from oat init and make gate receipt paths repository-relative**
   - **BL-261002-decide-first-run-defaults: Decide first-run defaults for project scope without origin and non-interactive pack install**: decided to fall back to local scope and install core only.
   - **BL-261030-decide-whether-a-no-op-sync: Decide whether a no-op sync should restamp the manifest oatVersion**: decided no restamp.
-- **In review:** the pntr slice of **BL-261024-roll-out-the-shipped-oat-docs: Roll out the shipped OAT docs front door and approval policy to consumer repositories** (voxmedia/pntr#87), and **BL-261002-publish-an-owner-statement: Publish an owner statement on project stability, support, and non-goals** (docs PR; the operator still has to confirm the non-goals).
 
 ## Next (Planned)
 
@@ -52,10 +50,10 @@ is the compact execution guide. Shipped and closed history lives in
   - **BL-261002-warn-when-the-default-branch: Warn when the default branch has changed planned paths since the branch base** and **BL-261002-add-an-explicit-plan-approval: Add an explicit plan-approval step to quick and spec-driven projects**, together after the first two.
   - **BL-261002-offer-a-strict-gate-reviewer: Keep failed planning gates blocking and align gate wording and decision records**: coordinate with m02, which settles gates in the same planning skills. Close it against m02 if m02 delivers the blocking rule.
 - **Proportionate proof across all modes:** **BL-260906-re-evaluate-universal-plan: Re-evaluate universal plan proof strategy and test-first guidance**. The operator decided to replace test-first as the default because current guidance produces overkill testing. Record the universal decision first, extending `DR-260906-use-proportionate-proof`. Then run the skill and template sweep after the planning guardrails, since it touches the same skills.
-- **Quick as the default mode:** **BL-260904-make-quick-the-default-oat: Make quick the default OAT workflow mode and spec-driven the explicit larger mode**. Decided; same skill surface, so sequence it with or after the proof sweep.
+- **Quick as the default mode:** **BL-260904-make-quick-the-default-oat: Make quick the default and turn oat-project-new into a workflow router**. Decided; same skill surface, so sequence it with or after the proof sweep.
 - **Docs tooling:**
-  - **BL-261025-make-oat-docs-generators: Make OAT docs generators and writers predictable** (the `generate-index --check` and stdout slice first) and **BL-261025-tighten-oat-docs-check-rules: Tighten oat docs check rules and diagnostics**. Both are disjoint from the goal.
-  - **BL-261025-close-docs-skill-workflow-gaps: Close docs skill workflow gaps found in the consumer rollout**, after the generator slice.
+  - **BL-261025-make-oat-docs-generators: Add a stale-index check to oat docs generate-index** (the `generate-index --check` slice) and **BL-261025-tighten-oat-docs-check-rules: Tighten oat docs check rules and diagnostics**. Both are disjoint from the goal.
+  - **BL-261025-close-docs-skill-workflow-gaps: Close docs skill workflow gaps found in the consumer rollout** (the navigation-ownership slice; the other groups are in **BL-261128-close-the-remaining-docs-skill: Close the remaining docs skill workflow gaps from the rollout**).
 - **BL-260906-harden-dispatch-launch: Harden dispatch launch baselines and terminal reconciliation**: after config and dispatch policy settles. #265 first needs a decision on where the git seam may live; #266 needs an outcome matrix.
 - **BL-261002-enforce-remote-planning: Enforce remote planning approval caps, storage scope, and binding locations**: its own PR with negative controls.
 
@@ -72,13 +70,11 @@ is the compact execution guide. Shipped and closed history lives in
   - **BL-260927-derive-current-lifecycle-state: Derive current lifecycle state from one authority for review, phase, and publication status**. Now includes reconciling state on driver takeover. The goal ships only its one-row-per-event slice.
   - **BL-260711-add-activity-aware-gate: Add activity-aware gate timeouts**, narrowed to the idle-kill core.
   - **BL-260818-distinguish-operator-directed: Design the budget-exhausted decision point for reviews and gates**.
-- **Fill-in sweep (single-lane PRs whenever a lane is idle):** contract-test and CI hygiene; goal and brief polish, including **BL-261011-re-project-oat-pr-status-from: Re-project oat_pr_status from goal delivery observations at terminal closeout**; lifecycle follow-ups **BL-261102-provide-a-supported-closeout: Provide a supported closeout path for legacy-shaped projects** (now also covering the legacy-journal converter idea), **BL-261102-align-oat-project-complete: Align oat-project-complete recap skip guidance with the terminal-outcome guard** and **BL-260927-detect-unfilled-placeholders: Detect unfilled placeholders and frontmatter-body drift at PR-final and completion**; provider-folder sync messaging from **BL-261002-decide-whether-an-existing: Decide whether an existing provider folder should activate sync without opt-in** (decided: keep auto-detection, improve the message and docs).
+- **Fill-in sweep (single-lane PRs whenever a lane is idle):** contract-test and CI hygiene; goal and brief polish; lifecycle follow-ups **BL-261102-align-oat-project-complete: Align oat-project-complete recap skip guidance with the terminal-outcome guard** and **BL-260927-detect-unfilled-placeholders: Detect unfilled placeholders and frontmatter-body drift at PR-final and completion**; provider-folder sync messaging from **BL-261002-decide-whether-an-existing: Decide whether an existing provider folder should activate sync without opt-in** (decided: keep auto-detection, improve the message and docs).
 
 ## Deferred / Parked
 
 - **`oat-plugin` project**: paused 2026-10-31; the native-plugin approach is not worth pursuing now.
-- **BL-260718-add-oat-wave-lifecycle-cli: Add oat wave lifecycle CLI command family** and **BL-260718-document-execution-program: Document execution-program artifact as stable OAT contract**: trigger-gated on a second consumer.
-- **BL-261002-decide-a-supported-permission: Decide a supported permission setup for unattended cross-runtime review**: low priority. Reproduce the stall first, then document a tested allowlist.
 - Closed on 2026-11-02 and refile-on-recurrence: ReviewPlan (BL-260729-implement-reviewplan-first, PR #190 closed and the `review-plan-workflow` project archived), the root-owned dispatch broker, provider directory symlinks, same-target gate execution, recon across analysis workflows, durable-reference reads, Claude runtime lineage, the retro rename, the Explainer Kit evaluation, and the digest-bridge sunset. See [backlog/completed.md](backlog/completed.md) for each reason.
 
 ## Sequencing (2026-11-02)

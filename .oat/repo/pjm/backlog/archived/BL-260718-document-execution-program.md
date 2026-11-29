@@ -1,7 +1,7 @@
 ---
 id: BL-260718-document-execution-program
 title: Document execution-program artifact as stable OAT contract
-status: open
+status: wont_do
 priority: medium
 scope: feature
 scope_estimate: M
@@ -11,7 +11,7 @@ labels:
   - docs
 assignee: null
 created: 2026-07-18T17:31:56.101Z
-updated: 2026-10-31T21:08:00Z
+updated: '2026-11-28T22:40:49Z'
 associated_issues: []
 external_plans: []
 ---
@@ -40,3 +40,7 @@ scheduling this deferred work.
   contract without duplicating it.
 - Planning and delivery are coordinated with
   BL-260718-add-oat-wave-lifecycle-cli.
+
+## Closure
+
+Closed as won't do in the 2026-11-28 backlog review (owner decision). Reason: no format-break incident; the second consumer only reads a source role.

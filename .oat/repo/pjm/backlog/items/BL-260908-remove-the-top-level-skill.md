@@ -22,6 +22,8 @@ Step 2 of the alias retirement recorded in `DR-260908-bundled-skills-declare` (s
 
 **Trigger fired (2026-10-31):** the step 1 `skill-version-alias` error has shipped since #286 (`packages/cli/src/validation/skills.ts:1631`); whether it has run one full release without findings on the bundled tree is still to be recorded.
 
+Planned in the freestyle project backlog-burndown, lane S4, with BL-260927-detect-unfilled-placeholders, BL-260927-give-gate-receipts-portable, BL-261002-gitignore-project-review, BL-261011-validate-skill-bumps-against, BL-260726-validate-cursor-pin-effort, BL-261108-simplify-m03-gate-convergence, BL-260909-re-source-the-surviving-codex, and BL-261102-let-pr-skills-fall-back.
+
 ## Acceptance Criteria
 
 - [ ] Precondition recorded: the `skill-version-alias` error (step 1) has produced no findings on the bundled tree for one full release

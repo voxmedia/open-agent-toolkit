@@ -2,7 +2,7 @@
 id: BL-261002-split-the-tool-packs-page
 title: Split the Tool Packs page and restructure the Workflow Gates and Dispatch
   Policy pages
-status: open
+status: wont_do
 priority: low
 scope: task
 scope_estimate: M
@@ -11,7 +11,7 @@ labels:
   - docs-overhaul-followup
 assignee: null
 created: 2026-10-02T18:41:14.885Z
-updated: 2026-10-31T21:08:00Z
+updated: '2026-11-28T22:40:52Z'
 associated_issues: []
 external_plans: []
 ---
@@ -46,3 +46,7 @@ Source: product defect list `.oat/projects/shared/docs-improvement-overhaul/refe
   implementer contracts moved below or into reference pages.
 - `pnpm build:docs` and markdownlint pass, and `oat docs generate-index` is
   rerun.
+
+## Closure
+
+Closed as won't do in the 2026-11-28 backlog review (owner decision). Reason: editorial; no adopter report.

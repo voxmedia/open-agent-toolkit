@@ -21,7 +21,7 @@ external_plans: []
 
 `documentation.nonReaderPaths` stops Fumadocs from rendering excluded pages only when the app's `source.config.ts` passes OAT's config to `createSourceConfig()` (`oatConfigFile`/`appRoot`). Older apps lack that, and oat-docs-apply treats the source-config change as manual, but neither `oat docs check` nor oat-docs-analyze notices that it is missing, so excluded pages keep rendering (and, without `meta.json`, appear in the sidebar).
 
-Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repositories; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](../items/BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
+Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repositories; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
 
 ## Acceptance Criteria
 

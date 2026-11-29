@@ -1,7 +1,7 @@
 ---
 id: BL-261108-stop-workflow-owned-commits
 title: Stop workflow-owned commits from staling goal delivery evidence
-status: open
+status: closed
 priority: high
 scope: task
 scope_estimate: S
@@ -12,7 +12,7 @@ labels:
   - delivery
 assignee: null
 created: 2026-11-08T21:52:19.434Z
-updated: 2026-11-08T21:52:19.434Z
+updated: '2026-11-28T22:40:41Z'
 associated_issues: []
 external_plans: []
 ---

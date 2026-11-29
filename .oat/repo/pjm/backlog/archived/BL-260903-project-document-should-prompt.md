@@ -2,7 +2,7 @@
 id: BL-260903-project-document-should-prompt
 title: project-document should prompt a re-run when review fixes change a
   shipped contract
-status: open
+status: wont_do
 priority: low
 scope: task
 scope_estimate: S
@@ -13,7 +13,7 @@ labels:
   - retro
 assignee: null
 created: 2026-09-03T17:54:40.692Z
-updated: 2026-10-31T21:08:00Z
+updated: '2026-11-28T22:40:51Z'
 associated_issues: []
 external_plans: []
 ---
@@ -37,3 +37,7 @@ Suggested direction: have the skill recommend a re-run when a shipped contract c
 - No re-run is recommended when no review-fix commit or Deviations entry
   postdates the last sync.
 - A fixture covers both cases, and the skill's `metadata.version` is bumped.
+
+## Closure
+
+Closed as won't do in the 2026-11-28 backlog review (owner decision). Reason: a single incident, in an area the closeout freshness work already covers.

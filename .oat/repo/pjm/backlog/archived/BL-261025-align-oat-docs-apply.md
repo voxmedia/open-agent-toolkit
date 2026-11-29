@@ -21,7 +21,7 @@ external_plans: []
 
 `oat docs analyze` prints "Next: run oat docs apply after reviewing findings." (`packages/cli/src/commands/docs/analyze.ts`), but `oat docs apply` (`apply.ts`) only prints a pointer to the oat-docs-apply skill, so the suggested next step does nothing.
 
-Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repositories; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](../items/BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
+Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repositories; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
 
 ## Acceptance Criteria
 

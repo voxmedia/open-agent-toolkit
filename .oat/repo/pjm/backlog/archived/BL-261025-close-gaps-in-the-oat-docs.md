@@ -26,7 +26,7 @@ The oat-docs-bootstrap `references/pr-ci.md` recipe leaves consumer CI incomplet
 - The manifest freshness step runs a bare `oat` from PATH rather than the app-local generate script, giving a false diff when the PATH CLI differs from the app's pinned CLI or when the app post-processes the manifest.
 - Markdown-only repositories with no existing CLI provision get no guidance on choosing a pinned devDependency versus `dlx`.
 
-Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repositories; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](../items/BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
+Found by read-only conformance runs of OAT docs tooling 0.3.32 on consumer repositories; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
 
 ## Acceptance Criteria
 

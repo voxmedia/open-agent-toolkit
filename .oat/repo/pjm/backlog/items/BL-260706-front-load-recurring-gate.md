@@ -1,9 +1,9 @@
 ---
 id: BL-260706-front-load-recurring-gate
 title: 'Front-load recurring gate-finding classes into implementer briefs'
-status: open # open | in_progress | closed | wont_do
-priority: medium # urgent | high | medium | low | none
-scope: feature # idea | task | feature | initiative
+status: open
+priority: medium
+scope: feature
 scope_estimate: M
 labels: [oat-project-implement, reviews]
 assignee: null

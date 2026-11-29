@@ -184,9 +184,11 @@ copying their content here. -->
   [project record](../reference/project-summaries/20261002-markdown-docs-bootstrap.md).
   Update 2026-10-24: [BL-260911-make-docs-bootstrap-a-front — Make docs bootstrap a front door for existing docs and support the docs-directory convention](backlog/archived/BL-260911-make-docs-bootstrap-a-front.md)
   is transfer-qualified closed after OAT capability delivery in #367's merged
-  phase PRs. All unperformed external acceptance remains open in
-  [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](backlog/items/BL-261024-roll-out-the-shipped-oat-docs.md).
-  No consumer acceptance or publication is claimed.
+  phase PRs. The remaining rollout was transferred to
+  [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](backlog/archived/BL-261024-roll-out-the-shipped-oat-docs.md).
+  That item shipped after the last consumer merged its Markdown docs config and
+  unattended approval policy in voxmedia/pntr#87. The archive records the
+  acceptance checks that were not exercised.
 
 - CLI `0.3.11` (`backlog-wave-3`, branch `wave/2026-09-30-backlog-wave-3`)
   closes thirteen backlog items. Project scaffold, promote, PJM, backlog, and
@@ -460,10 +462,10 @@ copying their content here. -->
   and materializes the worker at user scope only when installed inventory is
   current and matches the bundled definition. All 36 implementation and
   revision tasks across revisions p-rev1 through p-rev9, independent reviews,
-  and the configured cross-family exit gate passed. First-class
-  discovery/quick-start integration and broader analysis and research
-  integration remain separately tracked in `BL-260830-integrate-recon-with-oat`
-  and `BL-260830-integrate-recon-across`.
+  and the configured cross-family exit gate passed. Discovery and quick-start
+  integration (`BL-260830-integrate-recon-with-oat`) was closed as won’t do on
+  2026-11-28. Broader analysis and research integration
+  (`BL-260830-integrate-recon-across`) was closed as won’t do on 2026-11-02.
 - CLI `0.2.55` (recon receipt-chain removal, 2026-09-04) removes the
   prepared/approved/accepted/completed dispatch receipts, catalog recheck, and
   typed stage topology from the recon packet contract and reverts the

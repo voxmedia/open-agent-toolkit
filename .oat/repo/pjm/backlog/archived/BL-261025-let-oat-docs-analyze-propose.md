@@ -21,7 +21,7 @@ external_plans: []
 
 Without --ia, oat-docs-analyze must ask the operator to choose an IA when none is recorded, but that run cannot show the candidate structures (two-level trees, placements, nearest presets) the choice depends on. The operator has to rerun with --ia to see them, effectively forcing a second analysis run.
 
-Found while piloting the OAT docs tooling 0.3.31 rollout on a pilot consumer repository; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](../items/BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
+Found while piloting the OAT docs tooling 0.3.31 rollout on a pilot consumer repository; follow-up to [BL-261024-roll-out-the-shipped-oat-docs — Roll out the shipped OAT docs front door and approval policy to consumer repositories](BL-261024-roll-out-the-shipped-oat-docs.md) and issue #367.
 
 ## Acceptance Criteria
 

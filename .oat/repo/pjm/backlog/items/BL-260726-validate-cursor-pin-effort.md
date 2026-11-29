@@ -27,6 +27,8 @@ resolved model, and a mapping without gate approval (#178, `61e1d4c11`;
 Remaining: family-aware rung validation of `frontmatterModel`; most mappings
 carry no probe record, so the consistency check alone does not catch a typo.
 
+Planned in the freestyle project backlog-burndown, lane S4, with BL-260927-detect-unfilled-placeholders, BL-260927-give-gate-receipts-portable, BL-261002-gitignore-project-review, BL-261011-validate-skill-bumps-against, BL-261108-simplify-m03-gate-convergence, BL-260908-remove-the-top-level-skill, BL-260909-re-source-the-surviving-codex, and BL-261102-let-pr-skills-fall-back.
+
 ## Acceptance Criteria
 
 - Catalog validation parses each `frontmatterModel` into its family and effort

@@ -1,7 +1,7 @@
 ---
 id: BL-261011-re-project-oat-pr-status-from
 title: Re-project oat_pr_status from goal delivery observations at terminal closeout
-status: open
+status: wont_do
 priority: low
 scope: task
 scope_estimate: S
@@ -11,7 +11,7 @@ labels:
   - complete
 assignee: null
 created: 2026-10-11T16:27:33.305Z
-updated: 2026-10-11T16:27:33.305Z
+updated: '2026-11-28T22:40:54Z'
 associated_issues: []
 external_plans: []
 ---
@@ -24,3 +24,7 @@ Found by the p12-t02 real-artifact probe. oat_pr_status and oat_pr_url are proje
 
 - After the terminal declaration of a goal whose deliveries are merged, oat_pr_status reflects the latest member's observed status
 - oat-project-complete's goal path reaches the coverage branch and does not try to edit a merged pull request
+
+## Closure
+
+Closed as won't do in the 2026-11-28 backlog review (owner decision). Reason: the downstream consequence was fixed in PR #421.
