@@ -261,9 +261,10 @@ issue's accepted scope and criteria to decide when to start.
    `oat config get activeProject` and select the intended context first. If the
    user chooses to pause the active project, use `oat-project-clear-active`
    before starting. Quick Start can push synced discovery while planning.
-   Choose local scope or a summary appropriate for the remote audience if the
-   issue contains restricted information. Ask the agent to use
-   [Quick Start or the project mode that fits
+   If the issue contains restricted information, use a summary appropriate for
+   the remote audience or set `OAT_PROJECTS_DEFAULT_SCOPE=local` in the agent's
+   environment before Quick Start reads `projects.defaultScope`. Ask the agent
+   to use [Quick Start or the project mode that fits
    the work](../choose-workflow.md), with the issue reference and criteria in
    the project records.
 4. **Close with delivery evidence.** For partial delivery or work awaiting

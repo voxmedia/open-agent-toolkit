@@ -88,8 +88,8 @@ When filtering the default scope, check issue-only rows under
 latest approved row, its post-merge receipt, and the live label.
 
 - Skip a verified disposition even when the GitHub planning status is unset.
-- Report an approved action awaiting merge or application as pending.
-  Continue through the existing triage PR when it is eligible to resume.
+- Report an approved action awaiting merge or application as pending, and give
+  the resume instruction for the existing triage PR.
 - Surface a label without a matching approved row, a label removed after
   verified application, or a conflicting later disposition for review.
 
