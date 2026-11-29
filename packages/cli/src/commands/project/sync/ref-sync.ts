@@ -2055,7 +2055,7 @@ async function verifyPendingMigration(
   if (
     remote.code !== 0 ||
     remote.stdout.split(/\s+/)[0] !== sha ||
-    (await run(['status', '--porcelain'], target.projectPath)) !== '' ||
+    (await hasSyncedCheckoutChanges(target, git, true)) ||
     (await run(['rev-parse', `${receipt.parent}:${sourceRelative}`])) !==
       (await run(['rev-parse', 'HEAD^{tree}'], target.projectPath))
   )
