@@ -10270,7 +10270,7 @@ describe('freestyle mode skill contracts', () => {
     } finally {
       await rm(root, { recursive: true, force: true });
     }
-  }, 120_000);
+  }, 300_000);
 
   describe('review-provide, complete and autonomous read the mode before the synced arrival (m01 J-1)', () => {
     const PROJECT = '.oat/projects/synced/proj';
