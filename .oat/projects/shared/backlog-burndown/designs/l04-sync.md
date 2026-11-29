@@ -43,3 +43,13 @@ Reviewed by GPT 6.2 Astra on 2026-11-28: sound with changes. All five points acc
 3. **Status proof.** Plain status already leaves an old manifest alone. Use the interactive native-skill adoption path, which reaches the version-only save, with an old manifest seeded on disk.
 4. **Hash-repair proof.** The existing fixture is written through the save function, which stamps the current version first. Seed a stale version and a stale hash together and assert both persisted values. Replace the sync test that treats a mocked executor call as a disk write.
 5. **Warning fixture.** Give it one unset and one disabled provider, so attributing management to both fails.
+
+## Complexity pass before review round 3
+
+Run on 2026-11-29, because the confirmation review of the round 1 fixes found a new defect and a third round was due.
+
+- **Open findings.** (A) Every settled `oat sync` at the current version ends with "Manifest written.", because the executor rewrites identical bytes and the round 1 fix reports any save. (B) The docs page does not mention the new message.
+- **Cause.** The rule had two conditions: skip the write when the content is equal apart from the version, and only when the versions differ. The second condition is what leaves an identical rewrite, and a false message, on the most common run.
+- **Options.** Revert the round 1 message fix, which leaves "No changes required." untrue after a schema upgrade or a new ownership row. Or drop the second condition, so the manifest is written only when its content changes, whatever the versions are.
+- **Decision.** Drop the condition. It removes code, makes "written" mean "content changed", and makes both messages true in every case the reviews listed. One test: two real syncs at the current version, the second ending "No changes required." One docs sentence for (B).
+- **Verdict.** Fix by simplifying; nothing deferred. Round 3 is a confirmation of that one change.
