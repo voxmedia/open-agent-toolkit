@@ -2217,7 +2217,7 @@ describe('validateOatSkills', () => {
     } of [
       {
         skillName: 'oat-project-discover',
-        version: '2.2.16',
+        version: '2.2.17',
         finalizedHeading:
           '### Step 11: Human-in-the-Loop Lifecycle (HiLL) Gate (If Configured)',
         gateHeading: '### Step 12: Gate Execution',
@@ -2244,7 +2244,7 @@ describe('validateOatSkills', () => {
       },
       {
         skillName: 'oat-project-quick-start',
-        version: '2.3.30',
+        version: '2.3.31',
         finalizedHeading: '### Step 3.6: Run Plan Artifact Review Loop',
         gateHeading: '### Gate Execution',
         completionHeading:
@@ -3396,9 +3396,9 @@ describe('validateOatSkills', () => {
       ['.agents/skills/oat-project-review-provide/SKILL.md', '1.5.22'],
       ['.agents/skills/oat-project-review-receive/SKILL.md', '1.6.20'],
       ['.agents/skills/oat-project-summary/SKILL.md', '1.5.12'],
-      ['.agents/skills/oat-project-document/SKILL.md', '1.8.19'],
-      ['.agents/skills/oat-project-pr-final/SKILL.md', '1.6.22'],
-      ['.agents/skills/oat-project-quick-start/SKILL.md', '2.3.30'],
+      ['.agents/skills/oat-project-document/SKILL.md', '1.8.20'],
+      ['.agents/skills/oat-project-pr-final/SKILL.md', '1.6.23'],
+      ['.agents/skills/oat-project-quick-start/SKILL.md', '2.3.31'],
     ] as const;
 
     for (const [path, expectedVersion] of runtimeSurfaces) {
@@ -5207,7 +5207,7 @@ describe('validateOatSkills', () => {
       ['oat-project-review-receive', '1.6.20'],
       ['oat-project-review-receive-remote', '1.5.8'],
       ['oat-project-implement', '2.3.34'],
-      ['oat-project-pr-final', '1.6.22'],
+      ['oat-project-pr-final', '1.6.23'],
       ['oat-project-pr-progress', '1.3.12'],
       ['oat-project-complete', '1.7.23'],
       ['oat-project-next', '1.1.10'],
@@ -6410,7 +6410,7 @@ describe('validateOatSkills', () => {
     const progress = await readRepoFile(
       '.agents/skills/oat-project-progress/SKILL.md',
     );
-    expect(readDeclaredVersion(progress)).toBe('1.4.10');
+    expect(readDeclaredVersion(progress)).toBe('1.4.11');
 
     const modeSections = [
       [
@@ -6624,7 +6624,7 @@ describe('validateOatSkills', () => {
     const expectedVersions = [
       ['oat-project-plan-writing', '1.2.46'],
       ['oat-project-plan', '1.4.25'],
-      ['oat-project-quick-start', '2.3.30'],
+      ['oat-project-quick-start', '2.3.31'],
       ['oat-project-import-plan', '1.4.27'],
       ['oat-project-lite', '1.1.19'],
       ['oat-project-review-provide', '1.5.22'],
@@ -7674,7 +7674,7 @@ describe('validateOatSkills', () => {
     );
     const content = await readFile(skillPath, 'utf8');
 
-    expect(readDeclaredVersion(content)).toBe('2.3.30');
+    expect(readDeclaredVersion(content)).toBe('2.3.31');
   });
 
   it('documents quick-start selective config fallback to collaborative', async () => {
@@ -8678,7 +8678,7 @@ describe('lite mode skill contracts', () => {
       '`Assumptions`',
     );
     expect(readDeclaredVersion(summary)).toBe('1.5.12');
-    expect(readDeclaredVersion(document)).toBe('1.8.19');
+    expect(readDeclaredVersion(document)).toBe('1.8.20');
   });
 
   it('routes lite projects through progress and next', async () => {

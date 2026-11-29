@@ -6,7 +6,7 @@ disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Edit, Bash(git:*), Bash(oat project check-state:*), Bash(jq:*), Bash(oat pjm:*), Bash(oat project pull:*), Bash(oat project push:*), Bash(oat project scope:*), Bash(oat tools:*), Glob, Grep, AskUserQuestion, Skill
 metadata:
-  version: 1.8.19
+  version: 1.8.20
 ---
 
 # Project Documentation Sync

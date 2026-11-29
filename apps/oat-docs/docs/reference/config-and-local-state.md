@@ -234,6 +234,14 @@ with `oat pjm init` as the recovery instead of treating absent
 
 `oat pjm init` and `oat pjm migrate` update only their adoption markers; they preserve `pjm.remote` and other existing, unowned configuration fields.
 
+To require a fresh generated knowledge index before discovery or a brief or
+goal planning interview, run
+`oat config set workflow.requireKnowledgeIndex true --shared`. The setting
+lives in `.oat/config.json` and defaults to `false`. Use
+`oat config get workflow.requireKnowledgeIndex --json` to check its value and
+source, or `oat config describe workflow.requireKnowledgeIndex` to see its
+writable scope.
+
 Workflow automation preferences are also visible through `oat config` and can be set at local, shared, or user scope. Notable review-loop keys:
 
 - `workflow.autoArtifactReview.plan` - default-on bounded artifact review for generated `plan.md` files before implementation handoff

@@ -773,6 +773,8 @@ Workflow preferences let power users answer repetitive confirmation prompts once
 
 Workflow preference keys live under the `workflow.*` namespace:
 
+- `workflow.requireKnowledgeIndex` — shared repository Boolean, default `false`. Set to `true` to stop spec-driven discovery and the brief and goal planning interviews until the generated knowledge index is fresh. Set it with `oat config set workflow.requireKnowledgeIndex true --shared`. See [Planning skills](../workflows/projects/planning/planning-skills.md#oat-project-discover).
+
 - `workflow.designMode` — `collaborative`, `selective`, or `draft`. Default design interaction mode. `selective` applies only to full `oat-project-design`; quick-start lightweight design treats it as collaborative because quick-start keeps the smaller collaborative/draft choice.
 - `workflow.hillCheckpointDefault` — `every` or `final`. Default HiLL checkpoint behavior in `oat-project-implement` (a HiLL, or human-in-the-loop, checkpoint is a stop for your review): pause after every phase or only after the last phase. When unset, the skill prompts. See [Choosing a checkpoint default](#choosing-a-checkpoint-default).
 - `workflow.archiveOnComplete` — boolean. Skip the "Archive after completion?" prompt in `oat-project-complete`. When unset, the skill prompts.
@@ -868,7 +870,7 @@ The loops use `oat-reviewer` structured-output mode. They do not write standalon
 
 ### Three-layer resolution
 
-Workflow preferences resolve through three config surfaces, with `local > shared > user > default` precedence per key. `oat config dump` can also report an `env` source for keys that have explicit environment aliases, such as `projects.root` and `worktrees.root`; `workflow.autoArtifactReview.plan` and `workflow.autoArtifactReview.analysis` do not have environment aliases and use config-file/default resolution.
+Most workflow preferences resolve through three config surfaces, with `local > shared > user > default` precedence per key. `workflow.requireKnowledgeIndex` resolves from shared repository config or its built-in default. `oat config dump` can also report an `env` source for keys that have explicit environment aliases, such as `projects.root` and `worktrees.root`; `workflow.autoArtifactReview.plan` and `workflow.autoArtifactReview.analysis` do not have environment aliases and use config-file/default resolution.
 
 - **User-level** (`~/.oat/config.json`): personal defaults that apply to every repo. This is where most power users should start — set preferences once, never worry about them again.
 - **Shared repo** (`.oat/config.json`): team decisions for this repo. Overrides user defaults when present.
@@ -876,7 +878,7 @@ Workflow preferences resolve through three config surfaces, with `local > shared
 
 ### Setting preferences
 
-`oat config set` and `oat config unset` support the same mutually exclusive surface flags for workflow keys:
+`oat config set` and `oat config unset` support the same mutually exclusive surface flags for multi-surface workflow keys:
 
 ```bash
 # User-level: applies to all repos on this machine

@@ -8,25 +8,20 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 
 ## Active
 
-### l07
+### l09
 
-- state: turn-finished
-- dispatch: d01 reported
-- next: Opus and Astra review of 40087d258...0e9a113ad
+- state: dispatched
+- dispatch: d01 open
+- next: await report, then Opus and Astra review
 - owner: orchestrator
-- task: 931a8c68-a9b9-4cbe-836c-a24a4fcda157
-- worktree: ~/.t3/worktrees/open-agent-toolkit/t3-ac842451-140d0e7e7ad77ac7
-- placement: own-worktree
-- branch: feat/optional-knowledge-index
-- base: 40087d258
-- head: 0e9a113adfd14fc9f0f82d41a802b99cbdf24eb4
-- review_round: 1
-- report: lane-reports/l07-d01.md
+- task: 356665ae-1099-41b4-9d25-bf88bb85703c
+- branch: feat/proportionate-proof-all-modes
+- base: 8d0db59da
 - wake: delegate completion
 - provider: codex_codex_proxy
 - model: gpt-6.2-sol
 - effort: high
-- last_observed: 2026-11-29T00:59:01Z
+- last_observed: 2026-11-29T01:00:28Z
 
 ## Closed
 
@@ -37,6 +32,7 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - l06 · merged · 2026-11-29T00:41:55Z · branch fix/planning-handoff-mismatches · head f4a2b8a522aae0825194265ce7aca8d3a44a41fc · report lane-reports/l06-d02.md
 - l03 · merged · 2026-11-29T00:41:56Z · branch feat/backlog-burndown-tools · head 5f156e9cc1be6750d68987743fd531e80b6c89cf · report lane-reports/l03-d02.md
 - l14 · merged · 2026-11-29T00:49:45Z · branch fix/cursor-pin-effort-validation · head 1c43bb50f4894b42a66a4401289256ee4f11ef45 · report lane-reports/l14-d02.md
+- l07 · merged · 2026-11-29T01:11:59Z · branch feat/optional-knowledge-index · head 6331a1d46 · report lane-reports/l07-d02.md
 
 ## History
 
@@ -82,3 +78,8 @@ each with its update ID. Filed lane reports are in `lane-reports/`.
 - u040 · 2026-11-29T00:48:38Z · l14 d02 · d02 reported (lane-reports/l14-d02.md); next: Opus confirmation review of 59f91133a..1c43bb50f; head: 1c43bb50f4894b42a66a4401289256ee4f11ef45; review_round: 2; state dispatched → turn-finished
 - u041 · 2026-11-29T00:49:45Z · l14 d02 · next cleared; state turn-finished → merged; closed
 - u042 · 2026-11-29T00:59:01Z · l07 d01 · d01 reported (lane-reports/l07-d01.md); next: Opus and Astra review of 40087d258...0e9a113ad; worktree: ~/.t3/worktrees/open-agent-toolkit/t3-ac842451-140d0e7e7ad77ac7; head: 0e9a113adfd14fc9f0f82d41a802b99cbdf24eb4; review_round: 1; placement: own-worktree; state dispatched → turn-finished
+- u043 · 2026-11-29T01:00:28Z · l09 d01 · created; d01 opened; next: await report, then Opus and Astra review; owner: orchestrator; branch: feat/proportionate-proof-all-modes; base: 8d0db59da; wake: delegate completion; provider: codex_codex_proxy; model: gpt-6.2-sol; effort: high; state dispatched
+- u044 · 2026-11-29T01:00:28Z · l07 d01 · next: await Opus and Astra review round 1
+- u045 · 2026-11-29T01:04:01Z · l07 d02 · d02 opened; next: await d02 fix report (3 fixes), then one confirmation review; state turn-finished → dispatched
+- u046 · 2026-11-29T01:09:12Z · l07 d02 · d02 reported (lane-reports/l07-d02.md); next: Opus confirmation of d02 delta, then merge; head: d84df4431; review_round: 2; state dispatched → turn-finished
+- u047 · 2026-11-29T01:11:59Z · l07 d02 · next: none; head: 6331a1d46; state turn-finished → merged; closed

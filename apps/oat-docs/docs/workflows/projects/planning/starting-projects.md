@@ -79,10 +79,13 @@ in a fresh repository.
    default scope. Split uses the active project's scope, or `shared` when no
    project is active. Set the default first if you do not want `synced`.
 
-4. **Build the knowledge index before spec-driven discovery.** `oat-project-discover`
-   refuses to start until `.oat/repo/knowledge/project-index.md` exists. Run
-   `/oat-repo-knowledge-index` once before your first spec-driven project.
-   Quick-start, lite, brief, goal, freestyle, import, and capture do not check for it.
+4. **Use the generated knowledge index when available.** Spec-driven
+   discovery and the brief and goal planning interviews offer to generate or
+   refresh it when needed. By default, you can decline and continue with
+   applicable repository instructions, authored docs, and source. A repo can
+   require a fresh index with
+   [`workflow.requireKnowledgeIndex`](../../../reference/configuration.md#preference-keys).
+   See [Planning skills](planning-skills.md#oat-project-discover).
 
 5. **Know what happens when a project is already active.** Check with
    `oat config get activeProject` before you start:
@@ -196,12 +199,13 @@ a push to `origin` plus a commit of the project record and of any `.gitignore`
 rule it added; in local scope, a `.gitignore` rule that it leaves uncommitted.
 It does not start discovery.
 
-**Next step:** If `.oat/repo/knowledge/project-index.md` does not exist yet, run
-`oat-repo-knowledge-index` first; discovery refuses to start without it. Then
-invoke [oat-project-discover](planning-skills.md#oat-project-discover) to
-explore the problem. The optional `--force` scaffold flag allows the same slug
-to exist in another scope and fills missing files without overwriting existing
-content. It is not a reset.
+**Next step:** Invoke [oat-project-discover](planning-skills.md#oat-project-discover)
+to explore the problem. If the generated knowledge index is missing, discovery
+offers to generate it and continues if you decline. Repositories that enable
+[`workflow.requireKnowledgeIndex`](../../../reference/configuration.md#preference-keys)
+require a fresh index before discovery proceeds. The optional `--force`
+scaffold flag allows the same slug to exist in another scope and fills missing
+files without overwriting existing content. It is not a reset.
 
 ## oat-project-quick-start
 
