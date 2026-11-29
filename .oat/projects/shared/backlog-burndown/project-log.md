@@ -163,6 +163,12 @@ Lane l13 merged after one fix round and an Opus confirmation. The final pull req
 
 Lane l16 merged after one fix round and one Opus confirmation. Skill version resolution reads only metadata.version; roles and the bump gate's Git base still read the old field. Merge gates passed (4,914 focused CLI tests, skill tests, parity test, type-check, docs index, format, markdownlint, validate-skills, skill bumps, oxlint). Recorded, not built: pack-wide tools update prints install wording for installed copies. key:log-38737804c12f
 
+### 2026-11-29 · structural · orchestrator · 740f7cd60
+
+**Subject:** l15
+
+Lane l15 merged after one fix round and one Opus confirmation. A later operator decision on a routed finding is appended to the receipt and read first on resume, including for a review that was already received; the example shell block and its tests are deleted. The orchestrator added one clause at merge naming the filename variables on the resume path. Merge gates passed (4,493 focused CLI tests, skill tests, type-check, docs index, format, markdownlint, validate-skills, skill bumps, oxlint). All 16 lanes are merged. key:log-955cf9d55d2d
+
 ## End-of-run synthesis (pending — do not skip at project completion)
 
 Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.
