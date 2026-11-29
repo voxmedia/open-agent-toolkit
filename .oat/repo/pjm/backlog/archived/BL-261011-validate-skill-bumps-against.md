@@ -1,7 +1,7 @@
 ---
 id: BL-261011-validate-skill-bumps-against
 title: Validate skill bumps against a stacked PR's base branch, not only origin/main
-status: open
+status: closed
 priority: medium
 scope: task
 scope_estimate: S
@@ -11,7 +11,7 @@ labels:
   - gh-stack
 assignee: null
 created: 2026-10-11T22:25:07.898Z
-updated: 2026-10-31T21:08:00Z
+updated: '2026-11-29T05:17:00Z'
 associated_issues: []
 external_plans: []
 ---

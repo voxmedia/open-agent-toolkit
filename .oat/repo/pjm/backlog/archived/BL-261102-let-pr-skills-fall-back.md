@@ -1,7 +1,7 @@
 ---
 id: BL-261102-let-pr-skills-fall-back
 title: Let PR skills fall back to origin/HEAD when git.defaultBranch is unset
-status: open
+status: closed
 priority: low
 scope: task
 scope_estimate: S
@@ -10,7 +10,7 @@ labels:
   - skills
 assignee: null
 created: 2026-11-02T14:07:17.281Z
-updated: 2026-11-02T14:07:17.281Z
+updated: '2026-11-29T05:17:00Z'
 associated_issues: []
 external_plans: []
 ---

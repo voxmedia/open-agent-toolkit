@@ -70,3 +70,11 @@ Lane head `854c66fc9`. Opus and GPT 6.2 Astra both said fix first. Base resoluti
 - A synced project's waiver push can refresh an open pull request body before the journal step. The push and its refresh predate the lane.
 - On a synced terminal goal, the final skill's own archive rewrite of a review receipt path can raise a journal finding. Pre-existing rewrite, narrow path.
 - An older CLI whose config output lacks the source field.
+
+## Review round 2 (confirmation)
+
+Lane head `66ac8db78`. Opus confirmed all seven accepted items by reproduction and said merge; the l11 merge inside the lane dropped nothing. Merged as `431d1c2ac`.
+
+- The journal boundary is `completion` whenever `state.md` records the project as complete. For `pr_open` the journal header still decides, because the final and progress skills can write `pr_open` while implementation is in flight.
+- The stale-header case is proven by a recorded run, not a committed test.
+- Fixed by the orchestrator at merge: one sentence in `closeout-skills.md` now names the `state.md` condition.

@@ -2,7 +2,7 @@
 id: BL-260927-detect-unfilled-placeholders
 title: Detect unfilled placeholders and frontmatter-body drift at PR-final and
   completion
-status: open
+status: closed
 priority: medium
 scope: task
 scope_estimate: S
@@ -13,7 +13,7 @@ labels:
   - templates
 assignee: null
 created: 2026-09-27T03:35:37.105Z
-updated: 2026-11-02T00:00:00.000Z
+updated: '2026-11-29T05:17:01Z'
 associated_issues:
   - type: github
     ref: https://github.com/voxmedia/open-agent-toolkit/issues/328
