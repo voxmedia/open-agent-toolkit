@@ -181,6 +181,12 @@ Reshape checkpoint before the pull request leaves draft: all 16 lanes are merged
 
 Self-review of the pull request to main, for the lenses the lane reviews did not apply. Three fresh Opus reviewers read the merged diff for testing, complexity, and documentation plus cross-lane consistency; none found a blocking issue. Fixed in 9048296f4 and confirmed by the reviewer: five documentation statements that contradicted the merged code, and the Cursor selector error now lists a family's valid values, which the backlog criterion asks for and the l14 design had left out. Recorded, not built: six complexity simplifications, seven test-pin findings, and an undeclared base= argument on oat-project-complete. The l12 fix-round report, missing from lane-reports, was filed by hand because the lane was already closed. key:log-968fb3126bd4
 
+### 2026-11-29 · structural · orchestrator · a807f4a1d
+
+**Subject:** l17
+
+Merged lane l17 (owner review follow-ups): the unattended router picks by its heuristic (dr11), pack update reports installed copies correctly, completion no longer mentions an undeclared argument, and 34 archived backlog links are repaired. Two review rounds; post-merge checks passed. key:log-212e2b943419
+
 ## End-of-run synthesis (pending — do not skip at project completion)
 
 Summarize the overall verdict, adopted adjustments, and entries graduated to the repo ledger or backlog. Roll up durable observations into tracked surfaces before archiving this project log.
