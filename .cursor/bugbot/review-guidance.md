@@ -53,7 +53,7 @@ Intended designs that were reported before and dismissed or confirmed:
 - The `oat-project-complete` resume preview does not need a live checkout. It resolves a recordless snapshot against the completed ref and stops when no persisted identity matches.
 - A gap that the project journal or the PR records as deferred by operator decision to a named milestone. The autonomous review default also keeps explicit, evidence-backed deferrals on purpose.
 
-Enforced by `pnpm check`, `pnpm type-check` and `pnpm test` in `.github/workflows/ci.yml`; do not report:
+Enforced in `.github/workflows/ci.yml` (`pnpm check`, `pnpm type-check`, `pnpm test` and the dedicated steps named below); do not report:
 
 - Formatting (`oxfmt --check` on `packages/*`, skill files, docs pages and `tools/smoke`). Other paths are formatted only by the local pre-commit hook; formatting is not a finding anywhere.
 - oxlint and TypeScript errors in `packages/*` source and in the docs app's `scripts` and `tests`. Gaps: `*.test.ts` files are not type-checked, and `.agents/skills` and `tools/smoke` scripts are neither type-checked nor lint-gated.
