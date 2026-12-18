@@ -3,7 +3,7 @@ import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 
-interface MarkdownNode {
+export interface MarkdownNode {
   type: string;
   value?: string;
   depth?: number;
@@ -15,6 +15,19 @@ interface MarkdownNode {
 function headingText(node: MarkdownNode): string {
   if (node.children) return node.children.map(headingText).join('');
   return node.value ?? '';
+}
+
+export function headingAnchor(node: MarkdownNode, slugger: Slugger): string {
+  const last = node.children?.at(-1);
+  const custom =
+    last?.type === 'text' && last.value
+      ? /\s*\[#([^]+?)]\s*$/.exec(last.value)
+      : null;
+  if (custom?.[1]) {
+    slugger.slug(custom[1]);
+    return custom[1];
+  }
+  return slugger.slug(headingText(node));
 }
 
 function parseMarkdown(markdown: string): MarkdownNode {
@@ -40,17 +53,7 @@ export function markdownAnchors(markdown: string): Set<string> {
   const anchors = new Set<string>();
   function visit(node: MarkdownNode): void {
     if (node.type === 'heading') {
-      const last = node.children?.at(-1);
-      const custom =
-        last?.type === 'text' && last.value
-          ? /\s*\[#([^]+?)]\s*$/.exec(last.value)
-          : null;
-      if (custom?.[1]) {
-        slugger.slug(custom[1]);
-        anchors.add(custom[1]);
-      } else {
-        anchors.add(slugger.slug(headingText(node)));
-      }
+      anchors.add(headingAnchor(node, slugger));
       return;
     }
     node.children?.forEach(visit);

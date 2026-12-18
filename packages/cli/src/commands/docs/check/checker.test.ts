@@ -326,6 +326,27 @@ describe('calibrated reader rules through real files and config', () => {
       'Unresolved anchor "#not-present".',
     );
   });
+  it('reserves custom heading IDs in Fumadocs anchor slugging without altering plain Markdown', async () => {
+    const fuma = await fixture('fumadocs');
+    await fuma.write(
+      'guide.md',
+      page(
+        '# Guide\n\n## Final [#explicit-id]\n\n## explicit-id\n\n[First](#explicit-id)\n[Second](#explicit-id-1)\n',
+      ),
+    );
+    expect(await fuma.run('links')).toEqual([]);
+
+    const md = await fixture('markdown');
+    await md.write(
+      'guide.md',
+      page(
+        '# Guide\n\n## Final [#explicit-id]\n\n## explicit-id\n\n[Second](#explicit-id-1)\n',
+      ),
+    );
+    expect((await md.run('links'))[0]!.message).toBe(
+      'Unresolved anchor "#explicit-id-1".',
+    );
+  });
   it('keeps excludes manifest-only, prunes nonreaders and applies reason-bearing bounded exceptions', async () => {
     const f = await fixture();
     await f.write('draft/deeper/bad.md', '# No description\n# Second\n');

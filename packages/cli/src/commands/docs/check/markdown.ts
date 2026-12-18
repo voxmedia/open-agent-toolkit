@@ -64,7 +64,11 @@ export function htmlNodes(html: string): HtmlNode[] {
 export function attributes(node: HtmlNode): Record<string, string> {
   return Object.fromEntries(node.attrs?.map((a) => [a.name, a.value]) ?? []);
 }
-export function parsePage(path: string, source: string): ParsedPage {
+export function parsePage(
+  path: string,
+  source: string,
+  options?: { reserveCustomIds?: boolean },
+): ParsedPage {
   let body = source;
   let frontmatter: Record<string, unknown> = {};
   let frontmatterError: string | undefined;
@@ -115,7 +119,13 @@ export function parsePage(path: string, source: string): ParsedPage {
     if (n.type === 'heading') {
       const text = nodeText(n);
       const custom = /\s*(?:\[#([^\]]+)\]|\{#([^}]+)\})\s*$/.exec(text);
-      anchors.add(custom?.[1] ?? custom?.[2] ?? slugger.slug(text));
+      const customId = custom?.[1] ?? custom?.[2];
+      if (customId) {
+        if (options?.reserveCustomIds) slugger.slug(customId);
+        anchors.add(customId);
+      } else {
+        anchors.add(slugger.slug(text));
+      }
     }
     if (['link', 'image', 'linkReference', 'imageReference'].includes(n.type)) {
       const href = n.url ?? definitions.get(n.identifier ?? '');

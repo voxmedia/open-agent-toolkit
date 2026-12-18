@@ -9,6 +9,8 @@ import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import YAML from 'yaml';
 
+import { headingAnchor } from './markdown';
+
 export type ProjectApplicability = 'required' | 'optional' | 'none';
 
 export interface SkillGuide {

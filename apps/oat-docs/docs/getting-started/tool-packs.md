@@ -1026,7 +1026,10 @@ Key behavior:
 
 - `oat docs init` reads `docs-markdown/`, `docs-app-fuma/`, and `docs-app-mkdocs/`
   directly from the CLI's bundled assets rather than copying starter templates
-  into consumer repositories' `.oat/templates/`.
+  into consumer repositories' `.oat/templates/`. Repositories upgraded from
+  earlier OAT versions retain any previously copied `.oat/templates/docs-*`
+  directories outside the pack manifest; check for local edits and remove them
+  when unneeded.
 - Docs pack installs at the selected scope and defaults to user scope on a
   fresh install.
 - It complements the `core` pack: `oat-docs` answers questions from bundled

@@ -18,8 +18,11 @@ import { collectionFiles } from './reader-paths.js';
 import { createSearchConfig, type SearchConfig } from './search-config.js';
 
 // Accept named-root inputs while keeping output compatible with fumadocs-mdx
-// 14.3.2's generated server.docs conditional and core 16.20.6's MetaData.
+// 14.3.2's generated server.docs conditional and fumadocs-core >=16.10 MetaData.
+// Pinning `icon` to string keeps the emitted declaration free of React types and
+// assignable to both 16.10's `string` and 16.20's `string | ReactElement`.
 const docsMetaSchema = metaSchema.extend({
+  icon: z.string().optional(),
   root: z
     .boolean()
     .or(

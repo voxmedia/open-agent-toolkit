@@ -18,7 +18,7 @@ import { syncDocsNavigation } from './sync';
 
 /**
  * Checks generated `meta.json` against the real page-tree loader from the
- * fumadocs-core the docs app installs (16.10.2), not against a model of it:
+ * fumadocs-core the docs app installs (16.20.6), not against a model of it:
  * every page nav sync does not report as unlisted must be in the tree.
  */
 const docsAppPackageJson = fileURLToPath(

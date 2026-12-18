@@ -177,6 +177,7 @@ export async function readPage(
   return parsePage(
     path,
     await readFile(join(target.contentRoot, path), 'utf8'),
+    { reserveCustomIds: target.framework === 'fumadocs' },
   );
 }
 /** Never follow a link outside its allowed root, including symlink escapes. */
