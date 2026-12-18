@@ -1,5 +1,4 @@
 import { readFile, readdir, realpath, stat } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve, isAbsolute } from 'node:path';
 
 import {
@@ -66,18 +65,31 @@ function isAtLeast16193(version: string): boolean | undefined {
  */
 async function resolveFumadocsCustomIdReservation(
   appRoot: string,
+  repoRoot: string,
 ): Promise<boolean> {
-  try {
-    const req = createRequire(join(appRoot, 'package.json'));
-    const pkgPath = req.resolve('fumadocs-core/package.json');
-    const pkg = JSON.parse(await readFile(pkgPath, 'utf8')) as {
-      version?: string;
-    };
-    const result =
-      typeof pkg.version === 'string' ? isAtLeast16193(pkg.version) : undefined;
-    if (result !== undefined) return result;
-  } catch {
-    // Fall through to app package.json declaration when node_modules is absent.
+  // Walk appRoot..repoRoot for an installed fumadocs-core without consulting
+  // process NODE_PATH, so host workspace packages cannot shadow the target app.
+  let dir = appRoot;
+  while (true) {
+    try {
+      const pkg = JSON.parse(
+        await readFile(
+          join(dir, 'node_modules', 'fumadocs-core', 'package.json'),
+          'utf8',
+        ),
+      ) as { version?: string };
+      const result =
+        typeof pkg.version === 'string'
+          ? isAtLeast16193(pkg.version)
+          : undefined;
+      if (result !== undefined) return result;
+    } catch {
+      // Not installed at this level.
+    }
+    if (dir === repoRoot) break;
+    const parent = dirname(dir);
+    if (parent === dir || !inside(repoRoot, parent)) break;
+    dir = parent;
   }
   try {
     const pkg = JSON.parse(
@@ -189,7 +201,7 @@ export async function resolveCheckTarget(
     framework,
     reserveCustomIds:
       framework === 'fumadocs'
-        ? await resolveFumadocsCustomIdReservation(appRoot)
+        ? await resolveFumadocsCustomIdReservation(appRoot, repoRoot)
         : false,
     documentation,
     matcher: createExclusionMatcher(documentation.nonReaderPaths ?? []),

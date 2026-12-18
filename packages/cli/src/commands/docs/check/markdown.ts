@@ -123,11 +123,12 @@ export function parsePage(
         const last = n.children?.at(-1);
         const custom =
           last?.type === 'text' && last.value
-            ? /\s*\[#([^]+?)]\s*$/.exec(last.value)
+            ? /\s*(?:\[#([^\]]+)\]|\{#([^}]+)\})\s*$/.exec(last.value)
             : null;
-        if (custom?.[1]) {
-          if (options.reserveCustomIds) slugger.slug(custom[1]);
-          anchors.add(custom[1]);
+        const customId = custom?.[1] ?? custom?.[2];
+        if (customId) {
+          if (options.reserveCustomIds) slugger.slug(customId);
+          anchors.add(customId);
         } else {
           anchors.add(slugger.slug(nodeText(n)));
         }
