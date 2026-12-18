@@ -55,7 +55,7 @@ Link rewriting uses the explicit app root's `docs` directory (or `./docs` from t
 
 The returned `remarkPlugins` also turn `docs-*` figure fences into `Docs*` elements, which render only when the app wraps its MDX components in `withDocsFigures` and imports `figures.css` from `@open-agent-toolkit/docs-theme` (see its [figure fences](../docs-theme/README.md#figure-fences) section).
 
-The metadata schema preserves Fumadocs fields and accepts boolean roots and nonempty trimmed string inputs. String inputs normalize to `true` for the pinned generated collection types; authored metadata files remain unchanged. Booleans, including `false`, retain their values. Use both source options so collection validation and rendering agree with navigation. The scaffold pins MkDocs 1.4.2 separately; that version has no configurable rendering exclusion, so its non-readers leave nav/manifest but still render as routes.
+The metadata schema preserves Fumadocs fields and accepts boolean roots and nonempty trimmed string inputs. String inputs normalize to `true` for the pinned generated collection types; authored metadata files remain unchanged. Booleans, including `false`, retain their values. Use both source options so collection validation and rendering agree with navigation. The scaffold pins MkDocs 1.6.1 separately; OAT does not wire `documentation.nonReaderPaths` into `mkdocs.yml` rendering exclusions, so its non-readers leave nav/manifest but still render as routes unless separately excluded.
 
 ## Agent Markdown endpoints
 

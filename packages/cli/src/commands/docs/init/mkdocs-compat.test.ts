@@ -68,6 +68,14 @@ describe('MkDocs scaffold compatibility (FR8)', () => {
       expect(mkdocsYml).toContain('site_name:');
       expect(mkdocsYml).toContain('Docs');
 
+      // Verify compatible MkDocs/Material Python pins
+      const requirements = await readFile(
+        join(result.appRoot, 'requirements.txt'),
+        'utf8',
+      );
+      expect(requirements).toContain('mkdocs==1.6.1');
+      expect(requirements).toContain('mkdocs-material==9.8.3');
+
       // Verify documentation config fields
       expect(result.documentationConfig.tooling).toBe('mkdocs');
       expect(result.documentationConfig.root).toBe('docs');

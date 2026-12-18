@@ -29,7 +29,7 @@ const MKDOCS_TEMPLATE_FILES: Record<string, string> = {
   }
 }
 `,
-  'requirements.txt': 'mkdocs==1.4.2\nmkdocs-material==9.0.14\n',
+  'requirements.txt': 'mkdocs==1.6.1\nmkdocs-material==9.8.3\n',
   'setup-docs.sh': '#!/bin/sh\necho "{{APP_NAME}}"\n',
   'docs/index.md':
     '# {{SITE_NAME}}\n\n## Contents\n\n- [Getting Started](getting-started.md)\n',

@@ -20,9 +20,9 @@ Agent working rules: `../AGENTS.md` (app-root source file).
 | `site/`                                              | Generated site output; do not edit.                                       |
 | `requirements.txt`, `setup-docs.sh`, package scripts | Authored toolchain; changing pins needs an explicit tooling review.       |
 
-MkDocs 1.4.2 has no configurable rendering exclusion: non-reader pages leave nav/manifest but still render as routes. Do not promise private draft routes or add an exclusion plugin as an implicit repair.
+OAT does not wire `documentation.nonReaderPaths` into MkDocs 1.6.1 rendering exclusions: non-reader pages leave nav/manifest but still render as routes unless separately excluded in `mkdocs.yml`. Do not promise private draft routes or add `exclude_docs` or an exclusion plugin as an implicit repair.
 
-This MkDocs/Material scaffold is **legacy**. [Material's upstream changelog](https://squidfunk.github.io/mkdocs-material/changelog/) states that it is in maintenance mode, with critical bug fixes and security updates through **May 5, 2027**, then upstream maintenance ends. The team identifies [Zensical](https://zensical.org/) as its maintained successor. This date applies to Material, not MkDocs core. Existing Python pins remain unchanged; the maintenance statement does not promise backports to these exact old pins. Plan an explicit tooling review before adopting this path for a new site.
+This MkDocs/Material scaffold is **legacy**. [Material's upstream changelog](https://squidfunk.github.io/mkdocs-material/changelog/) states that it is in maintenance mode, with critical bug fixes and security updates through **May 5, 2027**, then upstream maintenance ends. The team identifies [Zensical](https://zensical.org/) as its maintained successor. This date applies to Material, not MkDocs core. Exact pins in `requirements.txt` do not automatically pick up future upstream fixes until updated. Plan an explicit tooling review before adopting this path for a new site.
 
 ## Navigation contract
 

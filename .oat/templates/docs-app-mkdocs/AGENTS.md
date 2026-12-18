@@ -16,9 +16,9 @@ Prefer `.md`; reserve MDX for actual Fumadocs JSX needs. Add nonempty title/desc
 
 ## Authored versus generated
 
-Edit `docs/**/*.md` and their Contents. `mkdocs.yml` outside `nav:` is authored; `nav:` is committed derived navigation written by nav sync. `site/` is build output. MkDocs 1.4.2 excludes configured non-readers from nav/manifest only; their routes still render. No generated app-root Markdown manifest or Fumadocs runtime is configured here. MDX is not compiled.
+Edit `docs/**/*.md` and their Contents. `mkdocs.yml` outside `nav:` is authored; `nav:` is committed derived navigation written by nav sync. `site/` is build output. OAT's `documentation.nonReaderPaths` excludes configured non-readers from MkDocs 1.6.1 nav/manifest only; their routes still render unless separately excluded in `mkdocs.yml`. No generated app-root Markdown manifest or Fumadocs runtime is configured here. MDX is not compiled.
 
-This MkDocs/Material scaffold is **legacy**. [Material's upstream changelog](https://squidfunk.github.io/mkdocs-material/changelog/) states that it is in maintenance mode, with critical bug fixes and security updates through **May 5, 2027**, then upstream maintenance ends. The team identifies [Zensical](https://zensical.org/) as its maintained successor. This date applies to Material, not MkDocs core. Existing Python pins remain unchanged; the maintenance statement does not promise backports to these exact old pins. Plan an explicit tooling review before adopting this path for a new site.
+This MkDocs/Material scaffold is **legacy**. [Material's upstream changelog](https://squidfunk.github.io/mkdocs-material/changelog/) states that it is in maintenance mode, with critical bug fixes and security updates through **May 5, 2027**, then upstream maintenance ends. The team identifies [Zensical](https://zensical.org/) as its maintained successor. This date applies to Material, not MkDocs core. Exact pins in `requirements.txt` do not automatically pick up future upstream fixes until updated. Plan an explicit tooling review before adopting this path for a new site.
 
 ## When you add or change a diagram
 
