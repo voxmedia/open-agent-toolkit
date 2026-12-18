@@ -1184,7 +1184,6 @@ describe('removeTools', () => {
       ['.agents/skills/oat-docs', true],
       ['.agents/agents/oat-reviewer.md', false],
       ['.oat/docs', true],
-      ['.oat/templates/docs-app-fuma', true],
       ['.oat/templates/ideas/idea-discovery.md', false],
       ['.oat/templates/backlog-item.md', false],
       ['.oat/templates/state.md', false],

@@ -87,19 +87,15 @@ describe('production pack lifecycle', () => {
       'complete',
       'complete',
     ]);
-    await expect(
-      exists(join(scopeRoot, '.oat', 'templates', 'docs-app-mkdocs')),
-    ).resolves.toBe(true);
-    await expect(
-      exists(join(scopeRoot, '.oat', 'templates', 'docs-app-fuma')),
-    ).resolves.toBe(true);
     for (const root of [scopeRoot, projectRoot]) {
-      for (const page of ['index.md', 'contributing.md']) {
-        const content = await readFile(
-          join(root, '.oat', 'templates', 'docs-markdown', page),
-          'utf8',
-        );
-        expect(content).toContain('description:');
+      for (const templateDir of [
+        'docs-app-mkdocs',
+        'docs-app-fuma',
+        'docs-markdown',
+      ]) {
+        await expect(
+          exists(join(root, '.oat', 'templates', templateDir)),
+        ).resolves.toBe(false);
       }
     }
     for (const pack of ['docs', 'project-management'] as const) {

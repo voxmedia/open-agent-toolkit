@@ -80,7 +80,9 @@ function guideScenarios(
         last?.type === 'text' && last.value
           ? /\s*\[#([^]+?)]\s*$/.exec(last.value)
           : null;
-      const anchor = custom?.[1] ?? slugger.slug(guideText(node));
+      const anchor = custom?.[1]
+        ? (slugger.slug(custom[1]), custom[1])
+        : slugger.slug(guideText(node));
       scenarios.set(anchor, false);
       headings.push({ anchor, depth });
       return;

@@ -1024,9 +1024,9 @@ workflows:
 
 Key behavior:
 
-- The docs pack includes `docs-markdown/index.md` and `docs-markdown/contributing.md`
-  baseline templates alongside framework scaffolds. Repository templates override
-  user templates, which override bundled defaults.
+- `oat docs init` reads `docs-markdown/`, `docs-app-fuma/`, and `docs-app-mkdocs/`
+  directly from the CLI's bundled assets rather than copying starter templates
+  into consumer repositories' `.oat/templates/`.
 - Docs pack installs at the selected scope and defaults to user scope on a
   fresh install.
 - It complements the `core` pack: `oat-docs` answers questions from bundled

@@ -45,7 +45,12 @@ export function markdownAnchors(markdown: string): Set<string> {
         last?.type === 'text' && last.value
           ? /\s*\[#([^]+?)]\s*$/.exec(last.value)
           : null;
-      anchors.add(custom?.[1] ?? slugger.slug(headingText(node)));
+      if (custom?.[1]) {
+        slugger.slug(custom[1]);
+        anchors.add(custom[1]);
+      } else {
+        anchors.add(slugger.slug(headingText(node)));
+      }
       return;
     }
     node.children?.forEach(visit);

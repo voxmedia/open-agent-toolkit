@@ -197,7 +197,8 @@ OAT. They matter only if you are working on OAT itself.
 
 ## Docs scaffold templates
 
+These starter templates live in the OAT source repository and are bundled into the CLI package for `oat docs init` (they are not copied into consumer repositories by the `docs` pack):
+
 - `.oat/templates/docs-app-fuma/` — Fumadocs (Next.js) scaffold template
 - `.oat/templates/docs-app-mkdocs/` — MkDocs Material scaffold template
-
-- `.oat/templates/docs-markdown/` — authored `index.md` and `contributing.md` baseline templates; installed by the docs pack, with no app or docs-root AGENTS template
+- `.oat/templates/docs-markdown/` — authored `index.md` and `contributing.md` baseline templates, with no app or docs-root AGENTS template

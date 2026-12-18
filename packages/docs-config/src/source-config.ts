@@ -12,18 +12,19 @@ import { metaSchema } from 'fumadocs-core/source/schema';
 import { remarkAlert } from 'remark-github-blockquote-alert';
 import { globSync } from 'tinyglobby';
 import type { PluggableList } from 'unified';
+import { z } from 'zod';
 
 import { collectionFiles } from './reader-paths.js';
 import { createSearchConfig, type SearchConfig } from './search-config.js';
 
 // Accept named-root inputs while keeping output compatible with fumadocs-mdx
-// 14.3.2's generated server.docs conditional and core 16.10.2's MetaData.
+// 14.3.2's generated server.docs conditional and core 16.20.6's MetaData.
 const docsMetaSchema = metaSchema.extend({
-  root: metaSchema.shape.root
-    .unwrap()
+  root: z
+    .boolean()
     .or(
-      metaSchema.shape.title
-        .unwrap()
+      z
+        .string()
         .trim()
         .min(1)
         .transform(() => true),

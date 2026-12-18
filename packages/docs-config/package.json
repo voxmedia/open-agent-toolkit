@@ -1,6 +1,6 @@
 {
   "name": "@open-agent-toolkit/docs-config",
-  "version": "0.3.67",
+  "version": "0.3.68",
   "private": false,
   "description": "Configuration factories for OAT documentation sites",
   "homepage": "https://github.com/voxmedia/open-agent-toolkit/tree/main/packages/docs-config",
@@ -49,23 +49,24 @@
   "dependencies": {
     "@open-agent-toolkit/docs-transforms": "workspace:*",
     "flexsearch": "^0.8.212",
-    "remark-github-blockquote-alert": "^2.0.1",
+    "remark-github-blockquote-alert": "^2.1.1",
     "tinyglobby": "^0.2.17",
     "unified": "^11.0.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/mdast": "^4.0.4",
-    "@types/node": "^22.10.0",
-    "fumadocs-core": "^16.10.2",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "fumadocs-core": "^16.20.6",
     "fumadocs-mdx": "^14.3.2",
-    "next": "^16.1.6",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "remark-parse": "^11.0.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "typescript-7": "npm:typescript@^7.0.2",
-    "vitest": "^4.0.18"
+    "typescript-7": "npm:typescript@^7.1.2",
+    "vitest": "^4.1.12"
   },
   "peerDependencies": {
     "fumadocs-core": ">=16.0.0",
