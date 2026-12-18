@@ -225,8 +225,10 @@ bootstrap sends undeclared/hand-authored ownership through analyze/apply.
 Use shared `documentation.nonReaderPaths` for drafts/page templates with the
 [bounded glob grammar](commands.md#exclusion-patterns). Nav, nav checks and
 manifests omit matches even when Contents links them; `documentation.excludes`
-stays manifest-only. OAT's Fumadocs collections also omit their rendering. Pinned
-MkDocs 1.4.2 still renders those routes; nav exclusion does not make content private.
+stays manifest-only. OAT's Fumadocs collections also omit their rendering. OAT
+does not wire `documentation.nonReaderPaths` into pinned MkDocs 1.6.1 rendering
+exclusions, so those routes still render unless separately excluded in
+`mkdocs.yml`; nav exclusion does not make content private.
 
 **Fumadocs** apps also have an app-root docs index manifest, generated from
 the Markdown file tree automatically via `predev`/`prebuild` hooks. You can
@@ -331,7 +333,7 @@ need.
   moving an MkDocs site to Fumadocs, `oat docs migrate` converts MkDocs syntax
   and frontmatter; it only previews changes until you pass `--apply`.
 
-MkDocs/Material scaffolding is **legacy**; its existing Python pins remain unchanged. [Material's changelog](https://squidfunk.github.io/mkdocs-material/changelog/) says Material receives critical/security fixes through May 5, 2027 and names Zensical as its successor. That lifecycle belongs to Material, not MkDocs core, and does not promise that the scaffold's older pins contain the latest fixes. Pinned MkDocs 1.4.2 still renders configured non-reader routes even though OAT omits them from navigation and manifests.
+MkDocs/Material scaffolding is **legacy**. [Material's changelog](https://squidfunk.github.io/mkdocs-material/changelog/) says Material receives critical/security fixes through May 5, 2027 and names Zensical as its successor. That lifecycle belongs to Material, not MkDocs core, and exact pins in `requirements.txt` do not automatically pick up future upstream fixes until updated. OAT omits configured non-reader routes from pinned MkDocs 1.6.1 navigation and manifests, while those routes still render unless separately excluded in `mkdocs.yml`.
 
 ## Verify the scaffold in PR CI
 

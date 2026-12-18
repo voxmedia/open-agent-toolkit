@@ -93,8 +93,10 @@ implemented assertions and dated execution evidence.
 
 The CLI merges `contributing/templates/**` into `documentation.nonReaderPaths`
 before nav generation. These drafts stay out of reader Contents, navigation,
-checker inventory and manifests; `excludes` remains manifest-only. Pinned MkDocs
-1.4.2 can still render excluded routes and retains `use_directory_urls: false`.
+checker inventory and manifests; `excludes` remains manifest-only. OAT does not
+wire `documentation.nonReaderPaths` into pinned MkDocs 1.6.1 rendering
+exclusions, so those routes still render unless separately excluded in
+`mkdocs.yml`, and the scaffold retains `use_directory_urls: false`.
 Framework app-root AGENTS gets the track table; Markdown uses `contributing.md`,
 with no docs-root AGENTS, dependencies, sidebar, build or default manifest.
 Selection guidance is not a persisted IA decision: bootstrap still requires explicit
@@ -328,7 +330,7 @@ The command reads `documentation.navOwner` when the target is the configured roo
 Fresh `oat docs init` framework scaffolds declare `nav-sync` and run their first
 sync directly, so they are unaffected.
 
-Shared `documentation.nonReaderPaths` uses the exclusion grammar above, relative to the configured content root. Navigation inventory, explicit Contents links, `--check` and manifests omit matches; excluded metadata is never cleaned or rewritten. An unrelated explicit target does not inherit the setting. `documentation.excludes` stays manifest-only. OAT Fumadocs source collections omit non-readers from rendering too; pinned MkDocs 1.4.2 omits them from nav/manifest but still renders their routes (no rendering-exclusion support).
+Shared `documentation.nonReaderPaths` uses the exclusion grammar above, relative to the configured content root. Navigation inventory, explicit Contents links, `--check` and manifests omit matches; excluded metadata is never cleaned or rewritten. An unrelated explicit target does not inherit the setting. `documentation.excludes` stays manifest-only. OAT Fumadocs source collections omit non-readers from rendering too; OAT omits them from pinned MkDocs 1.6.1 nav/manifest, while their routes still render unless separately excluded in `mkdocs.yml`.
 
 Fumadocs apps also regenerate the root markdown manifest with
 `oat docs generate-index`; the two commands write different artifacts.

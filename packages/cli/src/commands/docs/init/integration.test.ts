@@ -224,8 +224,8 @@ describe('scaffold integration', () => {
           contributorNav[1]['Authoring Contract'],
           contributorNav[2]['Docs Toolchain'],
         ];
-        // MkDocs 1.4.2 files.py destination mapping, independently confirmed
-        // with its real default-theme build. Default directory URLs overwrite
+        // MkDocs 1.6.1 files.py destination mapping, independently confirmed
+        // with its real build. Default directory URLs overwrite
         // the authoring contract with the child index; .html URLs keep both.
         const destinations = sourcePaths.map((source) => {
           if (mkdocs.use_directory_urls === false)
@@ -248,7 +248,7 @@ describe('scaffold integration', () => {
       expect(appAgents).not.toMatch(/\{\{[A-Z_]+\}\}/);
       expect(appAgents).not.toContain('\\"');
       expect(appAgents).toContain(
-        framework === 'fumadocs' ? 'docs/**/meta.json' : 'MkDocs 1.4.2',
+        framework === 'fumadocs' ? 'docs/**/meta.json' : 'MkDocs 1.6.1',
       );
       if (framework === 'mkdocs')
         expect(appAgents).not.toContain('fumadocs-mdx');
