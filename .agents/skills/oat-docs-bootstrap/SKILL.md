@@ -406,7 +406,7 @@ through `oat-docs-analyze --ia`; it does not return to scaffold afterward.
    remains undeclared, Markdown ignores it, and no automatic nav generation is
    authorized by IA approval alone.
 
-For MkDocs/Material, disclose the legacy support status before scaffold: [Material upstream](https://squidfunk.github.io/mkdocs-material/changelog/) promises critical fixes/security updates through May 5, 2027, then maintenance ends, and identifies [Zensical](https://zensical.org/) as its successor. This is Material's window, not MkDocs core EOL or a promise that pinned Python versions automatically receive future fixes. No implicit Python upgrade is authorized during bootstrap.
+For MkDocs/Material, disclose the legacy support status before scaffold: [Material upstream](https://squidfunk.github.io/mkdocs-material/changelog/) promises critical fixes/security updates through May 5, 2027, then maintenance ends, and identifies [Zensical](https://zensical.org/) as its successor. This is Material's window, not MkDocs core EOL or a promise that pinned Python package versions automatically receive future fixes. No implicit Python upgrade is authorized during bootstrap.
 
 ### Step 3: Scaffold Runner
 

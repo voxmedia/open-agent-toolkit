@@ -93,9 +93,10 @@ implemented assertions and dated execution evidence.
 
 The CLI merges `contributing/templates/**` into `documentation.nonReaderPaths`
 before nav generation. These drafts stay out of reader Contents, navigation,
-checker inventory and manifests; `excludes` remains manifest-only. Pinned MkDocs
-1.6.1 still renders excluded routes unless separately excluded in `mkdocs.yml`
-and retains `use_directory_urls: false`.
+checker inventory and manifests; `excludes` remains manifest-only. OAT does not
+wire `documentation.nonReaderPaths` into pinned MkDocs 1.6.1 rendering
+exclusions, so those routes still render unless separately excluded in
+`mkdocs.yml`, and the scaffold retains `use_directory_urls: false`.
 Framework app-root AGENTS gets the track table; Markdown uses `contributing.md`,
 with no docs-root AGENTS, dependencies, sidebar, build or default manifest.
 Selection guidance is not a persisted IA decision: bootstrap still requires explicit
