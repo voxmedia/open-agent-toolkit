@@ -1,4 +1,5 @@
 import { readFile, readdir, realpath, stat } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve, isAbsolute } from 'node:path';
 
 import {
@@ -45,11 +46,62 @@ export async function present(path: string): Promise<boolean> {
 async function canonicalPath(path: string): Promise<string> {
   return (await present(path)) ? realpath(path) : path;
 }
+function isAtLeast16193(version: string): boolean | undefined {
+  const match = /(\d+)\.(\d+)\.(\d+)/.exec(version);
+  if (!match) return undefined;
+  const [major, minor, patch] = [
+    Number(match[1]),
+    Number(match[2]),
+    Number(match[3]),
+  ];
+  if (major !== 16) return major > 16;
+  if (minor !== 19) return minor > 19;
+  return patch >= 3;
+}
+/**
+ * fumadocs-core 16.19.3 began registering explicit `[#id]` headings in
+ * github-slugger so subsequent matching headings deduplicate (`#id-1`).
+ * Detect the consumer app's installed (or declared) fumadocs-core version so
+ * sites on supported older 16.x peers keep matching their real renderer.
+ */
+async function resolveFumadocsCustomIdReservation(
+  appRoot: string,
+): Promise<boolean> {
+  try {
+    const req = createRequire(join(appRoot, 'package.json'));
+    const pkgPath = req.resolve('fumadocs-core/package.json');
+    const pkg = JSON.parse(await readFile(pkgPath, 'utf8')) as {
+      version?: string;
+    };
+    const result =
+      typeof pkg.version === 'string' ? isAtLeast16193(pkg.version) : undefined;
+    if (result !== undefined) return result;
+  } catch {
+    // Fall through to app package.json declaration when node_modules is absent.
+  }
+  try {
+    const pkg = JSON.parse(
+      await readFile(join(appRoot, 'package.json'), 'utf8'),
+    ) as {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    };
+    const spec =
+      pkg.dependencies?.['fumadocs-core'] ??
+      pkg.devDependencies?.['fumadocs-core'];
+    const result = typeof spec === 'string' ? isAtLeast16193(spec) : undefined;
+    if (result !== undefined) return result;
+  } catch {
+    // Synthetic fixture without package.json defaults to current scaffold behavior.
+  }
+  return true;
+}
 export interface CheckTarget {
   repoRoot: string;
   appRoot: string;
   contentRoot: string;
   framework: 'markdown' | 'fumadocs' | 'mkdocs';
+  reserveCustomIds: boolean;
   documentation: OatDocumentationConfig;
   matcher: ExclusionMatcher;
   /** Human notices about how an explicit target was interpreted. */
@@ -135,6 +187,10 @@ export async function resolveCheckTarget(
     appRoot,
     contentRoot: await realpath(contentRoot),
     framework,
+    reserveCustomIds:
+      framework === 'fumadocs'
+        ? await resolveFumadocsCustomIdReservation(appRoot)
+        : false,
     documentation,
     matcher: createExclusionMatcher(documentation.nonReaderPaths ?? []),
     notices,
@@ -177,7 +233,10 @@ export async function readPage(
   return parsePage(
     path,
     await readFile(join(target.contentRoot, path), 'utf8'),
-    { reserveCustomIds: target.framework === 'fumadocs' },
+    {
+      fumadocs: target.framework === 'fumadocs',
+      reserveCustomIds: target.reserveCustomIds,
+    },
   );
 }
 /** Never follow a link outside its allowed root, including symlink escapes. */
