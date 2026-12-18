@@ -9,6 +9,8 @@ import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import YAML from 'yaml';
 
+import { headingAnchor } from './markdown';
+
 export type ProjectApplicability = 'required' | 'optional' | 'none';
 
 export interface SkillGuide {
@@ -56,12 +58,6 @@ interface GuideNode {
   position?: { start: { offset?: number }; end: { offset?: number } };
 }
 
-function guideText(node: GuideNode): string {
-  return node.children
-    ? node.children.map(guideText).join('')
-    : (node.value ?? '');
-}
-
 function guideScenarios(
   markdown: string,
   mappedAnchors: ReadonlySet<string>,
@@ -75,12 +71,7 @@ function guideScenarios(
     if (node.type === 'heading') {
       const depth = node.depth!;
       while (headings.length && headings.at(-1)!.depth >= depth) headings.pop();
-      const last = node.children?.at(-1);
-      const custom =
-        last?.type === 'text' && last.value
-          ? /\s*\[#([^]+?)]\s*$/.exec(last.value)
-          : null;
-      const anchor = custom?.[1] ?? slugger.slug(guideText(node));
+      const anchor = headingAnchor(node, slugger);
       scenarios.set(anchor, false);
       headings.push({ anchor, depth });
       return;

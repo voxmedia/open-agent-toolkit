@@ -72,13 +72,10 @@ function agent(
   };
 }
 
-function template(
-  name: string,
-  kind: 'template' | 'directory' = 'template',
-): PackAssetDefinition {
+function template(name: string): PackAssetDefinition {
   return {
     id: `template:${name}`,
-    kind,
+    kind: 'template',
     source: `templates/${name}`,
     destination: `.oat/templates/${name}`,
     scopes: BOTH_SCOPES,
@@ -223,9 +220,6 @@ export const PACK_MANIFEST: readonly PackDefinition[] = [
         'oat-docs-authoring',
         'oat-docs-bootstrap',
       ].map((name) => skill(name)),
-      template('docs-app-mkdocs', 'directory'),
-      template('docs-app-fuma', 'directory'),
-      template('docs-markdown', 'directory'),
       script('resolve-tracking.sh', 'resolve-tracking'),
     ],
   },

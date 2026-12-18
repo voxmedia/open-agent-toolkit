@@ -326,6 +326,60 @@ describe('calibrated reader rules through real files and config', () => {
       'Unresolved anchor "#not-present".',
     );
   });
+  it('matches Fumadocs custom heading ID slugging by installed/declared version without altering plain Markdown', async () => {
+    const fumaModern = await fixture('fumadocs');
+    await fumaModern.put(
+      'site/package.json',
+      JSON.stringify({ dependencies: { 'fumadocs-core': '^16.20.6' } }),
+    );
+    await fumaModern.write(
+      'guide.md',
+      page(
+        '# Guide\n\n## Final [#explicit-id]\n\n## explicit-id\n\n[First](#explicit-id)\n[Second](#explicit-id-1)\n',
+      ),
+    );
+    expect(await fumaModern.run('links')).toEqual([]);
+
+    // Formatted `[#id]` is not a final text node, so Fumadocs renders it as
+    // normal heading text rather than reserving a custom ID.
+    await fumaModern.write(
+      'guide.md',
+      page(
+        '# Guide\n\n## Final *[#explicit-id]*\n\n## explicit-id\n\n[Formatted](#final-explicit-id)\n[Plain](#explicit-id)\n[Ghost](#explicit-id-1)\n',
+      ),
+    );
+    expect((await fumaModern.run('links')).map((v) => v.message)).toEqual([
+      'Unresolved anchor "#explicit-id-1".',
+    ]);
+
+    // Older supported fumadocs-core (<16.19.3) does not reserve custom IDs in
+    // github-slugger, so a colliding heading after `[#clash]` stays `#clash-3`.
+    const fumaOlder = await fixture('fumadocs');
+    await fumaOlder.put(
+      'site/package.json',
+      JSON.stringify({ dependencies: { 'fumadocs-core': '^16.10.0' } }),
+    );
+    await fumaOlder.write(
+      'guide.md',
+      page(
+        '# Guide\n\n## Clash\n\n## Clash-1\n\n## Clash\n\n## Custom [#clash]\n\n## Clash\n\n[Old](#clash-3)\n[New](#clash-4)\n',
+      ),
+    );
+    expect((await fumaOlder.run('links')).map((v) => v.message)).toEqual([
+      'Unresolved anchor "#clash-4".',
+    ]);
+
+    const md = await fixture('markdown');
+    await md.write(
+      'guide.md',
+      page(
+        '# Guide\n\n## Final [#explicit-id]\n\n## explicit-id\n\n[Second](#explicit-id-1)\n',
+      ),
+    );
+    expect((await md.run('links'))[0]!.message).toBe(
+      'Unresolved anchor "#explicit-id-1".',
+    );
+  });
   it('keeps excludes manifest-only, prunes nonreaders and applies reason-bearing bounded exceptions', async () => {
     const f = await fixture();
     await f.write('draft/deeper/bad.md', '# No description\n# Second\n');

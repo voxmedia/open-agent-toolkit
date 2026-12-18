@@ -64,7 +64,11 @@ export function htmlNodes(html: string): HtmlNode[] {
 export function attributes(node: HtmlNode): Record<string, string> {
   return Object.fromEntries(node.attrs?.map((a) => [a.name, a.value]) ?? []);
 }
-export function parsePage(path: string, source: string): ParsedPage {
+export function parsePage(
+  path: string,
+  source: string,
+  options?: { fumadocs?: boolean; reserveCustomIds?: boolean },
+): ParsedPage {
   let body = source;
   let frontmatter: Record<string, unknown> = {};
   let frontmatterError: string | undefined;
@@ -113,9 +117,26 @@ export function parsePage(path: string, source: string): ParsedPage {
   for (const n of nodes) {
     const line = n.position?.start.line ?? 1;
     if (n.type === 'heading') {
-      const text = nodeText(n);
-      const custom = /\s*(?:\[#([^\]]+)\]|\{#([^}]+)\})\s*$/.exec(text);
-      anchors.add(custom?.[1] ?? custom?.[2] ?? slugger.slug(text));
+      if (options?.fumadocs) {
+        // Match fumadocs-core remarkHeading: `[#id]` is recognized only in the
+        // heading's final child text node, not inside formatted inline nodes.
+        const last = n.children?.at(-1);
+        const custom =
+          last?.type === 'text' && last.value
+            ? /\s*(?:\[#([^\]]+)\]|\{#([^}]+)\})\s*$/.exec(last.value)
+            : null;
+        const customId = custom?.[1] ?? custom?.[2];
+        if (customId) {
+          if (options.reserveCustomIds) slugger.slug(customId);
+          anchors.add(customId);
+        } else {
+          anchors.add(slugger.slug(nodeText(n)));
+        }
+      } else {
+        const text = nodeText(n);
+        const custom = /\s*(?:\[#([^\]]+)\]|\{#([^}]+)\})\s*$/.exec(text);
+        anchors.add(custom?.[1] ?? custom?.[2] ?? slugger.slug(text));
+      }
     }
     if (['link', 'image', 'linkReference', 'imageReference'].includes(n.type)) {
       const href = n.url ?? definitions.get(n.identifier ?? '');

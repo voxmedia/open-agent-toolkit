@@ -170,7 +170,7 @@ describe('createSourceConfig', () => {
 });
 
 // External boundary provenance: installed fumadocs-mdx 14.3.2 defineDocs,
-// schema, Next collection emitter and its tinyglobby; fumadocs-core 16.10.2 loader.
+// schema, Next collection emitter and its tinyglobby; fumadocs-core 16.20.6 loader.
 // Expectations are literals and OAT's existing CLI matcher, not a permissive schema.
 describe('pinned Fumadocs reader boundaries', () => {
   it.each(['md', 'mdx'])(
@@ -353,7 +353,11 @@ describe('pinned Fumadocs reader boundaries', () => {
       pages: ['index', 'leaf'],
       title: 'Section',
     };
-    expect(metaSchema.safeParse(data).success).toBe(false);
+    // Upstream metaSchema accepts raw strings (including empty/whitespace)
+    // without normalizing them to boolean true for fumadocs-mdx 14.3.2.
+    expect(metaSchema.safeParse({ root: '   ' }).success).toBe(true);
+    const rawParsed = metaSchema.parse(data);
+    expect(rawParsed.root).toBe(' Named root ');
     const source = createSourceConfig();
     const collection = defineDocs({ meta: source.meta, docs: source.docs });
     const parsed = await collection.meta.schema['~standard'].validate(data);

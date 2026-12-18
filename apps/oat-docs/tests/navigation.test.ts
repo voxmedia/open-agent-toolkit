@@ -104,19 +104,19 @@ test('parsed fragment validation agrees with installed MDX linked, Setext, expli
   );
   await consumeRenderedFixture(
     root,
-    "assert.deepEqual(loaded.getPage(['skills', 'research']).data.toc.map(item => item.url), ['#research', '#guide', '#setext-heading', '#clash', '#clash-1', '#clash-2', '#explicit-id', '#code-and-emphasis', '#picture-', '#explicit-id', '#clash', '#clash-3']);",
+    "assert.deepEqual(loaded.getPage(['skills', 'research']).data.toc.map(item => item.url), ['#research', '#guide', '#setext-heading', '#clash', '#clash-1', '#clash-2', '#explicit-id', '#code-and-emphasis', '#picture-', '#explicit-id-1', '#clash', '#clash-4']);",
   );
   const valid =
-    '---\ntitle: Skills\n---\n## Contents\n- [Research](research.md)\n- [After Research](a-last.md)\n- [Linked](research.md#guide)\n- [Setext](research.md#setext-heading)\n- [Collision](research.md#clash-2)\n- [Explicit](research.md#explicit-id)\n- [Code emphasis](research.md#code-and-emphasis)\n- [Image](research.md#picture-)\n- [Custom collision](research.md#clash-3)\n';
+    '---\ntitle: Skills\n---\n## Contents\n- [Research](research.md)\n- [After Research](a-last.md)\n- [Linked](research.md#guide)\n- [Setext](research.md#setext-heading)\n- [Collision](research.md#clash-2)\n- [Explicit](research.md#explicit-id)\n- [Explicit collision](research.md#explicit-id-1)\n- [Code emphasis](research.md#code-and-emphasis)\n- [Image](research.md#picture-)\n- [Custom collision](research.md#clash-4)\n';
   await writeFile(join(root, 'docs/skills/index.md'), valid);
   await validateSourceRoutes(join(root, 'docs'));
   await writeFile(
     join(root, 'docs/skills/index.md'),
-    valid.replace('#explicit-id)', '#explicit-id-1)'),
+    valid.replace('#explicit-id-1)', '#explicit-id-2)'),
   );
   await assert.rejects(
     validateSourceRoutes(join(root, 'docs')),
-    /unresolved source fragment research\.md#explicit-id-1/,
+    /unresolved source fragment research\.md#explicit-id-2/,
   );
   await writeFile(
     join(root, 'docs/skills/index.md'),

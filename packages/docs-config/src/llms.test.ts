@@ -8,7 +8,7 @@ import { expect, it } from 'vitest';
 
 import { createLlmsRoutes } from './llms.js';
 
-// External API provenance: installed core 16.10.2 loader and MDX 14.3.2
+// External API provenance: installed core 16.20.6 loader and MDX 14.3.2
 // server.docs call shape emitted by actual apps/oat-docs/.source/server.ts.
 // Use real runtime getText('raw') filesystem reads, never a mocked text method.
 it.each(['/site', '/docs', ''])(

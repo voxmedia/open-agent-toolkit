@@ -374,14 +374,19 @@ describe('bundle asset inventory consistency', () => {
         `templates/${template}`,
       );
     }
+    const bundledOnlyTemplateDirs = new Set([
+      'docs-app-mkdocs',
+      'docs-app-fuma',
+      'docs-markdown',
+    ]);
     for (const template of inventory.templateDirectories) {
       const prefix = `templates/${template}`;
-      expect(
-        [...sources].some(
-          (source) => source === prefix || source.startsWith(`${prefix}/`),
-        ),
-        `manifest template directory ${template}`,
-      ).toBe(true);
+      const inManifest = [...sources].some(
+        (source) => source === prefix || source.startsWith(`${prefix}/`),
+      );
+      expect(inManifest, `manifest template directory ${template}`).toBe(
+        !bundledOnlyTemplateDirs.has(template),
+      );
     }
     for (const script of inventory.oatScripts) {
       expect(sources, `manifest script ${script}`).toContain(

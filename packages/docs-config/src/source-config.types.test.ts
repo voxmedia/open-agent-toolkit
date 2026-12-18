@@ -9,7 +9,8 @@ import { postInstall } from 'fumadocs-mdx/next';
 import { expect, it } from 'vitest';
 
 // Provenance: fumadocs-mdx 14.3.2's actual Next emitter/server.docs conditional,
-// fumadocs-core 16.10.2 metadata types, and the installed TypeScript compiler.
+// fumadocs-core 16.20.6 metadata types (plus 16.10 icon?: string floor), and
+// the installed TypeScript compiler against the built package declaration.
 // Runtime schema tests cannot detect a generated export collapsing to never.
 it('type-checks a generated collection consumer with the OAT metadata schema', async () => {
   const root = await mkdtemp(join(tmpdir(), 'oat-collection-types-'));
@@ -33,9 +34,7 @@ it('type-checks a generated collection consumer with the OAT metadata schema', a
       join(root, 'docs/section/leaf.md'),
       '---\ntitle: Leaf\n---\n# Leaf',
     );
-    const helper = fileURLToPath(
-      new URL('./source-config.ts', import.meta.url),
-    );
+    const helper = fileURLToPath(new URL('../dist/index.js', import.meta.url));
     const configPath = join(root, 'source.config.ts');
     await writeFile(
       configPath,
@@ -47,8 +46,13 @@ export const docs=defineDocs({dir:${JSON.stringify(join(root, 'docs'))},docs:sou
     await postInstall({ configPath, outDir: join(root, '.source') });
     await writeFile(
       join(root, 'consumer.ts'),
-      `import {docs} from './.source/server.js';
-export const source = docs.toFumadocsSource();`,
+      `import type { z } from 'zod';
+import type { createSourceConfig } from ${JSON.stringify(helper)};
+import {docs} from './.source/server.js';
+export const source = docs.toFumadocsSource();
+type MetaOut = z.output<ReturnType<typeof createSourceConfig>['meta']['schema']>;
+// Verify emitted icon type stays compatible with fumadocs-core 16.10's string-only MetaData.
+export const checkIcon: string | undefined = (null as unknown as MetaOut).icon;`,
     );
     await writeFile(
       join(root, 'tsconfig.json'),

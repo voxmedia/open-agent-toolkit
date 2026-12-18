@@ -18,7 +18,7 @@ import { compareFumadocsMembership } from './membership';
 
 /**
  * The hand-authored membership comparison against the real page-tree loader
- * of the fumadocs-core the docs app installs (16.10.2): a Contents page is
+ * of the fumadocs-core the docs app installs (16.20.6): a Contents page is
  * reported missing exactly when the loaded sidebar tree neither contains it
  * nor links to its URL.
  */

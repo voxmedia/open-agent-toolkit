@@ -1790,11 +1790,11 @@ config_file = "agents/${roleName}.toml"
   it('renders findings and recovery commands as distinct non-colliding lines', async () => {
     const { command, capture } = createHarness({
       packInventories: [
-        packInventory('docs', [
-          scopedInventory('docs', 'project', 'partial', [
-            packAsset('.agents/skills/oat-docs-apply', 'missing', 'project'),
+        packInventory('workflows', [
+          scopedInventory('workflows', 'project', 'partial', [
+            packAsset('.agents/skills/oat-project-plan', 'missing', 'project'),
             packAsset(
-              '.oat/templates/docs-app-fuma',
+              '.oat/templates/state.md',
               'present',
               'project',
               'seed-if-missing',
@@ -1813,10 +1813,10 @@ config_file = "agents/${roleName}.toml"
 
     const output = capture.info[0]!;
     expect(output).toContain(
-      '\n  - docs [retained-override]: 1 owner-owned override(s) retained; managed defaults are not applied here',
+      '\n  - workflows [retained-override]: 1 owner-owned override(s) retained; managed defaults are not applied here',
     );
     expect(output).toContain(
-      '\n  Fix: oat tools update --pack docs --scope project\n  Fix: oat tools update --pack utility --scope project',
+      '\n  Fix: oat tools update --pack workflows --scope project\n  Fix: oat tools update --pack utility --scope project',
     );
   });
 
