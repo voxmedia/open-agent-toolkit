@@ -5,7 +5,7 @@ disable-model-invocation: true
 user-invocable: true
 allowed-tools: Read, Write, Bash(git:*), Glob, Grep, AskUserQuestion, Task
 metadata:
-  version: 1.4.0
+  version: 1.4.1
 ---
 
 # Knowledge Base Generation
@@ -112,9 +112,16 @@ through the native Task surface. The exact Claude controls are:
 
 ```yaml
 subagent_type: 'oat-codebase-mapper'
-model: 'haiku'
+model: 'sonnet'
+effort: 'low'
 run_in_background: true
 ```
+
+The call accepts a family alias, not a full model ID. `sonnet` is intended to
+select Sonnet 5.6, but provider settings, or a parent already running another
+Sonnet version, can resolve it differently. The per-call `effort` control needs
+Claude Code 2.1.292 or later. If the live schema does not expose it, omit
+`effort`, keep `model: 'sonnet'`, and record the effort as `not-exposed`.
 
 Do not substitute the native `Explore` role for the installed mapper
 projection in read-only mode. Preserve the accepted handle; background is

@@ -5,7 +5,7 @@ disable-model-invocation: true
 user-invocable: false
 allowed-tools: Read
 metadata:
-  version: 1.2.14
+  version: 1.2.15
 ---
 
 # Dispatching OAT Subagents

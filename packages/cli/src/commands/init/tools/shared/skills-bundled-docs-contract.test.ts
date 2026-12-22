@@ -2995,12 +2995,13 @@ describe('skills bundled docs contract', () => {
     );
     expect(step1.match(/dispatch-route preflight/g)).toHaveLength(2);
     expect({
-      model: /model:\s*['"]haiku['"]/.test(claudeRoute),
+      model: /model:\s*['"]sonnet['"]/.test(claudeRoute),
+      effort: /effort:\s*['"]low['"]/.test(claudeRoute),
       background: claudeRoute.includes('run_in_background'),
       explore: claudeRoute.includes('Explore'),
-    }).toEqual({ model: true, background: true, explore: true });
+    }).toEqual({ model: true, effort: true, background: true, explore: true });
     expect(collapse(outsideClaudeRoute)).not.toMatch(
-      /model:\s*['"]haiku['"]|run_in_background|subagent_type:\s*['"]Explore['"]/,
+      /model:\s*['"](?:haiku|sonnet)['"]|effort:\s*['"]low['"]|run_in_background|subagent_type:\s*['"]Explore['"]/,
     );
     expect(collapse(step2)).toMatch(
       /Run this step only with the accepted, file-verified probe result and `WRITE_MODE` retained by the dispatch-route preflight\. Otherwise stop before deleting anything\./,
