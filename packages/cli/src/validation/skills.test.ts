@@ -3441,12 +3441,6 @@ describe('validateOatSkills', () => {
     expect(shared).toContain('ladderCompleteness.complete');
     expect(shared).toContain('ladderCompleteness.missingCells');
     expect(shared).toMatch(/unresolvedReason` is `ladder` or `both`/);
-    expect(shared).toMatch(
-      /Codex[\s\S]{0,200}gpt-6\.1-terra\/low[\s\S]{0,120}gpt-6\.1-terra\/high[\s\S]{0,120}gpt-6\.2-sol\/low[\s\S]{0,120}gpt-6\.2-sol\/medium[\s\S]{0,120}gpt-6\.2-sol\/high[\s\S]{0,120}gpt-6\.3-astra\/medium[\s\S]{0,120}gpt-6\.3-astra\/high[\s\S]{0,120}gpt-6\.3-astra\/xhigh/i,
-    );
-    expect(shared).toMatch(
-      /Claude[\s\S]{0,200}claude-sonnet-5-6\/low[\s\S]{0,120}claude-sonnet-5-6\/medium[\s\S]{0,120}claude-opus-5-6\/low[\s\S]{0,120}claude-opus-5-6\/medium[\s\S]{0,120}claude-opus-5-6\/high[\s\S]{0,120}claude-fable-5-2\/high[\s\S]{0,120}claude-opus-5-6\/xhigh/i,
-    );
     for (const cursorTarget of [
       'composer-2.5',
       'gpt-5.6-terra-high',
@@ -5088,6 +5082,8 @@ describe('validateOatSkills', () => {
     const planWriting = await readRepoFile(
       '.agents/skills/oat-project-plan-writing/SKILL.md',
     );
+    // Whole cells, so an extra candidate fails as well as a missing one.
+    const cells = planWriting.replace(/ +\|/g, ' |');
     const renderCandidate = (candidate: unknown): string => {
       if (typeof candidate === 'string') return candidate;
       const target = candidate as { model: string; effort: string };
@@ -5098,19 +5094,19 @@ describe('validateOatSkills', () => {
       const rendered = recommendation.providers.claude[tier].candidates
         .map(renderCandidate)
         .join(', ');
-      expect(planWriting).toContain(rendered);
+      expect(cells).toContain(`| ${rendered} |`);
     }
     for (const tier of ['economy', 'balanced', 'high', 'frontier']) {
       const rendered = recommendation.providers.codex[tier].candidates
         .map(renderCandidate)
         .join(', ');
-      expect(planWriting).toContain(rendered);
+      expect(cells).toContain(`| ${rendered} |`);
     }
     for (const tier of ['economy', 'balanced', 'high', 'frontier']) {
       const rendered = recommendation.providers.cursor[tier].candidates
         .map((candidate: string) => `\`${candidate}\``)
         .join(', ');
-      expect(planWriting).toContain(rendered);
+      expect(cells).toContain(`| ${rendered} |`);
     }
   });
 

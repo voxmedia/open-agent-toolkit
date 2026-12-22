@@ -4140,6 +4140,16 @@ describe('oat project dispatch-ceiling resolve', () => {
       ],
       status: 'error',
     },
+    {
+      name: 'rejects descending model-only candidates separated by pinned ones',
+      candidates: [
+        'fable',
+        { harness: 'claude', model: 'claude-fable-5-2', effort: 'high' },
+        { harness: 'claude', model: 'claude-sonnet-5-6', effort: 'low' },
+        'opus',
+      ],
+      status: 'error',
+    },
   ])('$name in one Claude tier', async ({ candidates, status }) => {
     const { root, home } = await setup();
     await writeJson(join(root, '.oat', 'config.json'), {

@@ -961,9 +961,13 @@ function assertCandidateOrder(
   const targets: ResolvedDispatchRouteTarget[] = [];
   const seen = new Set<string>();
   // Effort-pinned families have no fixed relative strength, so they may
-  // interleave. Model-only candidates have only the family order to compare.
-  let previousClaude: { rank: number; pinned: boolean } | null = null;
-  const claudeRanksByFamily = new Map<number, number>();
+  // interleave. A model-only candidate has only its family to compare, so it
+  // is checked against every earlier candidate.
+  const earlierClaude: Array<{
+    modelRank: number;
+    effortRank: number;
+    pinned: boolean;
+  }> = [];
   const codexRanksByModel = new Map<string, number>();
   for (const candidate of ladder.candidates) {
     const target = candidatePrimaryTarget(provider, tier, candidate);
@@ -980,21 +984,18 @@ function assertCandidateOrder(
         model: target.model,
         ...(target.effort ? { effort: target.effort } : {}),
       });
-      const rank = modelRank * CLAUDE_EFFORT_ORDER.length + effortRank;
       const pinned = target.effort !== undefined;
-      const previousFamilyRank = claudeRanksByFamily.get(modelRank);
-      if (
-        (previousFamilyRank !== undefined && rank < previousFamilyRank) ||
-        (previousClaude !== null &&
-          rank < previousClaude.rank &&
-          !(pinned && previousClaude.pinned))
-      ) {
+      const decreases = earlierClaude.some((earlier) =>
+        earlier.modelRank === modelRank
+          ? effortRank < earlier.effortRank
+          : modelRank < earlier.modelRank && !(pinned && earlier.pinned),
+      );
+      if (decreases) {
         throw new Error(
           `Malformed ${provider} candidate ordering in ${tier}: Claude candidates must be nondecreasing.`,
         );
       }
-      previousClaude = { rank, pinned };
-      claudeRanksByFamily.set(modelRank, rank);
+      earlierClaude.push({ modelRank, effortRank, pinned });
     }
 
     if (target.harness === 'codex' && target.model && target.effort) {

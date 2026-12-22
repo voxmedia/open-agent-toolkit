@@ -163,8 +163,10 @@ Claude Code can rerun a flagged request on another model, and an availability
 fallback chain can move a subagent to another model. The
 [documented safety fallbacks](https://code.claude.com/docs/en/model-config#automatic-model-fallback)
 on the Anthropic API depend on the refusal category: Opus 5.6 falls back to Opus
-4.8, 5, or 5.5, and Sonnet 5.6 falls back to Sonnet 5 or 5.5. The session then
-stays on the fallback model. Read the model from the returned assistant records,
+4.8, 5, or 5.5, and Sonnet 5.6 falls back to Sonnet 5 or 5.5. After a safety
+fallback in the main conversation, the session stays on the fallback model. A
+subagent's fallback leaves the parent session's model unchanged, so the parent
+may not show it. Read the model from the returned assistant records,
 not from the requested pin, before crediting a result, review, or evaluation to
 a 5.6 model. Record any fallback with its category when the runtime reports one.
 
