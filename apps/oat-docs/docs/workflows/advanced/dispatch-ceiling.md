@@ -179,16 +179,24 @@ Run the same command without `--dry-run` to replace bundled cells. Use
 `--shared` or `--local` instead when that scope owns the ladder. Add
 `--keep-existing` to fill only missing cells and preserve existing choices.
 
-Version `2026-11-21.3` is the current bundled recommendation. Codex Economy and
-Balanced include GPT-6.1 Terra and GPT-6 Luna. High uses GPT-6.2 Sol, and
-Frontier orders Sol 6.2 xhigh, Astra 6.2 high, and Astra 6.2 xhigh. The
-maintainers carried forward the prior Sol and Astra placements at the same
-effort levels. Cursor uses separately verified GPT-5.6 selectors. Sonnet 5.5 medium replaces Sonnet 5 medium
-in Claude Economy; the older generation stays supported for explicit cells.
-Opus 5.5 low/medium/high remains in Claude High.
-The Claude low option suits bounded intelligent recon in Balanced or High;
-medium remains the implementation starting point under High. The older Codex
-models remain available for explicit configuration. Cursor Economy orders
+Version `2026-12-22.1` is the current bundled recommendation. Its Claude and
+Codex tiers and their order are a maintainer-directed preference, not a measured
+OAT ranking. Codex uses GPT-6.1 Terra for Economy and the first Balanced
+candidate, GPT-6.2 Sol through High, and GPT-6.3 Astra from the end of High
+through Frontier. Claude starts at Sonnet 5.6 low and uses Opus 5.6 from
+Balanced through Frontier. Haiku and Luna are no longer in the Claude and Codex
+ladders. Neither ladder uses `max`. Opus 5.5 stays supported for organizations
+whose retention terms exclude Opus 5.6 and for rollback, and GPT-6.2 Astra stays
+supported as a control.
+
+Claude Frontier lists Fable 5.2 high before Opus 5.6 xhigh, so Opus is the
+self-reviewer. CLI versions through 0.3.68 reject that order with `Claude
+candidates must be nondecreasing`. Upgrade every CLI that reads a configuration
+before adopting this version into it.
+
+The older Codex
+models remain available for explicit configuration. Cursor uses separately
+verified selectors and is unchanged from version `2026-11-21.3`. Cursor Economy orders
 Composer 2.5, Luna high, Hydrogen medium, then Luna xhigh. Balanced orders
 Grok 4.6 medium, Terra high, Neon medium, then Opus 5.5 low. High orders Opus
 low, Opus medium, Neon high, then Opus high. Frontier orders Opus high, Opus
@@ -199,7 +207,8 @@ Rerunning adoption replaces the bundled cells in the chosen scope; use
 maintenance procedure, see
 [Updating Model Guidance](../../contributing/updating-model-guidance.md).
 
-The terminal Fable target may require model access from the executing provider.
+Opus 5.6 and Fable targets can require model access and 30-day data retention
+from the executing provider.
 The adopting organization is responsible for confirming its applicable
 retention policy. OAT does not determine model access or organizational
 retention eligibility; recommendation membership and catalogue presence are
@@ -275,18 +284,13 @@ An ordered candidate cell uses `candidates`:
             "candidates": [
               {
                 "harness": "codex",
-                "model": "gpt-6-luna",
-                "effort": "low"
-              },
-              {
-                "harness": "codex",
-                "model": "gpt-6-luna",
-                "effort": "medium"
-              },
-              {
-                "harness": "codex",
-                "model": "gpt-6-luna",
+                "model": "gpt-6.1-terra",
                 "effort": "high"
+              },
+              {
+                "harness": "codex",
+                "model": "gpt-6.2-sol",
+                "effort": "low"
               }
             ]
           }
@@ -308,6 +312,12 @@ An ordered candidate cell uses `candidates`:
 Each candidate can also be a fallback route. Route entries are attempted only
 through the resolver's bounded escalation level; a route does not change the
 named maximum.
+
+Candidate order is validated. In a Claude tier, effort-pinned candidates from
+different families may appear in either order, but efforts within one family must
+not decrease. Model-only candidates follow `haiku < sonnet < opus < fable`. The
+final candidate of each Claude tier must not rank below the final candidate of
+the tier before it.
 
 Project state records only the active named maximum:
 
@@ -341,16 +351,14 @@ oat_dispatch_policy:
 
 The bundled ladder is a curated subset of the supported targets:
 
-- **Codex:** Economy and Balanced start with GPT-6.1 Terra at `low` and
-  `medium`, respectively, followed by GPT-6 Luna at `low` through `max`
-  across those tiers. High uses GPT-6.2 Sol at `low`, `medium`, and `high`.
-  Frontier orders GPT-6.2 Sol at `xhigh`, then GPT-6.2 Astra at `high` and
-  `xhigh`. Explicit configurations support both GPT-6.2 models at `low`
-  through `max`.
-- **Claude:** `haiku` and Sonnet 5.5 medium at Economy; Opus 5.5 low at
-  Balanced, low/medium/high at High, and xhigh/max at Frontier. Fable 5.2
-  high ends Frontier. Fable 5.1 and Sonnet 5 remain supported for explicit
-  configurations.
+- **Codex:** GPT-6.1 Terra `low` at Economy; Terra `high` then GPT-6.2 Sol
+  `low` at Balanced; Sol `medium`, Sol `high`, then GPT-6.3 Astra `medium` at
+  High; and Astra 6.3 `high` then `xhigh` at Frontier. Explicit configurations
+  support GPT-6.3 Astra and both GPT-6.2 models at `low` through `max`.
+- **Claude:** Sonnet 5.6 `low` at Economy; Sonnet 5.6 `medium` then Opus 5.6
+  `low` at Balanced; Opus 5.6 `medium` then `high` at High; and Fable 5.2 `high`
+  then Opus 5.6 `xhigh` at Frontier. Opus 5.5, Sonnet 5.5, Fable 5.1, Sonnet 5,
+  and the `haiku` alias remain supported for explicit configurations.
 - **Cursor:** Economy includes Gemini 4 Hydrogen `medium`. Balanced offers
   Neon `medium` before Opus `low`. High offers Neon `high` before Opus `high`.
   Fable 5.2 high ends Frontier. Explicit configurations can also select the
@@ -399,7 +407,7 @@ oat project dispatch-ceiling resolve \
   --provider claude \
   --role implementer \
   --ceiling-tier high \
-  --candidate-model claude-opus-5-5 \
+  --candidate-model claude-opus-5-6 \
   --candidate-effort medium \
   --task-class default-implementation \
   --report-scope p02 \
@@ -460,9 +468,10 @@ branch replaces, rather than supplements, preferred selection.
 
 An effort-pinned Claude candidate must establish the exact generation and that
 generation's supported effort. Current directly recognized generations include
-`claude-fable-5-2`, `claude-fable-5-1`, `claude-fable-5`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-sonnet-5`,
+`claude-fable-5-2`, `claude-fable-5-1`, `claude-fable-5`, `claude-opus-5-6`,
+`claude-opus-5-5`, `claude-sonnet-5-6`, `claude-sonnet-5-5`, `claude-sonnet-5`,
 `claude-opus-4-7`, `claude-opus-4-6`, and `claude-sonnet-4-6`.
-Opus 5.5 and Sonnet 5.5 support `low`, `medium`, `high`, `xhigh`, and `max`; consult the
+Opus and Sonnet 5.6 and 5.5 support `low`, `medium`, `high`, `xhigh`, and `max`; consult the
 [updating guide](../../contributing/updating-model-guidance.md) before adding
 further generations or rungs. Retired Opus 5.0 and 4.8 are no longer directly
 recognized for effort-pinned dispatch.

@@ -5,7 +5,7 @@ disable-model-invocation: true
 user-invocable: false
 allowed-tools: Read, Write, Bash(oat project check-state:*), Glob, Grep
 metadata:
-  version: 1.2.46
+  version: 1.2.47
 ---
 
 # Plan Writing Contract
@@ -121,8 +121,8 @@ asking to write anything:
 
 | Provider        | Economy                                                                               | Balanced                                                                                      | High                                                                                          | Frontier                                                                 |
 | --------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Codex           | gpt-6.1-terra/low, gpt-6-luna/low, gpt-6-luna/medium, gpt-6-luna/high                 | gpt-6.1-terra/medium, gpt-6-luna/xhigh, gpt-6-luna/max                                        | gpt-6.2-sol/low, gpt-6.2-sol/medium, gpt-6.2-sol/high                                         | gpt-6.2-sol/xhigh, gpt-6.2-astra/high, gpt-6.2-astra/xhigh               |
-| Claude          | haiku, claude-sonnet-5-5/medium                                                       | claude-opus-5-5/low                                                                           | claude-opus-5-5/low, claude-opus-5-5/medium, claude-opus-5-5/high                             | claude-opus-5-5/xhigh, claude-opus-5-5/max, claude-fable-5-2/high        |
+| Codex           | gpt-6.1-terra/low                                                                     | gpt-6.1-terra/high, gpt-6.2-sol/low                                                           | gpt-6.2-sol/medium, gpt-6.2-sol/high, gpt-6.3-astra/medium                                    | gpt-6.3-astra/high, gpt-6.3-astra/xhigh                                  |
+| Claude          | claude-sonnet-5-6/low                                                                 | claude-sonnet-5-6/medium, claude-opus-5-6/low                                                 | claude-opus-5-6/medium, claude-opus-5-6/high                                                  | claude-fable-5-2/high, claude-opus-5-6/xhigh                             |
 | Cursor (opaque) | `composer-2.5`, `gpt-5.6-luna-high`, `gemini-4-hydrogen-medium`, `gpt-5.6-luna-xhigh` | `cursor-grok-4.6-medium`, `gpt-5.6-terra-high`, `gemini-4-neon-medium`, `claude-opus-5-5-low` | `claude-opus-5-5-low`, `claude-opus-5-5-medium`, `gemini-4-neon-high`, `claude-opus-5-5-high` | `claude-opus-5-5-high`, `claude-opus-5-5-xhigh`, `claude-fable-5-2-high` |
 
 In an interactive run, ask the user to select the owning scope explicitly

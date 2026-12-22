@@ -119,6 +119,8 @@ describe('collectClaudeLaunchViolations', () => {
   );
 
   it.each([
+    ['claude-opus-5-6', 'opus-5-6', 'xhigh'],
+    ['claude-sonnet-5-6', 'sonnet-5-6', 'low'],
     ['claude-sonnet-5-5', 'sonnet-5-5', 'max'],
     ['claude-fable-5-2', 'fable-5-2', 'high'],
   ])(

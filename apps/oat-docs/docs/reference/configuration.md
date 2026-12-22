@@ -564,12 +564,12 @@ even when the reusable ladder is user-owned.
 The example above is illustrative rather than a copy of the bundled ladder; its
 tiers are trimmed for readability.
 
-The bundled recommendation covers 13 Codex model/effort combinations: GPT-6.1
-Terra at `low` and `medium`, GPT-6 Luna at `low` through `max`, GPT-6.2 Sol at
-`low` through `high` plus `xhigh`, and GPT-6.2 Astra at `high` and `xhigh`.
-Claude covers `haiku`, plus explicit Sonnet, Opus, and Fable
+The bundled recommendation covers 8 Codex model/effort combinations: GPT-6.1
+Terra at `low` and `high`, GPT-6.2 Sol at `low` through `high`, and GPT-6.3
+Astra at `medium` through `xhigh`. Claude covers explicit Sonnet, Opus, and Fable
 model/effort pairs. Effort-pinned Claude cells require a recognized versioned
-model ID (`fable-5-2`, `fable-5-1`, `fable-5`, `opus-5-5`, `sonnet-5-5`, `sonnet-5`,
+model ID (`fable-5-2`, `fable-5-1`, `fable-5`, `opus-5-6`, `opus-5-5`,
+`sonnet-5-6`, `sonnet-5-5`, `sonnet-5`,
 `opus-4-7`, `opus-4-6`, or `sonnet-4-6`) or a matching
 `ANTHROPIC_DEFAULT_<FAMILY>_MODEL` pin. A custom provider pin must declare
 matching capability through `<PIN>_SUPPORTED_CAPABILITIES`: `effort` enables
@@ -591,7 +591,7 @@ Verified Cursor entries include `gpt-5.6-luna-high`, `gpt-5.6-luna-xhigh`,
 
 The corresponding pinned Codex variant catalogue includes
 `oat-phase-implementer-gpt-6-2-sol-high` and
-`oat-reviewer-gpt-6-2-astra-xhigh`. The catalogue also includes older targets
+`oat-reviewer-gpt-6-3-astra-xhigh`. The catalogue also includes older targets
 such as `oat-phase-implementer-gpt-6-1-sol-high` and
 `oat-reviewer-gpt-5-6-sol-max`. Dispatch selects a registered role from this
 catalogue.

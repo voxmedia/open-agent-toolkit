@@ -1,7 +1,7 @@
 ---
-guidance_version: 2026-11-21
-last_verified: 2026-11-21
-review_after: 2027-02-19
+guidance_version: 2026-12-22
+last_verified: 2026-12-22
+review_after: 2027-02-05
 ---
 
 # Codex and OpenAI Model Selection
@@ -13,26 +13,26 @@ model examples below. Launch mechanics for OAT dispatch live in
 
 ## Current Families
 
-Use `gpt-6.1-terra` low for mechanical recon and medium for scoped
-intelligent recon, `gpt-6.2-sol` for implementation, and `gpt-6-luna` for
-checked input-heavy work. OAT refreshed the Sol and Astra pins in their existing
-slots on November 21, 2026, by maintainer direction. Use these exact IDs for
-Codex dispatch. Cursor selectors require separate native evidence.
+Use `gpt-6.1-terra` for mechanical recon and specified changes, `gpt-6.2-sol`
+for scoped recon, implementation, and hard reasoning, and `gpt-6.3-astra` for
+terminal-heavy and the hardest work. Use these exact IDs for Codex dispatch.
+Cursor selectors require separate native evidence.
 
-- `gpt-6.2-astra`: Frontier candidate for especially demanding work. The bundled
-  recommendation uses high and xhigh. The supported catalogue also permits
-  low, medium, and max.
-- `gpt-6.1-terra`: mechanical recon at low and scoped intelligent recon at
-  medium. The supported catalogue also permits high and xhigh. It does not
-  include max;
-- `gpt-6.2-sol`: high-capability implementation and reasoning route;
-- `gpt-6-luna`: checked input-heavy, bounded work.
+- `gpt-6.1-terra`: mechanical recon at low and specified changes with reliable
+  checks at high. The supported catalogue also permits medium and xhigh. It
+  does not include max;
+- `gpt-6.2-sol`: low for narrow tracing with a completeness check, medium for
+  ordinary integration, and high for hard reasoning. The supported catalogue
+  also permits xhigh and max;
+- `gpt-6.3-astra`: medium for terminal-heavy checked work, and high or xhigh for
+  the hardest work. The supported catalogue also permits low and max;
+- `gpt-6.2-astra`: retained control for comparison with Astra 6.3 and for
+  rollback. It is no longer in the bundled ladder.
 
-The September frontier-release comparison measured earlier generations. Use
-representative OAT workloads to assess relative quality, cost, and latency
-for GPT-6.2. GPT-6.1 Sol (`gpt-6.1-sol`), GPT-6 Astra (`gpt-6-astra`),
-GPT-6 Sol (`gpt-6-sol`), and the GPT-5.6 Sol, Luna, and Terra targets remain
-supported for explicit configurations.
+Luna is not in the bundled ladder. `gpt-6-luna`, GPT-6.1 Sol (`gpt-6.1-sol`),
+GPT-6 Astra (`gpt-6-astra`), GPT-6 Sol (`gpt-6-sol`), and the GPT-5.6 Sol, Luna,
+and Terra targets remain supported for explicit configurations. Use
+representative OAT workloads to assess relative quality, cost, and latency.
 
 Direct API specialist routes:
 
@@ -48,24 +48,27 @@ name includes `codex`.
 ## Dated Task-Class Matrix
 
 These are current task-class starting points, not an evaluated ordering across
-providers or a promise about relative GPT-6-family latency and price. All shown
-model/effort pairs are in the local Codex catalogue.
+providers or a promise about relative latency and price. The bundled ladder
+that carries them is a maintainer-directed preference. All shown model/effort
+pairs are in the local Codex catalogue.
 
-| Task class               | Default                                      | Escalation                                                            | Floor notes                                                                   |
-| ------------------------ | -------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `mechanical-recon`       | `gpt-6.1-terra`, low                         | `gpt-6-luna`, high                                                    | Lower effort is suitable only when a miss is cheap and mechanically detected. |
-| `intelligent-recon`      | `gpt-6.1-terra`, medium                      | `gpt-6.2-sol`, medium                                                 | Preserve verification for silent-miss-prone reconnaissance.                   |
-| `default-implementation` | `gpt-6.2-sol`, medium                        | Sol high                                                              | Luna is for independently bounded, strongly verified work.                    |
-| `hard-reasoning`         | `gpt-6.2-sol`, high                          | Sol xhigh                                                             | Narrow the problem before raising effort.                                     |
-| `consequential`          | `gpt-6.2-sol`, high, plus independent review | Sol xhigh for a reasoning-depth bottleneck; max only after evaluation | The root retains consequential authorization.                                 |
+| Task class               | Default                                                                                 | Escalation                                                       | Floor notes                                                                   |
+| ------------------------ | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `mechanical-recon`       | `gpt-6.1-terra`, low                                                                    | `gpt-6.2-sol`, low                                               | Lower effort is suitable only when a miss is cheap and mechanically detected. |
+| `intelligent-recon`      | `gpt-6.2-sol`, medium; low for narrow tracing with a reliable completeness check        | `gpt-6.2-sol`, high                                              | Preserve verification for silent-miss-prone reconnaissance.                   |
+| `default-implementation` | `gpt-6.2-sol`, medium; `gpt-6.1-terra`, high for specified changes with reliable checks | Sol high, or `gpt-6.3-astra` medium for terminal-heavy work      | Keep Terra to independently bounded, strongly verified work.                  |
+| `hard-reasoning`         | `gpt-6.2-sol`, high                                                                     | `gpt-6.3-astra`, high, then xhigh                                | Narrow the problem before raising effort.                                     |
+| `consequential`          | `gpt-6.2-sol`, high, plus independent review                                            | `gpt-6.3-astra`, high or xhigh, for a reasoning-depth bottleneck | The root retains consequential authorization.                                 |
 
-[OpenAI's model catalog](https://developers.openai.com/api/docs/models) lists
-`gpt-6.2-sol` and `gpt-6.2-astra` at `low`, `medium`, `high`, `xhigh`, and
-`max`. The November 20 Codex model cache lists these same pairs. OAT materializes
-these five efforts for each model. For direct API tool calls, use the Responses API.
+[OpenAI's model page](https://developers.openai.com/api/docs/models/gpt-6.3-astra)
+lists `gpt-6.3-astra` at `low`, `medium`, `high`, `xhigh`, and `max`, and the
+December 21, 2026 Codex model cache lists the same five. OAT materializes those
+efforts. The cache also lists `ultra` and `persistent`, which OAT does not
+support as dispatch efforts. Persistent reasoning is a separate mode, not a
+higher effort. For direct API tool calls, use the Responses API.
 
-The bundled Frontier ladder orders Sol 6.2 xhigh, Astra 6.2 high, then Astra 6.2
-xhigh. Both models support max in explicit OAT configurations.
+The bundled Frontier ladder orders Astra 6.3 high, then Astra 6.3 xhigh. Sol 6.2
+and Astra support max in explicit OAT configurations; do not use it routinely.
 GPT-5.6 `reasoning.mode: "pro"` is a
 separate quality/latency/cost control on that older model, not a GPT-6 effort
 label or model slug.
@@ -73,8 +76,9 @@ label or model slug.
 ## Long-Context Floor
 
 The former 256K-to-1M Luna retention observation and Sol 272K price step
-pertain to GPT-5.6. Do not extrapolate either to GPT-6. Verify GPT-6 context
-and pricing contracts against current official documentation and the actual
+pertain to GPT-5.6. Do not extrapolate either to GPT-6. OpenAI's Astra 6.3 page
+documents its own step: above 272,000 input tokens, long-context rates apply to
+the entire request. Verify other GPT-6 context and pricing contracts against current official documentation and the actual
 runtime before cost-sensitive or very large-context dispatch.
 
 ## Trajectory Economics

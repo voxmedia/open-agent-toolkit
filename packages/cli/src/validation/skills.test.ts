@@ -2850,6 +2850,7 @@ describe('validateOatSkills', () => {
         `${CURSOR_MODEL_PIN_MAPPINGS.filter((mapping) => mapping.catalogue).length} flat IDs`,
       ),
     );
+    expect(configurationDocs).toContain('`opus-5-6`');
     expect(configurationDocs).toContain('`opus-5-5`');
     expect(configurationDocs).not.toMatch(/`opus-5`|`opus-4-8`/);
     expect(workflowDocs).toMatch(
@@ -3441,10 +3442,10 @@ describe('validateOatSkills', () => {
     expect(shared).toContain('ladderCompleteness.missingCells');
     expect(shared).toMatch(/unresolvedReason` is `ladder` or `both`/);
     expect(shared).toMatch(
-      /Codex[\s\S]{0,500}Luna\/low[\s\S]{0,120}Luna\/medium[\s\S]{0,120}Luna\/high[\s\S]{0,500}Luna\/max[\s\S]{0,500}gpt-6\.2-sol\/xhigh[\s\S]{0,120}gpt-6\.2-astra\/high[\s\S]{0,120}gpt-6\.2-astra\/xhigh/i,
+      /Codex[\s\S]{0,200}gpt-6\.1-terra\/low[\s\S]{0,120}gpt-6\.1-terra\/high[\s\S]{0,120}gpt-6\.2-sol\/low[\s\S]{0,120}gpt-6\.2-sol\/medium[\s\S]{0,120}gpt-6\.2-sol\/high[\s\S]{0,120}gpt-6\.3-astra\/medium[\s\S]{0,120}gpt-6\.3-astra\/high[\s\S]{0,120}gpt-6\.3-astra\/xhigh/i,
     );
     expect(shared).toMatch(
-      /Claude[\s\S]{0,500}haiku[\s\S]{0,200}claude-sonnet-5[\s\S]{0,200}claude-opus-5-5[\s\S]{0,200}claude-fable-5-2/i,
+      /Claude[\s\S]{0,200}claude-sonnet-5-6\/low[\s\S]{0,120}claude-sonnet-5-6\/medium[\s\S]{0,120}claude-opus-5-6\/low[\s\S]{0,120}claude-opus-5-6\/medium[\s\S]{0,120}claude-opus-5-6\/high[\s\S]{0,120}claude-fable-5-2\/high[\s\S]{0,120}claude-opus-5-6\/xhigh/i,
     );
     for (const cursorTarget of [
       'composer-2.5',
@@ -6558,7 +6559,7 @@ describe('validateOatSkills', () => {
     expect(scope).not.toMatch(/user-scope role generation remains.*deferred/i);
 
     expect(providers).toMatch(
-      /Project sync (?:writes|maintains)[\s\S]{0,120}version-controlled[\s\S]{0,180}94 pinned variants[\s\S]{0,180}GPT-6\.1 Terra/i,
+      /Project sync (?:writes|maintains)[\s\S]{0,120}version-controlled[\s\S]{0,180}104 pinned variants[\s\S]{0,180}GPT-6\.1 Terra/i,
     );
     expect(providers).toMatch(
       /Codex `max`[\s\S]{0,120}GPT-6\.2 Sol and Astra, GPT-6\.1 Sol, GPT-6 Luna, Sol, and Astra[\s\S]{0,100}GPT-5\.6 Sol/i,

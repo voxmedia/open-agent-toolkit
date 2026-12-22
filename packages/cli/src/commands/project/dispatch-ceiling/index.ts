@@ -960,7 +960,10 @@ function assertCandidateOrder(
 
   const targets: ResolvedDispatchRouteTarget[] = [];
   const seen = new Set<string>();
-  let previousClaudeRank: number | null = null;
+  // Effort-pinned families have no fixed relative strength, so they may
+  // interleave. Model-only candidates have only the family order to compare.
+  let previousClaude: { rank: number; pinned: boolean } | null = null;
+  const claudeRanksByFamily = new Map<number, number>();
   const codexRanksByModel = new Map<string, number>();
   for (const candidate of ladder.candidates) {
     const target = candidatePrimaryTarget(provider, tier, candidate);
@@ -978,12 +981,20 @@ function assertCandidateOrder(
         ...(target.effort ? { effort: target.effort } : {}),
       });
       const rank = modelRank * CLAUDE_EFFORT_ORDER.length + effortRank;
-      if (previousClaudeRank !== null && rank < previousClaudeRank) {
+      const pinned = target.effort !== undefined;
+      const previousFamilyRank = claudeRanksByFamily.get(modelRank);
+      if (
+        (previousFamilyRank !== undefined && rank < previousFamilyRank) ||
+        (previousClaude !== null &&
+          rank < previousClaude.rank &&
+          !(pinned && previousClaude.pinned))
+      ) {
         throw new Error(
           `Malformed ${provider} candidate ordering in ${tier}: Claude candidates must be nondecreasing.`,
         );
       }
-      previousClaudeRank = rank;
+      previousClaude = { rank, pinned };
+      claudeRanksByFamily.set(modelRank, rank);
     }
 
     if (target.harness === 'codex' && target.model && target.effort) {

@@ -687,7 +687,7 @@ describe('bundle asset inventory consistency', () => {
 
         expect(recommendation).toEqual(sourceRecommendation);
         expect(checkedInAsset).toEqual(sourceRecommendation);
-        expect(recommendation.version).toBe('2026-11-21.3');
+        expect(recommendation.version).toBe('2026-12-22.1');
         expect(recommendation.providers?.codex).toBeDefined();
         expect(recommendation.providers?.claude).toBeDefined();
         expect(recommendation.providers?.cursor).toEqual({

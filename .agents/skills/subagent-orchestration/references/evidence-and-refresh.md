@@ -1,10 +1,10 @@
 # Evidence and Refresh Policy
 
 ```yaml
-guidance_version: 2026-10-01
-last_verified: 2026-10-01
-review_after: 2026-10-15
-stale_after: 2026-10-30
+guidance_version: 2026-12-22
+last_verified: 2026-12-22
+review_after: 2027-02-05
+stale_after: 2027-03-22
 ```
 
 This file governs dated provider examples. It does not override a live catalog,
@@ -17,9 +17,10 @@ authorization boundary.
 - `review-required`: older than 45 days, a newer family is observed, or a material control, price, tool, context, alias, or harness change is detected.
 - `stale`: older than 90 days, named models are unavailable or deprecated, or the launching surface can no longer express the recorded controls.
 
-The October 1 availability refresh adds GPT-6.1 Sol and Sonnet 5.5 support;
-it migrates active Codex Sol selectors by user direction while preserving
-efforts. Earlier provider observations retain their own dates.
+The December 22 refresh covers the Claude and Codex references: it adds Opus
+5.6, Sonnet 5.6, and GPT-6.3 Astra and adopts a maintainer-directed ladder.
+Earlier provider observations, including the Cursor reference, retain their own
+dates.
 The benchmark observations below remain dated to 2026-07-25 and require
 review before making a new cross-provider performance claim. Each provider
 reference carries its own verification date; availability refresh does not
@@ -80,34 +81,33 @@ publish a provider-independent effort conversion.
 
 ## Current Evidence Summary
 
-- The November 2026 Codex catalog refresh adds GPT-6.2 Sol and Astra at low
-  through max and uses their existing predecessors' slots in the bundled
-  recommendation. Frontier orders Sol 6.2 xhigh, Astra 6.2 high, then Astra
-  6.2 xhigh. This placement carries forward OAT's existing preference and has
-  no new local task evaluation.
-- GPT-6.2 Sol and GPT-6 Luna are the default implementation and input-heavy
-  selectors in `provider-codex.md`. GPT-6.1 Terra low and medium are the
-  starting points for mechanical and scoped intelligent recon. GPT-6.1 Sol,
-  GPT-6 Astra, GPT-6 Sol, and GPT-5.6 Sol/Luna/Terra remain supported for
+- The December 2026 Codex refresh adds GPT-6.3 Astra at low through max. The
+  bundled recommendation uses Terra 6.1, Sol 6.2, and Astra 6.3. GPT-6 Luna
+  and GPT-6.2 Astra leave the ladder but remain supported. The tiers and their
+  order are a maintainer-directed preference with no local OAT evaluation.
+- GPT-6.1 Terra low, GPT-6.2 Sol, and GPT-6.3 Astra are the active selectors in
+  `provider-codex.md`. GPT-6.2 Astra is a retained control. GPT-6.1 Sol, GPT-6
+  Luna, GPT-6 Astra, GPT-6 Sol, and GPT-5.6 Sol/Luna/Terra remain supported for
   explicit configurations. The July independent coding
   data on GPT-5.6 Luna/Terra supported a mechanical floor of Luna high; this
   is historical evidence, not a measured GPT-6 performance comparison.
-- Opus 5.5 is the current substantive Claude route. Start at medium for
-  normal work and high for hard reasoning; xhigh and max require task-specific
-  evidence. Earlier Opus 5 effort observations are historical and do not
-  establish an Opus 5.5 benchmark result. Consequence adds independent review
-  rather than automatically raising effort.
-- Sonnet 5.5 is a supported Claude conditional route and the user-selected
-  Economy medium candidate. Cursor 3.22.12 native probes matched Sonnet 5.5
+- Opus 5.6 is the current substantive Claude route. Start at medium for
+  normal work and high for hard reasoning; xhigh needs a reasoning-depth
+  bottleneck and max a task-specific comparison. Retest effort per model:
+  Anthropic states that levels are calibrated differently from the 5.5
+  generation. Opus 5.5 stays supported for Legacy ZDR and rollback.
+  Consequence adds independent review rather than automatically raising effort.
+- Sonnet 5.6 low is the Claude mechanical route and medium the scoped recon
+  route. Haiku left the bundled ladder and task-class routes by maintainer
+  direction. Sonnet 5.5 and Sonnet 5 remain supported for explicit
+  configurations.
+- Opus 5.6 and Fable 5.2 both carry a 30-day data retention requirement with
+  different exemption rules; see `provider-claude.md`. Claude Code can also
+  move a flagged request to an older model, so confirm the returned model
+  before attributing a result.
+- Cursor 3.22.12 native probes matched Sonnet 5.5
   exact-ID pins; its bracket-form pins fell back. Every pin requires its own
-  approved evidence and registry entry. Sonnet 5 remains
-  supported for compatibility and established workflows. Sonnet is a
-  conditional route when measured latency, throughput, access,
-  rate limits, or end-to-end workload economics win. Claude Code Frontier
-  uses Fable 5.2 high as the eligibility-gated specialist. The placement
-  carries forward the prior reviewer slot without a new workload comparison.
-  Fable 5.2 requires 30-day retention unless Anthropic expressly authorizes
-  zero data retention.
+  approved evidence and registry entry.
 - Cursor desktop 3.29.9 editor Agent Chat matched eight Fable 5.2 and Gemini 4
   exact IDs. Fable 5.2 high takes the prior Fable Frontier slot. The bundled
   ladder offers Hydrogen medium at Economy, Neon medium at Balanced, and
@@ -118,7 +118,7 @@ publish a provider-independent effort conversion.
   Cursor explicitly documents Composer fast as the same intelligence at a
   higher latency tier price.
 - Mechanical reconnaissance remains harness-specific: GPT-6.1 Terra low in
-  Codex, Haiku 4.5 in Claude, and Composer 2.5 in Cursor. Direct API mini or nano
+  Codex, Sonnet 5.6 low in Claude, and Composer 2.5 in Cursor. Direct API mini or nano
   routes are limited to strict extraction, classification, or similarly
   mechanically verified work.
 - OpenAI's historical GPT-5.6 long-context evidence cautions against
@@ -127,7 +127,7 @@ publish a provider-independent effort conversion.
   or price step.
 - Earlier GPT-5.6 Sol trajectory measurements illustrated that list price
   alone does not determine cost per completed task. Re-measure GPT-6 against
-  Opus 5.5 before claiming an economic advantage.
+  Opus 5.6 before claiming an economic advantage.
 - Historical Opus 5 measurements showed non-monotonic top-end effort:
   Artificial Analysis Coding Agent Index (xhigh 67, max 66) and Frontier-Bench
   (xhigh 44.4%, max 43.3%), both retrieved 2026-07-25. Frontier-Bench is
@@ -138,7 +138,7 @@ publish a provider-independent effort conversion.
   marginal cost per score point is roughly 3.75x worse above high than below
   it. Together these support treating max as a route requiring justification,
   not a strictly better rung.
-- Cyber-sensitive and valid dual-use work should start on Opus 5.5 with
+- Cyber-sensitive and valid dual-use work should start on Opus 5.6 with
   documented fallback handling where safeguards block the workflow. Do not
   route current work to retired Opus 5 or 4.8 by default.
 - Cursor disclosed that Cursor repository data entered Grok 4.5's training

@@ -25,8 +25,9 @@ they choose to adopt a newer recommendation.
 | Generated project agent views          | `.codex/agents`, `.codex/config.toml`, `.claude/agents`, `.cursor/agents`                                                                                               | Outputs of `oat sync`; never use them as catalog sources.                                                                                                                                   |
 
 A model can remain supported for explicit configuration after it leaves the
-bundled ladder. Codex still ships pins for GPT-6.1 Sol, GPT-6 Astra, GPT-6 Sol,
-and the GPT-5.6 variants. Claude Opus 4.8 and 5.0 have left the supported catalog.
+bundled ladder. Codex still ships pins for GPT-6.2 Astra, GPT-6.1 Sol, GPT-6
+Astra, GPT-6 Sol, GPT-6 Luna, and the GPT-5.6 variants. Claude Opus 5.5 and
+Sonnet 5.5 stay supported. Claude Opus 4.8 and 5.0 have left the supported catalog.
 Keep historical probe records labeled with the runtime and date they cover.
 
 ## Establish Provider Evidence
@@ -114,6 +115,26 @@ The follow-up recommendation adds Hydrogen medium at Economy, Neon medium at
 Balanced, and Neon high at High. Opus 5.5 low and high end Balanced and High,
 respectively. GPT-5.6 Sol remains supported for explicit configurations.
 See the [Cursor probe runbook](verifying-cursor-pins.md).
+
+The December 22, 2026 refresh admits `claude-opus-5-6`, `claude-sonnet-5-6`, and
+`gpt-6.3-astra`, and replaces the Claude and Codex ladders. The tiers and their
+order are a maintainer-directed preference, not measured OAT superiority. Haiku
+and Luna leave the ladders, and no tier uses `max`. The
+[Opus 5.6](https://platform.claude.com/docs/en/models/opus-5-6/overview) and
+[Sonnet 5.6](https://platform.claude.com/docs/en/models/sonnet-5-6/overview)
+overviews and the
+[effort reference](https://platform.claude.com/docs/en/build-with-claude/effort)
+list the exact IDs and five efforts. Claude Code 2.1.354 is the documented
+minimum, and local Claude Code assistant records report both exact IDs. The
+[Astra 6.3 page](https://developers.openai.com/api/docs/models/gpt-6.3-astra)
+and the December 21 Codex 0.177.1 model cache list `low` through `max`. The cache
+also lists `ultra` and `persistent`, which OAT does not admit. No native Codex
+launch was run for this refresh.
+
+Placing Fable 5.2 high before Opus 5.6 xhigh required a resolver change:
+effort-pinned Claude families may now interleave within a tier. Older CLIs
+reject that order, so upgrade before adopting. Cursor pins and its ladder are
+unchanged pending separate native probe evidence.
 
 ## Change and Validate
 
