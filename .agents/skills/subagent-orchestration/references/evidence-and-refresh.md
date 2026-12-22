@@ -17,10 +17,9 @@ authorization boundary.
 - `review-required`: older than 45 days, a newer family is observed, or a material control, price, tool, context, alias, or harness change is detected.
 - `stale`: older than 90 days, named models are unavailable or deprecated, or the launching surface can no longer express the recorded controls.
 
-The December 22 refresh adds Opus 5.6, Sonnet 5.6, and GPT-6.3 Astra, adopts a
-maintainer-directed Claude and Codex ladder, and approves 16 exact-ID Cursor
-pins without changing the Cursor ladder. Earlier provider observations retain
-their own dates.
+The December 22 refresh adds Opus 5.6, Sonnet 5.6, and GPT-6.3 Astra, adopts
+maintainer-directed Claude, Codex, and Cursor ladders, and approves 16 exact-ID
+Cursor pins. Earlier provider observations retain their own dates.
 The benchmark observations below remain dated to 2026-07-25 and require
 review before making a new cross-provider performance claim. Each provider
 reference carries its own verification date; availability refresh does not
@@ -109,19 +108,19 @@ publish a provider-independent effort conversion.
   exact-ID pins; its bracket-form pins fell back. Every pin requires its own
   approved evidence and registry entry.
 - Cursor desktop 3.29.9 editor Agent Chat matched eight Fable 5.2 and Gemini 4
-  exact IDs. Fable 5.2 high takes the prior Fable Frontier slot. The bundled
-  ladder offers Hydrogen medium at Economy, Neon medium at Balanced, and
-  Neon high at High. GPT-5.6 Sol remains available for explicit Cursor
-  configurations. Native pin evidence covers model selection and fallback
+  exact IDs. Neon medium and high stay in the bundled ladder; Fable 5.2,
+  Hydrogen, and the GPT-5.6 pins are available for explicit configuration.
+  Native pin evidence covers model selection and fallback
   behavior. Workload comparisons remain separate.
 - Cursor desktop 3.35.11 editor Agent Chat matched 16 more exact IDs for Opus
   5.6, Sonnet 5.6, GPT-6.1 Terra, GPT-6.2 Sol, GPT-6.3 Astra, and Gemini
-  Helium. They are available for explicit configuration only.
+  Helium. The bundled Cursor ladder draws on them by maintainer direction,
+  without a new workload comparison.
 - CursorBench supports Composer 2.5 as an economical bounded coding worker.
   Cursor explicitly documents Composer fast as the same intelligence at a
   higher latency tier price.
 - Mechanical reconnaissance remains harness-specific: GPT-6.1 Terra low in
-  Codex, Sonnet 5.6 low in Claude, and Composer 2.5 in Cursor. Direct API mini or nano
+  Codex, Sonnet 5.6 low in Claude, and Gemini Helium low or GPT-6.1 Terra low in Cursor. Direct API mini or nano
   routes are limited to strict extraction, classification, or similarly
   mechanically verified work.
 - OpenAI's historical GPT-5.6 long-context evidence cautions against

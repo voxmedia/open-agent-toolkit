@@ -179,8 +179,8 @@ Run the same command without `--dry-run` to replace bundled cells. Use
 `--shared` or `--local` instead when that scope owns the ladder. Add
 `--keep-existing` to fill only missing cells and preserve existing choices.
 
-Version `2026-12-22.1` is the current bundled recommendation. Its Claude and
-Codex tiers and their order are a maintainer-directed preference, not a measured
+Version `2026-12-22.1` is the current bundled recommendation. Its Claude,
+Codex, and Cursor tiers and their order are a maintainer-directed preference, not a measured
 OAT ranking. Codex uses GPT-6.1 Terra for Economy and the first Balanced
 candidate, GPT-6.2 Sol through High, and GPT-6.3 Astra from the end of High
 through Frontier. Claude starts at Sonnet 5.6 low and uses Opus 5.6 from
@@ -196,12 +196,11 @@ to 0.3.69 or later before adopting this version into it.
 
 The older Codex
 models remain available for explicit configuration. Cursor uses separately
-verified selectors and is unchanged from version `2026-11-21.3`. Cursor Economy orders
-Composer 2.5, Luna high, Hydrogen medium, then Luna xhigh. Balanced orders
-Grok 4.6 medium, Terra high, Neon medium, then Opus 5.5 low. High orders Opus
-low, Opus medium, Neon high, then Opus high. Frontier orders Opus high, Opus
-xhigh, then Fable 5.2 high. Explicit configurations can still select the
-GPT-5.6 Sol pins, earlier Fable and Grok pins, and other verified Gemini 4 efforts.
+verified exact-ID pins. Its Economy tier orders Helium low, then Terra 6.1 low.
+Balanced orders Sonnet 5.6 medium, Neon medium, then Opus 5.6 low. High orders
+Opus 5.6 medium, Neon high, then Opus 5.6 high. Frontier orders Astra 6.3 high,
+Astra 6.3 xhigh, then Opus 5.6 xhigh. Composer, Grok, Luna, Hydrogen, and Fable
+left the Cursor ladder; explicit configurations can still select their pins.
 Rerunning adoption replaces the bundled cells in the chosen scope; use
 `--keep-existing` to preserve explicit older cells. For the complete
 maintenance procedure, see
@@ -359,16 +358,14 @@ The bundled ladder is a curated subset of the supported targets:
   `low` at Balanced; Opus 5.6 `medium` then `high` at High; and Fable 5.2 `high`
   then Opus 5.6 `xhigh` at Frontier. Opus 5.5, Sonnet 5.5, Fable 5.1, Sonnet 5,
   and the `haiku` alias remain supported for explicit configurations.
-- **Cursor:** Economy includes Gemini 4 Hydrogen `medium`. Balanced offers
-  Neon `medium` before Opus `low`. High offers Neon `high` before Opus `high`.
-  Fable 5.2 high ends Frontier. Explicit configurations can also select the
-  GPT-5.6 Sol pins, Fable 5.2 medium, Neon `low` and `xhigh`, and Gemini 4
-  Carbon `high`. The Fable 5.2 and Gemini 4 pins use exact IDs verified in the
-  [native desktop probe](../../contributing/verifying-cursor-pins.md).
-  Verified exact pins for Opus 5.6, Sonnet 5.6, GPT-6.1 Terra, GPT-6.2 Sol,
-  GPT-6.3 Astra, and Gemini Helium are also available for explicit selection.
-  Fable 5.1 and the other approved bracket mappings remain available for
-  explicit selection. Grok 4.7 requires its own mapping and per-pin evidence.
+- **Cursor:** Gemini Helium `low` then GPT-6.1 Terra `low` at Economy; Sonnet 5.6
+  `medium`, Gemini 4 Neon `medium`, then Opus 5.6 `low` at Balanced; Opus 5.6
+  `medium`, Neon `high`, then Opus 5.6 `high` at High; and GPT-6.3 Astra `high`,
+  Astra `xhigh`, then Opus 5.6 `xhigh` at Frontier. All use exact IDs verified in
+  the [native desktop probes](../../contributing/verifying-cursor-pins.md). The
+  other approved pins, including Composer, Grok 4.6, GPT-5.6, Hydrogen, and
+  Fable, remain available for explicit selection. Grok 4.7 requires its own
+  mapping and per-pin evidence.
 
 The final candidate in a named tier defines that tier's reviewer ceiling. Lower
 reviewer selection requires a separate reviewed contract; a normal reviewer

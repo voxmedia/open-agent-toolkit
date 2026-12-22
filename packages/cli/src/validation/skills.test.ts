@@ -3441,20 +3441,6 @@ describe('validateOatSkills', () => {
     expect(shared).toContain('ladderCompleteness.complete');
     expect(shared).toContain('ladderCompleteness.missingCells');
     expect(shared).toMatch(/unresolvedReason` is `ladder` or `both`/);
-    for (const cursorTarget of [
-      'composer-2.5',
-      'gpt-5.6-terra-high',
-      'gemini-4-hydrogen-medium',
-      'gemini-4-neon-high',
-      'cursor-grok-4.6-medium',
-      'claude-opus-5-5-high',
-      'claude-fable-5-2-high',
-    ]) {
-      expect(
-        shared,
-        `complete Cursor recommendation ${cursorTarget}`,
-      ).toContain(cursorTarget);
-    }
     for (const scopeFlag of ['--shared', '--local', '--user']) {
       expect(shared, `explicit ownership scope ${scopeFlag}`).toContain(
         `oat config adopt dispatch-matrix ${scopeFlag} --keep-existing`,
@@ -5959,10 +5945,10 @@ describe('validateOatSkills', () => {
       'apps/oat-docs/docs/reference/configuration.md',
     );
     for (const model of [
-      'gpt-5.6-luna-high',
-      'gpt-5.6-terra-high',
-      'gemini-4-hydrogen-medium',
+      'gemini-helium-low',
+      'gpt-6.1-terra-low',
       'gemini-4-neon-high',
+      'claude-opus-5-6-xhigh',
     ]) {
       expect(planWriting, `artifact contract includes ${model}`).toContain(
         model,

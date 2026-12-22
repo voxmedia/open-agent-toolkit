@@ -579,15 +579,15 @@ rungs. A present declaration is authoritative. Host-managed routing through
 bare effort-pinned alias fails closed when its generation cannot be proven.
 Model-only Claude aliases remain compatible through the per-call model argument
 and report `effortAxis: not-applicable` because the Agent API exposes no
-per-call effort argument. The recommendation carries 15 Cursor candidates
+per-call effort argument. The recommendation carries 11 Cursor candidates
 across four tiers, drawn from a materialization
 catalogue with 55 flat IDs spanning Composer, Claude, Gemini, GPT, and Grok.
 An explicit mapping connects each ladder ID to its verified frontmatter model,
 using an approved bracket selector or exact ID. Sonnet 5.5, Fable 5.2,
 Gemini 4, and the models added in December 2026 use exact IDs. The 55 mappings produce 110 pinned role variants.
 Configuration and skills never derive selectors or admit arbitrary flat IDs.
-Verified Cursor entries include `gpt-5.6-luna-high`, `gpt-5.6-luna-xhigh`,
-`gpt-5.6-terra-high`, `gpt-5.6-sol-high`, and `gpt-5.6-sol-max`.
+Verified Cursor entries include `gemini-helium-low`, `claude-opus-5-6-high`,
+`gpt-6.3-astra-xhigh`, and older pins such as `gpt-5.6-sol-max`.
 
 The corresponding pinned Codex variant catalogue includes
 `oat-phase-implementer-gpt-6-2-sol-high` and

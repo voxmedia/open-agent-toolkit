@@ -117,7 +117,7 @@ respectively. GPT-5.6 Sol remains supported for explicit configurations.
 See the [Cursor probe runbook](verifying-cursor-pins.md).
 
 The December 22, 2026 refresh admits `claude-opus-5-6`, `claude-sonnet-5-6`, and
-`gpt-6.3-astra`, and replaces the Claude and Codex ladders. The tiers and their
+`gpt-6.3-astra`, and replaces the Claude, Codex, and Cursor ladders. The tiers and their
 order are a maintainer-directed preference, not measured OAT superiority. Haiku
 and Luna leave the ladders, and no tier uses `max`. The
 [Opus 5.6](https://platform.claude.com/docs/en/models/opus-5-6/overview) and
@@ -137,8 +137,10 @@ reject that order, so upgrade to 0.3.69 or later before adopting.
 
 The same refresh approves 16 exact-ID Cursor pins from a native desktop probe on
 version 3.35.11, covering Opus 5.6, Sonnet 5.6, GPT-6.1 Terra, GPT-6.2 Sol,
-GPT-6.3 Astra, and Gemini Helium at the probed efforts only. They are available
-to explicit configurations. The bundled Cursor ladder is unchanged.
+GPT-6.3 Astra, and Gemini Helium at the probed efforts only. The bundled Cursor
+ladder now combines nine of them with the Gemini 4 Neon medium and high pins.
+Its tiers and order are also maintainer-directed. Composer, Grok, Luna, Hydrogen,
+and Fable leave the Cursor ladder but keep their approved mappings.
 
 ## Change and Validate
 
