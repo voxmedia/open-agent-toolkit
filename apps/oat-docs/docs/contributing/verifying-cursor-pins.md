@@ -267,9 +267,9 @@ component it cannot resolve, with no error or warning:
 - An unknown **bracket effort** can fall back to the family's default rung.
   Probing `claude-opus-5[effort=ultra]` resolved to
   `claude-opus-5-thinking-high`.
-- An unrecognized **exact ID** can fall back to the parent model. Probing
+- An unrecognized **exact ID** can fall back to an unrelated model. Probing
   `gemini-4-neon-max` resolved to `grok-4.7-high-fast` in the November 21
-  editor run.
+  editor run, and `claude-opus-5-6-ultra` to `auto-smart` on December 22.
 
 This makes a typo in a selector more dangerous than a plain downgrade: the pin
 silently tracks whatever Cursor currently designates as the default, so a
@@ -356,7 +356,8 @@ Delete every temporary artifact:
 
 Before committing retained payloads, copy only the evidence fields: event name,
 tool name, model fields, override presence, probe command, status, version, and
-timestamp. Drop everything else, including `user_email`, `workspace_roots`,
+timestamp. Add the launch `surface` and the synthetic `probe` name, which the
+catalog test uses to match events to each summary row. Drop everything else, including `user_email`, `workspace_roots`,
 transcript paths, working directories, and task prose. Replace conversation,
 session, subagent, and tool call IDs with consistent local references so events
 stay correlated. Then search the staged diff for the original values.
