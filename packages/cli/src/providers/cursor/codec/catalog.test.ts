@@ -10,7 +10,7 @@ import {
 } from './catalog';
 import { assertApprovedCursorModelPinMapping } from './mapping-validation';
 
-const NEW_EXACT_IDS = [
+const NOVEMBER_EXACT_IDS = [
   'claude-fable-5-2-medium',
   'claude-fable-5-2-high',
   'gemini-4-neon-low',
@@ -20,6 +20,27 @@ const NEW_EXACT_IDS = [
   'gemini-4-hydrogen-medium',
   'gemini-4-carbon-high',
 ] as const;
+
+const DECEMBER_EXACT_IDS = [
+  'claude-opus-5-6-low',
+  'claude-opus-5-6-medium',
+  'claude-opus-5-6-high',
+  'claude-opus-5-6-xhigh',
+  'claude-sonnet-5-6-low',
+  'claude-sonnet-5-6-medium',
+  'gpt-6.1-terra-low',
+  'gpt-6.1-terra-high',
+  'gpt-6.2-sol-low',
+  'gpt-6.2-sol-medium',
+  'gpt-6.2-sol-high',
+  'gpt-6.3-astra-medium',
+  'gpt-6.3-astra-high',
+  'gpt-6.3-astra-xhigh',
+  'gemini-helium-low',
+  'gemini-helium-medium',
+] as const;
+
+const NEW_EXACT_IDS = [...NOVEMBER_EXACT_IDS, ...DECEMBER_EXACT_IDS] as const;
 
 const APPROVED_G01_MAPPINGS = [
   ['composer-2.5', 'composer-2.5[fast=true]'],
@@ -153,7 +174,7 @@ describe('cursor model pin catalogue', () => {
       gateEvidence.probeName.startsWith('zz-pin-probe-'),
     );
 
-    expect(probed).toHaveLength(28);
+    expect(probed).toHaveLength(44);
     expect(probed.map(({ ladderModelId }) => ladderModelId)).toEqual([
       'claude-sonnet-5-thinking-high',
       ...['low', 'medium', 'high', 'xhigh', 'max'].map(
@@ -523,87 +544,105 @@ describe('cursor model pin catalogue', () => {
     }
   });
 
-  it('binds Fable 5.2 and Gemini 4 exact pins to native editor evidence', () => {
-    type Observation = {
-      agent: string;
-      class: string;
-      submitted_selector: string;
-      subagent_start_model: string;
-      shell_command: string;
-      cursor_version: string;
-      verified_at: string;
-    };
-    type NativeEvent = {
-      surface: string;
-      probe: string;
-      hook_event_name: string;
-      conversation_id_ref: string;
-      cursor_version: string;
-      tool_name?: string;
-      model?: string;
-      model_override_present?: boolean;
-      subagent_model?: string;
-      command?: string;
-      status?: string;
-      tool_use_id_ref?: string;
-      tool_call_id_ref?: string;
-      subagent_id_ref?: string;
-    };
-    const readJsonl = <T>(name: string): T[] =>
-      readFileSync(new URL(`./__fixtures__/${name}`, import.meta.url), 'utf8')
-        .trim()
-        .split('\n')
-        .map((line) => JSON.parse(line) as T);
-    const file = 'cursor-pin-probe-2026-11-21.jsonl';
-    const observations = readJsonl<Observation>(file);
-    const events = readJsonl<NativeEvent>(
-      'cursor-pin-probe-2026-11-21-events.jsonl',
-    );
-
-    const subjects = observations.filter((row) => row.class === 'subject');
-    expect(subjects.map((row) => row.submitted_selector).sort()).toEqual(
-      [...NEW_EXACT_IDS].sort(),
-    );
-    for (const row of observations) {
-      const [task, start, shell, stop, ...extra] = events.filter(
-        (event) => event.surface === 'editor' && event.probe === row.agent,
+  it.each([
+    {
+      date: '2026-11-21',
+      cursorVersion: '3.29.9',
+      subjectIds: NOVEMBER_EXACT_IDS,
+      unsupported: ['zz-oat-unknown-model-20261121', 'gemini-4-neon-max'],
+      fallback: 'grok-4.7-high-fast',
+    },
+    {
+      date: '2026-12-22',
+      cursorVersion: '3.35.11',
+      subjectIds: DECEMBER_EXACT_IDS,
+      unsupported: ['zz-oat-unknown-model-20261222', 'claude-opus-5-6-ultra'],
+      fallback: 'auto-smart',
+    },
+  ])(
+    'binds the $date exact pins to native editor evidence',
+    ({ date, cursorVersion, subjectIds, unsupported, fallback }) => {
+      type Observation = {
+        agent: string;
+        class: string;
+        submitted_selector: string;
+        subagent_start_model: string;
+        shell_command: string;
+        cursor_version: string;
+        verified_at: string;
+      };
+      type NativeEvent = {
+        surface: string;
+        probe: string;
+        hook_event_name: string;
+        conversation_id_ref: string;
+        cursor_version: string;
+        tool_name?: string;
+        model?: string;
+        model_override_present?: boolean;
+        subagent_model?: string;
+        command?: string;
+        status?: string;
+        tool_use_id_ref?: string;
+        tool_call_id_ref?: string;
+        subagent_id_ref?: string;
+      };
+      const readJsonl = <T>(name: string): T[] =>
+        readFileSync(new URL(`./__fixtures__/${name}`, import.meta.url), 'utf8')
+          .trim()
+          .split('\n')
+          .map((line) => JSON.parse(line) as T);
+      const file = `cursor-pin-probe-${date}.jsonl`;
+      const observations = readJsonl<Observation>(file);
+      const events = readJsonl<NativeEvent>(
+        `cursor-pin-probe-${date}-events.jsonl`,
       );
-      expect(extra).toEqual([]);
-      expect(row.cursor_version).toBe('3.29.9');
-      expect(
-        [task, start, shell, stop].map((event) => event?.cursor_version),
-      ).toEqual(Array(4).fill(row.cursor_version));
-      expect(task).toMatchObject({
-        hook_event_name: 'preToolUse',
-        tool_name: 'Task',
-        model_override_present: false,
-        tool_use_id_ref: expect.any(String),
-        conversation_id_ref: expect.any(String),
-      });
-      expect(start).toMatchObject({
-        hook_event_name: 'subagentStart',
-        subagent_model: row.subagent_start_model,
-        tool_call_id_ref: task.tool_use_id_ref,
-        subagent_id_ref: expect.any(String),
-      });
-      expect(shell).toMatchObject({
-        hook_event_name: 'preToolUse',
-        tool_name: 'Shell',
-        command: row.shell_command,
-        model: row.subagent_start_model,
-        conversation_id_ref: expect.any(String),
-      });
-      expect(stop).toMatchObject({
-        hook_event_name: 'subagentStop',
-        status: 'completed',
-        model: row.subagent_start_model,
-        subagent_id_ref: start.subagent_id_ref,
-      });
-      expect(shell.conversation_id_ref).not.toBe(task.conversation_id_ref);
 
-      if (row.class === 'subject') {
-        expect(findCursorModelPinMapping(row.submitted_selector)).toMatchObject(
-          {
+      const subjects = observations.filter((row) => row.class === 'subject');
+      expect(subjects.map((row) => row.submitted_selector).sort()).toEqual(
+        [...subjectIds].sort(),
+      );
+      for (const row of observations) {
+        const [task, start, shell, stop, ...extra] = events.filter(
+          (event) => event.surface === 'editor' && event.probe === row.agent,
+        );
+        expect(extra).toEqual([]);
+        expect(row.cursor_version).toBe(cursorVersion);
+        expect(
+          [task, start, shell, stop].map((event) => event?.cursor_version),
+        ).toEqual(Array(4).fill(row.cursor_version));
+        expect(task).toMatchObject({
+          hook_event_name: 'preToolUse',
+          tool_name: 'Task',
+          model_override_present: false,
+          tool_use_id_ref: expect.any(String),
+          conversation_id_ref: expect.any(String),
+        });
+        expect(start).toMatchObject({
+          hook_event_name: 'subagentStart',
+          subagent_model: row.subagent_start_model,
+          tool_call_id_ref: task.tool_use_id_ref,
+          subagent_id_ref: expect.any(String),
+        });
+        expect(shell).toMatchObject({
+          hook_event_name: 'preToolUse',
+          tool_name: 'Shell',
+          command: row.shell_command,
+          model: row.subagent_start_model,
+          conversation_id_ref: expect.any(String),
+        });
+        expect(stop).toMatchObject({
+          hook_event_name: 'subagentStop',
+          status: 'completed',
+          model: row.subagent_start_model,
+          subagent_id_ref: start.subagent_id_ref,
+        });
+        expect(shell.conversation_id_ref).not.toBe(task.conversation_id_ref);
+
+        if (row.class === 'subject') {
+          expect(
+            findCursorModelPinMapping(row.submitted_selector),
+          ).toMatchObject({
             ladderModelId: row.subagent_start_model,
             frontmatterModel: row.submitted_selector,
             syntaxFamily: 'explicit-model-id',
@@ -616,27 +655,28 @@ describe('cursor model pin catalogue', () => {
                 evidencePath: `packages/cli/src/providers/cursor/codec/__fixtures__/${file}`,
               },
             },
-          },
-        );
+          });
+        }
       }
-    }
-    expect(
-      observations
-        .filter((row) => row.class === 'positive-control')
-        .map((row) => row.subagent_start_model),
-    ).toEqual(['claude-opus-5-5-low', 'claude-sonnet-5-5-medium']);
-    const negatives = observations.filter(
-      (row) => row.class === 'negative-control',
-    );
-    expect(negatives.map((row) => row.submitted_selector)).toEqual([
-      'zz-oat-unknown-model-20261121',
-      'gemini-4-neon-max',
-    ]);
-    for (const row of negatives) {
-      expect(row.subagent_start_model).toBe('grok-4.7-high-fast');
-      expect(findCursorModelPinMapping(row.submitted_selector)).toBeUndefined();
-    }
-  });
+      expect(
+        observations
+          .filter((row) => row.class === 'positive-control')
+          .map((row) => row.subagent_start_model),
+      ).toEqual(['claude-opus-5-5-low', 'claude-sonnet-5-5-medium']);
+      const negatives = observations.filter(
+        (row) => row.class === 'negative-control',
+      );
+      expect(negatives.map((row) => row.submitted_selector)).toEqual(
+        unsupported,
+      );
+      for (const row of negatives) {
+        expect(row.subagent_start_model).toBe(fallback);
+        expect(
+          findCursorModelPinMapping(row.submitted_selector),
+        ).toBeUndefined();
+      }
+    },
+  );
 
   it('keeps approved aliases materializable outside the supported catalogue', () => {
     const supported = new Set(
@@ -651,7 +691,7 @@ describe('cursor model pin catalogue', () => {
     expect(supported).not.toContain('composer-2.5-fast');
     expect(supported).not.toContain('cursor-grok-4.5-high-fast');
     expect(supported).not.toContain('claude-fable-5-xhigh');
-    expect(SUPPORTED_CURSOR_ROLE_TARGETS).toHaveLength(39);
+    expect(SUPPORTED_CURSOR_ROLE_TARGETS).toHaveLength(55);
   });
 
   it('materializes every Cursor candidate in the bundled recommendation', () => {

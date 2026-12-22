@@ -103,6 +103,14 @@ Fast. An earlier Agents Window attempt also fell back for its positive
 control. Reproduce the passing editor setup with `cursor --classic --new-window`
 and plain frontmatter model scalars before interpreting new probe results.
 
+The December 22, 2026 probe on version 3.35.11 (the app is now named Grok Build)
+matched 16 exact IDs: Opus 5.6 low through xhigh, Sonnet 5.6 low and medium,
+GPT-6.1 Terra low and high, GPT-6.2 Sol low through high, GPT-6.3 Astra medium
+through xhigh, and Gemini Helium low and medium. Both positive controls matched.
+The parent chat ran on Auto, so the unknown-family and `claude-opus-5-6-ultra`
+controls fell back to `auto-smart`, which no subject could be confused with.
+Other efforts of these families need their own probe.
+
 [Cursor documents specific model IDs and bracket parameters](https://cursor.com/docs/subagents#model-configuration).
 Choose a candidate from the live catalog, then probe its exact frontmatter
 spelling. Documentation and catalog presence do not replace native evidence.

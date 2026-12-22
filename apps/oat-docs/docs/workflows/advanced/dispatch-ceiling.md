@@ -192,7 +192,7 @@ supported as a control.
 Claude Frontier lists Fable 5.2 high before Opus 5.6 xhigh, so Opus is the
 self-reviewer. CLI versions through 0.3.68 reject that order with `Claude
 candidates must be nondecreasing`. Upgrade every CLI that reads a configuration
-before adopting this version into it.
+to 0.3.69 or later before adopting this version into it.
 
 The older Codex
 models remain available for explicit configuration. Cursor uses separately
@@ -365,6 +365,8 @@ The bundled ladder is a curated subset of the supported targets:
   GPT-5.6 Sol pins, Fable 5.2 medium, Neon `low` and `xhigh`, and Gemini 4
   Carbon `high`. The Fable 5.2 and Gemini 4 pins use exact IDs verified in the
   [native desktop probe](../../contributing/verifying-cursor-pins.md).
+  Verified exact pins for Opus 5.6, Sonnet 5.6, GPT-6.1 Terra, GPT-6.2 Sol,
+  GPT-6.3 Astra, and Gemini Helium are also available for explicit selection.
   Fable 5.1 and the other approved bracket mappings remain available for
   explicit selection. Grok 4.7 requires its own mapping and per-pin evidence.
 

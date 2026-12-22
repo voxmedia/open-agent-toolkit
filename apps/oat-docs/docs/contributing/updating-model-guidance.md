@@ -68,8 +68,8 @@ selectors to its matching flat ID.
 The positive Sonnet control resolved, while invalid family and effort controls
 fell back to defaults. Five Opus 5.5 mappings are now approved for desktop
 subagents; the CLI result alone does not establish that the same bracket syntax
-works as a CLI top-level `--model` argument. Likewise, do not add GPT-6
-or GPT-6.1 Cursor targets until that runtime lists and verifies them.
+works as a CLI top-level `--model` argument. GPT-6.x Cursor targets
+stayed out until the December 22, 2026 probe below verified specific IDs.
 
 A 2026-09-25 desktop 3.21.18 probe added Grok 4.6 and Fable 5.1 mappings
 and moved the bundled Cursor ladder to them. The same probe showed Grok 4.7
@@ -133,8 +133,12 @@ launch was run for this refresh.
 
 Placing Fable 5.2 high before Opus 5.6 xhigh required a resolver change:
 effort-pinned Claude families may now interleave within a tier. Older CLIs
-reject that order, so upgrade before adopting. Cursor pins and its ladder are
-unchanged pending separate native probe evidence.
+reject that order, so upgrade to 0.3.69 or later before adopting.
+
+The same refresh approves 16 exact-ID Cursor pins from a native desktop probe on
+version 3.35.11, covering Opus 5.6, Sonnet 5.6, GPT-6.1 Terra, GPT-6.2 Sol,
+GPT-6.3 Astra, and Gemini Helium at the probed efforts only. They are available
+to explicit configurations. The bundled Cursor ladder is unchanged.
 
 ## Change and Validate
 

@@ -17,10 +17,10 @@ authorization boundary.
 - `review-required`: older than 45 days, a newer family is observed, or a material control, price, tool, context, alias, or harness change is detected.
 - `stale`: older than 90 days, named models are unavailable or deprecated, or the launching surface can no longer express the recorded controls.
 
-The December 22 refresh covers the Claude and Codex references: it adds Opus
-5.6, Sonnet 5.6, and GPT-6.3 Astra and adopts a maintainer-directed ladder.
-Earlier provider observations, including the Cursor reference, retain their own
-dates.
+The December 22 refresh adds Opus 5.6, Sonnet 5.6, and GPT-6.3 Astra, adopts a
+maintainer-directed Claude and Codex ladder, and approves 16 exact-ID Cursor
+pins without changing the Cursor ladder. Earlier provider observations retain
+their own dates.
 The benchmark observations below remain dated to 2026-07-25 and require
 review before making a new cross-provider performance claim. Each provider
 reference carries its own verification date; availability refresh does not
@@ -114,6 +114,9 @@ publish a provider-independent effort conversion.
   Neon high at High. GPT-5.6 Sol remains available for explicit Cursor
   configurations. Native pin evidence covers model selection and fallback
   behavior. Workload comparisons remain separate.
+- Cursor desktop 3.35.11 editor Agent Chat matched 16 more exact IDs for Opus
+  5.6, Sonnet 5.6, GPT-6.1 Terra, GPT-6.2 Sol, GPT-6.3 Astra, and Gemini
+  Helium. They are available for explicit configuration only.
 - CursorBench supports Composer 2.5 as an economical bounded coding worker.
   Cursor explicitly documents Composer fast as the same intelligence at a
   higher latency tier price.

@@ -1,15 +1,17 @@
 ---
-guidance_version: 2026-11-21
-last_verified: 2026-11-21
-review_after: 2027-02-19
+guidance_version: 2026-12-22
+last_verified: 2026-12-22
+review_after: 2027-02-05
 catalog_basis:
+  Cursor desktop (now Grok Build) 3.35.11 classic editor Agent Chat matched 16
+  exact IDs for Opus 5.6, Sonnet 5.6, GPT-6.1 Terra, GPT-6.2 Sol, GPT-6.3
+  Astra, and Gemini Helium.
   Cursor desktop 3.29.9 editor Agent Chat matched exact IDs for Fable 5.2
   medium and high, Gemini 4 Neon low through xhigh, Hydrogen medium, and
   Carbon high.
   Cursor desktop 3.21.18 resolved Grok 4.6 and Fable 5.1 effort selectors in
   native subagent hooks, and Grok 4.7 only as bare flat IDs; Cursor desktop
-  3.20.14 resolved all five Opus 5.5 effort selectors. The observed Cursor
-  catalog did not list GPT-6.x selectors. The 2026-10-01 CLI catalog lists
+  3.20.14 resolved all five Opus 5.5 effort selectors. The 2026-10-01 CLI catalog lists
   Sonnet 5.5 flat IDs; Cursor desktop 3.22.12 matched five exact-ID Sonnet
   5.5 pins while every bracket-form Sonnet 5.5 probe fell back
 ---
@@ -56,8 +58,9 @@ Cursor desktop 3.20.14 resolved all five `claude-opus-5-5[effort=...]`
 selectors to corresponding flat IDs in native hooks; on 2026-09-25, Cursor
 desktop 3.21.18 did the same for Grok 4.6 and Fable 5.1. See the
 probe records at `packages/cli/src/providers/cursor/codec/__fixtures__/README.md`.
-The observed Cursor catalogue did not list GPT-6.x selectors. Verify Cursor
-availability and pin evidence independently of Codex.
+Verify Cursor availability and pin evidence independently of Claude Code and
+Codex. The matrix below and the bundled ladder keep their November routes; the
+December pins are verified for explicit configuration only.
 
 | Task class               | Default                                                             | Economy                                                  | Escalation                                       | Floor notes                                                                                                      |
 | ------------------------ | ------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
@@ -66,6 +69,26 @@ availability and pin evidence independently of Codex.
 | `default-implementation` | `gemini-4-neon-medium` or `claude-opus-5-5-low`                     | `gemini-4-hydrogen-medium` for bounded, testable changes | `claude-opus-5-5-medium`                         | Use an eligible candidate from the configured ladder.                                                            |
 | `hard-reasoning`         | `claude-opus-5-5-high` or `gemini-4-neon-high`                      | No routine economy route                                 | `claude-opus-5-5-xhigh`                          | Fable 5.2 high is a verified specialist option. Qualify task performance separately.                             |
 | `consequential`          | An eligible high-effort author with independent cross-family review | No routine economy route                                 | Eligible Opus xhigh or Fable high when warranted | If independent review cannot be met among approved Cursor mappings, use a separately qualified provider or stop. |
+
+## December 2026 Exact-ID Pin Evidence
+
+On December 22, 2026, version 3.35.11 of the desktop app (now named Grok Build)
+resolved these exact IDs in classic editor Agent Chat:
+
+- `claude-opus-5-6-low|medium|high|xhigh`
+- `claude-sonnet-5-6-low|medium`
+- `gpt-6.1-terra-low|high`
+- `gpt-6.2-sol-low|medium|high`
+- `gpt-6.3-astra-medium|high|xhigh`
+- `gemini-helium-low|medium`
+
+The start, child Shell call, and stop hooks agreed for each. The Opus 5.5 low
+bracket and Sonnet 5.5 medium exact-ID controls matched. The unknown-family and
+`claude-opus-5-6-ultra` controls fell back to `auto-smart`, the parent chat's
+model. Efforts not listed here have no approved pin. This evidence covers
+selection, not task performance. Opus 5.6 also carries a data retention
+requirement; confirm eligibility before launch. See
+`packages/cli/src/providers/cursor/codec/__fixtures__/README.md`.
 
 ## Fable 5.2 and Gemini 4 Pin Evidence
 
