@@ -84,8 +84,8 @@ resolved these exact IDs in classic editor Agent Chat:
 
 The start, child Shell call, and stop hooks agreed for each. The Opus 5.5 low
 bracket and Sonnet 5.5 medium exact-ID controls matched. The unknown-family and
-`claude-opus-5-6-ultra` controls fell back to `auto-smart`, the parent chat's
-model. Efforts not listed here have no approved pin. This evidence covers
+`claude-opus-5-6-ultra` controls fell back to `auto-smart`, which no
+subject resolved to. Efforts not listed here have no approved pin. This evidence covers
 selection, not task performance. Opus 5.6 also carries a data retention
 requirement; confirm eligibility before launch. See
 `packages/cli/src/providers/cursor/codec/__fixtures__/README.md`.

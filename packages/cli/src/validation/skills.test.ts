@@ -5082,31 +5082,28 @@ describe('validateOatSkills', () => {
     const planWriting = await readRepoFile(
       '.agents/skills/oat-project-plan-writing/SKILL.md',
     );
-    // Whole cells, so an extra candidate fails as well as a missing one.
-    const cells = planWriting.replace(/ +\|/g, ' |');
     const renderCandidate = (candidate: unknown): string => {
       if (typeof candidate === 'string') return candidate;
       const target = candidate as { model: string; effort: string };
       return `${target.model}/${target.effort}`;
     };
 
-    for (const tier of ['economy', 'balanced', 'high', 'frontier']) {
-      const rendered = recommendation.providers.claude[tier].candidates
-        .map(renderCandidate)
-        .join(', ');
-      expect(cells).toContain(`| ${rendered} |`);
-    }
-    for (const tier of ['economy', 'balanced', 'high', 'frontier']) {
-      const rendered = recommendation.providers.codex[tier].candidates
-        .map(renderCandidate)
-        .join(', ');
-      expect(cells).toContain(`| ${rendered} |`);
-    }
-    for (const tier of ['economy', 'balanced', 'high', 'frontier']) {
-      const rendered = recommendation.providers.cursor[tier].candidates
-        .map((candidate: string) => `\`${candidate}\``)
-        .join(', ');
-      expect(cells).toContain(`| ${rendered} |`);
+    // Compare whole rows, so an extra candidate or a swapped tier also fails.
+    const rows = planWriting.replace(/ +\|/g, ' |').replace(/\| +/g, '| ');
+    for (const [provider, label, quote] of [
+      ['codex', 'Codex', ''],
+      ['claude', 'Claude', ''],
+      ['cursor', 'Cursor (opaque)', '`'],
+    ] as const) {
+      const cells = ['economy', 'balanced', 'high', 'frontier'].map((tier) =>
+        recommendation.providers[provider][tier].candidates
+          .map(
+            (candidate: unknown) =>
+              `${quote}${renderCandidate(candidate)}${quote}`,
+          )
+          .join(', '),
+      );
+      expect(rows).toContain(`| ${[label, ...cells].join(' | ')} |`);
     }
   });
 

@@ -96,8 +96,9 @@ model fields, exact echo commands, and categorical controls are captured data.
   resolved to the requested ID in the start, child Shell, and stop events.
 - Controls: the approved Opus 5.5 low bracket and Sonnet 5.5 medium exact pins
   matched. An unknown family and the unsupported `claude-opus-5-6-ultra` both
-  fell back to `auto-smart`, the parent chat's Auto model. No subject resolved
-  to `auto-smart`.
+  fell back to `auto-smart`, and no subject resolved to it. The operator
+  reported that the parent chat was set to Auto; the hooks do not record the
+  parent selector.
 - `cursor-pin-probe-2026-12-22.jsonl` summarizes the 20 launches. Its adjacent
   `-events.jsonl` contains all 80 captured events from the single round,
   grouped by probe, with the same correlation as the November files. No Task

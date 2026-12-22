@@ -107,8 +107,10 @@ The December 22, 2026 probe on version 3.35.11 (the app is now named Grok Build)
 matched 16 exact IDs: Opus 5.6 low through xhigh, Sonnet 5.6 low and medium,
 GPT-6.1 Terra low and high, GPT-6.2 Sol low through high, GPT-6.3 Astra medium
 through xhigh, and Gemini Helium low and medium. Both positive controls matched.
-The parent chat ran on Auto, so the unknown-family and `claude-opus-5-6-ultra`
-controls fell back to `auto-smart`, which no subject could be confused with.
+The unknown-family and `claude-opus-5-6-ultra` controls both fell back to
+`auto-smart`. No subject resolved to it, so a fallback could not pass as a match.
+The operator reported that the parent chat was set to Auto; the hooks do not
+record the parent selector.
 Other efforts of these families need their own probe.
 
 [Cursor documents specific model IDs and bracket parameters](https://cursor.com/docs/subagents#model-configuration).
@@ -352,11 +354,12 @@ Delete every temporary artifact:
 - all `zz-pin-probe-*` agent files
 - the capture file under `/tmp`
 
-Before committing retained payloads, redact machine and identity fields.
-Cursor hook payloads carry `user_email`, `workspace_roots`, and an absolute
-`transcript_path`. None carries probe evidence — resolution is read from
-`subagent_model` — so removing them costs nothing and keeps private data out of
-the repository.
+Before committing retained payloads, copy only the evidence fields: event name,
+tool name, model fields, override presence, probe command, status, version, and
+timestamp. Drop everything else, including `user_email`, `workspace_roots`,
+transcript paths, working directories, and task prose. Replace conversation,
+session, subagent, and tool call IDs with consistent local references so events
+stay correlated. Then search the staged diff for the original values.
 
 Confirm the workspace is clean:
 
