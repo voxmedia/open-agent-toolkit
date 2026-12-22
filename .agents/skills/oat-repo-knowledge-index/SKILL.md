@@ -117,11 +117,16 @@ effort: 'low'
 run_in_background: true
 ```
 
-The call accepts a family alias, not a full model ID. `sonnet` is intended to
-select Sonnet 5.6, but provider settings, or a parent already running another
-Sonnet version, can resolve it differently. The per-call `effort` control needs
-Claude Code 2.1.292 or later. If the live schema does not expose it, omit
-`effort`, keep `model: 'sonnet'`, and record the effort as `not-exposed`.
+These controls are requests; record them as such, not as the effective route.
+
+- **Model:** the call accepts a family alias, not a full model ID. `sonnet` is
+  intended to select Sonnet 5.6, which needs Claude Code 2.1.354 or later.
+  Provider settings, or a parent already running another Sonnet version, can
+  resolve it differently.
+- **Effort:** the per-call control needs Claude Code 2.1.292 or later, and the
+  `CLAUDE_CODE_EFFORT_LEVEL` environment variable overrides it. If the live
+  schema does not expose `effort`, omit it, keep the model alias, and record the
+  effort as `not-exposed`.
 
 Do not substitute the native `Explore` role for the installed mapper
 projection in read-only mode. Preserve the accepted handle; background is

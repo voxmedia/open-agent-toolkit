@@ -2994,9 +2994,11 @@ describe('skills bundled docs contract', () => {
       [...orderedSections].sort((left, right) => left - right),
     );
     expect(step1.match(/dispatch-route preflight/g)).toHaveLength(2);
+    // Only the launch payload: the prose below it also names these controls.
+    const claudePayload = /```yaml (.*?) ```/.exec(claudeRoute)?.[1] ?? '';
     expect({
-      model: /model:\s*['"]sonnet['"]/.test(claudeRoute),
-      effort: /effort:\s*['"]low['"]/.test(claudeRoute),
+      model: /model:\s*['"]sonnet['"]/.test(claudePayload),
+      effort: /effort:\s*['"]low['"]/.test(claudePayload),
       background: claudeRoute.includes('run_in_background'),
       explore: claudeRoute.includes('Explore'),
     }).toEqual({ model: true, effort: true, background: true, explore: true });
