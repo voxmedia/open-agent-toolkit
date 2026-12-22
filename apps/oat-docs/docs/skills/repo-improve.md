@@ -233,9 +233,11 @@ starting their first feature so both the teammate and later agents have a
 common source-backed map.
 
 The workflow creates a thin index, maps distinct repository concerns, and
-enriches the index with the resulting knowledge. It records the repository
-HEAD and merge-base provenance so readers can judge freshness. A knowledge
-index is an onboarding and retrieval aid, not a declaration that all
+enriches the index with the resulting knowledge. In Claude Code, the skill
+requests Sonnet at low effort for the mappers. Setting the effort needs version
+2.1.292 or later, and Sonnet 5.6 needs 2.1.354 or later. It
+records the repository HEAD and merge-base provenance so readers can judge
+freshness. A knowledge index is an onboarding and retrieval aid, not a declaration that all
 architecture concerns have been fixed or that every future question is
 answered.
 

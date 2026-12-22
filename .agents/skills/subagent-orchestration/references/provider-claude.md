@@ -42,8 +42,8 @@ Never normalize Claude effort against OpenAI or Cursor labels.
 For OAT-managed Claude reviewers and phase implementers, explicit effort is
 definition-bound. Classify the task here, choose an eligible configured
 model/effort pair, resolve it, and launch the exact generated agent variant.
-The Agent call has no effort field. If it also supplies a model, that model must
-match the generated definition. Model-only candidates retain their existing
+Do not pass a per-call effort for these managed targets. If the call also
+supplies a model, that model must match the generated definition. Model-only candidates retain their existing
 native model argument behavior, and inherited targets leave both axes to the
 host.
 

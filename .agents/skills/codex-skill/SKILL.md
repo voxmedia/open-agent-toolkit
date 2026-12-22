@@ -4,7 +4,7 @@ description: Use when the user asks to run Codex CLI commands (codex exec, codex
 disable-model-invocation: true
 user-invocable: true
 metadata:
-  version: 1.3.1
+  version: 1.3.2
 ---
 
 # Codex Skill Guide
@@ -38,9 +38,9 @@ metadata:
      reference does not list. Skip any route the matrix marks as direct-API
      only: this skill drives the Codex CLI. Never ask for model and effort as
      two independent questions. At the time of writing the reference routes CLI
-     work among the GPT-5.6 family (`gpt-5.6-sol`, `gpt-5.6-terra`,
-     `gpt-5.6-luna`), each paired with the effort its task-class matrix gives
-     that route — read that matrix rather than trusting this list.
+     work among `gpt-6.1-terra`, `gpt-6.2-sol`, and `gpt-6.3-astra`, each paired
+     with the effort its task-class matrix gives that route — read that matrix
+     rather than trusting this list.
 3. Select the sandbox mode required for the task; default to `-s read-only`
    unless edits or network access are necessary. Network access alone does not
    justify the broadest sandbox: grant it inside the write sandbox with

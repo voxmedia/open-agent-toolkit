@@ -8,7 +8,7 @@ policy for this provider lives in
 
 | Surface           | Controls                                   | Qualification                                          |
 | ----------------- | ------------------------------------------ | ------------------------------------------------------ |
-| Native agent tool | Agent type plus optional matching model    | Effort has no per-call Agent field.                    |
+| Native agent tool | Agent type plus optional matching model    | Per-call effort needs Claude Code 2.1.292 or later.    |
 | Agent definition  | Default model and effort in frontmatter    | Managed effort targets use generated named variants.   |
 | Workflow agent    | Agent type, model, and effort when exposed | Use only controls present in the live schema.          |
 | `claude -p`       | Alias or full model ID plus CLI effort     | Verify current CLI help before constructing a route.   |
@@ -18,8 +18,10 @@ Native model resolution commonly follows explicit call model, agent-definition
 model, then parent/session inheritance. Treat omission as a deliberate
 inheritance selection. For a managed model-plus-effort target, launch the exact
 resolver-returned generated variant. Any per-call model must match that
-variant's definition; there is no per-call Agent effort argument. Never omit a
-worker target when inheritance is not the recorded policy.
+variant's definition; do not pass a per-call effort for a managed target. An
+unmanaged role may use the per-call `effort` argument when the live Agent schema
+exposes it ([Claude Code 2.1.292 or later](https://code.claude.com/docs/en/sub-agents)).
+Never omit a worker target when inheritance is not the recorded policy.
 
 ## Native Topology
 
@@ -71,8 +73,8 @@ prohibited. Record the exact selector and `floor_satisfaction`.
   only for an unpinned native surface whose active schema cannot report effort;
   do not turn that observation into a global `not-applicable` claim.
 - Legacy model-only aliases remain compatible through the per-call model
-  argument. Their per-call effort axis is `not-applicable` because Agent exposes
-  no per-call effort argument; this does not claim that Claude lacks effort.
+  argument. Their effort axis is `not-applicable` because the resolver selects
+  no effort for them; this does not claim that Claude lacks effort.
 - Record service tier separately; fast Claude routes are latency purchases.
 - Keep acceptance, outcome, runtime identity, and continuation separate.
 - Record the provider-guidance version and freshness state.
