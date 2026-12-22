@@ -587,7 +587,9 @@ using an approved bracket selector or exact ID. Sonnet 5.5, Fable 5.2,
 Gemini 4, and the models added in December 2026 use exact IDs. The 55 mappings produce 110 pinned role variants.
 Configuration and skills never derive selectors or admit arbitrary flat IDs.
 Verified Cursor entries include `gemini-helium-low`, `claude-opus-5-6-high`,
-`gpt-6.3-astra-xhigh`, and older pins such as `gpt-5.6-sol-max`.
+and `gpt-6.3-astra-xhigh`. Older pins outside the ladder, such as
+`gpt-5.6-luna-high`, `gpt-5.6-terra-high`, `gpt-5.6-sol-high`, and
+`gpt-5.6-sol-max`, stay available to explicit configurations.
 
 The corresponding pinned Codex variant catalogue includes
 `oat-phase-implementer-gpt-6-2-sol-high` and
