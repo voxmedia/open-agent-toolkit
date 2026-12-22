@@ -564,12 +564,12 @@ even when the reusable ladder is user-owned.
 The example above is illustrative rather than a copy of the bundled ladder; its
 tiers are trimmed for readability.
 
-The bundled recommendation covers 13 Codex model/effort combinations: GPT-6.1
-Terra at `low` and `medium`, GPT-6 Luna at `low` through `max`, GPT-6.2 Sol at
-`low` through `high` plus `xhigh`, and GPT-6.2 Astra at `high` and `xhigh`.
-Claude covers `haiku`, plus explicit Sonnet, Opus, and Fable
+The bundled recommendation covers 8 Codex model/effort combinations: GPT-6.1
+Terra at `low` and `high`, GPT-6.2 Sol at `low` through `high`, and GPT-6.3
+Astra at `medium` through `xhigh`. Claude covers explicit Sonnet, Opus, and Fable
 model/effort pairs. Effort-pinned Claude cells require a recognized versioned
-model ID (`fable-5-2`, `fable-5-1`, `fable-5`, `opus-5-5`, `sonnet-5-5`, `sonnet-5`,
+model ID (`fable-5-2`, `fable-5-1`, `fable-5`, `opus-5-6`, `opus-5-5`,
+`sonnet-5-6`, `sonnet-5-5`, `sonnet-5`,
 `opus-4-7`, `opus-4-6`, or `sonnet-4-6`) or a matching
 `ANTHROPIC_DEFAULT_<FAMILY>_MODEL` pin. A custom provider pin must declare
 matching capability through `<PIN>_SUPPORTED_CAPABILITIES`: `effort` enables
@@ -579,19 +579,21 @@ rungs. A present declaration is authoritative. Host-managed routing through
 bare effort-pinned alias fails closed when its generation cannot be proven.
 Model-only Claude aliases remain compatible through the per-call model argument
 and report `effortAxis: not-applicable` because the Agent API exposes no
-per-call effort argument. The recommendation carries 15 Cursor candidates
+per-call effort argument. The recommendation carries 11 Cursor candidates
 across four tiers, drawn from a materialization
-catalogue with 39 flat IDs spanning Composer, Claude, Gemini, GPT, and Grok.
+catalogue with 55 flat IDs spanning Composer, Claude, Gemini, GPT, and Grok.
 An explicit mapping connects each ladder ID to its verified frontmatter model,
-using an approved bracket selector or exact ID. Sonnet 5.5, Fable 5.2, and
-Gemini 4 use exact IDs. The 39 mappings produce 78 pinned role variants.
+using an approved bracket selector or exact ID. Sonnet 5.5, Fable 5.2,
+Gemini 4, and the models added in December 2026 use exact IDs. The 55 mappings produce 110 pinned role variants.
 Configuration and skills never derive selectors or admit arbitrary flat IDs.
-Verified Cursor entries include `gpt-5.6-luna-high`, `gpt-5.6-luna-xhigh`,
-`gpt-5.6-terra-high`, `gpt-5.6-sol-high`, and `gpt-5.6-sol-max`.
+Verified Cursor entries include `gemini-helium-low`, `claude-opus-5-6-high`,
+and `gpt-6.3-astra-xhigh`. Older pins outside the ladder, such as
+`gpt-5.6-luna-high`, `gpt-5.6-terra-high`, `gpt-5.6-sol-high`, and
+`gpt-5.6-sol-max`, stay available to explicit configurations.
 
 The corresponding pinned Codex variant catalogue includes
 `oat-phase-implementer-gpt-6-2-sol-high` and
-`oat-reviewer-gpt-6-2-astra-xhigh`. The catalogue also includes older targets
+`oat-reviewer-gpt-6-3-astra-xhigh`. The catalogue also includes older targets
 such as `oat-phase-implementer-gpt-6-1-sol-high` and
 `oat-reviewer-gpt-5-6-sol-max`. Dispatch selects a registered role from this
 catalogue.

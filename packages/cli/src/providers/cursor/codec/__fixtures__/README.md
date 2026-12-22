@@ -85,3 +85,24 @@ model fields, exact echo commands, and categorical controls are captured data.
 - The capture kept model, tool, status, synthetic command, version, and
   timestamp fields. Correlation identifiers were replaced with local
   references. Identity and filesystem fields were excluded.
+
+# Opus 5.6, Sonnet 5.6, GPT-6.x and Helium native pin probe
+
+- Capture date and runtime: 2026-12-22, Cursor desktop app (now named Grok
+  Build) 3.35.11, classic editor Agent Chat with a local synthetic workspace.
+- Subjects: exact IDs for Opus 5.6 low through xhigh, Sonnet 5.6 low and
+  medium, GPT-6.1 Terra low and high, GPT-6.2 Sol low through high, GPT-6.3
+  Astra medium through xhigh, and Gemini Helium low and medium. All 16
+  resolved to the requested ID in the start, child Shell, and stop events.
+- Controls: the approved Opus 5.5 low bracket and Sonnet 5.5 medium exact pins
+  matched. An unknown family and the unsupported `claude-opus-5-6-ultra` both
+  fell back to `auto-smart`, and no subject resolved to it. The operator
+  reported that the parent chat was set to Auto; the hooks do not record the
+  parent selector.
+- `cursor-pin-probe-2026-12-22.jsonl` summarizes the 20 launches. Its adjacent
+  `-events.jsonl` contains all 80 captured events from the single round,
+  grouped by probe, with the same correlation as the November files. No Task
+  launch carried a model override.
+- The submitted selectors were transcribed from the temporary agents'
+  frontmatter. Email, workspace roots, transcript paths, task prose, and
+  original IDs were removed; identifiers became local references.

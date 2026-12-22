@@ -563,6 +563,236 @@ export const CURSOR_MODEL_PIN_MAPPINGS = [
       },
     },
   ),
+  approvedMapping(
+    'claude-opus-5-6-low',
+    'claude-opus-5-6-low',
+    'explicit-model-id',
+    {
+      probeName: 'zz-pin-probe-opus-5-6-low',
+      probeRecord: {
+        submittedSelector: 'claude-opus-5-6-low',
+        resolvedModel: 'claude-opus-5-6-low',
+        verifiedAt: '2026-12-22',
+        evidencePath:
+          'packages/cli/src/providers/cursor/codec/__fixtures__/cursor-pin-probe-2026-12-22.jsonl',
+      },
+    },
+  ),
+  approvedMapping(
+    'claude-opus-5-6-medium',
+    'claude-opus-5-6-medium',
+    'explicit-model-id',
+    {
+      probeName: 'zz-pin-probe-opus-5-6-medium',
+      probeRecord: {
+        submittedSelector: 'claude-opus-5-6-medium',
+        resolvedModel: 'claude-opus-5-6-medium',
+        verifiedAt: '2026-12-22',
+        evidencePath:
+          'packages/cli/src/providers/cursor/codec/__fixtures__/cursor-pin-probe-2026-12-22.jsonl',
+      },
+    },
+  ),
+  approvedMapping(
+    'claude-opus-5-6-high',
+    'claude-opus-5-6-high',
+    'explicit-model-id',
+    {
+      probeName: 'zz-pin-probe-opus-5-6-high',
+      probeRecord: {
+        submittedSelector: 'claude-opus-5-6-high',
+        resolvedModel: 'claude-opus-5-6-high',
+        verifiedAt: '2026-12-22',
+        evidencePath:
+          'packages/cli/src/providers/cursor/codec/__fixtures__/cursor-pin-probe-2026-12-22.jsonl',
+      },
+    },
+  ),
+  approvedMapping(
+    'claude-opus-5-6-xhigh',
+    'claude-opus-5-6-xhigh',
+    'explicit-model-id',
+    {
+      probeName: 'zz-pin-probe-opus-5-6-xhigh',
+      probeRecord: {
+        submittedSelector: 'claude-opus-5-6-xhigh',
+        resolvedModel: 'claude-opus-5-6-xhigh',
+        verifiedAt: '2026-12-22',
+        evidencePath:
+          'packages/cli/src/providers/cursor/codec/__fixtures__/cursor-pin-probe-2026-12-22.jsonl',
+      },
+    },
+  ),
+  approvedMapping(
+    'claude-sonnet-5-6-low',
+    'claude-sonnet-5-6-low',
+    'explicit-model-id',
+    {
+      probeName: 'zz-pin-probe-sonnet-5-6-low',
+      probeRecord: {
+        submittedSelector: 'claude-sonnet-5-6-low',
+        resolvedModel: 'claude-sonnet-5-6-low',
+        verifiedAt: '2026-12-22',
+        evidencePath:
+          'packages/cli/src/providers/cursor/codec/__fixtures__/cursor-pin-probe-2026-12-22.jsonl',
+      },
+    },
+  ),
+  approvedMapping(
+    'claude-sonnet-5-6-medium',
+    'claude-sonnet-5-6-medium',
+    'explicit-model-id',
+    {
+      probeName: 'zz-pin-probe-sonnet-5-6-medium',
+      probeRecord: {
+        submittedSelector: 'claude-sonnet-5-6-medium',
+        resolvedModel: 'claude-sonnet-5-6-medium',
+        verifiedAt: '2026-12-22',
+        evidencePath:
+          'packages/cli/src/providers/cursor/codec/__fixtures__/cursor-pin-probe-2026-12-22.jsonl',
+      },
+    },
+  ),
+  approvedMapping(
+    'gpt-6.1-terra-low',
+    'gpt-6.1-terra-low',
+    'explicit-model-id',
+    {
+      probeName: 'zz-pin-probe-gpt-6-1-terra-low',
+      probeRecord: {
+        submittedSelector: 'gpt-6.1-terra-low',
+        resolvedModel: 'gpt-6.1-terra-low',
+        verifiedAt: '2026-12-22',
+        evidencePath:
+          'packages/cli/src/providers/cursor/codec/__fixtures__/cursor-pin-probe-2026-12-22.jsonl',
+      },
+    },
+  ),
+  approvedMapping(
+    'gpt-6.1-terra-high',
+    'gpt-6.1-terra-high',
+    'explicit-model-id',
+    {
+      probeName: 'zz-pin-probe-gpt-6-1-terra-high',
+      probeRecord: {
+        submittedSelector: 'gpt-6.1-terra-high',
+        resolvedModel: 'gpt-6.1-terra-high',
+        verifiedAt: '2026-12-22',
+        evidencePath:
+          'packages/cli/src/providers/cursor/codec/__fixtures__/cursor-pin-probe-2026-12-22.jsonl',
+      },
+    },
+  ),
+  approvedMapping('gpt-6.2-sol-low', 'gpt-6.2-sol-low', 'explicit-model-id', {
+    probeName: 'zz-pin-probe-gpt-6-2-sol-low',
+    probeRecord: {
+      submittedSelector: 'gpt-6.2-sol-low',
+      resolvedModel: 'gpt-6.2-sol-low',
+      verifiedAt: '2026-12-22',
+      evidencePath:
+        'packages/cli/src/providers/cursor/codec/__fixtures__/cursor-pin-probe-2026-12-22.jsonl',
+    },
+  }),
+  approvedMapping(
+    'gpt-6.2-sol-medium',
+    'gpt-6.2-sol-medium',
+    'explicit-model-id',
+    {
+      probeName: 'zz-pin-probe-gpt-6-2-sol-medium',
+      probeRecord: {
+        submittedSelector: 'gpt-6.2-sol-medium',
+        resolvedModel: 'gpt-6.2-sol-medium',
+        verifiedAt: '2026-12-22',
+        evidencePath:
+          'packages/cli/src/providers/cursor/codec/__fixtures__/cursor-pin-probe-2026-12-22.jsonl',
+      },
+    },
+  ),
+  approvedMapping('gpt-6.2-sol-high', 'gpt-6.2-sol-high', 'explicit-model-id', {
+    probeName: 'zz-pin-probe-gpt-6-2-sol-high',
+    probeRecord: {
+      submittedSelector: 'gpt-6.2-sol-high',
+      resolvedModel: 'gpt-6.2-sol-high',
+      verifiedAt: '2026-12-22',
+      evidencePath:
+        'packages/cli/src/providers/cursor/codec/__fixtures__/cursor-pin-probe-2026-12-22.jsonl',
+    },
+  }),
+  approvedMapping(
+    'gpt-6.3-astra-medium',
+    'gpt-6.3-astra-medium',
+    'explicit-model-id',
+    {
+      probeName: 'zz-pin-probe-gpt-6-3-astra-medium',
+      probeRecord: {
+        submittedSelector: 'gpt-6.3-astra-medium',
+        resolvedModel: 'gpt-6.3-astra-medium',
+        verifiedAt: '2026-12-22',
+        evidencePath:
+          'packages/cli/src/providers/cursor/codec/__fixtures__/cursor-pin-probe-2026-12-22.jsonl',
+      },
+    },
+  ),
+  approvedMapping(
+    'gpt-6.3-astra-high',
+    'gpt-6.3-astra-high',
+    'explicit-model-id',
+    {
+      probeName: 'zz-pin-probe-gpt-6-3-astra-high',
+      probeRecord: {
+        submittedSelector: 'gpt-6.3-astra-high',
+        resolvedModel: 'gpt-6.3-astra-high',
+        verifiedAt: '2026-12-22',
+        evidencePath:
+          'packages/cli/src/providers/cursor/codec/__fixtures__/cursor-pin-probe-2026-12-22.jsonl',
+      },
+    },
+  ),
+  approvedMapping(
+    'gpt-6.3-astra-xhigh',
+    'gpt-6.3-astra-xhigh',
+    'explicit-model-id',
+    {
+      probeName: 'zz-pin-probe-gpt-6-3-astra-xhigh',
+      probeRecord: {
+        submittedSelector: 'gpt-6.3-astra-xhigh',
+        resolvedModel: 'gpt-6.3-astra-xhigh',
+        verifiedAt: '2026-12-22',
+        evidencePath:
+          'packages/cli/src/providers/cursor/codec/__fixtures__/cursor-pin-probe-2026-12-22.jsonl',
+      },
+    },
+  ),
+  approvedMapping(
+    'gemini-helium-low',
+    'gemini-helium-low',
+    'explicit-model-id',
+    {
+      probeName: 'zz-pin-probe-gemini-helium-low',
+      probeRecord: {
+        submittedSelector: 'gemini-helium-low',
+        resolvedModel: 'gemini-helium-low',
+        verifiedAt: '2026-12-22',
+        evidencePath:
+          'packages/cli/src/providers/cursor/codec/__fixtures__/cursor-pin-probe-2026-12-22.jsonl',
+      },
+    },
+  ),
+  approvedMapping(
+    'gemini-helium-medium',
+    'gemini-helium-medium',
+    'explicit-model-id',
+    {
+      probeName: 'zz-pin-probe-gemini-helium-medium',
+      probeRecord: {
+        submittedSelector: 'gemini-helium-medium',
+        resolvedModel: 'gemini-helium-medium',
+        verifiedAt: '2026-12-22',
+        evidencePath:
+          'packages/cli/src/providers/cursor/codec/__fixtures__/cursor-pin-probe-2026-12-22.jsonl',
+      },
+    },
+  ),
 ] as const satisfies readonly CursorModelPinMapping[];
 
 export const SUPPORTED_CURSOR_ROLE_TARGETS = CURSOR_MODEL_PIN_MAPPINGS.filter(

@@ -1,15 +1,17 @@
 ---
-guidance_version: 2026-11-21
-last_verified: 2026-11-21
-review_after: 2027-02-19
+guidance_version: 2026-12-22
+last_verified: 2026-12-22
+review_after: 2027-02-05
 catalog_basis:
+  Cursor desktop (now Grok Build) 3.35.11 classic editor Agent Chat matched 16
+  exact IDs for Opus 5.6, Sonnet 5.6, GPT-6.1 Terra, GPT-6.2 Sol, GPT-6.3
+  Astra, and Gemini Helium.
   Cursor desktop 3.29.9 editor Agent Chat matched exact IDs for Fable 5.2
   medium and high, Gemini 4 Neon low through xhigh, Hydrogen medium, and
   Carbon high.
   Cursor desktop 3.21.18 resolved Grok 4.6 and Fable 5.1 effort selectors in
   native subagent hooks, and Grok 4.7 only as bare flat IDs; Cursor desktop
-  3.20.14 resolved all five Opus 5.5 effort selectors. The observed Cursor
-  catalog did not list GPT-6.x selectors. The 2026-10-01 CLI catalog lists
+  3.20.14 resolved all five Opus 5.5 effort selectors. The 2026-10-01 CLI catalog lists
   Sonnet 5.5 flat IDs; Cursor desktop 3.22.12 matched five exact-ID Sonnet
   5.5 pins while every bracket-form Sonnet 5.5 probe fell back
 ---
@@ -56,16 +58,43 @@ Cursor desktop 3.20.14 resolved all five `claude-opus-5-5[effort=...]`
 selectors to corresponding flat IDs in native hooks; on 2026-09-25, Cursor
 desktop 3.21.18 did the same for Grok 4.6 and Fable 5.1. See the
 probe records at `packages/cli/src/providers/cursor/codec/__fixtures__/README.md`.
-The observed Cursor catalogue did not list GPT-6.x selectors. Verify Cursor
-availability and pin evidence independently of Codex.
+Verify Cursor availability and pin evidence independently of Claude Code and
+Codex. The matrix below follows the bundled Cursor ladder of
+December 22, 2026. The tiers and their order are a maintainer-directed
+preference, not measured superiority. Composer, Grok, Luna, Hydrogen, and Fable
+are no longer in that ladder; their approved mappings stay available for
+explicit configuration.
 
-| Task class               | Default                                                             | Economy                                                  | Escalation                                       | Floor notes                                                                                                      |
-| ------------------------ | ------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `mechanical-recon`       | `composer-2.5`                                                      | Same with mechanical verification                        | `gpt-5.6-luna-high`                              | Fast aliases select service tier, not capability.                                                                |
-| `intelligent-recon`      | `cursor-grok-4.6-medium` or `gemini-4-hydrogen-medium`              | `gemini-4-hydrogen-medium`                               | `gemini-4-neon-medium`                           | Verify silent-miss-prone conclusions.                                                                            |
-| `default-implementation` | `gemini-4-neon-medium` or `claude-opus-5-5-low`                     | `gemini-4-hydrogen-medium` for bounded, testable changes | `claude-opus-5-5-medium`                         | Use an eligible candidate from the configured ladder.                                                            |
-| `hard-reasoning`         | `claude-opus-5-5-high` or `gemini-4-neon-high`                      | No routine economy route                                 | `claude-opus-5-5-xhigh`                          | Fable 5.2 high is a verified specialist option. Qualify task performance separately.                             |
-| `consequential`          | An eligible high-effort author with independent cross-family review | No routine economy route                                 | Eligible Opus xhigh or Fable high when warranted | If independent review cannot be met among approved Cursor mappings, use a separately qualified provider or stop. |
+| Task class               | Default                                                             | Economy                                                                                                     | Escalation                                                                        | Floor notes                                                                                                      |
+| ------------------------ | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `mechanical-recon`       | `gemini-helium-low` or `gpt-6.1-terra-low`                          | Same with mechanical verification                                                                           | `claude-sonnet-5-6-medium`                                                        | Limit both defaults to work whose misses are cheap and mechanically detected.                                    |
+| `intelligent-recon`      | `claude-sonnet-5-6-medium`                                          | No cheaper route                                                                                            | `gemini-4-neon-medium` or `claude-opus-5-6-low`                                   | Verify silent-miss-prone conclusions.                                                                            |
+| `default-implementation` | `gemini-4-neon-medium` or `claude-opus-5-6-medium`                  | `claude-sonnet-5-6-medium` for focused, tested changes; `claude-opus-5-6-low` for specified, tested changes | `gemini-4-neon-high` or `claude-opus-5-6-high`                                    | Use an eligible candidate from the configured ladder.                                                            |
+| `hard-reasoning`         | `claude-opus-5-6-high` or `gemini-4-neon-high`                      | No routine economy route                                                                                    | `gpt-6.3-astra-high`, `gpt-6.3-astra-xhigh`, or `claude-opus-5-6-xhigh`           | Qualify task performance separately.                                                                             |
+| `consequential`          | An eligible high-effort author with independent cross-family review | No routine economy route                                                                                    | `gpt-6.3-astra-xhigh` or `claude-opus-5-6-xhigh` when reasoning depth requires it | If independent review cannot be met among approved Cursor mappings, use a separately qualified provider or stop. |
+
+Opus 5.6 routes need confirmed data retention eligibility. Where terms exclude
+it, use an approved `claude-opus-5-5-*` pin through explicit configuration.
+
+## December 2026 Exact-ID Pin Evidence
+
+On December 22, 2026, version 3.35.11 of the desktop app (now named Grok Build)
+resolved these exact IDs in classic editor Agent Chat:
+
+- `claude-opus-5-6-low|medium|high|xhigh`
+- `claude-sonnet-5-6-low|medium`
+- `gpt-6.1-terra-low|high`
+- `gpt-6.2-sol-low|medium|high`
+- `gpt-6.3-astra-medium|high|xhigh`
+- `gemini-helium-low|medium`
+
+The start, child Shell call, and stop hooks agreed for each. The Opus 5.5 low
+bracket and Sonnet 5.5 medium exact-ID controls matched. The unknown-family and
+`claude-opus-5-6-ultra` controls fell back to `auto-smart`, which no
+subject resolved to. Efforts not listed here have no approved pin. This evidence covers
+selection, not task performance. Opus 5.6 also carries a data retention
+requirement; confirm eligibility before launch. See
+`packages/cli/src/providers/cursor/codec/__fixtures__/README.md`.
 
 ## Fable 5.2 and Gemini 4 Pin Evidence
 
@@ -77,11 +106,9 @@ unsupported-effort controls fell back to `grok-4.7-high-fast`. The retained
 observations are described in
 `packages/cli/src/providers/cursor/codec/__fixtures__/README.md`.
 
-Fable 5.2 high replaces Fable 5.1 high in the bundled Frontier tier.
-The bundled ladder adds Hydrogen medium at Economy, Neon medium at Balanced,
-and Neon high at High. Opus 5.5 low and high end Balanced and High,
-respectively. The verified GPT-5.6 Sol pins remain available for explicit
-configurations, alongside Neon low and xhigh and Carbon high.
+The bundled ladder uses Neon medium at Balanced and Neon high at High. Fable
+5.2, Hydrogen, Carbon, and the other Neon efforts remain available for explicit
+configuration.
 
 ## Current Opus 5.5 Pin Evidence
 
@@ -202,8 +229,11 @@ and non-thinking variants.
 
 ## Broader Cursor Routes
 
-- `cursor-grok-4.6-medium`: primary alternative for intelligent recon and
-  general implementation; strong for code exploration, brainstorming, research
+Except for the ladder candidates above, these routes need explicit
+configuration.
+
+- `cursor-grok-4.6-medium`: alternative for intelligent recon and general
+  implementation; strong for code exploration, brainstorming, research
   synthesis, debugging, broad knowledge work, and judgment-heavy tool
   workflows. Prefer medium to xhigh by default: medium scores higher on
   DeepSWE at lower cost and runtime.
@@ -212,8 +242,8 @@ and non-thinking variants.
   comparison shows it helps.
 - `cursor-grok-4.6-low`: simpler tool workflows; prefer `composer-2.5` for
   highly mechanical work on cost.
-- `cursor-grok-4.5-*`: still approved for explicit configurations, superseded
-  by Grok 4.6 in the bundled preference.
+- `cursor-grok-4.5-*`: still approved for explicit configurations; prefer Grok
+  4.6 when choosing a Grok route.
 - Grok is never the sole final authority for a consequential factual, security,
   incident, or architectural conclusion. Require tool evidence, citations,
   logs, query results, or file references for load-bearing Grok claims, or
@@ -221,8 +251,7 @@ and non-thinking variants.
 - CursorBench caveat: Cursor disclosed that Cursor repository data entered
   Grok 4.5's training mixture. Do not carry that caveat onto Grok 4.6, whose
   CursorBench results are current but still harness-specific evidence.
-- `claude-fable-5-2-high`: eligible specialist for hard reasoning and the
-  bundled Frontier terminal target. Cursor lists Fable as "NO ZDR".
+- `claude-fable-5-2-high`: eligible specialist for hard reasoning. Cursor lists Fable as "NO ZDR".
   Confirm retention eligibility before launching.
 - `claude-sonnet-5-5-high`: exact-ID provider-diversity option for normal
   implementation and agentic work; qualify task performance separately.

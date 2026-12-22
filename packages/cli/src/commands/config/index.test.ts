@@ -3335,94 +3335,78 @@ describe('oat config', () => {
         ),
       ) as Record<string, unknown>;
 
-      expect(recommendation.version).toBe('2026-11-21.3');
+      expect(recommendation.version).toBe('2026-12-22.1');
       expect(recommendation.providers).toMatchObject({
         codex: {
           economy: {
-            candidates: [
-              { model: 'gpt-6.1-terra', effort: 'low' },
-              { model: 'gpt-6-luna', effort: 'low' },
-              { model: 'gpt-6-luna', effort: 'medium' },
-              { model: 'gpt-6-luna', effort: 'high' },
-            ],
+            candidates: [{ model: 'gpt-6.1-terra', effort: 'low' }],
           },
           balanced: {
             candidates: [
-              { model: 'gpt-6.1-terra', effort: 'medium' },
-              { model: 'gpt-6-luna', effort: 'xhigh' },
-              { model: 'gpt-6-luna', effort: 'max' },
+              { model: 'gpt-6.1-terra', effort: 'high' },
+              { model: 'gpt-6.2-sol', effort: 'low' },
             ],
           },
           high: {
             candidates: [
-              { model: 'gpt-6.2-sol', effort: 'low' },
               { model: 'gpt-6.2-sol', effort: 'medium' },
               { model: 'gpt-6.2-sol', effort: 'high' },
+              { model: 'gpt-6.3-astra', effort: 'medium' },
             ],
           },
           frontier: {
             candidates: [
-              { model: 'gpt-6.2-sol', effort: 'xhigh' },
-              { model: 'gpt-6.2-astra', effort: 'high' },
-              { model: 'gpt-6.2-astra', effort: 'xhigh' },
+              { model: 'gpt-6.3-astra', effort: 'high' },
+              { model: 'gpt-6.3-astra', effort: 'xhigh' },
             ],
           },
         },
         claude: {
           economy: {
-            candidates: [
-              'haiku',
-              { model: 'claude-sonnet-5-5', effort: 'medium' },
-            ],
+            candidates: [{ model: 'claude-sonnet-5-6', effort: 'low' }],
           },
           balanced: {
-            candidates: [{ model: 'claude-opus-5-5', effort: 'low' }],
+            candidates: [
+              { model: 'claude-sonnet-5-6', effort: 'medium' },
+              { model: 'claude-opus-5-6', effort: 'low' },
+            ],
           },
           high: {
             candidates: [
-              { model: 'claude-opus-5-5', effort: 'low' },
-              { model: 'claude-opus-5-5', effort: 'medium' },
-              { model: 'claude-opus-5-5', effort: 'high' },
+              { model: 'claude-opus-5-6', effort: 'medium' },
+              { model: 'claude-opus-5-6', effort: 'high' },
             ],
           },
           frontier: {
             candidates: [
-              { model: 'claude-opus-5-5', effort: 'xhigh' },
-              { model: 'claude-opus-5-5', effort: 'max' },
               { model: 'claude-fable-5-2', effort: 'high' },
+              { model: 'claude-opus-5-6', effort: 'xhigh' },
             ],
           },
         },
         cursor: {
           economy: {
-            candidates: [
-              'composer-2.5',
-              'gpt-5.6-luna-high',
-              'gemini-4-hydrogen-medium',
-              'gpt-5.6-luna-xhigh',
-            ],
+            candidates: ['gemini-helium-low', 'gpt-6.1-terra-low'],
           },
           balanced: {
             candidates: [
-              'cursor-grok-4.6-medium',
-              'gpt-5.6-terra-high',
+              'claude-sonnet-5-6-medium',
               'gemini-4-neon-medium',
-              'claude-opus-5-5-low',
+              'claude-opus-5-6-low',
             ],
           },
           high: {
             candidates: [
-              'claude-opus-5-5-low',
-              'claude-opus-5-5-medium',
+              'claude-opus-5-6-medium',
               'gemini-4-neon-high',
-              'claude-opus-5-5-high',
+              'claude-opus-5-6-high',
             ],
           },
           frontier: {
             candidates: [
-              'claude-opus-5-5-high',
-              'claude-opus-5-5-xhigh',
-              'claude-fable-5-2-high',
+              'gpt-6.3-astra-high',
+              'gpt-6.3-astra-xhigh',
+              'claude-opus-5-6-xhigh',
             ],
           },
         },
@@ -3432,27 +3416,27 @@ describe('oat config', () => {
     it.each([
       [
         'economy',
-        'claude-sonnet-5-5',
-        'medium',
-        'oat-reviewer-claude-claude-sonnet-5-5-medium',
+        'claude-sonnet-5-6',
+        'low',
+        'oat-reviewer-claude-claude-sonnet-5-6-low',
       ],
       [
         'balanced',
-        'claude-opus-5-5',
+        'claude-opus-5-6',
         'low',
-        'oat-reviewer-claude-claude-opus-5-5-low',
+        'oat-reviewer-claude-claude-opus-5-6-low',
       ],
       [
         'high',
-        'claude-opus-5-5',
+        'claude-opus-5-6',
         'high',
-        'oat-reviewer-claude-claude-opus-5-5-high',
+        'oat-reviewer-claude-claude-opus-5-6-high',
       ],
       [
         'frontier',
-        'claude-fable-5-2',
-        'high',
-        'oat-reviewer-claude-claude-fable-5-2-high',
+        'claude-opus-5-6',
+        'xhigh',
+        'oat-reviewer-claude-claude-opus-5-6-xhigh',
       ],
     ] as const)(
       'resolves the bundled Claude %s terminal reviewer pair through the real resolver',
@@ -3515,7 +3499,7 @@ describe('oat config', () => {
       },
     );
 
-    it('resolves the bundled Codex Frontier terminal reviewer to GPT-6.2 Astra xhigh', async () => {
+    it('resolves the bundled Codex Frontier terminal reviewer to GPT-6.3 Astra xhigh', async () => {
       const root = await createRepoRoot();
       const home = await createHome();
       const recommendation = await readFile(
@@ -3556,14 +3540,14 @@ describe('oat config', () => {
         providers: {
           codex: {
             dispatchArgs: {
-              variant: 'oat-reviewer-gpt-6-2-astra-xhigh',
+              variant: 'oat-reviewer-gpt-6-3-astra-xhigh',
             },
-            modelAxis: 'selected:gpt-6.2-astra',
+            modelAxis: 'selected:gpt-6.3-astra',
             effortAxis: 'selected:xhigh',
             selection: {
               ceilingTier: 'frontier',
               selectedValue: 'xhigh',
-              target: { model: 'gpt-6.2-astra', effort: 'xhigh' },
+              target: { model: 'gpt-6.3-astra', effort: 'xhigh' },
             },
           },
         },

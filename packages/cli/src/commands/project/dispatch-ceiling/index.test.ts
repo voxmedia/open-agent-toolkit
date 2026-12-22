@@ -4114,6 +4114,73 @@ describe('oat project dispatch-ceiling resolve', () => {
     },
   );
 
+  it.each([
+    {
+      name: 'accepts effort-pinned families in either order',
+      candidates: [
+        { harness: 'claude', model: 'claude-fable-5-2', effort: 'high' },
+        { harness: 'claude', model: 'claude-opus-5-6', effort: 'xhigh' },
+      ],
+      status: 'resolved',
+    },
+    {
+      name: 'rejects a family effort decrease across another family',
+      candidates: [
+        { harness: 'claude', model: 'claude-opus-5-6', effort: 'xhigh' },
+        { harness: 'claude', model: 'claude-fable-5-2', effort: 'high' },
+        { harness: 'claude', model: 'claude-opus-5-6', effort: 'low' },
+      ],
+      status: 'error',
+    },
+    {
+      name: 'rejects a model-only candidate below an effort-pinned family',
+      candidates: [
+        { harness: 'claude', model: 'claude-fable-5-2', effort: 'high' },
+        'opus',
+      ],
+      status: 'error',
+    },
+    {
+      name: 'rejects descending model-only candidates separated by pinned ones',
+      candidates: [
+        'fable',
+        { harness: 'claude', model: 'claude-fable-5-2', effort: 'high' },
+        { harness: 'claude', model: 'claude-sonnet-5-6', effort: 'low' },
+        'opus',
+      ],
+      status: 'error',
+    },
+  ])('$name in one Claude tier', async ({ candidates, status }) => {
+    const { root, home } = await setup();
+    await writeJson(join(root, '.oat', 'config.json'), {
+      version: 1,
+      workflow: {
+        dispatchPolicy: { mode: 'managed', policy: 'frontier' },
+        dispatchCeiling: {
+          providers: { claude: { frontier: { candidates } } },
+        },
+      },
+    });
+
+    const { command, capture } = createHarness({ cwd: root, home });
+    await runCommand(command, [
+      '--provider',
+      'claude',
+      '--candidate-model',
+      'claude-fable-5-2',
+      '--candidate-effort',
+      'high',
+      '--json',
+    ]);
+
+    expect(capture.jsonPayloads[0]).toMatchObject({ status });
+    if (status === 'error') {
+      expect(capture.jsonPayloads[0]?.message).toContain(
+        'Claude candidates must be nondecreasing',
+      );
+    }
+  });
+
   it('rejects malformed closed-provider candidate ordering', async () => {
     const { root, home } = await setup();
     await writeJson(join(root, '.oat', 'config.json'), {
@@ -4256,6 +4323,7 @@ describe('oat project dispatch-ceiling resolve', () => {
     ['gpt-6.1-sol', 'oat-phase-implementer-gpt-6-1-sol-max'],
     ['gpt-6.2-sol', 'oat-phase-implementer-gpt-6-2-sol-max'],
     ['gpt-6.2-astra', 'oat-phase-implementer-gpt-6-2-astra-max'],
+    ['gpt-6.3-astra', 'oat-phase-implementer-gpt-6-3-astra-max'],
   ])(
     'rejects unsupported ultra candidates while accepting %s max as the Frontier ceiling',
     async (model, variant) => {

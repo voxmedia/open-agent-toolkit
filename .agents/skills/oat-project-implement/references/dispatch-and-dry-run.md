@@ -481,8 +481,10 @@ requested; never silently downgrade to it.
 Claude rules:
 
 - Claude policy selection compares configured model and effort independently.
-  Model families remain ordered `haiku < sonnet < opus < fable`; within one
-  model, configured effort follows the provider-supported order.
+  Model families remain ordered `haiku < sonnet < opus < fable` for tier
+  ceilings and model-only candidates. Within one tier, effort-pinned candidates
+  from different families may appear in either order, while efforts within one
+  family must not decrease.
 - Implementer/fix dispatch chooses one selection branch:
   - Managed `Uncapped` with an explicit effort: use the exact-candidate branch.
     Pass

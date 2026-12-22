@@ -2253,7 +2253,7 @@ describe('validateOatSkills', () => {
       },
       {
         skillName: 'oat-project-implement',
-        version: '2.3.35',
+        version: '2.3.36',
         finalizedHeading: '### Step 13: Trigger Final Review',
         gateHeading: '### Step 14: Gate Execution',
         completionHeading: '### Step 16: Mark Implementation Complete',
@@ -2754,7 +2754,7 @@ describe('validateOatSkills', () => {
       '.agents/skills/oat-project-implement/SKILL.md',
     );
 
-    expect(readDeclaredVersion(content)).toBe('2.3.35');
+    expect(readDeclaredVersion(content)).toBe('2.3.36');
   });
 
   it('allows model invocation of oat-project-implement only when the user asked', async () => {
@@ -2850,6 +2850,7 @@ describe('validateOatSkills', () => {
         `${CURSOR_MODEL_PIN_MAPPINGS.filter((mapping) => mapping.catalogue).length} flat IDs`,
       ),
     );
+    expect(configurationDocs).toContain('`opus-5-6`');
     expect(configurationDocs).toContain('`opus-5-5`');
     expect(configurationDocs).not.toMatch(/`opus-5`|`opus-4-8`/);
     expect(workflowDocs).toMatch(
@@ -3106,7 +3107,7 @@ describe('validateOatSkills', () => {
     );
     const combined = `${content}\n${dispatchReference}`;
 
-    expect(readDeclaredVersion(content)).toBe('2.3.35');
+    expect(readDeclaredVersion(content)).toBe('2.3.36');
     expect(dispatchReference).toContain(
       '${IMPLEMENTER_AGENT_PROVIDER_ROOT}/agents/oat-phase-implementer.md',
     );
@@ -3204,7 +3205,7 @@ describe('validateOatSkills', () => {
       '.agents/skills/oat-project-implement/SKILL.md',
     );
 
-    expect(readDeclaredVersion(content)).toBe('2.3.35');
+    expect(readDeclaredVersion(content)).toBe('2.3.36');
     expect(content).toMatch(
       /accepted native reviewer[\s\S]{0,260}(?:poll|nudge|continue)[\s\S]{0,180}existing handle/i,
     );
@@ -3310,7 +3311,7 @@ describe('validateOatSkills', () => {
       '.agents/skills/oat-project-plan-writing/SKILL.md',
     );
 
-    expect(readDeclaredVersion(shared)).toBe('1.2.46');
+    expect(readDeclaredVersion(shared)).toBe('1.2.47');
     expect(shared).toContain(
       '${WORKFLOWS_AGENT_PROVIDER_ROOT}/agents/oat-reviewer.md',
     );
@@ -3355,7 +3356,7 @@ describe('validateOatSkills', () => {
       '.agents/skills/oat-project-plan-writing/SKILL.md',
     );
 
-    expect(readDeclaredVersion(shared)).toBe('1.2.46');
+    expect(readDeclaredVersion(shared)).toBe('1.2.47');
     expect(shared).toMatch(/Planning-Time Artifact Formatting Contract/);
     expect(shared).toMatch(
       /applicable[\s\S]{0,120}`AGENTS\.md`[\s\S]{0,40}`CLAUDE\.md`[\s\S]{0,160}relevant package\s+manifests/i,
@@ -3440,26 +3441,6 @@ describe('validateOatSkills', () => {
     expect(shared).toContain('ladderCompleteness.complete');
     expect(shared).toContain('ladderCompleteness.missingCells');
     expect(shared).toMatch(/unresolvedReason` is `ladder` or `both`/);
-    expect(shared).toMatch(
-      /Codex[\s\S]{0,500}Luna\/low[\s\S]{0,120}Luna\/medium[\s\S]{0,120}Luna\/high[\s\S]{0,500}Luna\/max[\s\S]{0,500}gpt-6\.2-sol\/xhigh[\s\S]{0,120}gpt-6\.2-astra\/high[\s\S]{0,120}gpt-6\.2-astra\/xhigh/i,
-    );
-    expect(shared).toMatch(
-      /Claude[\s\S]{0,500}haiku[\s\S]{0,200}claude-sonnet-5[\s\S]{0,200}claude-opus-5-5[\s\S]{0,200}claude-fable-5-2/i,
-    );
-    for (const cursorTarget of [
-      'composer-2.5',
-      'gpt-5.6-terra-high',
-      'gemini-4-hydrogen-medium',
-      'gemini-4-neon-high',
-      'cursor-grok-4.6-medium',
-      'claude-opus-5-5-high',
-      'claude-fable-5-2-high',
-    ]) {
-      expect(
-        shared,
-        `complete Cursor recommendation ${cursorTarget}`,
-      ).toContain(cursorTarget);
-    }
     for (const scopeFlag of ['--shared', '--local', '--user']) {
       expect(shared, `explicit ownership scope ${scopeFlag}`).toContain(
         `oat config adopt dispatch-matrix ${scopeFlag} --keep-existing`,
@@ -3506,7 +3487,7 @@ describe('validateOatSkills', () => {
     expect(adoptionContract).toMatch(
       /when adoption is required[\s\S]{0,200}bundled recommendation/i,
     );
-    expect(readDeclaredVersion(shared)).toBe('1.2.46');
+    expect(readDeclaredVersion(shared)).toBe('1.2.47');
   });
 
   it('auto-selects an existing dispatch-ladder scope only under explicit autonomy', async () => {
@@ -3713,7 +3694,7 @@ describe('validateOatSkills', () => {
       /implements one plan phase end-to-end/i,
     );
     expect(agent.match(/^tools:\s*(.+)$/m)?.[1]).toContain('Task');
-    expect(readDeclaredVersion(implement)).toBe('2.3.35');
+    expect(readDeclaredVersion(implement)).toBe('2.3.36');
     expect(agent).toMatch(
       /directly execute(?:s)? every task in dependency order/i,
     );
@@ -5093,23 +5074,22 @@ describe('validateOatSkills', () => {
       return `${target.model}/${target.effort}`;
     };
 
-    for (const tier of ['economy', 'balanced', 'high', 'frontier']) {
-      const rendered = recommendation.providers.claude[tier].candidates
-        .map(renderCandidate)
-        .join(', ');
-      expect(planWriting).toContain(rendered);
-    }
-    for (const tier of ['economy', 'balanced', 'high', 'frontier']) {
-      const rendered = recommendation.providers.codex[tier].candidates
-        .map(renderCandidate)
-        .join(', ');
-      expect(planWriting).toContain(rendered);
-    }
-    for (const tier of ['economy', 'balanced', 'high', 'frontier']) {
-      const rendered = recommendation.providers.cursor[tier].candidates
-        .map((candidate: string) => `\`${candidate}\``)
-        .join(', ');
-      expect(planWriting).toContain(rendered);
+    // Compare whole rows, so an extra candidate or a swapped tier also fails.
+    const rows = planWriting.replace(/ +\|/g, ' |').replace(/\| +/g, '| ');
+    for (const [provider, label, quote] of [
+      ['codex', 'Codex', ''],
+      ['claude', 'Claude', ''],
+      ['cursor', 'Cursor (opaque)', '`'],
+    ] as const) {
+      const cells = ['economy', 'balanced', 'high', 'frontier'].map((tier) =>
+        recommendation.providers[provider][tier].candidates
+          .map(
+            (candidate: unknown) =>
+              `${quote}${renderCandidate(candidate)}${quote}`,
+          )
+          .join(', '),
+      );
+      expect(rows).toContain(`| ${[label, ...cells].join(' | ')} |`);
     }
   });
 
@@ -5200,11 +5180,11 @@ describe('validateOatSkills', () => {
 
   it('defines append-ordered monotonic review events across lifecycle skills', async () => {
     const expectedVersions = [
-      ['oat-project-plan-writing', '1.2.46'],
+      ['oat-project-plan-writing', '1.2.47'],
       ['oat-project-review-provide', '1.5.23'],
       ['oat-project-review-receive', '1.6.21'],
       ['oat-project-review-receive-remote', '1.5.9'],
-      ['oat-project-implement', '2.3.35'],
+      ['oat-project-implement', '2.3.36'],
       ['oat-project-pr-final', '1.6.24'],
       ['oat-project-pr-progress', '1.3.13'],
       ['oat-project-complete', '1.7.23'],
@@ -5965,10 +5945,10 @@ describe('validateOatSkills', () => {
       'apps/oat-docs/docs/reference/configuration.md',
     );
     for (const model of [
-      'gpt-5.6-luna-high',
-      'gpt-5.6-terra-high',
-      'gemini-4-hydrogen-medium',
+      'gemini-helium-low',
+      'gpt-6.1-terra-low',
       'gemini-4-neon-high',
+      'claude-opus-5-6-xhigh',
     ]) {
       expect(planWriting, `artifact contract includes ${model}`).toContain(
         model,
@@ -6525,7 +6505,7 @@ describe('validateOatSkills', () => {
       /non-interactive planning leaves it unresolved[\s\S]{0,160}implementation preflight/i,
     );
     expect(dispatchPolicy).toMatch(
-      /Codex[\s\S]{0,240}Luna[\s\S]{0,120}`low`[\s\S]{0,120}`max`[\s\S]{0,240}Sol[\s\S]{0,140}`max`/i,
+      /\*\*Codex:\*\*[\s\S]{0,40}GPT-6\.1 Terra `low` at Economy[\s\S]{0,160}GPT-6\.3 Astra `medium`[\s\S]{0,80}`xhigh` at Frontier[\s\S]{0,140}`max`/i,
     );
 
     expect(
@@ -6558,7 +6538,7 @@ describe('validateOatSkills', () => {
     expect(scope).not.toMatch(/user-scope role generation remains.*deferred/i);
 
     expect(providers).toMatch(
-      /Project sync (?:writes|maintains)[\s\S]{0,120}version-controlled[\s\S]{0,180}94 pinned variants[\s\S]{0,180}GPT-6\.1 Terra/i,
+      /Project sync (?:writes|maintains)[\s\S]{0,120}version-controlled[\s\S]{0,180}104 pinned variants[\s\S]{0,180}GPT-6\.1 Terra/i,
     );
     expect(providers).toMatch(
       /Codex `max`[\s\S]{0,120}GPT-6\.2 Sol and Astra, GPT-6\.1 Sol, GPT-6 Luna, Sol, and Astra[\s\S]{0,100}GPT-5\.6 Sol/i,
@@ -6620,7 +6600,7 @@ describe('validateOatSkills', () => {
 
   it('tracks the p04 planning skill contract versions', async () => {
     const expectedVersions = [
-      ['oat-project-plan-writing', '1.2.46'],
+      ['oat-project-plan-writing', '1.2.47'],
       ['oat-project-plan', '1.4.25'],
       ['oat-project-quick-start', '2.3.32'],
       ['oat-project-import-plan', '1.4.27'],
@@ -6694,7 +6674,7 @@ describe('validateOatSkills', () => {
 
   it('tracks Dispatch Report V1 workflow contract versions and provenance boundaries', async () => {
     const expectedVersions = [
-      ['oat-project-implement', '2.3.35'],
+      ['oat-project-implement', '2.3.36'],
       ['oat-project-review-provide', '1.5.23'],
       ['oat-project-review-provide-remote', '1.1.12'],
     ] as const;
@@ -9004,7 +8984,7 @@ describe('lite mode skill contracts', () => {
     expect(proofDisposition(true, false)).toBe('BLOCKED');
     expect(proofDisposition(false, false)).toBe('NEEDS_CONTEXT');
     expect(proofDisposition(true, true)).toBe('performed');
-    expect(readDeclaredVersion(implementWorkflow)).toBe('2.3.35');
+    expect(readDeclaredVersion(implementWorkflow)).toBe('2.3.36');
     expect(readDeclaredVersion(implementer, 'agent-role')).toBe('1.1.12');
   });
 

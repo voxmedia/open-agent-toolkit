@@ -39,6 +39,10 @@ export const SUPPORTED_CODEX_ROLE_TARGETS = [
     effort,
   })),
   ...[...STANDARD_SUPPORTED_CODEX_EFFORTS, 'max'].map((effort) => ({
+    model: 'gpt-6.3-astra',
+    effort,
+  })),
+  ...[...STANDARD_SUPPORTED_CODEX_EFFORTS, 'max'].map((effort) => ({
     model: 'gpt-6.1-sol',
     effort,
   })),

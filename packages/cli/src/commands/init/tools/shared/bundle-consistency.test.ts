@@ -687,39 +687,32 @@ describe('bundle asset inventory consistency', () => {
 
         expect(recommendation).toEqual(sourceRecommendation);
         expect(checkedInAsset).toEqual(sourceRecommendation);
-        expect(recommendation.version).toBe('2026-11-21.3');
+        expect(recommendation.version).toBe('2026-12-22.1');
         expect(recommendation.providers?.codex).toBeDefined();
         expect(recommendation.providers?.claude).toBeDefined();
         expect(recommendation.providers?.cursor).toEqual({
           economy: {
-            candidates: [
-              'composer-2.5',
-              'gpt-5.6-luna-high',
-              'gemini-4-hydrogen-medium',
-              'gpt-5.6-luna-xhigh',
-            ],
+            candidates: ['gemini-helium-low', 'gpt-6.1-terra-low'],
           },
           balanced: {
             candidates: [
-              'cursor-grok-4.6-medium',
-              'gpt-5.6-terra-high',
+              'claude-sonnet-5-6-medium',
               'gemini-4-neon-medium',
-              'claude-opus-5-5-low',
+              'claude-opus-5-6-low',
             ],
           },
           high: {
             candidates: [
-              'claude-opus-5-5-low',
-              'claude-opus-5-5-medium',
+              'claude-opus-5-6-medium',
               'gemini-4-neon-high',
-              'claude-opus-5-5-high',
+              'claude-opus-5-6-high',
             ],
           },
           frontier: {
             candidates: [
-              'claude-opus-5-5-high',
-              'claude-opus-5-5-xhigh',
-              'claude-fable-5-2-high',
+              'gpt-6.3-astra-high',
+              'gpt-6.3-astra-xhigh',
+              'claude-opus-5-6-xhigh',
             ],
           },
         });
