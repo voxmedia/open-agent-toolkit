@@ -1,5 +1,5 @@
-import { constants } from 'node:fs';
-import { copyFile, lstat, mkdir, readdir, rm } from 'node:fs/promises';
+import { constants, type Stats } from 'node:fs';
+import { copyFile, lstat, mkdir, readdir } from 'node:fs/promises';
 import { dirname, join, posix } from 'node:path';
 
 import { defaultGitRunner, type GitRunner } from '@commands/project/sync/git';
@@ -124,8 +124,7 @@ async function containsNestedGitMarker(root: string): Promise<boolean> {
     const entryPath = join(root, entry.name);
     if (entry.isSymbolicLink()) {
       // Local sync does not follow directory symlinks while looking for a
-      // worktree boundary. A symlink target is copied as a link by the I/O
-      // layer and cannot authorize recursive deletion of its destination.
+      // worktree boundary, and never copies through one.
       continue;
     }
     if (entry.isDirectory() && (await containsNestedGitMarker(entryPath))) {
@@ -138,6 +137,14 @@ async function containsNestedGitMarker(root: string): Promise<boolean> {
     }
   }
   return false;
+}
+
+/** Both regular files, or both folders. A symlink matches neither. */
+function isSameKind(left: Stats, right: Stats): boolean {
+  return (
+    (left.isFile() && right.isFile()) ||
+    (left.isDirectory() && right.isDirectory())
+  );
 }
 
 async function isIgnored(
@@ -231,8 +238,7 @@ export async function syncLocalPaths(
       continue;
     }
 
-    // This check must cover the whole selected entry on both sides and must
-    // happen before force-removal. A localPath may be an ancestor of a linked
+    // This check must cover the whole selected entry on both sides. A localPath may be an ancestor of a linked
     // worktree, so checking only `<entry>/.git` is insufficient.
     const [canonicalSourcePath, canonicalDestPath] = await Promise.all([
       canonicalizePath(sourcePath),
@@ -261,29 +267,17 @@ export async function syncLocalPaths(
       continue;
     }
 
-    // Replace a file with a file and a folder with a folder, nothing else. When
-    // the target path is a folder of this checkout, one side can contain the
-    // other, and removing it would delete the source.
-    const sameKind =
-      destStats === null ||
-      (sourceIsFile ? destStats.isFile() : destStats.isDirectory());
-    if (!sameKind || pathsOverlap(canonicalSourcePath, canonicalDestPath)) {
+    // A folder never replaces a file, or a file a folder. When the target path
+    // is a folder of this checkout, one side can also contain the other, and a
+    // folder must not be copied into itself.
+    if (
+      (destStats !== null && !isSameKind(sourceStats, destStats)) ||
+      pathsOverlap(canonicalSourcePath, canonicalDestPath)
+    ) {
       entries.push({
         path: localPath,
         status: 'skipped',
         reason: 'unsafe-path',
-      });
-      continue;
-    }
-
-    // Replacing a parent of the archive would delete the target's archives.
-    const containsArchive =
-      archivedRoot !== null && isWithinPath(normalizedPath, archivedRoot);
-    if (destStats !== null && containsArchive) {
-      entries.push({
-        path: localPath,
-        status: 'skipped',
-        reason: 'archived-projects',
       });
       continue;
     }
@@ -303,21 +297,30 @@ export async function syncLocalPaths(
       continue;
     }
 
-    if (destStats !== null) {
-      await rm(destPath, { recursive: true, force: true });
-    }
-
+    // Nothing is ever deleted: files are overwritten in place, and whatever
+    // else the destination holds stays.
     if (sourceIsFile) {
       await mkdir(dirname(destPath), { recursive: true });
-      await copyFile(sourcePath, destPath, constants.COPYFILE_EXCL);
-    } else {
-      await copyDirectory(
+      await copyFile(
         sourcePath,
         destPath,
-        containsArchive
-          ? (_source, path) => posix.join(normalizedPath, path) !== archivedRoot
-          : undefined,
+        destStats === null ? constants.COPYFILE_EXCL : 0,
       );
+    } else {
+      await copyDirectory(sourcePath, destPath, async (source, path) => {
+        const entryPath = posix.join(normalizedPath, path);
+        if (entryPath === archivedRoot) return false;
+        const existing = await lstatOrNull(join(destPath, path));
+        if (existing === null || isSameKind(await lstat(source), existing)) {
+          return true;
+        }
+        entries.push({
+          path: entryPath,
+          status: 'skipped',
+          reason: 'unsafe-path',
+        });
+        return false;
+      });
     }
     entries.push({ path: localPath, status: 'copied' });
   }

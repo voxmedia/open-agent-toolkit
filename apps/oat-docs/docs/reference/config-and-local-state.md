@@ -138,15 +138,17 @@ How `oat local sync` chooses and protects files:
 
 - When the path is the worktree you run it in, it copies from the main checkout.
   It refuses to copy a checkout onto itself.
-- An existing path is skipped whole. `--force` replaces a file with a file or a
-  folder with a folder.
+- An existing path is skipped whole. `--force` overwrites the files in it that
+  the source also has. It never deletes anything, so old files that the source no
+  longer has stay. Delete those yourself.
 - Copying to a worktree leaves out archived projects, even when `localPaths`
   includes them, unless you add `--archived`. `--from` copies back the ones that
   `localPaths` includes.
 - An entry that is a single file, such as `.env`, is copied only when Git
   ignores it in the checkout it is copied to.
-- An entry is skipped as `unsafe-path` when it is a symlink, or when a folder on
-  the way to it is a symlink or another Git checkout.
+- An entry is skipped as `unsafe-path` when it is a symlink, when a folder on the
+  way to it is a symlink or another Git checkout, or when a file would replace a
+  folder or symlink, or a folder a file.
 
 ## `oat worktree init`
 

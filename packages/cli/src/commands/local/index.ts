@@ -153,7 +153,7 @@ export function createLocalCommand(): Command {
         .description('Copy localPaths between main repo and a worktree')
         .argument('<worktree-path>', 'Path to the worktree directory')
         .option('--from', 'Copy from worktree back to main repo')
-        .option('--force', 'Overwrite existing paths')
+        .option('--force', 'Overwrite existing files; never deletes any')
         .option(
           '--archived',
           'Also copy archived projects that localPaths includes',

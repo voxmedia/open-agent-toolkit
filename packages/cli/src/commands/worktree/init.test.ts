@@ -455,17 +455,51 @@ describe('oat local sync between real checkouts', () => {
     expect(await dirExists(join(worktree, 'profile'))).toBe(false);
   });
 
-  it('keeps the source when the target path is a folder of the same checkout', async () => {
-    await put(join(main, 'docs/config'), 'config');
-    await put(join(main, 'docs/docs/draft.md'), 'draft');
-    await setLocalPaths(['docs']);
+  it.each([[], ['--from']])(
+    'does not copy a folder into itself (%s)',
+    async (...flags: string[]) => {
+      await put(join(main, 'docs/config'), 'config');
+      await put(join(main, 'docs/docs/config'), 'nested');
+      await setLocalPaths(['docs']);
 
-    await oat(main, 'local', 'sync', join(main, 'docs'), '--from', '--force');
+      const { output } = await oat(
+        main,
+        'local',
+        'sync',
+        join(main, 'docs'),
+        '--force',
+        ...flags,
+      );
 
-    expect(await readFile(join(main, 'docs/config'), 'utf8')).toBe('config');
-    expect(await readFile(join(main, 'docs/docs/draft.md'), 'utf8')).toBe(
-      'draft',
-    );
+      expect(output.entries).toEqual([
+        { path: 'docs', status: 'skipped', reason: 'unsafe-path' },
+      ]);
+      expect(await readFile(join(main, 'docs/config'), 'utf8')).toBe('config');
+    },
+  );
+
+  it('overwrites with --force without deleting anything', async () => {
+    const outside = join(root, 'outside.md');
+    await put(outside, 'outside');
+    await put(join(main, '.oat/ideas/linked.md'), 'main');
+    await put(join(main, '.oat/ideas/folder-here/a.md'), 'main');
+    await put(join(worktree, '.oat/ideas/idea.md'), 'old');
+    await put(join(worktree, '.oat/ideas/only-here.md'), 'only copy');
+    await put(join(worktree, '.oat/ideas/folder-here'), 'a file');
+    await symlink(outside, join(worktree, '.oat/ideas/linked.md'));
+
+    const { output } = await oat(main, 'local', 'sync', worktree, '--force');
+
+    const read = (path: string): Promise<string> =>
+      readFile(join(worktree, '.oat/ideas', path), 'utf8');
+    expect(await read('idea.md')).toBe('idea');
+    expect(await read('only-here.md')).toBe('only copy');
+    expect(await read('folder-here')).toBe('a file');
+    expect(await readFile(outside, 'utf8')).toBe('outside');
+    expect(
+      output.entries.filter((entry: any) => entry.reason === 'unsafe-path'),
+    ).toHaveLength(2);
+    expect(output.copied).toBe(1);
   });
 
   it('does not replace a folder outside the worktree through a linked parent', async () => {
@@ -533,7 +567,11 @@ describe('oat local sync between real checkouts', () => {
     await put(join(main, '.env.test.local'), 'SECRET=1\n');
     await setLocalPaths(['.env.test.local']);
 
-    await oat(main, 'local', 'sync', worktree, '--force');
+    const { output } = await oat(main, 'local', 'sync', worktree, '--force');
+
+    expect(output.entries).toEqual([
+      { path: '.env.test.local', status: 'skipped', reason: 'unsafe-path' },
+    ]);
 
     expect(
       await readFile(join(worktree, '.env.test.local/kept.md'), 'utf8'),
@@ -601,5 +639,8 @@ describe('oat local sync between real checkouts', () => {
     await oat(main, 'local', 'sync', worktree, '--force');
 
     expect(await readFile(only, 'utf8')).toBe('only copy');
+    expect(await dirExists(join(worktree, '.oat/projects/archived/old'))).toBe(
+      false,
+    );
   });
 });
