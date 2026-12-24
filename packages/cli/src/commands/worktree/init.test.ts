@@ -445,6 +445,10 @@ describe('oat local sync between real checkouts', () => {
 
     const other = join(root, 'other');
     git(main, 'worktree', 'add', '-q', '-b', 'other', other);
+    await put(
+      join(other, '.oat/config.json'),
+      JSON.stringify({ version: 1, localPaths: ['.*'] }),
+    );
     const { output } = await oat(other, 'local', 'sync', worktree, '--force');
     expect(output.entries).toContainEqual({
       path: '.git',
