@@ -138,14 +138,15 @@ How `oat local sync` chooses and protects files:
 
 - When the path is the worktree you run it in, it copies from the main checkout.
   It refuses to copy a checkout onto itself.
-- An existing path is skipped whole. `--force` replaces it.
-- Archived projects stay in the checkout they are in, even when `localPaths`
-  includes them. Add `--archived` to copy them to a worktree. `--from` always
-  copies them back.
+- An existing path is skipped whole. `--force` replaces a file with a file or a
+  folder with a folder.
+- Copying to a worktree leaves out archived projects, even when `localPaths`
+  includes them, unless you add `--archived`. `--from` copies back the ones that
+  `localPaths` includes.
 - An entry that is a single file, such as `.env`, is copied only when Git
-  ignores it in the worktree.
-- An entry whose target leads outside the worktree, or back to its own source
-  through a symlink, is skipped.
+  ignores it in the checkout it is copied to.
+- An entry is skipped as `unsafe-path` when a folder on the way to it is a
+  symlink or another Git checkout.
 
 ## `oat worktree init`
 
@@ -170,8 +171,8 @@ It does three things, in this order:
 
 It never changes a file the worktree already has, so you can run it again. It
 also leaves out any file that Git does not ignore in the worktree, so a copied
-secret cannot be committed by accident. The output names each file it skipped
-for that reason.
+secret cannot be committed by accident. It does not follow symlinked folders or
+enter other Git checkouts. The output names each file it skipped and why.
 
 | Option                | Effect                                                                                         |
 | --------------------- | ---------------------------------------------------------------------------------------------- |
@@ -180,7 +181,7 @@ for that reason.
 | `--no-sync`           | Skips the provider view refresh                                                                |
 | `--dry-run`           | Shows what would happen without changing anything                                              |
 
-In a repository without `.oat/`, it copies the general local files, runs the
+In a repository without `.oat/`, it copies `.env` and the other general files, runs the
 install command, and skips the refresh. In the main checkout, or in a worktree of
 a bare repository, there is nothing to copy.
 
@@ -188,7 +189,7 @@ A repository's own setup script can stay short, and still work for contributors
 who do not use OAT:
 
 ```bash
-if command -v oat >/dev/null 2>&1; then
+if command -v oat >/dev/null 2>&1 && [[ -d .oat ]]; then
   oat worktree init --install "pnpm install" "$@"
 else
   pnpm install

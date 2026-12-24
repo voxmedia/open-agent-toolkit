@@ -1,4 +1,7 @@
+import { resolve } from 'node:path';
+
 import { buildCommandContext } from '@app/command-context';
+import { resolveProjectsRoot } from '@commands/shared/oat-paths';
 import { readGlobalOptions } from '@commands/shared/shared.utils';
 import { readOatConfig, resolveLocalPaths } from '@config/oat-config';
 import { resolveProjectRoot } from '@fs/paths';
@@ -184,20 +187,21 @@ export function createLocalCommand(): Command {
               }
 
               const direction = options.from ? 'from' : 'to';
+              const targetRoot = resolve(context.cwd, worktreePath);
               const sourceRoot = await resolveLocalSyncSource({
                 repoRoot,
-                targetRoot: worktreePath,
+                targetRoot,
                 direction,
               });
               const result = await syncLocalPaths({
                 repoRoot,
                 sourceRoot,
-                targetRoot: worktreePath,
+                targetRoot,
                 localPaths,
                 direction,
                 force: options.force ?? false,
                 includeArchived: options.archived ?? false,
-                projectsRoot: config.projects?.root,
+                projectsRoot: await resolveProjectsRoot(repoRoot, process.env),
               });
 
               if (context.json) {

@@ -1,3 +1,4 @@
+import { constants } from 'node:fs';
 import { copyFile, lstat, mkdir, readdir, rm } from 'node:fs/promises';
 import { dirname, join, posix } from 'node:path';
 
@@ -9,6 +10,8 @@ import {
   archivedProjectsRoot,
   canonicalizePath,
   isWithinPath,
+  leavesCheckout,
+  lstatOrNull,
   pathsOverlap,
 } from './checkouts';
 import { expandLocalPaths } from './expand';
@@ -21,7 +24,7 @@ export interface SyncEntry {
   reason?:
     | 'nested-worktree'
     | 'archived-projects'
-    | 'unsafe-target'
+    | 'unsafe-path'
     | 'not-ignored';
 }
 
@@ -41,7 +44,7 @@ export interface SyncOptions {
   force: boolean;
   /** Copy archived projects to the worktree too. Copying back always does. */
   includeArchived?: boolean;
-  /** Configured `projects.root`; archived projects live beside it. */
+  /** Repo-relative projects root; archived projects live beside it. */
   projectsRoot?: string;
   gitRunner?: GitRunner;
 }
@@ -171,7 +174,7 @@ export async function syncLocalPaths(
 
   const archivedRoot =
     direction === 'to' && !options.includeArchived
-      ? archivedProjectsRoot(options.projectsRoot)
+      ? archivedProjectsRoot(options.projectsRoot ?? '.oat/projects/shared')
       : null;
   const git = options.gitRunner ?? defaultGitRunner;
   const entries: SyncEntry[] = [];
@@ -200,6 +203,18 @@ export async function syncLocalPaths(
     const sourceIsFile = await fileExists(sourcePath);
     if (!sourceIsFile && !(await dirExists(sourcePath))) {
       entries.push({ path: localPath, status: 'missing' });
+      continue;
+    }
+
+    if (
+      (await leavesCheckout(fromRoot, localPath)) ||
+      (await leavesCheckout(toRoot, localPath))
+    ) {
+      entries.push({
+        path: localPath,
+        status: 'skipped',
+        reason: 'unsafe-path',
+      });
       continue;
     }
 
@@ -237,32 +252,30 @@ export async function syncLocalPaths(
       continue;
     }
 
-    // A symlink or a `..` entry can place the target outside its checkout, or
-    // on the source itself, where force-removal would delete the source.
-    if (
-      !isWithinPath(canonicalToRoot, canonicalDestPath) ||
-      pathsOverlap(canonicalSourcePath, canonicalDestPath)
-    ) {
-      entries.push({
-        path: localPath,
-        status: 'skipped',
-        reason: 'unsafe-target',
-      });
+    const destStats = await lstatOrNull(destPath);
+    if (destStats !== null && !force) {
+      entries.push({ path: localPath, status: 'skipped' });
       continue;
     }
 
-    const destExists =
-      (await dirExists(destPath)) || (await fileExists(destPath));
-
-    if (destExists && !force) {
-      entries.push({ path: localPath, status: 'skipped' });
+    // Replace a file with a file and a folder with a folder, nothing else. A
+    // source that is a symlink to the target would be deleted with the target.
+    const sameKind =
+      destStats === null ||
+      (sourceIsFile ? destStats.isFile() : destStats.isDirectory());
+    if (!sameKind || pathsOverlap(canonicalSourcePath, canonicalDestPath)) {
+      entries.push({
+        path: localPath,
+        status: 'skipped',
+        reason: 'unsafe-path',
+      });
       continue;
     }
 
     // Replacing a parent of the archive would delete the target's archives.
     const containsArchive =
       archivedRoot !== null && isWithinPath(normalizedPath, archivedRoot);
-    if (destExists && containsArchive) {
+    if (destStats !== null && containsArchive) {
       entries.push({
         path: localPath,
         status: 'skipped',
@@ -271,11 +284,10 @@ export async function syncLocalPaths(
       continue;
     }
 
-    // A single file is often a secret. Leave it out when `git add` in the
-    // worktree would pick it up.
+    // A single file is often a secret. Leave it out when `git add` would pick
+    // it up at its destination.
     if (
       sourceIsFile &&
-      direction === 'to' &&
       options.repoRoot &&
       !(await isIgnored(git, toRoot, localPath))
     ) {
@@ -287,13 +299,13 @@ export async function syncLocalPaths(
       continue;
     }
 
-    if (destExists && force) {
+    if (destStats !== null) {
       await rm(destPath, { recursive: true, force: true });
     }
 
     if (sourceIsFile) {
       await mkdir(dirname(destPath), { recursive: true });
-      await copyFile(sourcePath, destPath);
+      await copyFile(sourcePath, destPath, constants.COPYFILE_EXCL);
     } else {
       await copyDirectory(
         sourcePath,

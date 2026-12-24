@@ -20,7 +20,6 @@ set -euo pipefail
 
 current_root="$(git rev-parse --show-toplevel)"
 common_git_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
-main_root="$(cd "${common_git_dir}/.." && pwd -P)"
 
 run_smoke_bootstrap() {
   local marker_path="$1"
@@ -344,9 +343,6 @@ elif [[ -e "$smoke_marker_path" || -L "$smoke_marker_path" ]]; then
   echo "error: refusing untracked smoke bootstrap marker" >&2
   exit 1
 fi
-
-echo "main worktree: ${main_root}"
-echo "target worktree: ${current_root}"
 
 echo "installing dependencies"
 pnpm install

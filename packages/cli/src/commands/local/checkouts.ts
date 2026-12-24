@@ -1,4 +1,5 @@
-import { realpath } from 'node:fs/promises';
+import type { Stats } from 'node:fs';
+import { lstat, realpath } from 'node:fs/promises';
 import {
   dirname,
   isAbsolute,
@@ -42,17 +43,57 @@ export function pathsOverlap(left: string, right: string): boolean {
   return isWithinPath(left, right) || isWithinPath(right, left);
 }
 
+/** `lstat`, or null when nothing is there. Dangling symlinks do count. */
+export async function lstatOrNull(path: string): Promise<Stats | null> {
+  try {
+    return await lstat(path);
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      'code' in error &&
+      (error.code === 'ENOENT' || error.code === 'ENOTDIR')
+    ) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Whether the way from a checkout's root to `path` leaves that checkout:
+ * through `..`, a symlinked folder, or a nested Git checkout. Git metadata
+ * itself is never part of a checkout either.
+ */
+export async function leavesCheckout(
+  root: string,
+  path: string,
+): Promise<boolean> {
+  const parts = posix.normalize(path).split('/');
+  if (parts.includes('..') || parts.includes('.git')) return true;
+
+  let folder = root;
+  for (const part of parts.slice(0, -1)) {
+    folder = join(folder, part);
+    const stats = await lstatOrNull(folder);
+    if (stats === null) return false;
+    if (!stats.isDirectory()) return true;
+    if ((await lstatOrNull(join(folder, '.git'))) !== null) return true;
+  }
+  return false;
+}
+
 /**
  * Archived projects live beside the configured projects root
  * (`.oat/projects/shared` -> `.oat/projects/archived`).
  */
-export function archivedProjectsRoot(
-  projectsRoot = '.oat/projects/shared',
-): string {
+export function archivedProjectsRoot(projectsRoot: string): string {
   return posix.join(posix.dirname(projectsRoot), 'archived');
 }
 
-/** The repository's main checkout, or null when the repository is bare. */
+/**
+ * The repository's main checkout, or null when Git lists none: the first entry
+ * of a bare repository or a submodule is a Git directory, not a checkout.
+ */
 export async function resolveMainCheckout(
   cwd: string,
   git: GitRunner = defaultGitRunner,
@@ -66,7 +107,14 @@ export async function resolveMainCheckout(
   const path = lines[0]?.startsWith('worktree ')
     ? lines[0].slice('worktree '.length)
     : '';
-  return path === '' || lines.includes('bare') ? null : canonicalizePath(path);
+  if (
+    path === '' ||
+    lines.includes('bare') ||
+    (await lstatOrNull(join(path, '.git'))) === null
+  ) {
+    return null;
+  }
+  return canonicalizePath(path);
 }
 
 /**
@@ -97,7 +145,7 @@ export async function resolveLocalSyncSource(options: {
   const main = await resolveMainCheckout(repoRoot, options.git);
   if (main === null) {
     throw new CliError(
-      'This repository is bare, so there is no main checkout to copy from. Run the command from the worktree to copy from.',
+      'No main checkout found to copy from. Run the command from the checkout to copy from.',
       1,
     );
   }

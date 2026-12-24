@@ -1,11 +1,13 @@
 import { constants } from 'node:fs';
-import { copyFile, lstat, mkdir, readdir } from 'node:fs/promises';
+import { copyFile, mkdir, readdir } from 'node:fs/promises';
 import { basename, dirname, join, posix } from 'node:path';
 
 import {
   archivedProjectsRoot,
   canonicalizePath,
   isWithinPath,
+  leavesCheckout,
+  lstatOrNull,
 } from '@commands/local/checkouts';
 import {
   expandLocalPaths,
@@ -17,8 +19,8 @@ import { CliError } from '@errors/cli-error';
 export type LocalFileSkipReason =
   /** Git would track or offer to add the file in the worktree. */
   | 'not-ignored'
-  /** The path leads out of the worktree, through `..` or a symlink. */
-  | 'outside-worktree';
+  /** The way there leaves the checkout, or a folder on it is a file. */
+  | 'unsafe-path';
 
 export interface LocalFileEntry {
   /** A single file, or a directory whose missing files were filled in. */
@@ -32,8 +34,10 @@ export interface LocalFileEntry {
 export interface CopyMissingLocalFilesOptions {
   mainRoot: string;
   worktreeRoot: string;
+  /** Whether to copy OAT's own local files and the configured `localPaths`. */
+  hasOat: boolean;
   localPaths: string[];
-  projectsRoot?: string;
+  projectsRoot: string;
   includeArchived: boolean;
   dryRun: boolean;
   git?: GitRunner;
@@ -61,25 +65,6 @@ function isLocalConfigFile(path: string): boolean {
   );
 }
 
-async function entryKind(
-  path: string,
-): Promise<'file' | 'directory' | 'other' | 'missing'> {
-  try {
-    const stats = await lstat(path);
-    if (stats.isFile()) return 'file';
-    return stats.isDirectory() ? 'directory' : 'other';
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      'code' in error &&
-      (error.code === 'ENOENT' || error.code === 'ENOTDIR')
-    ) {
-      return 'missing';
-    }
-    throw error;
-  }
-}
-
 /**
  * Regular files below `directory`, as paths relative to `root`. Symlinks and
  * nested Git checkouts are not followed.
@@ -94,7 +79,7 @@ async function listFiles(
   while (pending.length > 0) {
     const current = pending.pop()!;
     const entries = await readdir(join(root, current), { withFileTypes: true });
-    if (current !== '' && entries.some((entry) => entry.name === '.git')) {
+    if (current !== '' && entries.some(({ name }) => name === '.git')) {
       continue;
     }
     for (const entry of entries) {
@@ -159,12 +144,17 @@ export async function copyMissingLocalFiles(
         isLeftBehind(path),
     )
   ).filter(isLocalConfigFile);
-  const { resolved } = await expandLocalPaths(mainRoot, [
-    '.oat/config.local.json',
-    localProjectsRoot,
-    ...options.localPaths,
-    ...(includeArchived ? [archivedRoot] : []),
-  ]);
+  const { resolved } = await expandLocalPaths(
+    mainRoot,
+    options.hasOat
+      ? [
+          '.oat/config.local.json',
+          localProjectsRoot,
+          ...options.localPaths,
+          ...(includeArchived ? [archivedRoot] : []),
+        ]
+      : [],
+  );
 
   const seen = new Set<string>();
   const entries: LocalFileEntry[] = [];
@@ -175,27 +165,26 @@ export async function copyMissingLocalFiles(
     if (isLeftBehind(path)) continue;
     const entry: LocalFileEntry = { path, copied: 0, present: 0, skipped: [] };
 
-    if (!isWithinPath(mainRoot, join(mainRoot, path))) {
-      entry.skipped.push({ path, reason: 'outside-worktree' });
+    const source = await lstatOrNull(join(mainRoot, path));
+    if (source === null) continue;
+    if (await leavesCheckout(mainRoot, path)) {
+      entry.skipped.push({ path, reason: 'unsafe-path' });
       entries.push(entry);
       continue;
     }
 
-    const kind = await entryKind(join(mainRoot, path));
-    const files =
-      kind === 'file'
-        ? [path]
-        : kind === 'directory'
-          ? await listFiles(mainRoot, path, isLeftBehind)
-          : [];
+    let files: string[] = [];
+    if (source.isFile()) files = [path];
+    if (source.isDirectory()) {
+      files = await listFiles(mainRoot, path, isLeftBehind);
+    }
     for (const file of files) {
       if (seen.has(file)) continue;
       seen.add(file);
-      const target = join(worktreeRoot, file);
-      if ((await entryKind(target)) !== 'missing') {
+      if ((await lstatOrNull(join(worktreeRoot, file))) !== null) {
         entry.present += 1;
-      } else if (!isWithinPath(worktreeRoot, await canonicalizePath(target))) {
-        entry.skipped.push({ path: file, reason: 'outside-worktree' });
+      } else if (await leavesCheckout(worktreeRoot, file)) {
+        entry.skipped.push({ path: file, reason: 'unsafe-path' });
       } else {
         missing.push({ entry, path: file });
       }
@@ -222,9 +211,10 @@ export async function copyMissingLocalFiles(
     entry.copied += 1;
   }
 
+  const archiveStats = await lstatOrNull(join(mainRoot, archivedRoot));
   const archivedProjects =
     !includeArchived &&
-    (await entryKind(join(mainRoot, archivedRoot))) === 'directory' &&
+    archiveStats?.isDirectory() === true &&
     (await readdir(join(mainRoot, archivedRoot), { withFileTypes: true })).some(
       (entry) => entry.isDirectory(),
     );

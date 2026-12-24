@@ -29,7 +29,7 @@ interface WorktreeInitOptions {
 
 const SKIP_TEXT = {
   'not-ignored': 'Git does not ignore it here',
-  'outside-worktree': 'it leads outside the worktree',
+  'unsafe-path': 'the way there is a symlink, a file, or another Git checkout',
 } as const;
 
 function describeEntry(entry: LocalFileEntry, dryRun: boolean): string[] {
@@ -126,6 +126,7 @@ async function runWorktreeInit(
     files = await copyMissingLocalFiles({
       mainRoot,
       worktreeRoot,
+      hasOat,
       localPaths: resolveLocalPaths(await readOatConfig(worktreeRoot)),
       projectsRoot: await resolveProjectsRoot(worktreeRoot, process.env),
       includeArchived: options.archived ?? false,

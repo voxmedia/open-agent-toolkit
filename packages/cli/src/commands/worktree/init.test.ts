@@ -205,7 +205,7 @@ describe('oat worktree init', () => {
 
     expect(await fileExists(join(outside, 'idea.md'))).toBe(false);
     expect(output.files.flatMap((entry: any) => entry.skipped)).toEqual([
-      { path: '.oat/ideas/idea.md', reason: 'outside-worktree' },
+      { path: '.oat/ideas/idea.md', reason: 'unsafe-path' },
     ]);
   });
 
@@ -275,6 +275,54 @@ describe('oat worktree init', () => {
     ).toBe('');
   });
 
+  it('does not read through a symlinked folder in the main checkout', async () => {
+    await put(join(home, 'profile/.env'), 'HOME_SECRET=1\n');
+    await symlink(join(home, 'profile'), join(main, 'profile'));
+    await setLocalPaths(['profile/.env']);
+
+    const { output } = await oat(worktree, 'worktree', 'init', '--no-sync');
+
+    expect(await dirExists(join(worktree, 'profile'))).toBe(false);
+    expect(output.files.flatMap((entry: any) => entry.skipped)).toEqual([
+      { path: 'profile/.env', reason: 'unsafe-path' },
+    ]);
+  });
+
+  it('does not copy into another Git checkout inside the worktree', async () => {
+    await put(join(main, 'service/.env'), 'SERVICE=1\n');
+    await mkdir(join(worktree, 'service'));
+    git(join(worktree, 'service'), 'init', '-q');
+
+    const { exitCode } = await oat(worktree, 'worktree', 'init', '--no-sync');
+
+    expect(exitCode).toBe(0);
+    expect(await fileExists(join(worktree, 'service/.env'))).toBe(false);
+  });
+
+  it('does not take the Git directory of a submodule for its main checkout', async () => {
+    const parent = join(root, 'parent');
+    await mkdir(parent);
+    git(parent, 'init', '-q');
+    git(
+      parent,
+      '-c',
+      'protocol.file.allow=always',
+      'submodule',
+      'add',
+      '-q',
+      main,
+      'lib',
+    );
+    const linked = join(root, 'linked-lib');
+    git(join(parent, 'lib'), 'worktree', 'add', '-q', '-b', 'lib2', linked);
+    await put(join(parent, '.git/modules/lib/.env'), 'FROM=metadata\n');
+
+    const { output } = await oat(linked, 'worktree', 'init', '--no-sync');
+
+    expect(output.mainCheckout).toBeNull();
+    expect(await fileExists(join(linked, '.env'))).toBe(false);
+  });
+
   it('has nothing to copy in the main checkout or for a bare repository', async () => {
     const inMain = await oat(main, 'worktree', 'init', '--no-sync');
     expect(inMain.exitCode).toBe(0);
@@ -295,7 +343,6 @@ describe('oat worktree init', () => {
   it('copies general local files and skips the sync in a repository without OAT', async () => {
     git(worktree, 'rm', '-rq', '.oat');
     git(worktree, 'commit', '-q', '-m', 'remove oat');
-    await rm(join(main, '.oat'), { recursive: true });
 
     const { exitCode, output } = await oat(worktree, 'worktree', 'init');
 
@@ -367,7 +414,7 @@ describe('oat local sync between real checkouts', () => {
       const { output } = await oat(main, 'local', 'sync', worktree, '--force');
 
       expect(output.entries).toEqual([
-        { path: '.oat/ideas', status: 'skipped', reason: 'unsafe-target' },
+        { path: '.oat/ideas', status: 'skipped', reason: 'unsafe-path' },
       ]);
       expect(await readFile(join(real, '.oat/ideas/idea.md'), 'utf8')).toBe(
         'only copy',
@@ -387,6 +434,62 @@ describe('oat local sync between real checkouts', () => {
     expect(await readFile(join(outside, 'notes/kept.md'), 'utf8')).toBe('kept');
   });
 
+  it('never replaces the Git metadata of a checkout', async () => {
+    await setLocalPaths(['.*']);
+    const head = git(main, 'rev-parse', 'HEAD');
+
+    await oat(main, 'local', 'sync', worktree, '--from', '--force');
+
+    expect(await dirExists(join(main, '.git/objects'))).toBe(true);
+    expect(git(main, 'rev-parse', 'HEAD')).toBe(head);
+
+    const other = join(root, 'other');
+    git(main, 'worktree', 'add', '-q', '-b', 'other', other);
+    const { output } = await oat(other, 'local', 'sync', worktree, '--force');
+    expect(output.entries).toContainEqual({
+      path: '.git',
+      status: 'skipped',
+      reason: 'unsafe-path',
+    });
+  });
+
+  it('does not write a file through a dangling symlink', async () => {
+    const outside = join(root, 'outside.env');
+    await symlink(outside, join(worktree, '.env'));
+    await setLocalPaths(['.env']);
+
+    const plain = await oat(main, 'local', 'sync', worktree);
+    expect(plain.output.entries).toEqual([{ path: '.env', status: 'skipped' }]);
+    await oat(main, 'local', 'sync', worktree, '--force');
+
+    expect(await fileExists(outside)).toBe(false);
+  });
+
+  it('resolves a relative target against --cwd', async () => {
+    const { exitCode } = await oat(main, 'local', 'sync', '../worktree');
+
+    expect(exitCode).toBe(0);
+    expect(await readFile(join(worktree, '.oat/ideas/idea.md'), 'utf8')).toBe(
+      'idea',
+    );
+  });
+
+  it('does not replace a folder with a file', async () => {
+    await writeFile(
+      join(worktree, '.gitignore'),
+      GITIGNORE.replace('.env.*.local', '.env.test.local/'),
+    );
+    await put(join(worktree, '.env.test.local/kept.md'), 'kept');
+    await put(join(main, '.env.test.local'), 'SECRET=1\n');
+    await setLocalPaths(['.env.test.local']);
+
+    await oat(main, 'local', 'sync', worktree, '--force');
+
+    expect(
+      await readFile(join(worktree, '.env.test.local/kept.md'), 'utf8'),
+    ).toBe('kept');
+  });
+
   it('copies a single file, but only where Git ignores it', async () => {
     await put(join(main, 'secret.txt'), 'secret');
     await setLocalPaths(['.env', 'secret.txt']);
@@ -400,6 +503,11 @@ describe('oat local sync between real checkouts', () => {
     ]);
     expect(await readFile(join(worktree, '.env'), 'utf8')).toBe('FROM=main\n');
     expect(await fileExists(join(worktree, 'secret.txt'))).toBe(false);
+
+    await rm(join(main, 'secret.txt'));
+    await put(join(worktree, 'secret.txt'), 'secret');
+    await oat(main, 'local', 'sync', worktree, '--from');
+    expect(await fileExists(join(main, 'secret.txt'))).toBe(false);
   });
 
   it('leaves archived projects out unless asked, and still copies them back', async () => {
@@ -421,6 +529,18 @@ describe('oat local sync between real checkouts', () => {
     await rm(join(main, '.oat/projects/archived/old'), { recursive: true });
     await oat(main, 'local', 'sync', worktree, '--from');
     expect(await readFile(join(main, archived), 'utf8')).toBe('old');
+  });
+
+  it('finds the archive beside a projects root set in the environment', async () => {
+    vi.stubEnv('OAT_PROJECTS_ROOT', 'other/shared');
+    await setLocalPaths(['other/archived']);
+    const only = join(worktree, 'other/archived/only-here/plan.md');
+    await put(only, 'only copy');
+    await put(join(main, 'other/archived/old/plan.md'), 'old');
+
+    await oat(main, 'local', 'sync', worktree, '--force');
+
+    expect(await readFile(only, 'utf8')).toBe('only copy');
   });
 
   it("does not delete the worktree's own archive when replacing its parent folder", async () => {
