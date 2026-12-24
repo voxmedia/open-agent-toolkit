@@ -5,6 +5,7 @@ import { resolveProjectRoot } from '@fs/paths';
 import { Command } from 'commander';
 
 import { applyGitignore } from './apply';
+import { resolveLocalSyncSource } from './checkouts';
 import { addLocalPaths, removeLocalPaths } from './manage';
 import { checkLocalPathsStatus } from './status';
 import { syncLocalPaths } from './sync';
@@ -150,10 +151,14 @@ export function createLocalCommand(): Command {
         .argument('<worktree-path>', 'Path to the worktree directory')
         .option('--from', 'Copy from worktree back to main repo')
         .option('--force', 'Overwrite existing paths')
+        .option(
+          '--archived',
+          'Also copy archived projects that localPaths includes',
+        )
         .action(
           async (
             worktreePath: string,
-            options: { from?: boolean; force?: boolean },
+            options: { from?: boolean; force?: boolean; archived?: boolean },
             command: Command,
           ) => {
             const context = buildCommandContext(readGlobalOptions(command));
@@ -179,13 +184,20 @@ export function createLocalCommand(): Command {
               }
 
               const direction = options.from ? 'from' : 'to';
+              const sourceRoot = await resolveLocalSyncSource({
+                repoRoot,
+                targetRoot: worktreePath,
+                direction,
+              });
               const result = await syncLocalPaths({
                 repoRoot,
-                sourceRoot: repoRoot,
+                sourceRoot,
                 targetRoot: worktreePath,
                 localPaths,
                 direction,
                 force: options.force ?? false,
+                includeArchived: options.archived ?? false,
+                projectsRoot: config.projects?.root,
               });
 
               if (context.json) {
@@ -198,6 +210,13 @@ export function createLocalCommand(): Command {
                       : '';
                   context.logger.info(
                     `  ${entry.status.padEnd(8)} ${entry.path}${reason}`,
+                  );
+                }
+                if (
+                  result.entries.some((e) => e.reason === 'archived-projects')
+                ) {
+                  context.logger.info(
+                    '\nArchived projects stay in the main checkout. Use --archived to copy them.',
                   );
                 }
                 context.logger.info(

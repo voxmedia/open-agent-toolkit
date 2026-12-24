@@ -1,10 +1,16 @@
-import { lstat, readdir, realpath, rm } from 'node:fs/promises';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { copyFile, lstat, mkdir, readdir, rm } from 'node:fs/promises';
+import { dirname, join, posix } from 'node:path';
 
 import { defaultGitRunner, type GitRunner } from '@commands/project/sync/git';
 import { CliError } from '@errors/cli-error';
 import { copyDirectory, dirExists, fileExists } from '@fs/io';
 
+import {
+  archivedProjectsRoot,
+  canonicalizePath,
+  isWithinPath,
+  pathsOverlap,
+} from './checkouts';
 import { expandLocalPaths } from './expand';
 
 export type SyncStatus = 'copied' | 'skipped' | 'missing';
@@ -12,7 +18,11 @@ export type SyncStatus = 'copied' | 'skipped' | 'missing';
 export interface SyncEntry {
   path: string;
   status: SyncStatus;
-  reason?: 'nested-worktree';
+  reason?:
+    | 'nested-worktree'
+    | 'archived-projects'
+    | 'unsafe-target'
+    | 'not-ignored';
 }
 
 export interface SyncResult {
@@ -29,47 +39,11 @@ export interface SyncOptions {
   localPaths: string[];
   direction: 'to' | 'from';
   force: boolean;
+  /** Copy archived projects to the worktree too. Copying back always does. */
+  includeArchived?: boolean;
+  /** Configured `projects.root`; archived projects live beside it. */
+  projectsRoot?: string;
   gitRunner?: GitRunner;
-}
-
-async function canonicalizeLocalSyncPath(path: string): Promise<string> {
-  const absolute = resolve(path);
-  try {
-    return await realpath(absolute);
-  } catch (error) {
-    if (
-      !(error instanceof Error && 'code' in error && error.code === 'ENOENT')
-    ) {
-      throw error;
-    }
-    const parent = dirname(absolute);
-    if (parent === absolute) return absolute;
-    return join(
-      await canonicalizeLocalSyncPath(parent),
-      relative(parent, absolute),
-    );
-  }
-}
-
-function pathsOverlap(left: string, right: string): boolean {
-  const leftToRight = relative(left, right);
-  const rightToLeft = relative(right, left);
-  const isWithin = (candidate: string) =>
-    candidate === '' ||
-    (candidate !== '..' &&
-      !candidate.startsWith(`..${sep}`) &&
-      !isAbsolute(candidate));
-  return isWithin(leftToRight) || isWithin(rightToLeft);
-}
-
-function worktreeOwnsRoot(worktreePath: string, rootPath: string): boolean {
-  const relativeRoot = relative(worktreePath, rootPath);
-  return (
-    relativeRoot === '' ||
-    (relativeRoot !== '..' &&
-      !relativeRoot.startsWith(`..${sep}`) &&
-      !isAbsolute(relativeRoot))
-  );
 }
 
 async function registeredNestedWorktrees(
@@ -108,7 +82,7 @@ async function registeredNestedWorktrees(
       );
     }
     registered.push(
-      await canonicalizeLocalSyncPath(worktreeLine.slice('worktree '.length)),
+      await canonicalizePath(worktreeLine.slice('worktree '.length)),
     );
   }
   if (registered.length === 0) {
@@ -118,14 +92,12 @@ async function registeredNestedWorktrees(
     );
   }
   const supportedRoots = await Promise.all([
-    canonicalizeLocalSyncPath(sourceRoot),
-    canonicalizeLocalSyncPath(targetRoot),
+    canonicalizePath(sourceRoot),
+    canonicalizePath(targetRoot),
   ]);
   return [...new Set(registered)].filter(
     (worktreePath) =>
-      !supportedRoots.some((rootPath) =>
-        worktreeOwnsRoot(worktreePath, rootPath),
-      ),
+      !supportedRoots.some((rootPath) => isWithinPath(worktreePath, rootPath)),
   );
 }
 
@@ -165,6 +137,18 @@ async function containsNestedGitMarker(root: string): Promise<boolean> {
   return false;
 }
 
+async function isIgnored(
+  git: GitRunner,
+  root: string,
+  path: string,
+): Promise<boolean> {
+  const { code } = await git.run(['check-ignore', '--quiet', '--', path], {
+    cwd: root,
+    allowFailure: true,
+  });
+  return code === 0;
+}
+
 export async function syncLocalPaths(
   options: SyncOptions,
 ): Promise<SyncResult> {
@@ -174,13 +158,29 @@ export async function syncLocalPaths(
   const fromRoot = direction === 'to' ? sourceRoot : targetRoot;
   const toRoot = direction === 'to' ? targetRoot : sourceRoot;
 
+  const [canonicalFromRoot, canonicalToRoot] = await Promise.all([
+    canonicalizePath(fromRoot),
+    canonicalizePath(toRoot),
+  ]);
+  if (canonicalFromRoot === canonicalToRoot) {
+    throw new CliError(
+      'Cannot copy a checkout onto itself. Pass the path of another worktree.',
+      1,
+    );
+  }
+
+  const archivedRoot =
+    direction === 'to' && !options.includeArchived
+      ? archivedProjectsRoot(options.projectsRoot)
+      : null;
+  const git = options.gitRunner ?? defaultGitRunner;
   const entries: SyncEntry[] = [];
   const registered = options.repoRoot
     ? await registeredNestedWorktrees(
         options.repoRoot,
         sourceRoot,
         targetRoot,
-        options.gitRunner ?? defaultGitRunner,
+        git,
       )
     : [];
 
@@ -197,11 +197,19 @@ export async function syncLocalPaths(
     const sourcePath = join(fromRoot, localPath);
     const destPath = join(toRoot, localPath);
 
-    const sourceExists =
-      (await dirExists(sourcePath)) || (await fileExists(sourcePath));
-
-    if (!sourceExists) {
+    const sourceIsFile = await fileExists(sourcePath);
+    if (!sourceIsFile && !(await dirExists(sourcePath))) {
       entries.push({ path: localPath, status: 'missing' });
+      continue;
+    }
+
+    const normalizedPath = posix.normalize(localPath);
+    if (archivedRoot && isWithinPath(archivedRoot, normalizedPath)) {
+      entries.push({
+        path: localPath,
+        status: 'skipped',
+        reason: 'archived-projects',
+      });
       continue;
     }
 
@@ -209,8 +217,8 @@ export async function syncLocalPaths(
     // happen before force-removal. A localPath may be an ancestor of a linked
     // worktree, so checking only `<entry>/.git` is insufficient.
     const [canonicalSourcePath, canonicalDestPath] = await Promise.all([
-      canonicalizeLocalSyncPath(sourcePath),
-      canonicalizeLocalSyncPath(destPath),
+      canonicalizePath(sourcePath),
+      canonicalizePath(destPath),
     ]);
     if (
       registered.some(
@@ -229,6 +237,20 @@ export async function syncLocalPaths(
       continue;
     }
 
+    // A symlink or a `..` entry can place the target outside its checkout, or
+    // on the source itself, where force-removal would delete the source.
+    if (
+      !isWithinPath(canonicalToRoot, canonicalDestPath) ||
+      pathsOverlap(canonicalSourcePath, canonicalDestPath)
+    ) {
+      entries.push({
+        path: localPath,
+        status: 'skipped',
+        reason: 'unsafe-target',
+      });
+      continue;
+    }
+
     const destExists =
       (await dirExists(destPath)) || (await fileExists(destPath));
 
@@ -237,11 +259,50 @@ export async function syncLocalPaths(
       continue;
     }
 
+    // Replacing a parent of the archive would delete the target's archives.
+    const containsArchive =
+      archivedRoot !== null && isWithinPath(normalizedPath, archivedRoot);
+    if (destExists && containsArchive) {
+      entries.push({
+        path: localPath,
+        status: 'skipped',
+        reason: 'archived-projects',
+      });
+      continue;
+    }
+
+    // A single file is often a secret. Leave it out when `git add` in the
+    // worktree would pick it up.
+    if (
+      sourceIsFile &&
+      direction === 'to' &&
+      options.repoRoot &&
+      !(await isIgnored(git, toRoot, localPath))
+    ) {
+      entries.push({
+        path: localPath,
+        status: 'skipped',
+        reason: 'not-ignored',
+      });
+      continue;
+    }
+
     if (destExists && force) {
       await rm(destPath, { recursive: true, force: true });
     }
 
-    await copyDirectory(sourcePath, destPath);
+    if (sourceIsFile) {
+      await mkdir(dirname(destPath), { recursive: true });
+      await copyFile(sourcePath, destPath);
+    } else {
+      await copyDirectory(
+        sourcePath,
+        destPath,
+        containsArchive
+          ? (_source, path) => posix.join(normalizedPath, path) !== archivedRoot
+          : undefined,
+      );
+    }
     entries.push({ path: localPath, status: 'copied' });
   }
 

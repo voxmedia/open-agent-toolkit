@@ -129,10 +129,72 @@ Available commands:
 
 - `oat local status` - show whether configured local paths exist and are gitignored
 - `oat local apply` - write the managed `.gitignore` section for configured paths
-- `oat local sync` - copy local paths between the main repo and a worktree
+- `oat local sync <worktree-path>` - copy local paths from the current checkout to a worktree, or back with `--from`
 - `oat local add` / `oat local remove` - maintain the `localPaths` config entries
 
 Use this when you want archived review history or idea scratchpads to persist locally without being committed.
+
+How `oat local sync` chooses and protects files:
+
+- When the path is the worktree you run it in, it copies from the main checkout.
+  It refuses to copy a checkout onto itself.
+- An existing path is skipped whole. `--force` replaces it.
+- Archived projects stay in the checkout they are in, even when `localPaths`
+  includes them. Add `--archived` to copy them to a worktree. `--from` always
+  copies them back.
+- An entry that is a single file, such as `.env`, is copied only when Git
+  ignores it in the worktree.
+- An entry whose target leads outside the worktree, or back to its own source
+  through a symlink, is skipped.
+
+## `oat worktree init`
+
+Run it inside a new Git worktree to prepare that worktree. It needs OAT CLI
+0.3.71 or newer.
+
+```bash
+oat worktree init --install "pnpm install"
+```
+
+It does three things, in this order:
+
+1. **Copies missing local files from the main checkout.** These are `.env`,
+   `.env.local`, `.env.*.local`, `.mcp.json`, `.claude/settings.local.json` and
+   `.cursor/mcp.json` in any folder, plus `.oat/config.local.json`,
+   `.oat/projects/local/` and the configured `localPaths`. It searches
+   neither dependency and build folders nor nested Git checkouts for them.
+2. **Runs your install command**, if you pass `--install`. OAT does not guess a
+   package manager. If the command fails, `oat worktree init` stops and exits 1.
+3. **Refreshes provider views** in this repository, like
+   `oat sync --scope project`. It never writes to your home directory.
+
+It never changes a file the worktree already has, so you can run it again. It
+also leaves out any file that Git does not ignore in the worktree, so a copied
+secret cannot be committed by accident. The output names each file it skipped
+for that reason.
+
+| Option                | Effect                                                                                         |
+| --------------------- | ---------------------------------------------------------------------------------------------- |
+| `--install <command>` | Runs this shell command after the copy and before the refresh                                  |
+| `--archived`          | Also copies archived projects (`.oat/projects/archived/`), which otherwise stay where they are |
+| `--no-sync`           | Skips the provider view refresh                                                                |
+| `--dry-run`           | Shows what would happen without changing anything                                              |
+
+In a repository without `.oat/`, it copies the general local files, runs the
+install command, and skips the refresh. In the main checkout, or in a worktree of
+a bare repository, there is nothing to copy.
+
+A repository's own setup script can stay short, and still work for contributors
+who do not use OAT:
+
+```bash
+if command -v oat >/dev/null 2>&1; then
+  oat worktree init --install "pnpm install" "$@"
+else
+  pnpm install
+fi
+# This repository's own steps, such as a build, go here.
+```
 
 ## `oat config ...`
 

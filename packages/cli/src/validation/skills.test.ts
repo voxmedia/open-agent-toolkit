@@ -2947,7 +2947,7 @@ describe('validateOatSkills', () => {
       '### Step 2: Create or Reuse Worktree',
     );
 
-    expect(readDeclaredVersion(content)).toBe('1.6.4');
+    expect(readDeclaredVersion(content)).toBe('1.6.5');
     expect(detectionIndex).toBeGreaterThanOrEqual(0);
     expect(creationIndex).toBeGreaterThan(detectionIndex);
     expect(content).toContain('BOOTSTRAP_MODE=normal');
@@ -3032,7 +3032,7 @@ describe('validateOatSkills', () => {
     );
     expect(smokePropagation).not.toMatch(/^\s*(?:cp|oat local sync)\s/m);
     expect(providerSync).toMatch(
-      /smoke mode[\s\S]{0,320}skip[\s\S]{0,240}provider[- ]director[\s\S]{0,240}all-scope sync[\s\S]{0,240}staging[\s\S]{0,160}sync commit/i,
+      /smoke mode[\s\S]{0,320}skip[\s\S]{0,240}provider[- ]director[\s\S]{0,240}project-scope sync[\s\S]{0,240}staging[\s\S]{0,160}sync commit/i,
     );
     expect(smokeProviderSync).not.toMatch(
       /^\s*(?:mkdir|oat sync|git add|git commit)\s/m,
