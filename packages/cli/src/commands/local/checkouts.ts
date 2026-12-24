@@ -69,7 +69,9 @@ export async function leavesCheckout(
   path: string,
 ): Promise<boolean> {
   const parts = posix.normalize(path).split('/');
-  if (parts.includes('..') || parts.includes('.git')) return true;
+  if (parts.some((part) => part === '..' || part.toLowerCase() === '.git')) {
+    return true;
+  }
 
   let folder = root;
   for (const part of parts.slice(0, -1)) {

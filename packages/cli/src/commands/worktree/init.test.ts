@@ -299,6 +299,24 @@ describe('oat worktree init', () => {
     expect(await fileExists(join(worktree, 'service/.env'))).toBe(false);
   });
 
+  it('leaves out a file in an uninitialized submodule and copies the rest', async () => {
+    const head = git(main, 'rev-parse', 'HEAD').trim();
+    git(
+      worktree,
+      'update-index',
+      '--add',
+      '--cacheinfo',
+      `160000,${head},service`,
+    );
+    await put(join(main, 'service/.env'), 'SERVICE=1\n');
+
+    const { exitCode } = await oat(worktree, 'worktree', 'init', '--no-sync');
+
+    expect(exitCode).toBe(0);
+    expect(await fileExists(join(worktree, 'service/.env'))).toBe(false);
+    expect(await fileExists(join(worktree, '.env'))).toBe(true);
+  });
+
   it('does not take the Git directory of a submodule for its main checkout', async () => {
     const parent = join(root, 'parent');
     await mkdir(parent);
@@ -421,6 +439,21 @@ describe('oat local sync between real checkouts', () => {
       );
     },
   );
+
+  it('does not copy an entry that is a symlink out of the checkout', async () => {
+    await put(join(home, 'profile/credentials.json'), 'secret');
+    await symlink(join(home, 'profile'), join(main, 'profile'));
+    await setLocalPaths(['profile']);
+    const skipped = { path: 'profile', reason: 'unsafe-path' };
+
+    const init = await oat(worktree, 'worktree', 'init', '--no-sync');
+    expect(init.output.files.flatMap((entry: any) => entry.skipped)).toEqual([
+      skipped,
+    ]);
+    const sync = await oat(main, 'local', 'sync', worktree, '--force');
+    expect(sync.output.entries).toEqual([{ ...skipped, status: 'skipped' }]);
+    expect(await dirExists(join(worktree, 'profile'))).toBe(false);
+  });
 
   it('does not replace a folder outside the worktree through a linked parent', async () => {
     const outside = join(root, 'outside');

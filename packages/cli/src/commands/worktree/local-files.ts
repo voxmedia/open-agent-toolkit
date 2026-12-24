@@ -14,10 +14,9 @@ import {
   PRUNED_CANDIDATE_DIRECTORIES,
 } from '@commands/local/expand';
 import { defaultGitRunner, type GitRunner } from '@commands/project/sync/git';
-import { CliError } from '@errors/cli-error';
 
 export type LocalFileSkipReason =
-  /** Git would track or offer to add the file in the worktree. */
+  /** Git does not confirm that it ignores the file in the worktree. */
   | 'not-ignored'
   /** The way there leaves the checkout, or a folder on it is a file. */
   | 'unsafe-path';
@@ -100,23 +99,23 @@ async function filterIgnored(
   paths: string[],
 ): Promise<Set<string>> {
   const ignored = new Set<string>();
-  for (let i = 0; i < paths.length; i += CHECK_IGNORE_BATCH) {
-    const batch = paths.slice(i, i + CHECK_IGNORE_BATCH);
+  const check = async (batch: string[]): Promise<void> => {
     // Tracked files are never reported as ignored, whatever the rules say.
     // A path Git has to quote does not match below, so it is left out.
-    const result = await git.run(
+    const { code, stdout } = await git.run(
       ['-c', 'core.quotePath=false', 'check-ignore', '--', ...batch],
       { cwd: root, allowFailure: true },
     );
-    if (result.code > 1) {
-      throw new CliError(
-        `Unable to check which files Git ignores in the worktree: ${result.stderr || `git check-ignore failed with exit ${result.code}`}`,
-        2,
-      );
+    if (code > 1) {
+      // Git refuses the whole batch over one path, such as a file inside a
+      // submodule. Alone, only that path stays unconfirmed and is left out.
+      if (batch.length > 1) for (const path of batch) await check([path]);
+      return;
     }
-    for (const path of result.stdout.split('\n')) {
-      if (path !== '') ignored.add(path);
-    }
+    for (const path of stdout.split('\n')) ignored.add(path);
+  };
+  for (let i = 0; i < paths.length; i += CHECK_IGNORE_BATCH) {
+    await check(paths.slice(i, i + CHECK_IGNORE_BATCH));
   }
   return ignored;
 }
@@ -167,17 +166,18 @@ export async function copyMissingLocalFiles(
 
     const source = await lstatOrNull(join(mainRoot, path));
     if (source === null) continue;
-    if (await leavesCheckout(mainRoot, path)) {
+    if (
+      (!source.isFile() && !source.isDirectory()) ||
+      (await leavesCheckout(mainRoot, path))
+    ) {
       entry.skipped.push({ path, reason: 'unsafe-path' });
       entries.push(entry);
       continue;
     }
 
-    let files: string[] = [];
-    if (source.isFile()) files = [path];
-    if (source.isDirectory()) {
-      files = await listFiles(mainRoot, path, isLeftBehind);
-    }
+    const files = source.isFile()
+      ? [path]
+      : await listFiles(mainRoot, path, isLeftBehind);
     for (const file of files) {
       if (seen.has(file)) continue;
       seen.add(file);

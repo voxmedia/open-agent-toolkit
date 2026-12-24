@@ -145,8 +145,8 @@ How `oat local sync` chooses and protects files:
   `localPaths` includes.
 - An entry that is a single file, such as `.env`, is copied only when Git
   ignores it in the checkout it is copied to.
-- An entry is skipped as `unsafe-path` when a folder on the way to it is a
-  symlink or another Git checkout.
+- An entry is skipped as `unsafe-path` when it is a symlink, or when a folder on
+  the way to it is a symlink or another Git checkout.
 
 ## `oat worktree init`
 
@@ -171,8 +171,8 @@ It does three things, in this order:
 
 It never changes a file the worktree already has, so you can run it again. It
 also leaves out any file that Git does not ignore in the worktree, so a copied
-secret cannot be committed by accident. It does not follow symlinked folders or
-enter other Git checkouts. The output names each file it skipped and why.
+secret cannot be committed by accident. It does not follow symlinks or enter
+other Git checkouts. The output names each file it skipped and why.
 
 | Option                | Effect                                                                                         |
 | --------------------- | ---------------------------------------------------------------------------------------------- |

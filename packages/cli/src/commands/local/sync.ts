@@ -4,7 +4,7 @@ import { dirname, join, posix } from 'node:path';
 
 import { defaultGitRunner, type GitRunner } from '@commands/project/sync/git';
 import { CliError } from '@errors/cli-error';
-import { copyDirectory, dirExists, fileExists } from '@fs/io';
+import { copyDirectory } from '@fs/io';
 
 import {
   archivedProjectsRoot,
@@ -200,13 +200,16 @@ export async function syncLocalPaths(
     const sourcePath = join(fromRoot, localPath);
     const destPath = join(toRoot, localPath);
 
-    const sourceIsFile = await fileExists(sourcePath);
-    if (!sourceIsFile && !(await dirExists(sourcePath))) {
+    const sourceStats = await lstatOrNull(sourcePath);
+    if (sourceStats === null) {
       entries.push({ path: localPath, status: 'missing' });
       continue;
     }
 
+    // Symlinks are never followed: not on the way, and not as the entry itself.
+    const sourceIsFile = sourceStats.isFile();
     if (
+      (!sourceIsFile && !sourceStats.isDirectory()) ||
       (await leavesCheckout(fromRoot, localPath)) ||
       (await leavesCheckout(toRoot, localPath))
     ) {
@@ -258,12 +261,11 @@ export async function syncLocalPaths(
       continue;
     }
 
-    // Replace a file with a file and a folder with a folder, nothing else. A
-    // source that is a symlink to the target would be deleted with the target.
+    // Replace a file with a file and a folder with a folder, nothing else.
     const sameKind =
       destStats === null ||
       (sourceIsFile ? destStats.isFile() : destStats.isDirectory());
-    if (!sameKind || pathsOverlap(canonicalSourcePath, canonicalDestPath)) {
+    if (!sameKind) {
       entries.push({
         path: localPath,
         status: 'skipped',
