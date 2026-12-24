@@ -34,7 +34,10 @@ const REPO_ROOT = join(THIS_DIR, '..', '..', '..', '..', '..', '..');
 
 async function bundleAssets(): Promise<string> {
   const { execSync } = await import('node:child_process');
-  const assetsDir = await mkdtemp(join(tmpdir(), 'oat-assets-integration-'));
+  // Tests also write files beside the assets, so give them a folder of their own.
+  const parent = await mkdtemp(join(tmpdir(), 'oat-assets-integration-'));
+  const assetsDir = join(parent, 'assets');
+  await mkdir(assetsDir);
   execSync('bash packages/cli/scripts/bundle-assets.sh', {
     cwd: REPO_ROOT,
     stdio: 'pipe',
@@ -63,7 +66,7 @@ describe('scaffold integration', () => {
 
   afterEach(async () => {
     const toClean = [...createdRoots];
-    if (assetsRoot) toClean.push(assetsRoot);
+    if (assetsRoot) toClean.push(dirname(assetsRoot));
     await Promise.all(
       toClean.map((root) => rm(root, { recursive: true, force: true })),
     );
