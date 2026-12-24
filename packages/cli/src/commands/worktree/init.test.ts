@@ -455,6 +455,19 @@ describe('oat local sync between real checkouts', () => {
     expect(await dirExists(join(worktree, 'profile'))).toBe(false);
   });
 
+  it('keeps the source when the target path is a folder of the same checkout', async () => {
+    await put(join(main, 'docs/config'), 'config');
+    await put(join(main, 'docs/docs/draft.md'), 'draft');
+    await setLocalPaths(['docs']);
+
+    await oat(main, 'local', 'sync', join(main, 'docs'), '--from', '--force');
+
+    expect(await readFile(join(main, 'docs/config'), 'utf8')).toBe('config');
+    expect(await readFile(join(main, 'docs/docs/draft.md'), 'utf8')).toBe(
+      'draft',
+    );
+  });
+
   it('does not replace a folder outside the worktree through a linked parent', async () => {
     const outside = join(root, 'outside');
     await put(join(outside, 'notes/kept.md'), 'kept');

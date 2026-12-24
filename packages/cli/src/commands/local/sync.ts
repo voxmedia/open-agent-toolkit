@@ -261,11 +261,13 @@ export async function syncLocalPaths(
       continue;
     }
 
-    // Replace a file with a file and a folder with a folder, nothing else.
+    // Replace a file with a file and a folder with a folder, nothing else. When
+    // the target path is a folder of this checkout, one side can contain the
+    // other, and removing it would delete the source.
     const sameKind =
       destStats === null ||
       (sourceIsFile ? destStats.isFile() : destStats.isDirectory());
-    if (!sameKind) {
+    if (!sameKind || pathsOverlap(canonicalSourcePath, canonicalDestPath)) {
       entries.push({
         path: localPath,
         status: 'skipped',
