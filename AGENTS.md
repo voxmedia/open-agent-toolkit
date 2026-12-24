@@ -6,7 +6,7 @@
 
 - Canonical skills live in `.agents/skills`.
 - Provider-linked views are managed by sync tooling; do not duplicate full skill inventories in this file.
-- Refresh provider views with `oat sync --scope all`.
+- Refresh provider views with `oat sync --scope project`. `--scope all` also rewrites views in your home directory.
 - Update installed skills to latest bundled versions with `oat tools update`.
 - When a PR changes any bundled file of a canonical skill — anything under `.agents/skills/<name>/` except `tests/` — increase that skill's `metadata.version` in the same PR.
 - When a PR changes a canonical agent role at `.agents/agents/*.md`, increase that file's top-level `version:` in the same PR; agent roles keep the top-level field per `DR-260908-bundled-skills-declare`.

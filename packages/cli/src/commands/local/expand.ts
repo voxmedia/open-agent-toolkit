@@ -2,7 +2,7 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const GLOB_CHARS = /[*?[]/;
-const PRUNED_CANDIDATE_DIRECTORIES = new Set([
+export const PRUNED_CANDIDATE_DIRECTORIES = new Set([
   '.cache',
   '.git',
   '.gradle',

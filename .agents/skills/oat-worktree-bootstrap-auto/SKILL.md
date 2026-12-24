@@ -6,7 +6,7 @@ disable-model-invocation: false
 user-invocable: false
 allowed-tools: Read, Write, Bash, Glob, Grep
 metadata:
-  version: 1.6.4
+  version: 1.6.5
 ---
 
 # Autonomous Worktree Bootstrap
@@ -227,7 +227,7 @@ if [ -n "$TARGET_ACTIVE_PROJECT" ]; then
 fi
 ```
 
-- Copies configured `localPaths` (e.g., `.oat/ideas/`, `.oat/projects/local/`) into the worktree.
+- Copies configured `localPaths` (e.g., `.oat/ideas/`, `.oat/projects/local/`) into the worktree. Archived projects stay in the source checkout.
 - Non-blocking: if sync fails or no `localPaths` are configured, bootstrap continues.
 - `oat local sync` skips nested synced-project checkouts; the explicit pull
   above materializes or reconciles the active synced project non-interactively.
@@ -290,8 +290,8 @@ Run the selected repository bootstrap, readiness, and baseline commands. Run
 project.
 
 Continue to Step 4 for normal provider directory setup, the `git_clean`
-baseline check, and the all-scope sync. The `git_clean` check must run after
-provider directory creation but before the all-scope sync sweep, so it measures
+baseline check, and the project-scope sync. The `git_clean` check must run after
+provider directory creation but before the project-scope sync sweep, so it measures
 inherited worktree state plus setup output rather than the sync sweep's
 generated output.
 
@@ -342,8 +342,8 @@ Check behavior per baseline policy:
 
 ### Step 4: Create Provider Directories and Sync
 
-**Smoke mode:** skip provider-directory creation, all-scope sync, staging, and
-sync commits. Do not run `mkdir` for provider views, `oat sync --scope all`,
+**Smoke mode:** skip provider-directory creation, project-scope sync, staging, and
+sync commits. Do not run `mkdir` for provider views, `oat sync`,
 `git add`, or `git commit`. After the safe local status/test checks in Step 3,
 run only the final clean check:
 
@@ -362,10 +362,10 @@ Create them if missing, run the `git_clean` baseline check, and then run sync:
 mkdir -p "{target-path}/.claude/skills"
 mkdir -p "{target-path}/.cursor/rules"
 git status --porcelain
-SYNC_PLAN_JSON=$(oat sync --scope all --dry-run --json) || exit 1
+SYNC_PLAN_JSON=$(oat sync --scope project --dry-run --json) || exit 1
 SYNC_OUTPUT_FILES=()
 # Populate the exact list from the producer evidence described below before apply.
-SYNC_RESULT_JSON=$(oat sync --scope all --json) || exit 1
+SYNC_RESULT_JSON=$(oat sync --scope project --json) || exit 1
 ```
 
 Before the apply invocation, populate `SYNC_OUTPUT_FILES` from the supported

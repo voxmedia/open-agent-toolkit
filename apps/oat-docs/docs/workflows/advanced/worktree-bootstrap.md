@@ -24,6 +24,10 @@ Terms used on this page:
   instead of on your feature branch; `oat project pull` brings them into a
   checkout.
 
+To copy local files and refresh provider views without an agent, run
+[`oat worktree init`](../../reference/config-and-local-state.md#oat-worktree-init)
+in the worktree.
+
 ## oat-worktree-bootstrap
 
 **Invocation:** Name the branch for a new worktree and optionally choose its base.

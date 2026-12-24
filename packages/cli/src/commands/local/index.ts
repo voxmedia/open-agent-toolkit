@@ -1,10 +1,14 @@
+import { resolve } from 'node:path';
+
 import { buildCommandContext } from '@app/command-context';
+import { resolveProjectsRoot } from '@commands/shared/oat-paths';
 import { readGlobalOptions } from '@commands/shared/shared.utils';
 import { readOatConfig, resolveLocalPaths } from '@config/oat-config';
 import { resolveProjectRoot } from '@fs/paths';
 import { Command } from 'commander';
 
 import { applyGitignore } from './apply';
+import { resolveLocalSyncSource } from './checkouts';
 import { addLocalPaths, removeLocalPaths } from './manage';
 import { checkLocalPathsStatus } from './status';
 import { syncLocalPaths } from './sync';
@@ -149,11 +153,15 @@ export function createLocalCommand(): Command {
         .description('Copy localPaths between main repo and a worktree')
         .argument('<worktree-path>', 'Path to the worktree directory')
         .option('--from', 'Copy from worktree back to main repo')
-        .option('--force', 'Overwrite existing paths')
+        .option('--force', 'Overwrite existing files; never deletes any')
+        .option(
+          '--archived',
+          'Also copy archived projects that localPaths includes',
+        )
         .action(
           async (
             worktreePath: string,
-            options: { from?: boolean; force?: boolean },
+            options: { from?: boolean; force?: boolean; archived?: boolean },
             command: Command,
           ) => {
             const context = buildCommandContext(readGlobalOptions(command));
@@ -179,13 +187,21 @@ export function createLocalCommand(): Command {
               }
 
               const direction = options.from ? 'from' : 'to';
+              const targetRoot = resolve(context.cwd, worktreePath);
+              const sourceRoot = await resolveLocalSyncSource({
+                repoRoot,
+                targetRoot,
+                direction,
+              });
               const result = await syncLocalPaths({
                 repoRoot,
-                sourceRoot: repoRoot,
-                targetRoot: worktreePath,
+                sourceRoot,
+                targetRoot,
                 localPaths,
                 direction,
                 force: options.force ?? false,
+                includeArchived: options.archived ?? false,
+                projectsRoot: await resolveProjectsRoot(repoRoot, process.env),
               });
 
               if (context.json) {
@@ -198,6 +214,13 @@ export function createLocalCommand(): Command {
                       : '';
                   context.logger.info(
                     `  ${entry.status.padEnd(8)} ${entry.path}${reason}`,
+                  );
+                }
+                if (
+                  result.entries.some((e) => e.reason === 'archived-projects')
+                ) {
+                  context.logger.info(
+                    '\nArchived projects stay in the main checkout. Use --archived to copy them.',
                   );
                 }
                 context.logger.info(
