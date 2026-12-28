@@ -25,7 +25,7 @@
 - `pnpm build:docs` - Build the docs site and its dependencies
 - `pnpm lint` - Lint code using oxlint per package, plus `oxlint tools/smoke .agents/skills` at the root
 - `pnpm format` - Each workspace package's defined `format` script, plus `format:root` (oxfmt --check over `.agents/skills/**/*.{md,mjs,js,cjs}`, `apps/oat-docs/docs/**/*.md`, and `tools/smoke/**/*.{mjs,md,json}`); `pnpm check` runs that same `format:root`; use `pnpm format:fix` to auto-fix
-- `pnpm type-check` - TypeScript type checking across all packages
+- `pnpm type-check` - TypeScript type checking across all packages, after the release workflow scripts in `tools/release/workflow`
 - `pnpm test` - Run tests across the workspace
 - `pnpm test:evidence` - Forced, uncached `turbo run test` with a self-removing isolated `HOME` (evidence-grade runs; see Definition of Done)
 
@@ -255,6 +255,7 @@ before editing matching files.
 - Publishable package guardrail: the lockstep public package set is `packages/cli`, `packages/control-plane`, `packages/docs-config`, `packages/docs-theme`, and `packages/docs-transforms`. If a PR changes shipped functionality for any of them, bump all five public package versions together in the same PR.
 - For release policy, bundled assets count as shipped CLI functionality. Changes under `.agents/skills`, `.agents/agents`, `.oat/templates`, `.oat/scripts`, or `apps/oat-docs/docs` require the same lockstep public package version bump even if no file under `packages/cli/src` changed.
 - Test-only package changes skip the lockstep bump (`DR-260927-test-only-paths-skip`). A path counts toward the version policy only if it can reach a published artifact, so each public package's `versionPolicyIgnorePatterns` lists exactly the test paths its `tsconfig.json` excludes from `dist` (for example `src/**/*.test.ts` and `src/**/__tests__/**` in `packages/cli`), and a contract test fails if the two diverge. Test helpers or fixtures that compile into `dist` still count.
+- `tools/release/workflow/` holds the tag check and publish steps of `release.yml`; `release-dry-run.yml` runs the same publish script with `--dry-run`. A rerun uses these scripts from the workflow's own revision on the source of an older tag, so they import only Node built-ins, run with plain `node` (22.18 or later, no install), and keep to erasable TypeScript syntax. Pass typed or event values to workflow scripts through `env`, never through `${{ }}` inside `run`. Their tests are in `packages/cli/src/release/release-workflow-scripts.test.ts`. Never run `publish-packages.ts --publish` locally.
 - Definition of done for publishable package changes: run `pnpm release:validate` before finishing. A publishable-package PR is not done until that command passes.
 
 ## Architecture Overview

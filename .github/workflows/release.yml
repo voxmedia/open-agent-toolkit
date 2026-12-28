@@ -22,7 +22,7 @@ jobs:
   prepare:
     runs-on: ubuntu-latest
     outputs:
-      release_tag: ${{ steps.resolve_release.outputs.release_tag }}
+      release_tag: ${{ steps.existing_tag.outputs.release_tag || steps.new_tag.outputs.release_tag }}
 
     steps:
       - name: Checkout
@@ -30,6 +30,21 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Manual rerun: publish a tag that already exists.
+      - name: Setup Node.js
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Check existing release tag
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        id: existing_tag
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: node tools/release/workflow/resolve-tag.ts
+
+      # Push to main: create a tag when the lockstep versions changed.
       - name: Setup pnpm
         if: ${{ github.event_name == 'push' }}
         uses: ./.github/actions/setup-pnpm
@@ -40,29 +55,16 @@ jobs:
         if: ${{ github.event_name == 'push' }}
         run: pnpm install --frozen-lockfile
 
-      - name: Resolve release tag
-        id: resolve_release
-        shell: bash
+      - name: Create release tag
+        if: ${{ github.event_name == 'push' }}
+        id: new_tag
+        env:
+          BASE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            release_tag="${{ inputs.tag }}"
-            if [[ ! "$release_tag" =~ ^v[0-9] ]]; then
-              echo "Release tag must start with 'v': $release_tag" >&2
-              exit 1
-            fi
-
-            if ! git rev-parse --verify --quiet "refs/tags/${release_tag}" >/dev/null; then
-              echo "Release tag does not exist: $release_tag" >&2
-              exit 1
-            fi
-
-            echo "release_tag=$release_tag" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
           pnpm exec tsx tools/release/create-public-package-tag.ts \
-            --base-ref "${{ github.event.before }}" \
-            --head-ref "${{ github.sha }}" \
+            --base-ref "$BASE_SHA" \
+            --head-ref "$HEAD_SHA" \
             --push
 
   publish:
@@ -109,30 +111,18 @@ jobs:
       - name: Release validate
         run: pnpm release:validate
 
+      # A rerun can publish a tag older than the release scripts, so take them
+      # from the revision of this workflow instead of the tagged source.
+      - name: Checkout release scripts
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .release-workflow
+          persist-credentials: false
+          sparse-checkout: tools/release/workflow
+
       - name: Publish packages
-        run: |
-          for pkg_name in \
-            @open-agent-toolkit/control-plane \
-            @open-agent-toolkit/docs-transforms \
-            @open-agent-toolkit/docs-config \
-            @open-agent-toolkit/docs-theme \
-            @open-agent-toolkit/cli
-          do
-            pack_dir="$(mktemp -d)"
-            pnpm --filter "$pkg_name" pack --pack-destination "$pack_dir"
-            tarball="$(find "$pack_dir" -maxdepth 1 -name '*.tgz' -print -quit)"
-            pkg_version="$(
-              pnpm --filter "$pkg_name" exec node -e "process.stdout.write(require('./package.json').version)"
-            )"
-
-            if npm view "${pkg_name}@${pkg_version}" version >/dev/null 2>&1; then
-              echo "Skipping ${pkg_name}@${pkg_version}; version already exists on npm."
-            else
-              npm publish --access public "$tarball"
-            fi
-
-            rm -rf "$pack_dir"
-          done
+        run: node .release-workflow/tools/release/workflow/publish-packages.ts --publish
 
   create-release:
     runs-on: ubuntu-latest
