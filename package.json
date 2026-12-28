@@ -41,7 +41,7 @@
     "test:evidence": "bash scripts/with-isolated-home.sh pnpm exec turbo run test --force",
     "test:scripts": "node --test scripts/worktree/init.test.mjs scripts/with-isolated-home.test.mjs",
     "test:skills": "node --test .agents/skills/*/tests/*.test.mjs",
-    "type-check": "turbo run type-check",
+    "type-check": "tsc -p tools/release/workflow && turbo run type-check",
     "cli:link": "pnpm run build --filter=@open-agent-toolkit/cli && cd packages/cli && pnpm link --global",
     "projects:sync-archived-from-s3": "bash scripts/sync-archived-projects-from-s3.sh",
     "worktree:init": "bash scripts/worktree/init.sh",
