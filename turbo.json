@@ -14,10 +14,13 @@
   // apps/oat-docs/docs/** lives inside the oat-docs package, which invalidates
   // that package's own tasks but not packages/cli's — hence global, not an
   // input on the docs package.
+  // tools/release/workflow/** is included because packages/cli's
+  // release-workflow-scripts.test.ts runs those scripts.
   "globalDependencies": [
     ".agents/skills/**",
     ".oat/repo/**",
-    "apps/oat-docs/docs/**"
+    "apps/oat-docs/docs/**",
+    "tools/release/workflow/**"
   ],
 
   "tasks": {
