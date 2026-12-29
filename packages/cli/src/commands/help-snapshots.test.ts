@@ -170,6 +170,7 @@ describe('help output snapshots', () => {
         template          Resolve OAT templates (repository, user, bundle)
         tools             Manage OAT tool packs (install, update, migrate, remove,
                           list)
+        worktree          Prepare Git worktrees
         internal          Internal OAT maintenance commands
         help [command]    display help for command
       "

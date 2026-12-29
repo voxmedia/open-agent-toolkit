@@ -86,17 +86,19 @@ link or copy that OAT creates in the tool's own folder, such as
 
 ## Worktree checkout missing provider links
 
-- In the new worktree, run `oat sync --scope project` to recreate the
-  project's provider views. Add `--dry-run` first to preview.
+- In the new worktree, run `oat worktree init` to copy missing local files from
+  the main checkout and recreate the project's provider views. For the views
+  alone, run `oat sync --scope project`. Add `--dry-run` to either to preview.
 - To prepare the whole worktree, including local-only files and the
   repository's setup and readiness checks, invoke
   `/oat-worktree-bootstrap --existing` in your coding agent. See
   [Worktree bootstrap](../workflows/advanced/worktree-bootstrap.md).
 - If you are working in the OAT source repository: run
-  `pnpm run worktree:init`. This command copies local-only files from the main
-  worktree, installs dependencies, configures Git hooks, builds the workspace,
-  and runs `oat sync --scope project`, which refreshes only the project's
-  provider views and leaves user-scope views in your home directory alone.
+  `pnpm run worktree:init`. This command installs dependencies, configures Git
+  hooks, builds the workspace, and runs `oat worktree init` from source. That
+  copies missing local-only files from the main worktree and refreshes only the
+  project's provider views. Archived projects stay in the main worktree unless
+  you add `--archived`.
 
 ## Codex appears detected but no skill sync actions are listed
 

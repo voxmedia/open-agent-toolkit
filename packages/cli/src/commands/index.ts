@@ -24,6 +24,7 @@ import { createStatusCommand } from './status';
 import { createSyncCommand } from './sync';
 import { createTemplateCommand } from './template';
 import { createToolsCommand } from './tools';
+import { createWorktreeCommand } from './worktree';
 
 export function registerCommands(program: Command): void {
   program.addCommand(createBacklogCommand());
@@ -48,6 +49,7 @@ export function registerCommands(program: Command): void {
   program.addCommand(createStateCommand());
   program.addCommand(createTemplateCommand());
   program.addCommand(createToolsCommand());
+  program.addCommand(createWorktreeCommand());
   program.addCommand(createInternalCommand());
   // Commander's .addCommand() does not inherit help config from the parent.
   // Apply showGlobalOptions recursively after all commands are registered.
